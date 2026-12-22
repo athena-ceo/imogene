@@ -1,0 +1,1 @@
+package imogene;public class ImogeneException extends java.lang.Exception{}

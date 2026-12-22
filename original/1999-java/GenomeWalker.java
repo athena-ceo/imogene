@@ -1,0 +1,1 @@
+package imogene;public interface GenomeWalker{    public void doWalk(Genome g);}

@@ -1,0 +1,3 @@
+# The originals are kept byte for byte, old line endings and encodings included
+original/** -text
+*.docx binary

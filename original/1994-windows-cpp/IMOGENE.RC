@@ -1,0 +1,390 @@
+//Microsoft App Studio generated resource script.
+//
+#include "resource.h"
+
+#define APSTUDIO_READONLY_SYMBOLS
+/////////////////////////////////////////////////////////////////////////
+//
+// Generated from the TEXTINCLUDE 2 resource.
+//
+#include "afxres.h"
+
+/////////////////////////////////////////////////////////////////////////////////////
+#undef APSTUDIO_READONLY_SYMBOLS
+
+#ifdef APSTUDIO_INVOKED
+//////////////////////////////////////////////////////////////////////////////
+//
+// TEXTINCLUDE
+//
+
+1 TEXTINCLUDE DISCARDABLE 
+BEGIN
+    "resource.h\0"
+END
+
+2 TEXTINCLUDE DISCARDABLE 
+BEGIN
+    "#include ""afxres.h""\r\n"
+    "\0"
+END
+
+3 TEXTINCLUDE DISCARDABLE 
+BEGIN
+    "#include ""res\\imogene.rc2""  // non-App Studio edited resources\r\n"
+    "\r\n"
+    "#include ""afxres.rc""  // Standard components\r\n"
+    "#include ""afxprint.rc""  // printing/print preview resources\r\n"
+    "\0"
+END
+
+/////////////////////////////////////////////////////////////////////////////////////
+#endif    // APSTUDIO_INVOKED
+
+
+//////////////////////////////////////////////////////////////////////////////
+//
+// Icon
+//
+
+IDR_MAINFRAME           ICON    DISCARDABLE     "RES\\IMOGENE.ICO"
+IDR_IMOGENTYPE          ICON    DISCARDABLE     "RES\\IMDOC.ICO"
+
+//////////////////////////////////////////////////////////////////////////////
+//
+// Bitmap
+//
+
+IDR_MAINFRAME           BITMAP  MOVEABLE PURE   "RES\\TOOLBAR.BMP"
+
+//////////////////////////////////////////////////////////////////////////////
+//
+// Menu
+//
+
+IDR_MAINFRAME MENU PRELOAD DISCARDABLE 
+BEGIN
+    POPUP "&File"
+    BEGIN
+        MENUITEM "&New\tCtrl+N",                ID_FILE_NEW
+        MENUITEM SEPARATOR
+        MENUITEM "P&rint Setup...",             ID_FILE_PRINT_SETUP
+        MENUITEM SEPARATOR
+        MENUITEM "Recent File",                 ID_FILE_MRU_FILE1, GRAYED
+        MENUITEM SEPARATOR
+        MENUITEM "E&xit",                       ID_APP_EXIT
+    END
+    POPUP "&View"
+    BEGIN
+        MENUITEM "&Toolbar",                    ID_VIEW_TOOLBAR
+        MENUITEM "&Status Bar",                 ID_VIEW_STATUS_BAR
+    END
+    POPUP "&Help"
+    BEGIN
+        MENUITEM "&Index...",                   ID_HELP_INDEX
+        MENUITEM "&About IMOGENE...",           ID_APP_ABOUT
+    END
+END
+
+IDR_IMOGENTYPE MENU PRELOAD DISCARDABLE 
+BEGIN
+    POPUP "&File"
+    BEGIN
+        MENUITEM "&New\tCtrl+N",                ID_FILE_NEW
+        MENUITEM "&Close",                      ID_FILE_CLOSE
+        MENUITEM "Save As &BMP...",             ID_SAVEAS_BMP
+        MENUITEM "Set Wallpaper...",            ID_FILE_SETWALLPAPER
+        MENUITEM SEPARATOR
+        MENUITEM "&Print...\tCtrl+P",           ID_FILE_PRINT
+        MENUITEM "Print Pre&view",              ID_FILE_PRINT_PREVIEW
+        MENUITEM "P&rint Setup...",             ID_FILE_PRINT_SETUP
+        MENUITEM SEPARATOR
+        MENUITEM "Recent File",                 ID_FILE_MRU_FILE1, INACTIVE
+        MENUITEM SEPARATOR
+        MENUITEM "E&xit",                       ID_APP_EXIT
+    END
+    POPUP "&Edit"
+    BEGIN
+        MENUITEM "&Undo\tCtrl+Z",               ID_EDIT_UNDO
+        MENUITEM SEPARATOR
+        MENUITEM "&Copy (nyi) \tCtrl+C",        ID_EDIT_COPY, GRAYED
+    END
+    POPUP "&View"
+    BEGIN
+        MENUITEM "&Toolbar",                    ID_VIEW_TOOLBAR
+        MENUITEM "&Status Bar",                 ID_VIEW_STATUS_BAR
+    END
+    POPUP "&Window"
+    BEGIN
+        MENUITEM "&Cascade",                    ID_WINDOW_CASCADE
+        MENUITEM "&Tile",                       ID_WINDOW_TILE_HORZ
+        MENUITEM "&Arrange Icons",              ID_WINDOW_ARRANGE
+    END
+    POPUP "&Color"
+    BEGIN
+        MENUITEM "Load Color &Map",             ID_LOAD_COLOR_MAP
+        MENUITEM "&Default Color Map",          ID_DEFAULT_COLOR_MAP
+        MENUITEM "Toggle Color &Cycling",       ID_TOGGLE_CYCLING
+    END
+    POPUP "&Evolution"
+    BEGIN
+        MENUITEM "New &Generation",             ID_NEW_GENERATION
+        MENUITEM "&Random Generation",          ID_RND_GENERATION
+        MENUITEM "&Show Generation",            ID_SHOW_GEN
+        MENUITEM "Set &Parameters",             ID_SET_PARAMETERS
+    END
+    POPUP "&Help", HELP
+    BEGIN
+        MENUITEM "&Index...",                   ID_HELP_INDEX
+        MENUITEM "&Using Help...",              ID_HELP_USING
+        MENUITEM SEPARATOR
+        MENUITEM "&About IMOGENE...",           ID_APP_ABOUT
+    END
+END
+
+
+//////////////////////////////////////////////////////////////////////////////
+//
+// Accelerator
+//
+
+IDR_MAINFRAME ACCELERATORS PRELOAD MOVEABLE PURE 
+BEGIN
+    "C",            ID_EDIT_COPY,           VIRTKEY,CONTROL, NOINVERT
+    "G",            ID_NEW_GENERATION,      VIRTKEY,CONTROL, NOINVERT
+    "N",            ID_FILE_NEW,            VIRTKEY,CONTROL, NOINVERT
+    "O",            ID_FILE_OPEN,           VIRTKEY,CONTROL, NOINVERT
+    "P",            ID_FILE_PRINT,          VIRTKEY,CONTROL, NOINVERT
+    "R",            ID_RND_GENERATION,      VIRTKEY,CONTROL, NOINVERT
+    "S",            ID_FILE_SAVE,           VIRTKEY,CONTROL, NOINVERT
+    "V",            ID_EDIT_PASTE,          VIRTKEY,CONTROL, NOINVERT
+    VK_BACK,        ID_EDIT_UNDO,           VIRTKEY,ALT, NOINVERT
+    VK_DELETE,      ID_EDIT_CUT,            VIRTKEY,SHIFT, NOINVERT
+    VK_DOWN,        ID_DECEL_CYCLING,       VIRTKEY,NOINVERT
+    VK_F1,          ID_HELP_INDEX,          VIRTKEY,NOINVERT
+    VK_F6,          ID_NEXT_PANE,           VIRTKEY,NOINVERT
+    VK_F6,          ID_PREV_PANE,           VIRTKEY,SHIFT, NOINVERT
+    VK_INSERT,      ID_EDIT_COPY,           VIRTKEY,CONTROL, NOINVERT
+    VK_INSERT,      ID_EDIT_PASTE,          VIRTKEY,SHIFT, NOINVERT
+    VK_LEFT,        ID_CYCLE_OUT,           VIRTKEY,NOINVERT
+    VK_RIGHT,       ID_CYCLE_IN,            VIRTKEY,NOINVERT
+    VK_SPACE,       ID_TOGGLE_CYCLING,      VIRTKEY,NOINVERT
+    VK_UP,          ID_ACCEL_CYCLING,       VIRTKEY,NOINVERT
+    "X",            ID_EDIT_CUT,            VIRTKEY,CONTROL, NOINVERT
+    "Z",            ID_EDIT_UNDO,           VIRTKEY,CONTROL, NOINVERT
+END
+
+
+//////////////////////////////////////////////////////////////////////////////
+//
+// Dialog
+//
+
+IDD_ABOUTBOX DIALOG DISCARDABLE  34, 22, 293, 126
+STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "About IMOGENE"
+FONT 8, "MS Sans Serif"
+BEGIN
+    ICON            IDR_MAINFRAME,IDC_STATIC,11,17,18,20
+    LTEXT           "Imogene version 1.0",IDC_STATIC,40,10,119,8
+    LTEXT           "Copyright \251 1993 by Harley Davis (davis@ilog.fr)",
+                    IDC_STATIC,38,35,166,8
+    DEFPUSHBUTTON   "OK",IDOK,210,19,32,14,WS_GROUP
+    LTEXT           "Image Genetics",IDC_STATIC,40,22,85,9
+    LTEXT           "Outside Europe, register $15 to:",IDC_STATIC,39,56,111,
+                    9
+    LTEXT           "Harley Davis",IDC_STATIC,46,66,101,9
+    LTEXT           "6904 Williamsburg",IDC_STATIC,46,76,101,9
+    LTEXT           "Sylvania, OH, 43560, USA",IDC_STATIC,46,86,101,9
+    LTEXT           "In Europe, register ff75 to:",IDC_STATIC,170,57,101,9
+    LTEXT           "Harley Davis",IDC_STATIC,178,66,101,9
+    LTEXT           "2, rue Leriche",IDC_STATIC,178,76,101,9
+    LTEXT           "75015 Paris, France",IDC_STATIC,178,86,101,9
+    LTEXT           "Press F1 for help",IDC_STATIC,113,111,67,7
+END
+
+IDD_PARAMETERS DIALOG DISCARDABLE  0, 0, 186, 117
+STYLE DS_MODALFRAME | WS_POPUP | WS_VISIBLE | WS_CAPTION | WS_SYSMENU
+CAPTION "Set Evolution Parameters"
+FONT 8, "MS Sans Serif"
+BEGIN
+    DEFPUSHBUTTON   "OK",IDOK,21,87,50,14
+    PUSHBUTTON      "Cancel",IDCANCEL,110,87,50,14
+    LTEXT           "Crossover Percentage:",IDC_STATIC,21,16,86,8
+    LTEXT           "Mutation Percentage:",IDC_STATIC,21,33,86,8
+    EDITTEXT        IDC_CROSSOVER_PCT,124,12,40,12,ES_AUTOHSCROLL
+    EDITTEXT        IDC_MUTATION_PCT,124,29,40,12,ES_AUTOHSCROLL
+    LTEXT           "Maximum Complexity:",IDC_STATIC,21,50,86,8
+    EDITTEXT        IDC_MAX_COM,124,46,40,12,ES_AUTOHSCROLL
+END
+
+IDD_ORG_DESC DIALOG DISCARDABLE  0, 0, 407, 99
+STYLE DS_MODALFRAME | WS_POPUP | WS_VISIBLE | WS_CAPTION | WS_SYSMENU
+CAPTION "Organism Description"
+FONT 8, "MS Sans Serif"
+BEGIN
+    DEFPUSHBUTTON   "OK",IDOK,178,70,50,14
+    LTEXT           "Formula:",IDC_STATIC,9,18,30,8
+    LTEXT           "Fitness:",IDC_STATIC,51,42,30,8
+    LTEXT           "Complexity:",IDC_STATIC,209,42,50,8
+    EDITTEXT        IDC_FORMULA,42,14,356,16,ES_MULTILINE | ES_AUTOHSCROLL | 
+                    ES_READONLY
+    EDITTEXT        IDC_FITNESS,113,42,64,14,ES_AUTOHSCROLL | ES_READONLY
+    EDITTEXT        IDC_COMPLEXITY,291,42,64,14,ES_AUTOHSCROLL | ES_READONLY
+END
+
+IDD_SHOW_GEN_N DIALOG DISCARDABLE  0, 0, 189, 57
+STYLE DS_MODALFRAME | WS_POPUP | WS_VISIBLE | WS_CAPTION | WS_SYSMENU
+CAPTION "Show which generation?"
+FONT 8, "MS Sans Serif"
+BEGIN
+    DEFPUSHBUTTON   "OK",IDOK,31,34,50,14
+    PUSHBUTTON      "Cancel",IDCANCEL,105,34,50,14
+    LTEXT           "Show which generation?",IDC_STATIC,14,10,98,10
+    EDITTEXT        IDC_WHICH_GEN,117,9,57,11,ES_AUTOHSCROLL
+END
+
+
+//////////////////////////////////////////////////////////////////////////////
+//
+// String Table
+//
+
+STRINGTABLE PRELOAD DISCARDABLE 
+BEGIN
+    IDR_MAINFRAME           "Imogene: Image Genetics"
+    IDR_IMOGENTYPE          "\nImogen\nIMOGEN Document"
+END
+
+STRINGTABLE PRELOAD DISCARDABLE 
+BEGIN
+    AFX_IDS_APP_TITLE       "Imogene: Image Genetics"
+    AFX_IDS_IDLEMESSAGE     "Ready"
+END
+
+STRINGTABLE DISCARDABLE 
+BEGIN
+    ID_INDICATOR_EXT        "EXT"
+    ID_INDICATOR_CAPS       "CAP"
+    ID_INDICATOR_NUM        "NUM"
+    ID_INDICATOR_SCRL       "SCRL"
+    ID_INDICATOR_OVR        "OVR"
+    ID_INDICATOR_REC        "REC"
+END
+
+STRINGTABLE DISCARDABLE 
+BEGIN
+    ID_FILE_NEW             "Create a new document"
+    ID_FILE_OPEN            "Open an existing document"
+    ID_FILE_CLOSE           "Close the active document"
+    ID_FILE_SAVE            "Save the active document"
+    ID_FILE_SAVE_AS         "Save the active document with a new name"
+    ID_FILE_PAGE_SETUP      "Change the printing options"
+    ID_FILE_PRINT_SETUP     "Change the printer and printing options"
+    ID_FILE_PRINT           "Print the active document"
+    ID_FILE_PRINT_PREVIEW   "Display full pages"
+END
+
+STRINGTABLE DISCARDABLE 
+BEGIN
+    ID_APP_ABOUT            "Display program information, version number and copyright"
+    ID_APP_EXIT             "Quit the application; prompts to save documents"
+    ID_HELP_INDEX           "Help Index"
+END
+
+STRINGTABLE DISCARDABLE 
+BEGIN
+    ID_FILE_MRU_FILE1       "Open this document"
+    ID_FILE_MRU_FILE2       "Open this document"
+    ID_FILE_MRU_FILE3       "Open this document"
+    ID_FILE_MRU_FILE4       "Open this document"
+END
+
+STRINGTABLE DISCARDABLE 
+BEGIN
+    ID_NEXT_PANE            "Switch to the next window pane"
+    ID_PREV_PANE            "Switch back to the previous window pane"
+END
+
+STRINGTABLE DISCARDABLE 
+BEGIN
+    ID_WINDOW_NEW           "Open another window for the active document"
+    ID_WINDOW_ARRANGE       "Arrange icons at the bottom of the window"
+    ID_WINDOW_CASCADE       "Arrange windows so they overlap"
+    ID_WINDOW_TILE_HORZ     "Arrange windows as non-overlapping tiles"
+    ID_WINDOW_TILE_VERT     "Arrange windows as non-overlapping tiles"
+    ID_WINDOW_SPLIT         "Split the active window into panes"
+END
+
+STRINGTABLE DISCARDABLE 
+BEGIN
+    ID_EDIT_CLEAR           "Erase the selection"
+    ID_EDIT_CLEAR_ALL       "Erase everything"
+    ID_EDIT_COPY            "Copy the selection and put it on the Clipboard"
+    ID_EDIT_CUT             "Cut the selection and put it on the Clipboard"
+    ID_EDIT_FIND            "Find the specified text"
+    ID_EDIT_PASTE           "Insert Clipboard contents"
+    ID_EDIT_REPEAT          "Repeat the last action"
+    ID_EDIT_REPLACE         "Replace specific text with different text"
+    ID_EDIT_SELECT_ALL      "Select the entire document"
+    ID_EDIT_UNDO            "Undo the last action"
+    ID_EDIT_REDO            "Redo the previously undone action"
+END
+
+STRINGTABLE DISCARDABLE 
+BEGIN
+    ID_VIEW_TOOLBAR         "Show or hide the toolbar"
+    ID_VIEW_STATUS_BAR      "Show or hide the status bar"
+END
+
+STRINGTABLE DISCARDABLE 
+BEGIN
+    AFX_IDS_SCSIZE          "Change the window size"
+    AFX_IDS_SCMOVE          "Change the window position"
+    AFX_IDS_SCMINIMIZE      "Reduce the window to an icon"
+    AFX_IDS_SCMAXIMIZE      "Enlarge the window to full size"
+    AFX_IDS_SCNEXTWINDOW    "Switch to the next document window"
+    AFX_IDS_SCPREVWINDOW    "Switch to the previous document window"
+    AFX_IDS_SCCLOSE         "Close the active window and prompts to save the documents"
+END
+
+STRINGTABLE DISCARDABLE 
+BEGIN
+    AFX_IDS_SCRESTORE       "Restore the window to normal size"
+    AFX_IDS_SCTASKLIST      "Activate Task List"
+    AFX_IDS_MDICHILD        "Activate this window"
+END
+
+STRINGTABLE DISCARDABLE 
+BEGIN
+    ID_NEW_GENERATION       "Start a new generation"
+    ID_SET_PARAMETERS       "Set Evolution Parameters"
+    IDD_RND_GENERATION      "Start a random generation"
+    ID_RND_GENERATION       "Starts a new randomly generated generation"
+    ID_SHOW_GEN             "Shows a given generation"
+    ID_SAVEAS_BMP           "Save current image as a .BMP file"
+    ID_LOAD_COLOR_MAP       "Load a new color map"
+    ID_TOGGLE_CYCLING       "Starts or stops color cycling"
+    ID_DEFAULT_COLOR_MAP    "Returns to the default color map"
+    ID_HELP_USINGHELP       "General help information"
+END
+
+STRINGTABLE DISCARDABLE 
+BEGIN
+    ID_FILE_SETWALLPAPER    "Sets the wallpaper to a .bmp file"
+END
+
+
+#ifndef APSTUDIO_INVOKED
+////////////////////////////////////////////////////////////////////////////////
+//
+// Generated from the TEXTINCLUDE 3 resource.
+//
+#include "res\imogene.rc2"  // non-App Studio edited resources
+
+#include "afxres.rc"  // Standard components
+#include "afxprint.rc"  // printing/print preview resources
+
+/////////////////////////////////////////////////////////////////////////////////////
+#endif    // not APSTUDIO_INVOKED
+

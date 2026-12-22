@@ -1,0 +1,1 @@
+package imogene;import java.awt.*;import java.beans.*;public class DynClassPanel extends java.awt.Panel{	public DynClassPanel()	{		//{{INIT_CONTROLS		setLayout(null);		setSize(430,270);		//}}		//{{REGISTER_LISTENERS		//}}	}	//{{DECLARE_CONTROLS	//}}}
