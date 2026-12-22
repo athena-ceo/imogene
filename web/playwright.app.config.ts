@@ -5,14 +5,18 @@ import base from './playwright.config';
 
 const [SERVER, WEB] = [8072, 3073];
 
+// without a graphics card the same screens are drawn with fewer pixels: what they do is tested, not how fine they are
+const slow = !!process.env.CI;
+const scale = slow ? { deviceScaleFactor: 0.3 } : {};
+
 export default defineConfig({
   ...base,
   testMatch: 'app.spec.ts',
-  expect: { timeout: process.env.CI ? 60_000 : 15_000 },
-  use: { ...base.use, actionTimeout: process.env.CI ? 60_000 : 15_000, baseURL: `http://localhost:${WEB}` },
+  expect: { timeout: slow ? 120_000 : 15_000 },
+  use: { ...base.use, actionTimeout: slow ? 120_000 : 15_000, baseURL: `http://localhost:${WEB}` },
   projects: [
-    { name: 'computer', use: { viewport: { width: 1440, height: 900 } } },
-    { name: 'phone', use: { viewport: { width: 390, height: 844 }, hasTouch: true } },
+    { name: 'computer', use: { viewport: { width: 1440, height: 900 }, ...scale } },
+    { name: 'phone', use: { viewport: { width: 390, height: 844 }, hasTouch: true, ...scale } },
   ],
   webServer: [
     { command: `../server/.venv/bin/python ../server/tests/database.py ${SERVER}`, url: `http://localhost:${SERVER}/api/health`, reuseExistingServer: false },

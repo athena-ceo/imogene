@@ -36,3 +36,4 @@
 - **Formula mistakes carry a code** beside their English message, so that the screens explain them in French too.
 - **Mock-up** of signing in, the garden (evolutions as plants, kept images, photos) and the images set aside
   (`docs/mockups/garden.html`).
+- **Browser tests on GitHub** draw fewer pixels, as its machines have no graphics card.
