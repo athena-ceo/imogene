@@ -4,7 +4,8 @@ from random import Random
 
 import pytest
 
-from imogene_genome import GENES, Rules, breed, check, first, mate, mutate, read, write
+from imogene_genome import CHARACTERS, GENES, Rules, breed, check, first, mate, mutate, read, write
+from imogene_genome.breeding import SHAPES, textured
 from imogene_genome.language import uses, walk
 
 MANY = 1500
@@ -27,6 +28,18 @@ def test_chance_is_always_valid(photo):
 def test_every_gene_turns_up():
     seen = Counter(n.name for b in first(4000, Random(2), Rules(photo=True)) for _, n in walk(b.expression))
     assert not [g for g in GENES if not seen[g]]
+
+
+@pytest.mark.parametrize("photo", [False, True])
+@pytest.mark.parametrize("shape", SHAPES)
+def test_a_large_shape_is_never_a_flat_cut_out(shape, photo):
+    images = [b.expression for b in first(MANY, Random(10), Rules(photo=photo)) if uses(b.expression, shape)]
+    assert len(images) > 20
+    for form, light, _ in (e.args for e in images):
+        around, inside, where = form.args[0].args
+        assert where.name == shape and not uses(inside, shape)
+        assert textured(inside), write(inside)
+        assert uses(light, "relief")
 
 
 @pytest.mark.parametrize("photo", [False, True])
@@ -101,3 +114,11 @@ def test_free_expressions_breed_too():
     for birth in breed([a, b], 100, rng):
         _sound(birth.expression)
         assert birth.expression.name == "free"
+
+
+@pytest.mark.parametrize("name", CHARACTERS)
+def test_every_character_gives_a_varied_brood(name):
+    genes = CHARACTERS[name]
+    assert genes is None or genes <= set(GENES)
+    brood = first(200, Random(11), Rules(genes=genes))
+    assert len({write(b.expression) for b in brood}) == 200

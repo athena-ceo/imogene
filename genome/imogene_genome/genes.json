@@ -31,6 +31,8 @@
   "veins": {"gives": "number", "takes": [{"min": 1, "max": 6}, {"min": 1, "max": 999, "whole": true, "seed": true}], "glsl": "N(smoothstep(0.,.22,cells(p*a.x,b.x).y-cells(p*a.x,b.x).x))", "cost": 7, "weight": 1.2, "about": "The walls between cells"},
   "shell": {"gives": "number", "takes": [{"min": 1.4, "max": 5}, {"min": 8, "max": 60}], "glsl": "N(shell(p,a.x,b.x))", "cost": 3, "weight": 0.3, "about": "A ribbed shell on a growing spiral"},
   "julia": {"gives": "number", "takes": [{"min": -0.82, "max": 0.34}, {"min": 0.05, "max": 0.7}], "glsl": "N(julia(p,a.x,b.x))", "cost": 14, "weight": 0.5, "about": "A fractal, valued by how near it passes to a ring"},
+  "island": {"gives": "number", "takes": [{"min": 0.35, "max": 0.95}, {"min": 1, "max": 999, "whole": true, "seed": true}], "glsl": "N(island(p,a.x,b.x))", "cost": 4, "weight": 0.5, "about": "One large shape, standing clear of what is around it"},
+  "horizon": {"gives": "number", "takes": [{"min": -0.5, "max": 0.5}, {"min": 1, "max": 999, "whole": true, "seed": true}], "glsl": "N(horizon(p,a.x,b.x))", "cost": 4, "weight": 0.35, "about": "Land below, sky above"},
   "form": {"gives": "number", "takes": [], "glsl": "F", "cost": 0, "weight": 0, "part": true, "about": "The form's value here"},
   "inner": {"gives": "number", "takes": [], "glsl": "I", "cost": 0, "weight": 0, "part": true, "about": "The largest inner layer of the form"},
   "add": {"gives": "number", "takes": ["number", "number"], "glsl": "a+b", "cost": 1, "weight": 1, "about": "Sum"},
@@ -70,6 +72,13 @@
   "blur": {"gives": "picture", "takes": ["picture", {"min": 0.01, "max": 0.12}], "glsl": "", "cost": 6, "weight": 0.7, "pass": "blur", "about": "Softened"},
   "edges": {"gives": "picture", "takes": ["picture"], "glsl": "", "cost": 4, "weight": 0.6, "pass": "edges", "about": "Where the picture changes"},
   "growth": {"gives": "picture", "takes": ["number", {"min": 0, "max": 7, "whole": true}, {"min": 1, "max": 999, "whole": true, "seed": true}], "glsl": "", "cost": 40, "weight": 1.6, "pass": "growth", "about": "Tissue that grows, fine or broad as a value decides"}
+ },
+ "characters": {
+  "everything": null,
+  "tissue": ["noise", "add", "mul", "blend", "palette", "dissolve", "shade", "at", "here", "warp", "relief", "growth", "tone", "cells", "veins", "island", "swirl", "sin", "ridge", "zoom"],
+  "land": ["noise", "add", "mul", "blend", "palette", "dissolve", "shade", "at", "here", "warp", "relief", "ridged", "horizon", "power", "zoom", "max", "min"],
+  "ink": ["noise", "add", "mul", "blend", "palette", "dissolve", "shade", "at", "here", "warp", "ink", "island", "petals", "shell", "swirl", "cells", "ripple"],
+  "geometry": ["x", "y", "radius", "angle", "cells", "veins", "julia", "shell", "petals", "tile", "invert", "spiral", "turn", "sub", "min", "max", "bands", "ridge", "at", "here", "palette", "dissolve", "relief", "ink"]
  },
  "colours": {
   "aliceblue": "f0f8ff",

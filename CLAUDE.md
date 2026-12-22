@@ -6,7 +6,7 @@
 
 A web application that evolves images and image filters by genetic programming, successor to Harley's 1993 Windows
 program. The vision is `docs/imogene-initial-overview.docx`. The design is agreed
-(`docs/imogene-design-and-plan.md`); the image engine is being built.
+(`docs/imogene-design-and-plan.md`); the engine and the private application work, and what follows is in the plan.
 
 ## Conventions
 
@@ -24,6 +24,10 @@ Specific to Imogene:
   and not fixed at once, an idea put off and a question for Harley each get one there; close it when it is done.
 - **Every feature comes with automated tests, and all of them run on GitHub at every push** (Harley, 2026-12-22), in
   `.github/workflows/ci.yml`. A new suite is added there in the same change.
+- **Run it**: `./imogene.sh start` (web 3070, server 8070, database 5470); `setup` once, then `test`, for every suite.
+- The server: `cd server && .venv/bin/pytest` (needs `./imogene.sh db`). A refusal is a code; its sentences, in English
+  and French, are in `web/src/words.ts`, with every other word on the screens.
+- The whole path in a browser: in `web/`, `npm run test:app`.
 - The genetic engine: `cd genome && .venv/bin/pytest`.
 - The drawing library: in `web/`, `npm run check`, `npm test`, `npm run test:drawing` (real Chrome). When a gene's code
   is meant to change an image, accept the new pictures with `UPDATE_PICTURES=1 npm run test:drawing -- -g known`.

@@ -1,0 +1,32 @@
+# Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
+"""A database made afresh by the migrations, for the server's tests and for those of the whole application."""
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import psycopg
+
+SERVER = os.environ.get("TEST_DATABASE", "postgresql://imogene:imogene@localhost:5470")
+
+
+def url(name: str) -> str:
+    return f"{SERVER.replace('postgresql:', 'postgresql+psycopg:')}/{name}"
+
+
+def fresh(name: str) -> None:
+    with psycopg.connect(f"{SERVER}/postgres", autocommit=True, connect_timeout=5) as db:
+        db.execute(f"drop database if exists {name} with (force)")
+        db.execute(f"create database {name}")
+    env = {**os.environ, "DATABASE_URL": url(name)}
+    subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=Path(__file__).parent.parent, check=True, env=env)
+
+
+if __name__ == "__main__":  # a server for the browser tests, with nothing in it: python tests/database.py 8072
+    import tempfile
+
+    fresh("imogene_walk")
+    settings = {"DATABASE_URL": url("imogene_walk"), "PHOTOS": tempfile.mkdtemp(), "SECURE_COOKIES": "false"}
+    os.chdir(Path(__file__).parent.parent)
+    os.execvpe(sys.executable, [sys.executable, "-m", "uvicorn", "app.main:app", "--port", sys.argv[1]], {**os.environ, **settings})

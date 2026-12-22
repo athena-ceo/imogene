@@ -1,0 +1,83 @@
+# Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
+"""Photos. Each is redrawn on arrival, which leaves behind its location and everything else hidden in the file."""
+
+from io import BytesIO
+from pathlib import Path
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, UploadFile
+from fastapi.responses import FileResponse
+from PIL import Image, ImageOps
+from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .account import Database, Known, Welcome
+from .models import Person, Photo
+from .refusals import refuse
+from .settings import settings
+
+router = APIRouter(prefix="/api/photos", tags=["photos"])
+MOST_BYTES = 30 * 1024 * 1024
+MOST_PIXELS = 100_000_000
+LONGEST = 4096  # the largest picture every graphics card accepts
+
+
+class PhotoOut(BaseModel):
+    id: UUID
+    width: int
+    height: int
+
+
+def _file(photo: UUID) -> Path:
+    return settings.photos / f"{photo}.jpg"
+
+
+def mine(db: Session, person: Person, id: UUID) -> Photo:
+    photo = db.get(Photo, id)
+    if photo is None or photo.person_id != person.id:
+        raise refuse(404, "photo_missing")
+    return photo
+
+
+@router.post("", status_code=201)
+def add(file: UploadFile, db: Database, person: Welcome) -> PhotoOut:
+    data = file.file.read(MOST_BYTES + 1)
+    if len(data) > MOST_BYTES:
+        raise refuse(413, "photo_large")
+    try:
+        with Image.open(BytesIO(data), formats=("JPEG", "PNG", "WEBP", "TIFF")) as source:
+            if source.width * source.height > MOST_PIXELS:
+                raise refuse(413, "photo_large")
+            image = ImageOps.exif_transpose(source).convert("RGB")
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+        raise refuse(415, "photo_unreadable") from None
+    image.thumbnail((LONGEST, LONGEST), Image.Resampling.LANCZOS)
+    image.info.clear()
+    photo = Photo(person_id=person.id, width=image.width, height=image.height)
+    db.add(photo)
+    db.flush()
+    settings.photos.mkdir(parents=True, exist_ok=True)
+    image.save(_file(photo.id), quality=92)
+    db.commit()
+    return PhotoOut.model_validate(photo, from_attributes=True)
+
+
+@router.get("")
+def list_photos(db: Database, person: Known) -> list[PhotoOut]:
+    found = db.scalars(select(Photo).where(Photo.person_id == person.id).order_by(Photo.created.desc()))
+    return [PhotoOut.model_validate(p, from_attributes=True) for p in found]
+
+
+@router.get("/{id}")
+def show(id: UUID, db: Database, person: Known) -> FileResponse:
+    mine(db, person, id)
+    return FileResponse(_file(id), headers={"Cache-Control": "private, max-age=86400"})
+
+
+@router.delete("/{id}", status_code=204)
+def remove(id: UUID, db: Database, person: Known) -> None:
+    db.delete(mine(db, person, id))
+    db.commit()
+    _file(id).unlink(missing_ok=True)

@@ -1,0 +1,68 @@
+# Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: imogene
+      POSTGRES_USER: imogene
+      POSTGRES_PASSWORD: imogene
+    volumes:
+      - db:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${DB_PORT:-5470}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U imogene -d imogene"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  server:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir /imogene/server/app --reload-dir /imogene/genome/imogene_genome"
+    environment:
+      DATABASE_URL: postgresql+psycopg://imogene:imogene@db:5432/imogene
+      PHOTOS: /photos
+      SECURE_COOKIES: "false"
+    volumes:
+      - ./server/app:/imogene/server/app
+      - ./server/alembic:/imogene/server/alembic
+      - ./genome/imogene_genome:/imogene/genome/imogene_genome
+      - photos:/photos
+    ports:
+      - "127.0.0.1:${SERVER_PORT:-8070}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/api/health')"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+
+  web:
+    image: node:24-alpine
+    working_dir: /imogene/web
+    command: sh -c "npm ci --no-audit --no-fund && npx vite --host --port 3070 --strictPort"
+    environment:
+      IMOGENE_SERVER: http://server:8000
+    volumes:
+      - ./web:/imogene/web
+      - ./genome/imogene_genome:/imogene/genome/imogene_genome:ro
+      - modules:/imogene/web/node_modules
+    ports:
+      - "${WEB_PORT:-3070}:3070"
+    depends_on:
+      server:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3070/"]
+      interval: 3s
+      timeout: 5s
+      retries: 60
+
+volumes:
+  db: {}
+  photos: {}
+  modules: {}

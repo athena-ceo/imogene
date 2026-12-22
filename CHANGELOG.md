@@ -17,3 +17,22 @@
 - **Contact sheets**: `npm run sheet` in `web/` draws a page of images, from chance or from a photo.
 - **Automated tests at every push** (`.github/workflows/ci.yml`), and the rule that the backlog stays private.
 - **Mock-ups** of the pool and of drawing techniques.
+- **Subjects**: two genes, `island` and `horizon`, and a third of first images built around one large shape on a calmer
+  ground, so that fewer are only texture.
+- **Mock-ups** of starting an evolution and of keeping an image (`docs/mockups/begin.html`), drawn by the real engine.
+  The engine's command line can be given the only genes allowed.
+- **Nitsan Seniak's byte-code files** (1994 and 1998) added to `original/`, unchanged.
+- **No more flat cut-outs**: a large shape in a first image always has texture inside, relief, and muted, related colours
+  around it. `npm run sheet -- --formulas` prints the formula of each image on the page.
+- **A turning double helix** for slow moments (`web/src/helix.ts`), its rungs in the colours of the images concerned;
+  shown in the mock-up.
+- **The application** (`server/`, `web/src/screens/`): private evolutions, in English and French. Start from chance (with
+  a character: living tissue, land and sky, ink and line, geometry), a photo, a kept image or a formula; breed; go back
+  to any generation and take another way; look closer, with the family tree and the formula; keep an image and download
+  it up to A3. A visitor's work is saved from the first evolution; keeping needs an account. Photos lose their hidden
+  data on arrival and are served only to their owner.
+- **`./imogene.sh`** starts everything with Docker; the server and the whole path in a browser, at computer and phone
+  sizes, are tested at every push.
+- **Formula mistakes carry a code** beside their English message, so that the screens explain them in French too.
+- **Mock-up** of signing in, the garden (evolutions as plants, kept images, photos) and the images set aside
+  (`docs/mockups/garden.html`).

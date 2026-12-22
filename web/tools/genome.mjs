@@ -16,3 +16,7 @@ export const read = (texts) =>
       input: JSON.stringify(texts),
     }),
   );
+
+/** @returns {string[]} The code of everything that can be wrong with an expression. */
+export const mistakes = () =>
+  JSON.parse(execFileSync(python, ['-c', 'import json;from imogene_genome.language import MISTAKES;print(json.dumps(list(MISTAKES)))']));

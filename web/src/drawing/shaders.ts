@@ -52,6 +52,9 @@ float shell(vec2 p,float growth,float ribs){float r=length(p)+1e-4,a=atan(p.y,p.
  return clamp(2.*sqrt(max(0.,w*(1.-w)))*(.75+.18*sin(a*floor(ribs)+3.*sin(w*6.))),0.,1.);}
 float julia(vec2 z,float a,float ring){float t=mix(3.1,.35,(a+.82)/1.16);vec2 c=1.035*(vec2(cos(t),sin(t))*.5-vec2(cos(2.*t),sin(2.*t))*.25);float d=9.;
  z=clamp(z,-9.,9.)*1.15;for(int i=0;i<60;i++){z=vec2(z.x*z.x-z.y*z.y,2.*z.x*z.y)+c;d=min(d,abs(length(z)-ring));if(dot(z,z)>30.)break;}return pow(clamp(d*1.6,0.,1.),.4);}
+// the shape is off centre, and its outline wanders: lobes and bays rather than a disc
+float island(vec2 p,float size,float seed){vec2 c=.45*(vec2(hash(vec2(seed,3.)),hash(vec2(seed,8.)))-.5),q=p-c;float edge=size*(.95+1.5*(soft(away(q*1.7,seed))-.5)+.35*(soft(away(q*4.3,seed+5.))-.5));return smoothstep(edge+.035,edge-.035,length(q));}
+float horizon(vec2 p,float height,float seed){return smoothstep(.03,-.03,p.y-height-.7*(fbm(vec2(p.x*.9,.5),seed)-.5));}
 vec2 rot(vec2 p,float a){return mat2(cos(a),-sin(a),sin(a),cos(a))*p;}
 vec2 petals(vec2 p,float n){float k=6.2831853/n,a=abs(mod(atan(p.y,p.x)+1.5707963,k)-.5*k);return length(p)*vec2(cos(a),sin(a));}
 vec2 slope(float v){vec2 g=vec2(dFdx(v),dFdy(v))/unit;return g/(1.+.22*length(g));}

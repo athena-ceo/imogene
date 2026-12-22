@@ -1,0 +1,129 @@
+# Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
+"""What is stored. Images are never stored, only their formulas: any of them can be drawn again."""
+
+from datetime import datetime
+from uuid import UUID, uuid4
+
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Text, UniqueConstraint, func
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+
+class Base(DeclarativeBase):
+    type_annotation_map = {datetime: DateTime(timezone=True), dict: JSONB, list: JSONB, str: Text}
+
+
+def _id() -> Mapped[UUID]:
+    return mapped_column(primary_key=True, default=uuid4)
+
+
+def _now() -> Mapped[datetime]:
+    return mapped_column(server_default=func.now())
+
+
+class Person(Base):
+    """Someone who breeds. A visitor has no e-mail address yet; opening an account keeps everything they made."""
+
+    __tablename__ = "person"
+    id: Mapped[UUID] = _id()
+    email: Mapped[str | None] = mapped_column(unique=True)
+    password: Mapped[str | None]
+    created: Mapped[datetime] = _now()
+
+
+class SignIn(Base):
+    __tablename__ = "sign_in"
+    token: Mapped[str] = mapped_column(primary_key=True)  # a digest: the cookie itself is not stored
+    person_id: Mapped[UUID] = mapped_column(ForeignKey("person.id", ondelete="CASCADE"), index=True)
+    created: Mapped[datetime] = _now()
+    person: Mapped[Person] = relationship()
+
+
+class Photo(Base):
+    """Private to its owner, always."""
+
+    __tablename__ = "photo"
+    id: Mapped[UUID] = _id()
+    person_id: Mapped[UUID] = mapped_column(ForeignKey("person.id", ondelete="CASCADE"), index=True)
+    width: Mapped[int]
+    height: Mapped[int]
+    created: Mapped[datetime] = _now()
+
+
+class Evolution(Base):
+    __tablename__ = "evolution"
+    id: Mapped[UUID] = _id()
+    person_id: Mapped[UUID] = mapped_column(ForeignKey("person.id", ondelete="CASCADE"), index=True)
+    visibility: Mapped[str] = mapped_column(default="private")  # always private until public evolutions exist
+    name: Mapped[str] = mapped_column(default="")
+    origin: Mapped[str]  # chance, photo, kept, formula
+    character: Mapped[str] = mapped_column(default="everything")
+    photo_id: Mapped[UUID | None] = mapped_column(ForeignKey("photo.id", ondelete="SET NULL"))
+    checks_off: Mapped[list] = mapped_column(default=list)
+    created: Mapped[datetime] = _now()
+    removed: Mapped[datetime | None]  # leaves the garden; its images stay, since kept images may descend from them
+
+
+class Generation(Base):
+    __tablename__ = "generation"
+    __table_args__ = (UniqueConstraint("evolution_id", "place"),)
+    id: Mapped[UUID] = _id()
+    evolution_id: Mapped[UUID] = mapped_column(ForeignKey("evolution.id", ondelete="CASCADE"))
+    parent_id: Mapped[UUID | None] = mapped_column(ForeignKey("generation.id"))  # two children of one parent are a fork
+    place: Mapped[int]  # order of breeding within the evolution
+    seed: Mapped[int] = mapped_column(BigInteger)
+    keep: Mapped[list] = mapped_column(default=list)
+    boldness: Mapped[float]
+    created: Mapped[datetime] = _now()
+    sorted: Mapped[datetime | None]  # when the browser had chosen what to show
+    evolution: Mapped[Evolution] = relationship()
+    individuals: Mapped[list["Individual"]] = relationship(order_by="Individual.place", back_populates="generation")
+
+
+class Individual(Base):
+    __tablename__ = "individual"
+    __table_args__ = (UniqueConstraint("generation_id", "place"),)
+    id: Mapped[UUID] = _id()
+    generation_id: Mapped[UUID] = mapped_column(ForeignKey("generation.id", ondelete="CASCADE"))
+    place: Mapped[int]
+    formula: Mapped[str]
+    version: Mapped[int]  # of the gene library
+    changes: Mapped[list]
+    shown: Mapped[int | None]  # its place in the pool, or null when set aside
+    fault: Mapped[str | None]
+    generation: Mapped[Generation] = relationship(back_populates="individuals", lazy="selectin")
+    parents: Mapped[list["Parentage"]] = relationship(
+        foreign_keys="Parentage.child_id", order_by="Parentage.place", lazy="selectin"
+    )
+
+
+class Parentage(Base):
+    """Descent, also from one evolution to another."""
+
+    __tablename__ = "parentage"
+    child_id: Mapped[UUID] = mapped_column(ForeignKey("individual.id", ondelete="CASCADE"), primary_key=True)
+    place: Mapped[int] = mapped_column(primary_key=True)
+    parent_id: Mapped[UUID] = mapped_column(ForeignKey("individual.id"), index=True)
+
+
+class Choice(Base):
+    """Who picked what. What was shown beside it is the rest of its generation. Kept from the first day: votes and
+    learned taste will both need it."""
+
+    __tablename__ = "choice"
+    id: Mapped[UUID] = _id()
+    person_id: Mapped[UUID] = mapped_column(ForeignKey("person.id", ondelete="CASCADE"), index=True)
+    individual_id: Mapped[UUID] = mapped_column(ForeignKey("individual.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str]  # bred, kept
+    created: Mapped[datetime] = _now()
+
+
+class Kept(Base):
+    __tablename__ = "kept"
+    __table_args__ = (UniqueConstraint("person_id", "individual_id"),)
+    id: Mapped[UUID] = _id()
+    person_id: Mapped[UUID] = mapped_column(ForeignKey("person.id", ondelete="CASCADE"))
+    individual_id: Mapped[UUID] = mapped_column(ForeignKey("individual.id"))
+    name: Mapped[str] = mapped_column(default="")
+    created: Mapped[datetime] = _now()
+    individual: Mapped[Individual] = relationship()

@@ -1,0 +1,146 @@
+// Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
+// The one place where images are drawn and sorted: a page has a single drawing engine.
+import { type Fault, type Look, difference, fault, measure } from './drawing/checks';
+import { Engine } from './drawing/engine';
+import type { Tree } from './drawing/plan';
+
+export const POOL = 12;
+const LONGEST = 4096;
+const sharp = (): number => Math.min(2, devicePixelRatio);
+export const even = (v: number): number => Math.max(2, 2 * Math.round(v / 2));
+
+let engine: Engine | undefined;
+let current: string | undefined;
+const photos = new Map<string, Promise<HTMLCanvasElement>>();
+const ready = new Map<string, HTMLCanvasElement>();
+
+/** Fetch a photo, so that images made from it can be drawn. */
+export function load(photo: string): Promise<HTMLCanvasElement> {
+  let found = photos.get(photo);
+  if (!found) {
+    found = (async () => {
+      const image = new Image();
+      image.src = photo;
+      await image.decode();
+      const scale = Math.min(1, LONGEST / Math.max(image.width, image.height));
+      const canvas = document.createElement('canvas');
+      Object.assign(canvas, { width: Math.round(image.width * scale), height: Math.round(image.height * scale) });
+      canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height);
+      ready.set(photo, canvas);
+      return canvas;
+    })();
+    found.catch(() => photos.delete(photo));
+    photos.set(photo, found);
+  }
+  return found;
+}
+
+function drawing(photo: string | null): Engine {
+  engine ??= new Engine();
+  if (photo && photo !== current) {
+    engine.setPhoto(ready.get(photo)!);
+    current = photo;
+  }
+  return engine;
+}
+
+/** Width over height: a photo's own, or that of the pool. */
+export async function ratio(photo: string | null): Promise<number> {
+  if (!photo) return 1.3;
+  const canvas = await load(photo);
+  return canvas.width / canvas.height;
+}
+
+/** Draw into a canvas, at twice the size and reduced, for smooth edges. */
+export async function paint(canvas: HTMLCanvasElement, tree: Tree, width: number, height: number, photo: string | null): Promise<void> {
+  if (photo) await load(photo);
+  const e = drawing(photo);
+  const [w, h] = [even(width * sharp()), even(height * sharp())];
+  const twice = Math.max(w, h) * 2 <= LONGEST ? 2 : 1;
+  e.sheet([tree], w * twice, h * twice, 1);
+  Object.assign(canvas, { width: w, height: h });
+  const g = canvas.getContext('2d')!;
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(e.canvas, 0, 0, w, h);
+}
+
+/** One image at full size, as a file. */
+export async function file(tree: Tree, width: number, height: number, photo: string | null): Promise<Blob> {
+  if (photo) await load(photo);
+  const e = drawing(photo);
+  e.large(tree, even(width), even(height));
+  return new Promise((done, failed) => e.canvas.toBlob((b) => (b ? done(b) : failed(new Error('no image'))), 'image/png'));
+}
+
+export type Sorted = { shown: number[]; aside: Record<number, Fault | 'spare'> };
+
+/** Choose what is worth showing. The last of the twelve is the stranger, the candidate least like the others. */
+export function choose(looks: Look[], off: string[] = [], known: Look[] = []): Sorted {
+  const aside: Sorted['aside'] = {};
+  const good: number[] = [];
+  const kept = [...known];
+  looks.forEach((look, i) => {
+    const wrong = fault(look, kept, off);
+    if (wrong) aside[i] = wrong;
+    else {
+      good.push(i);
+      kept.push(look);
+    }
+  });
+  const shown = good.slice(0, POOL);
+  if (good.length > POOL) {
+    const company = good.slice(0, POOL - 1);
+    const apart = (i: number): number => Math.min(...company.map((j) => difference(looks[i]!, looks[j]!)));
+    shown[POOL - 1] = good.slice(POOL - 1).reduce((a, b) => (apart(b) > apart(a) ? b : a));
+  }
+  for (const i of good) if (!shown.includes(i)) aside[i] = 'spare';
+  return { shown, aside };
+}
+
+const LEAST_BAD: Fault[] = ['plain', 'twin', 'pale', 'dark', 'noisy', 'flat'];
+
+/** Fill a pool that stayed too small with the nearest candidates. */
+export function fill({ shown, aside }: Sorted): Sorted {
+  const rest = Object.keys(aside).map(Number);
+  rest.sort((a, b) => LEAST_BAD.indexOf(aside[a] as Fault) - LEAST_BAD.indexOf(aside[b] as Fault) || a - b);
+  const all = [...shown, ...rest].slice(0, POOL);
+  return { shown: all, aside: Object.fromEntries(Object.entries(aside).filter(([i]) => !all.includes(Number(i)))) };
+}
+
+/** Draw the candidates very small and sort them. */
+export async function sort(trees: Tree[], photo: string | null, off: string[] = []): Promise<Sorted> {
+  const w = 48;
+  const h = even(w / (await ratio(photo)));
+  const e = drawing(photo);
+  const measured = (some: Tree[]): Look[] => {
+    e.sheet(some, w, h, 8);
+    return e.read(some.length, w, h, 8).map((p) => measure(p, w, h));
+  };
+  // an image that is only the photo again is a twin of it
+  return choose(measured(trees), off, photo ? measured([['free', ['look', ['photo']]]]) : []);
+}
+
+/** A few colours from each image, for the rungs of the helix. */
+export function coloursOf(images: HTMLCanvasElement[]): string[] {
+  const small = document.createElement('canvas');
+  Object.assign(small, { width: 3, height: 1 });
+  const g = small.getContext('2d', { willReadFrequently: true })!;
+  return images.flatMap((image) => {
+    g.drawImage(image, 0, 0, 3, 1);
+    const p = g.getImageData(0, 0, 3, 1).data;
+    return [0, 4, 8].map((i) => `rgb(${p[i]} ${p[i + 1]} ${p[i + 2]})`);
+  });
+}
+
+/** The ground: water lit from above, written in Imogene's own language. */
+export function ground(): string {
+  const web: Tree = ['at', ['cells', 2.2, 5], ['warp', ['here'], ['noise', 1.2, 3], ['noise', 1.2, 4]]];
+  const deep: Tree = ['dissolve', { rgb: [0.035, 0.085, 0.19] }, { rgb: [0.085, 0.33, 0.41] }, ['mul', ['y'], ['y']]];
+  const water: Tree = ['free', ['dissolve', deep, { rgb: [0.42, 0.78, 0.74] }, ['mul', ['mul', ['y'], 0.3], ['power', web, 3]]]];
+  const e = drawing(null);
+  e.sheet([water], 1600, 1000, 1);
+  const c = document.createElement('canvas');
+  Object.assign(c, { width: 1600, height: 1000 });
+  c.getContext('2d')!.drawImage(e.canvas, 0, 0);
+  return `url(${c.toDataURL('image/webp', 0.92)})`;
+}

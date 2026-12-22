@@ -1,0 +1,483 @@
+# Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
+"""Evolutions: the server breeds and remembers, the browser draws and sorts.
+
+A generation is about 30 candidates. The browser draws them all very small, sets the dull ones aside and says which it
+shows. Until it has, the generation is unsorted, and whoever opens it sorts it.
+"""
+
+from collections.abc import Sequence
+from datetime import datetime, timezone
+from random import Random, SystemRandom
+from typing import Annotated, Literal
+from uuid import UUID
+
+from fastapi import APIRouter, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session, selectinload
+
+from imogene_genome import CHARACTERS, VERSION, Birth, ExpressionError, Node, Rules, breed, read, tree, write
+from imogene_genome.language import uses
+
+from . import photos
+from .account import Database, Known, Member, Visitor, Welcome
+from .models import Choice, Evolution, Generation, Individual, Kept, Parentage, Person
+from .refusals import refuse
+
+router = APIRouter(prefix="/api", tags=["evolutions"])
+BROOD = 30
+MOST = 300  # candidates in one generation, however often more are asked for
+BOLDNESS = 0.4
+
+Part = Literal["form", "light", "colour"]
+Fault = Literal["flat", "plain", "dark", "pale", "noisy", "twin", "spare"]
+Seed = Annotated[int, Field(ge=0, lt=2**53)]  # what a browser can hold exactly
+
+
+# ---- what goes out
+
+
+class ImageOut(BaseModel):
+    formula: str
+    tree: list | float | dict
+
+
+class IndividualOut(ImageOut):
+    id: UUID
+    generation: UUID
+    evolution: UUID
+    parents: list[UUID]
+    changes: list[dict]
+    shown: int | None
+    fault: str | None
+
+
+class GenerationOut(BaseModel):
+    id: UUID
+    parent: UUID | None
+    place: int
+    sorted: bool
+    keep: list[Part]
+    boldness: float
+    images: list[IndividualOut]
+
+
+class Stem(BaseModel):
+    """One generation as the stem shows it: where it grew from, and the images chosen in it, or the first shown."""
+
+    id: UUID
+    parent: UUID | None
+    place: int
+    images: list[ImageOut]
+
+
+class EvolutionOut(BaseModel):
+    id: UUID
+    name: str
+    origin: str
+    photo: UUID | None
+    checks_off: list[Fault]
+    stem: list[Stem]
+    generation: GenerationOut
+
+
+class Glimpse(BaseModel):
+    id: UUID
+    name: str
+    photo: UUID | None
+    generations: int
+    images: list[ImageOut]
+
+
+class KeptOut(IndividualOut):
+    kept: UUID
+    name: str
+    photo: UUID | None
+    filter: bool
+
+
+class Family(BaseModel):
+    photo: UUID | None
+    images: list[IndividualOut]  # the image itself, then its ancestors, nearest first
+    children: list[IndividualOut]
+    siblings: list[IndividualOut]
+
+
+def _image(formula: str) -> ImageOut:
+    return ImageOut(formula=formula, tree=tree(read(formula)))
+
+
+def _individual(i: Individual) -> IndividualOut:
+    return IndividualOut(
+        **_image(i.formula).model_dump(),
+        id=i.id,
+        generation=i.generation_id,
+        evolution=i.generation.evolution_id,
+        parents=[p.parent_id for p in i.parents],
+        changes=i.changes,
+        shown=i.shown,
+        fault=i.fault,
+    )
+
+
+def _shown(images: Sequence[Individual]) -> list[Individual]:
+    return sorted((i for i in images if i.shown is not None), key=lambda i: i.shown or 0)
+
+
+def _generation(g: Generation) -> GenerationOut:
+    return GenerationOut(
+        id=g.id,
+        parent=g.parent_id,
+        place=g.place,
+        sorted=g.sorted is not None,
+        keep=g.keep,
+        boldness=g.boldness,
+        images=[_individual(i) for i in g.individuals],
+    )
+
+
+def _evolution(db: Session, e: Evolution, g: Generation) -> EvolutionOut:
+    chosen: dict[UUID, list[ImageOut]] = {}
+    picked = select(Individual).join(Choice).where(Choice.kind == "bred")
+    for i in db.scalars(picked.join(Generation).where(Generation.evolution_id == e.id).order_by(Individual.place).distinct()):
+        chosen.setdefault(i.generation_id, []).append(_image(i.formula))
+    fallback = select(Individual).join(Generation).where(Generation.evolution_id == e.id, Individual.shown == 0)
+    for i in db.scalars(fallback):
+        chosen.setdefault(i.generation_id, [_image(i.formula)])
+    generations = db.scalars(select(Generation).where(Generation.evolution_id == e.id).order_by(Generation.place))
+    return EvolutionOut(
+        id=e.id,
+        name=e.name,
+        origin=e.origin,
+        photo=e.photo_id,
+        checks_off=e.checks_off,
+        stem=[Stem(id=x.id, parent=x.parent_id, place=x.place, images=chosen.get(x.id, [])) for x in generations],
+        generation=_generation(g),
+    )
+
+
+# ---- who may see what
+
+
+def _mine(db: Session, person: Person, id: UUID) -> Evolution:
+    e = db.get(Evolution, id)
+    if e is None or e.person_id != person.id or e.removed:
+        raise refuse(404, "evolution_missing")
+    return e
+
+
+def _my_generation(db: Session, person: Person, id: UUID, lock: bool = False) -> Generation:
+    g = db.get(Generation, id, with_for_update=lock)
+    if g is None:
+        raise refuse(404, "evolution_missing")
+    _mine(db, person, g.evolution_id)
+    return g
+
+
+def _my_individual(db: Session, person: Person, id: UUID) -> Individual:
+    """Any image of the person's own, also from an evolution they removed: a kept image may descend from it."""
+    i = db.get(Individual, id)
+    if i is None or i.generation.evolution.person_id != person.id:
+        raise refuse(404, "image_missing")
+    return i
+
+
+# ---- starting
+
+
+class Beginning(BaseModel):
+    """What an evolution grows from. With the seed, it always gives the same first images."""
+
+    origin: Literal["chance", "photo", "kept", "formula"]
+    character: str = "everything"
+    photo: UUID | None = None
+    image: UUID | None = None
+    formula: str = Field("", max_length=20_000)
+    seed: Seed | None = None
+
+
+class FirstOut(BaseModel):
+    seed: int
+    source: ImageOut | None
+    images: list[ImageOut]
+
+
+class Shown(BaseModel):
+    shown: list[int] = Field(max_length=12)  # places of the images in the pool, in order
+    aside: dict[int, Fault] = {}
+
+
+class BeginningShown(Beginning, Shown):
+    seed: Seed
+
+
+def _first(db: Session, person: Person | None, b: Beginning, seed: int) -> tuple[Node | None, list[Birth]]:
+    genes, source = None, None
+    if b.origin == "chance":
+        if b.character not in CHARACTERS:
+            raise refuse(422, "character_unknown")
+        genes = CHARACTERS[b.character]
+    elif b.origin == "photo":
+        if b.photo and person:
+            photos.mine(db, person, b.photo)
+    elif b.origin == "kept":
+        if person is None or b.image is None:
+            raise refuse(404, "image_missing")
+        source = read(_my_individual(db, person, b.image).formula)
+    else:
+        try:
+            source = read(b.formula)
+        except ExpressionError as e:
+            raise refuse(422, "formula", message=str(e), mistake=e.code, about=e.about) from None
+    photo = b.origin == "photo" or (source is not None and uses(source, "photo"))
+    return source, breed([source] if source else [], BROOD, Random(seed), Rules(photo=photo, genes=genes, boldness=BOLDNESS))
+
+
+@router.post("/first")
+def first_images(b: Beginning, db: Database, person: Visitor) -> FirstOut:
+    """The first images, before anything is saved."""
+    seed = SystemRandom().randrange(2**53) if b.seed is None else b.seed
+    source, brood = _first(db, person, b, seed)
+    return FirstOut(
+        seed=seed,
+        source=_image(write(source)) if source else None,
+        images=[_image(write(x.expression)) for x in brood],
+    )
+
+
+@router.get("/characters")
+def characters() -> list[str]:
+    return list(CHARACTERS)
+
+
+@router.post("/evolutions", status_code=201)
+def begin(b: BeginningShown, db: Database, person: Welcome) -> EvolutionOut:
+    source, brood = _first(db, person, b, b.seed)
+    photo = b.photo
+    root: Individual | None = None
+    if b.origin == "kept" and b.image:
+        root = _my_individual(db, person, b.image)
+        photo = photo or root.generation.evolution.photo_id
+    if photo:
+        photos.mine(db, person, photo)
+    e = Evolution(person_id=person.id, origin=b.origin, character=b.character, photo_id=photo, checks_off=[])
+    db.add(e)
+    db.flush()
+    if b.origin == "formula" and source:
+        # what the person wrote is the first ancestor
+        g = Generation(evolution_id=e.id, place=0, seed=b.seed, keep=[], boldness=BOLDNESS, sorted=_now())
+        db.add(g)
+        db.flush()
+        root = _add(db, g, [Birth(source)], [])[0]
+        root.shown = 0
+        db.add(Choice(person_id=person.id, individual_id=root.id, kind="bred"))
+    parent = root.generation_id if b.origin == "formula" and root else None
+    g = Generation(evolution_id=e.id, parent_id=parent, place=1 if parent else 0, seed=b.seed, keep=[], boldness=BOLDNESS)
+    db.add(g)
+    db.flush()
+    _add(db, g, brood, [root] if root else [])
+    _sort(g, b)
+    db.commit()
+    return _evolution(db, e, g)
+
+
+# ---- breeding
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _add(db: Session, g: Generation, brood: Sequence[Birth], parents: Sequence[Individual]) -> list[Individual]:
+    start = len(g.individuals)
+    new = [
+        Individual(
+            place=start + k,
+            formula=write(b.expression),
+            version=VERSION,
+            changes=[vars(c) for c in b.changes],
+            parents=[Parentage(place=n, parent_id=parents[p].id) for n, p in enumerate(b.parents)],
+        )
+        for k, b in enumerate(brood)
+    ]
+    g.individuals.extend(new)
+    db.flush()
+    return new
+
+
+def _sort(g: Generation, s: Shown) -> None:
+    images = {i.place: i for i in g.individuals}
+    if len(set(s.shown)) != len(s.shown) or not {*s.shown, *s.aside} <= images.keys():
+        raise refuse(422, "image_missing")
+    for place, i in images.items():
+        i.shown = s.shown.index(place) if place in s.shown else None
+        i.fault = None if place in s.shown else s.aside.get(place)
+    g.sorted = _now()
+
+
+def _brood(e: Evolution, parents: Sequence[Individual], seed: int, keep: Sequence[str], boldness: float) -> list[Birth]:
+    nodes = [read(p.formula) for p in parents]
+    photo = e.origin == "photo" or any(uses(n, "photo") for n in nodes)
+    rules = Rules(photo=photo, keep=frozenset(keep), genes=CHARACTERS.get(e.character), boldness=boldness)
+    return breed(nodes, BROOD, Random(seed), rules)
+
+
+class Breeding(BaseModel):
+    chosen: list[UUID] = Field(min_length=1, max_length=12)
+    keep: list[Part] = Field([], max_length=2)
+    boldness: float = Field(BOLDNESS, ge=0, le=1)
+
+
+@router.post("/generations/{id}/breed", status_code=201)
+def breed_generation(id: UUID, b: Breeding, db: Database, person: Known) -> EvolutionOut:
+    g = _my_generation(db, person, id)
+    e = db.get(Evolution, g.evolution_id, with_for_update=True)
+    assert e
+    images = {i.id: i for i in g.individuals if i.shown is not None}
+    if not set(b.chosen) <= images.keys():
+        raise refuse(422, "image_missing")
+    parents = [images[i] for i in dict.fromkeys(b.chosen)]
+    place = db.scalar(select(func.max(Generation.place)).where(Generation.evolution_id == e.id)) or 0
+    seed = SystemRandom().randrange(2**53)
+    new = Generation(evolution_id=e.id, parent_id=g.id, place=place + 1, seed=seed, keep=b.keep, boldness=b.boldness)
+    db.add(new)
+    db.add_all(Choice(person_id=person.id, individual_id=p.id, kind="bred") for p in parents)
+    db.flush()
+    _add(db, new, _brood(e, parents, seed, b.keep, b.boldness), parents)
+    db.commit()
+    return _evolution(db, e, new)
+
+
+@router.post("/generations/{id}/more")
+def more(id: UUID, db: Database, person: Known) -> GenerationOut:
+    """More candidates, when too few were worth showing."""
+    g = _my_generation(db, person, id, lock=True)
+    if len(g.individuals) + BROOD > MOST:
+        raise refuse(409, "enough")
+    e = g.evolution
+    ids = dict.fromkeys(p.parent_id for i in g.individuals for p in i.parents)
+    parents = [db.get_one(Individual, i) for i in ids]
+    known = {i.formula for i in g.individuals}
+    brood = _brood(e, parents, g.seed + len(g.individuals), g.keep, g.boldness)
+    _add(db, g, [b for b in brood if write(b.expression) not in known], parents)
+    db.commit()
+    return _generation(g)
+
+
+@router.put("/generations/{id}/shown")
+def sort(id: UUID, s: Shown, db: Database, person: Known) -> GenerationOut:
+    g = _my_generation(db, person, id, lock=True)
+    _sort(g, s)
+    db.commit()
+    return _generation(g)
+
+
+# ---- the garden
+
+
+@router.get("/evolutions")
+def garden(db: Database, person: Visitor) -> list[Glimpse]:
+    if person is None:
+        return []
+    mine = select(Evolution).where(Evolution.person_id == person.id, Evolution.removed.is_(None))
+    found = []
+    for e in db.scalars(mine.order_by(Evolution.created.desc())):
+        last = _latest(db, e)
+        shown = [_image(i.formula) for i in _shown(last.individuals)[:3]]
+        found.append(Glimpse(id=e.id, name=e.name, photo=e.photo_id, generations=last.place + 1, images=shown))
+    return found
+
+
+def _latest(db: Session, e: Evolution) -> Generation:
+    latest = select(Generation).where(Generation.evolution_id == e.id).order_by(Generation.place.desc()).limit(1)
+    return db.scalars(latest.options(selectinload(Generation.individuals))).one()
+
+
+@router.get("/evolutions/{id}")
+def open_evolution(id: UUID, db: Database, person: Known, generation: Annotated[UUID | None, Query()] = None) -> EvolutionOut:
+    e = _mine(db, person, id)
+    g = _my_generation(db, person, generation) if generation else _latest(db, e)
+    if g.evolution_id != e.id:
+        raise refuse(404, "evolution_missing")
+    return _evolution(db, e, g)
+
+
+class EvolutionChange(BaseModel):
+    name: str | None = Field(None, max_length=60)
+    checks_off: list[Fault] | None = None
+
+
+@router.patch("/evolutions/{id}", status_code=204)
+def change(id: UUID, c: EvolutionChange, db: Database, person: Known) -> None:
+    e = _mine(db, person, id)
+    for field, value in c.model_dump(exclude_none=True).items():
+        setattr(e, field, value)
+    db.commit()
+
+
+@router.delete("/evolutions/{id}", status_code=204)
+def remove(id: UUID, db: Database, person: Known) -> None:
+    _mine(db, person, id).removed = _now()
+    db.commit()
+
+
+# ---- one image
+
+
+@router.get("/images/{id}/family")
+def family(id: UUID, db: Database, person: Known) -> Family:
+    """An image, all it descends from, what it gave, and what was shown beside it."""
+    root = _my_individual(db, person, id)
+    images, layer = {root.id: root}, [root]
+    while layer and len(images) < 500:
+        ids = dict.fromkeys(p.parent_id for i in layer for p in i.parents if p.parent_id not in images)
+        layer = [db.get_one(Individual, i) for i in ids]
+        images.update((i.id, i) for i in layer)
+    born = select(Individual).join(Parentage, Parentage.child_id == Individual.id)
+    children = db.scalars(born.where(Parentage.parent_id == id, Individual.shown.is_not(None)).order_by(Individual.shown))
+    return Family(
+        photo=root.generation.evolution.photo_id,
+        images=[_individual(i) for i in images.values()],
+        children=[_individual(i) for i in children.unique()][:24],
+        siblings=[_individual(i) for i in _shown(root.generation.individuals) if i.id != id],
+    )
+
+
+class Keeping(BaseModel):
+    image: UUID
+    name: str = Field("", max_length=60)
+
+
+def _kept(k: Kept) -> KeptOut:
+    i = _individual(k.individual)
+    photo = k.individual.generation.evolution.photo_id
+    return KeptOut(**i.model_dump(), kept=k.id, name=k.name, photo=photo, filter=uses(read(i.formula), "photo"))
+
+
+@router.get("/kept")
+def list_kept(db: Database, person: Visitor) -> list[KeptOut]:
+    if person is None:
+        return []
+    return [_kept(k) for k in db.scalars(select(Kept).where(Kept.person_id == person.id).order_by(Kept.created.desc()))]
+
+
+@router.put("/kept")
+def keep(k: Keeping, db: Database, person: Member) -> KeptOut:
+    """Keep an image, or rename one already kept."""
+    i = _my_individual(db, person, k.image)
+    found = db.scalar(select(Kept).where(Kept.person_id == person.id, Kept.individual_id == i.id))
+    if found is None:
+        found = Kept(person_id=person.id, individual_id=i.id)
+        db.add_all([found, Choice(person_id=person.id, individual_id=i.id, kind="kept")])
+    found.name = k.name.strip()
+    db.commit()
+    return _kept(found)
+
+
+@router.delete("/kept/{id}", status_code=204)
+def let_go(id: UUID, db: Database, person: Member) -> None:
+    found = db.get(Kept, id)
+    if found is None or found.person_id != person.id:
+        raise refuse(404, "image_missing")
+    db.delete(found)
+    db.commit()

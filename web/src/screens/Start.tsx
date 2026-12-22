@@ -1,0 +1,232 @@
+// Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
+import { useEffect, useRef, useState } from 'react';
+import { type Beginning, type Kept, type Picture as Img, Refusal, api, photoUrl } from '../api';
+import { pretty } from '../formula';
+import { membrane, outline } from '../membrane';
+import { Picture, PhotoButton, SAMPLE, Trouble, Waiting, useSize, useWork } from '../pieces';
+import { go } from '../place';
+import { type Sorted, fill, ratio, sort } from '../studio';
+import { explain, useWords } from '../words';
+
+type Origin = Beginning['origin'];
+type First = { seed: number; source: Img | null; images: Img[]; sorted: Sorted; asked: Beginning; photo: string | null; ratio: number };
+
+const CHARACTERS = ['everything', 'tissue', 'land', 'ink', 'geometry'];
+const EXAMPLE =
+  '(image (form (ridge (shell 4.957 10.686))) (light (relief form 0.35 0.736)) (colour (dissolve (palette form rebeccapurple mediumpurple lightsteelblue) teal inner)))';
+const CHANCE = ['image', ['form', ['ridge', ['shell', 4.957, 10.686]]], ['light', ['relief', ['form'], 0.35, 0.736]], ['colour', ['palette', ['form'], { rgb: [0.4, 0.2, 0.6] }, { rgb: [0, 0.5, 0.5] }, { rgb: [0.69, 0.77, 0.87] }]]] as Img['tree'];
+const PHOTO: Img['tree'] = ['free', ['look', ['photo']]];
+
+export function Start() {
+  const t = useWords();
+  const [origin, setOrigin] = useState<Origin>('chance');
+  const [character, setCharacter] = useState('everything');
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [shelf, setShelf] = useState<Kept[]>([]);
+  const [image, setImage] = useState<string | null>(null);
+  const [formula, setFormula] = useState(() => pretty(EXAMPLE, 32));
+  const [throws, setThrows] = useState(0);
+  const [first, setFirst] = useState<First | null>(null);
+  const { busy, trouble, work } = useWork();
+  const [wrong, setWrong] = useState<Refusal | null>(null);
+  const latest = useRef(0);
+
+  useEffect(() => {
+    void api.kept().then((k) => {
+      setShelf(k);
+      setImage(k[0]?.id ?? null);
+    }, () => undefined);
+  }, []);
+
+  useEffect(() => {
+    const mine = ++latest.current;
+    const asked: Beginning = {
+      chance: { origin, character },
+      photo: { origin, photo: photo ?? undefined },
+      kept: { origin, image: image ?? undefined },
+      formula: { origin, formula },
+    }[origin];
+    setWrong(null);
+    const look = async (): Promise<void> => {
+      const kept = shelf.find((k) => k.id === image);
+      const id = origin === 'photo' ? photo : origin === 'kept' ? (kept?.photo ?? null) : null;
+      try {
+        const answer = await api.first(asked);
+        const uses = [answer.source, ...answer.images].some((i) => i?.formula.includes('photo'));
+        const seen = uses ? (id ? photoUrl(id) : SAMPLE) : null;
+        const sorted = fill(await sort(answer.images.map((i) => i.tree), seen));
+        if (mine === latest.current) setFirst({ ...answer, sorted, asked, photo: seen, ratio: await ratio(seen) });
+      } catch (e) {
+        if (mine !== latest.current) return;
+        if (!(e instanceof Refusal) || e.code !== 'formula') throw e;
+        setFirst(null);
+        setWrong(e);
+      }
+    };
+    // while a formula is being typed, wait for a pause
+    const timer = setTimeout(() => void work(look), origin === 'formula' ? 350 : 0);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line
+  }, [origin, character, photo, image, formula, throws]);
+
+  const add = (file: File): void =>
+    void work(async () => {
+      setPhoto((await api.addPhoto(file)).id);
+      setOrigin('photo');
+    });
+
+  const begin = (): void =>
+    void work(async () => {
+      const { asked, seed, sorted } = first!;
+      const e = await api.begin(asked, seed, sorted);
+      go({ screen: 'pool', evolution: e.id, generation: null, image: null });
+    });
+
+  const origins: [Origin, React.ReactNode][] = [
+    ['chance', <Picture tree={CHANCE} width={70} height={70} photo={null} />],
+    ['photo', <Picture tree={PHOTO} width={70} height={70} photo={photo ? photoUrl(photo) : SAMPLE} />],
+    ...(shelf[0]
+      ? ([['kept', <Picture tree={shelf[0].tree} width={70} height={70} photo={shelf[0].photo ? photoUrl(shelf[0].photo) : SAMPLE} />]] as [Origin, React.ReactNode][])
+      : []),
+    ['formula', <i aria-hidden="true">( )</i>],
+  ];
+
+  return (
+    <main
+      className="start"
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault();
+        const file = e.dataTransfer.files[0];
+        if (file) add(file);
+      }}
+    >
+      <Stem to={origin} />
+      <section className="origins">
+        <h2>{t.growFrom}</h2>
+        {origins.map(([o, sign]) => (
+          <div key={o}>
+            <button className="origin" data-origin={o} aria-pressed={o === origin} onClick={() => setOrigin(o)}>
+              {sign}
+              <b>{t.origins[o]}</b>
+            </button>
+            {o === origin && (
+              <div className="more">
+                {o === 'chance' && (
+                  <button className="quiet" onClick={() => setThrows(throws + 1)}>
+                    {t.again}
+                  </button>
+                )}
+                {o === 'photo' && (
+                  <>
+                    <PhotoButton onPhoto={add} />
+                    <span>{t.private}</span>
+                  </>
+                )}
+                {o === 'kept' && (
+                  <div className="shelf">
+                    {shelf.map((k) => (
+                      <button key={k.id} aria-label={k.name || t.untitled} aria-pressed={k.id === image} onClick={() => setImage(k.id)}>
+                        <Picture tree={k.tree} width={84} height={64} photo={k.photo ? photoUrl(k.photo) : SAMPLE} />
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {o === 'formula' && (
+                  <>
+                    <textarea aria-label={t.formula} spellCheck={false} value={formula} onChange={(e) => setFormula(e.target.value)} />
+                    <p className="trouble" role="status">
+                      {wrong && explain(t, wrong)}
+                    </p>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        ))}
+        <Trouble with={trouble} />
+      </section>
+      <FirstImages first={first} />
+      <div className="foot">
+        {origin === 'chance' && (
+          <div className="characters" role="group">
+            {CHARACTERS.map((c) => (
+              <button key={c} aria-pressed={c === character} onClick={() => setCharacter(c)}>
+                {t.characters[c]}
+              </button>
+            ))}
+          </div>
+        )}
+        <button className="go" disabled={!first || busy} onClick={begin}>
+          {t.begin}
+        </button>
+      </div>
+      <Waiting when={busy} />
+    </main>
+  );
+}
+
+/** Where each of twelve images sits: loosely in rows, like things in a rock pool. */
+export function scatter(width: number, height: number, shape: number): { columns: number; at: (i: number) => { width: number; height: number; left: number; top: number } } {
+  const columns = width < 560 ? 3 : 4;
+  const rows = 12 / columns;
+  const [cw, ch] = [width / (columns + 0.35), height / (rows + 0.15)];
+  return {
+    columns,
+    at: (i) => {
+      const [c, r] = [i % columns, Math.floor(i / columns)];
+      const w = Math.min(cw, ch * shape) * (0.84 + ((i * 7) % 5) * 0.035);
+      return { width: w, height: w / shape, left: (c + 0.5 + (r % 2 ? 0.35 : 0)) * cw, top: (r + 0.55 + (c % 2 ? 0.07 : -0.03)) * ch };
+    },
+  };
+}
+
+function FirstImages({ first }: { first: First | null }) {
+  const t = useWords();
+  const [ref, { width, height }] = useSize<HTMLElement>();
+  const single = first?.source && first.asked.origin === 'formula' ? first.source : null;
+  const { at } = scatter(width, height, first?.ratio ?? 1.3);
+  const big = Math.min(width * 0.72, height * 1.05);
+  return (
+    <section className="pool" ref={ref} aria-label={t.firstImages}>
+      {first && single && (
+        <div className="cell" style={{ width: big, height: big / first.ratio, left: '50%', top: '50%', borderRadius: outline(membrane('single')) }}>
+          <Picture tree={single.tree} width={big} height={big / first.ratio} photo={first.photo} />
+        </div>
+      )}
+      {first &&
+        !single &&
+        first.sorted.shown.map((k, i) => {
+          const image = first.images[k]!;
+          const place = at(i);
+          return (
+            <div key={image.formula} className="cell" style={{ ...place, borderRadius: outline(membrane(image.formula)), animationDelay: `${i * 35}ms` }}>
+              <Picture tree={image.tree} width={place.width} height={place.height} photo={first.photo} />
+            </div>
+          );
+        })}
+    </section>
+  );
+}
+
+/** A stem runs from what was chosen into the pool. */
+function Stem({ to }: { to: Origin }) {
+  const [ref, size] = useSize<HTMLDivElement>();
+  const [path, setPath] = useState('');
+  useEffect(() => {
+    const home = ref.current!.getBoundingClientRect();
+    const seed = ref.current!.parentElement!.querySelector(`[data-origin=${to}]`)!.firstElementChild!.getBoundingClientRect();
+    const pool = ref.current!.parentElement!.querySelector('.pool')!.getBoundingClientRect();
+    const [x, y] = [seed.left - home.left, seed.top - home.top + seed.height / 2];
+    const [X, Y] = [pool.left - home.left + 6, pool.top - home.top + pool.height * 0.52];
+    const deep = home.height;
+    setPath(`M${x - 8} ${y}C${x - 46} ${y + 10} ${x - 40} ${deep - 20} ${x + 90} ${deep - 26}C${X - 60} ${deep - 34} ${X - 70} ${Y} ${X} ${Y}`);
+  }, [to, size.width, size.height]);
+  return (
+    <div className="stem" ref={ref} aria-hidden="true">
+      <svg>
+        <path d={path} />
+      </svg>
+    </div>
+  );
+}

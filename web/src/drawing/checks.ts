@@ -33,12 +33,15 @@ export function measure(pixels: Uint8Array, width: number, height: number): Look
 /** How different two images are, from 0. */
 export const difference = (a: Look, b: Look): number => Math.sqrt(a.print.reduce((s, v, i) => s + (v - b.print[i]!) ** 2, 0) / a.print.length);
 
-/** The reason to set an image aside, or null. `others` are the images already kept. */
-export function fault(look: Look, others: Look[] = []): Fault | null {
-  if (look.contrast < 0.075 || look.busy < 0.0085) return 'flat';
-  if (look.detail < 0.0095) return 'plain';
-  if (look.light < 0.1) return 'dark';
-  if (look.light > 0.92) return 'pale';
-  if (look.busy > 0.155) return 'noisy';
-  return others.some((o) => difference(look, o) < 0.045) ? 'twin' : null;
-}
+const CHECKS: Record<Fault, (look: Look, others: Look[]) => boolean> = {
+  flat: (l) => l.contrast < 0.075 || l.busy < 0.0085,
+  plain: (l) => l.detail < 0.0095,
+  dark: (l) => l.light < 0.1,
+  pale: (l) => l.light > 0.92,
+  noisy: (l) => l.busy > 0.155,
+  twin: (l, others) => others.some((o) => difference(l, o) < 0.045),
+};
+
+/** The first reason to set an image aside, or null. `others` are the images already kept, `off` the checks switched off. */
+export const fault = (look: Look, others: Look[] = [], off: string[] = []): Fault | null =>
+  (Object.keys(CHECKS) as Fault[]).find((f) => !off.includes(f) && CHECKS[f](look, others)) ?? null;

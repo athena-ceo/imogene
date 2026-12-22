@@ -6,7 +6,7 @@ import json
 from dataclasses import asdict
 from random import Random
 
-from . import VERSION, Rules, breed, read, tree, write
+from . import GENES, VERSION, Rules, breed, read, tree, write
 
 
 def main() -> None:
@@ -17,8 +17,9 @@ def main() -> None:
     p.add_argument("--photo", action="store_true", help="every image uses the photo")
     p.add_argument("--keep", action="append", default=[], choices=("form", "light", "colour"))
     p.add_argument("--boldness", type=float, default=0.4)
+    p.add_argument("--genes", nargs="+", choices=sorted(GENES), help="the only genes allowed")
     a = p.parse_args()
-    rules = Rules(photo=a.photo, keep=frozenset(a.keep), boldness=a.boldness)
+    rules = Rules(photo=a.photo, keep=frozenset(a.keep), boldness=a.boldness, genes=frozenset(a.genes) if a.genes else None)
     births = breed([read(t) for t in a.parents], a.count, Random(a.seed), rules)
     out = [
         {"text": write(b.expression), "tree": tree(b.expression), "parents": b.parents, "changes": [asdict(c) for c in b.changes]}

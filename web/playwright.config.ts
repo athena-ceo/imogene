@@ -6,7 +6,7 @@ const software = !!process.env.CI;
 
 export default defineConfig({
   testDir: 'tests',
-  testMatch: '**/*.spec.ts',
+  testMatch: 'drawing.spec.ts',
   fullyParallel: true,
   workers: software ? 2 : 3,
   timeout: software ? 480_000 : 60_000,

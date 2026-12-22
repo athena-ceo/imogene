@@ -62,12 +62,16 @@ class Rules:
     boldness: float = 0.4  # from 0, stay close, to 1, surprise me
 
 
+SHAPES = ("island", "horizon")  # genes that draw one large shape
+
+
 # ---- from chance
 
 
 class _Grower:
     def __init__(self, rng: Random, rules: Rules):
         self.rng, self.rules = rng, rules
+        self.bare = True  # whether a large shape may be grown on its own, without what makes it a subject
 
     def allowed(self, want: str, depth: int, parts: bool) -> list[Gene]:
         found = []
@@ -77,6 +81,8 @@ class _Grower:
             if self.rules.genes is not None and g.name not in self.rules.genes and g.name not in ("here", "form"):
                 continue
             if g.name == "photo" and not self.rules.photo:
+                continue
+            if g.name in SHAPES and not self.bare:
                 continue
             if PICTURE in g.takes and not (self.rules.photo or self.can("draw") or self.can("growth")):
                 continue  # no picture could be made for it
@@ -123,18 +129,20 @@ class _Grower:
             return number(round(math.exp(rng.uniform(math.log(s.min), math.log(s.max))), 3))
         return number(round(rng.uniform(s.min, s.max), 3))
 
-    def harmony(self, count: int) -> list[tuple[float, float, float]]:
-        """Named colours that belong together: one family of hues, from dark to light, sometimes with one accent."""
-        rng, hue = self.rng, self.rng.uniform(-math.pi, math.pi)
+    def harmony(self, count: int, hue: float | None = None, quiet: bool = False) -> list[tuple[float, float, float]]:
+        """Named colours that belong together: one family of hues, from dark to light, sometimes with one accent.
+        Quiet colours are muted and have no accent, to surround something else."""
+        rng = self.rng
+        hue = rng.uniform(-math.pi, math.pi) if hue is None else hue
         width = rng.choice((0.5, 0.8, 1.2))
         apart = lambda s, h: abs(math.remainder(s.hue - h, math.tau))
         # pure screen colours shout; they appear, but seldom
-        calm = [s for s in SHADES if 0.02 < s.strength < 0.17 or rng.random() < 0.12]
+        calm = [s for s in SHADES if (s.strength < 0.09 if quiet else 0.02 < s.strength < 0.17 or rng.random() < 0.12)]
         family = [s for s in calm if s.light < 0.3 or s.light > 0.93 or apart(s, hue) < width]
         accent = [s for s in calm if s.strength > 0.08 and apart(s, hue + math.pi) < 0.6]
         lights = [0.22 + 0.74 * (i + rng.uniform(0.1, 0.9)) / count for i in range(count)]
         chosen = [rng.choice(sorted(family, key=lambda s: abs(s.light - want))[:4]) for want in lights]
-        if accent and rng.random() < 0.35:
+        if accent and not quiet and rng.random() < 0.35:
             i = rng.randrange(count)
             chosen[i] = min(accent, key=lambda s: abs(s.light - lights[i]) + rng.random() * 0.1)
         if rng.random() < 0.4:
@@ -144,6 +152,7 @@ class _Grower:
     # a first generation follows a few plans, because a tree of pure chance is rarely worth looking at
     def image(self) -> Node:
         rng, photo = self.rng, self.rules.photo
+        self.bare = False
         plan = rng.random()
         if photo and plan < 0.55 and self.can("tone"):
             form = Node("tone", (self.photo(),))
@@ -156,9 +165,24 @@ class _Grower:
         else:
             form = self.grow(NUMBER, 4, constants=False)
 
+        # a subject: the form fills one large shape, and what is around it stays calm. An empty shape in flat colours
+        # looks cut out of paper (Harley, 2026-12-22), so it always has texture inside, relief, and related colours
+        subject = None
+        shapes = [g for g in SHAPES if self.can(g)]
+        if shapes and all(map(self.can, ("blend", "noise", "relief"))) and rng.random() < (0.12 if photo else 0.33):
+            if not textured(form):
+                texture = GENES[rng.choice([g for g in ("noise", "ridged", "cells", "veins") if self.can(g)])]
+                place = self.grow(PLACE, 2) if self.can("at") else None
+                form = Node(texture.name, tuple(map(self.setting, texture.takes)))
+                form = Node("at", (form, place)) if place else form
+            shape = GENES[rng.choices(shapes, [GENES[g].weight for g in shapes])[0]]
+            subject = Node(shape.name, tuple(map(self.setting, shape.takes)))
+            calm = Node("noise", (number(round(rng.uniform(0.6, 1.1), 3)), self.setting(GENES["noise"].takes[1])))
+            form = Node("blend", (calm, form, subject))
+
         plan = rng.random()
         relief = Node("relief", (Node("form"), self.setting(GENES["relief"].takes[1]), self.setting(GENES["relief"].takes[2])))
-        if plan < 0.5 and self.can("relief"):
+        if subject or (plan < 0.5 and self.can("relief")):
             light = relief
         elif plan < 0.6 and self.can("ink"):
             light = Node("ink", (Node("form"), self.setting(GENES["ink"].takes[1])))
@@ -171,12 +195,16 @@ class _Grower:
         guide = Node(rng.choice(("form", "form", "inner"))) if plan < 0.6 else self.grow(NUMBER, 2, parts=True, constants=False)
         if not self.can("palette") or plan > 0.93:
             return image(form, light, self.grow(COLOUR, 2, parts=True))
-        col = Node("palette", (guide, *map(colour, self.harmony(3))))
+        hue = rng.uniform(-math.pi, math.pi)
+        col = Node("palette", (Node("form") if subject else guide, *map(colour, self.harmony(3, hue))))
         plan = rng.random()
         if photo and plan < 0.75 and self.can("look"):
             seen = Node("look", (self.photo(),))
             seen = Node("at", (seen, self.grow(PLACE, 2, parts=True))) if plan < 0.5 and self.can("at") else seen
             col = Node("dissolve", (seen, col, Node("form"))) if self.can("dissolve") and rng.random() < 0.4 else seen
+        elif subject and self.can("dissolve") and plan < 0.8:
+            around = Node("palette", (Node("form"), *map(colour, self.harmony(3, hue + rng.choice((0, 0, math.pi)), quiet=True))))
+            col = Node("dissolve", (around, col, subject))
         elif plan < 0.25 and self.can("shade"):
             col = Node("shade", (col, Node("inner")))
         elif plan < 0.4 and self.can("dissolve"):
@@ -194,6 +222,11 @@ class _Grower:
 
     def can(self, gene: str) -> bool:
         return self.rules.genes is None or gene in self.rules.genes
+
+
+def textured(n: Node) -> bool:
+    """Whether an expression has detail of its own, rather than a gradient or one large shape."""
+    return any(uses(n, g) for g in ("noise", "ridged", "cells", "veins", "shell", "julia", "growth", "photo"))
 
 
 def _floor(t: str, want: str, photo: bool) -> int:
@@ -371,7 +404,7 @@ def first(count: int, rng: Random, rules: Rules = Rules()) -> list[Birth]:
     while len(brood) < count:
         b = _until(lambda: Birth(grower.image()), rules, seen)
         if b is None:
-            raise ExpressionError("Nothing can be grown with so few genes.")
+            raise ExpressionError("few_genes")
         seen.add(write(b.expression))
         brood.append(b)
     return brood

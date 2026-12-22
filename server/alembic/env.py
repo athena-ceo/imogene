@@ -1,0 +1,10 @@
+# Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
+from alembic import context
+
+from app.db import engine
+from app.models import Base
+
+with engine.connect() as connection:
+    context.configure(connection=connection, target_metadata=Base.metadata, compare_type=True)
+    with context.begin_transaction():
+        context.run_migrations()

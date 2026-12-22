@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // A contact sheet of a first generation: node tools/sheet.mjs --out page.png [--count 100] [--seed 1] [--photo file] [--columns 10] [--all]
 // Images the built-in checks set aside are left out, and counted; --all shows them too.
+// --formulas prints the formula of each image shown, numbered along the rows.
 // --measures prints contrast, busyness and detail for each image shown.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -18,6 +19,7 @@ const { values: o } = parseArgs({
     width: { type: 'string', default: '320' },
     photo: { type: 'string' },
     all: { type: 'boolean', default: false },
+    formulas: { type: 'boolean', default: false },
     measures: { type: 'boolean', default: false },
   },
 });
@@ -51,6 +53,7 @@ try {
       engine.sheet(trees, w, h, 16);
       const kept = [];
       const measures = [];
+      const shown = [];
       // an image that is only the photo again is a twin of it
       const looks = [];
       if (photo) {
@@ -66,6 +69,7 @@ try {
         if (fault) aside[fault] = (aside[fault] ?? 0) + 1;
         if (fault && !all) return;
         kept.push(trees[i]);
+        shown.push(i);
         looks.push(look);
         measures.push([look.contrast, look.busy, look.detail].map((v) => v.toFixed(3)).join(' '));
       });
@@ -82,13 +86,14 @@ try {
         engine.sheet([kept[i]], width * 2, height * 2, 1);
         paper.drawImage(engine.canvas, gap + (i % columns) * (width + gap), gap + Math.floor(i / columns) * (height + gap), width, height);
       }
-      return { picture: sheet.toDataURL('image/png'), aside, shown: kept.length, measures };
+      return { picture: sheet.toDataURL('image/png'), aside, shown, measures };
     },
     { trees: images.map((i) => i.tree), photo, wanted, columns: Number(o.columns), width: Number(o.width), all: o.all },
   );
   writeFileSync(o.out, Buffer.from(picture.split(',')[1], 'base64'));
+  if (o.formulas) shown.forEach((at, i) => console.log(i + 1, images[at].text));
   if (o.measures) measures.forEach((m, i) => console.log(i + 1, m));
-  console.log(`${o.out}: ${shown} images; set aside: ${JSON.stringify(aside)}`);
+  console.log(`${o.out}: ${shown.length} images; set aside: ${JSON.stringify(aside)}`);
 } finally {
   await browser.close();
   await server.close();
