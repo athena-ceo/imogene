@@ -39,7 +39,7 @@ const colours = (page: Page, selector: string): Promise<number> =>
   page.locator(selector).first().evaluate((c: HTMLCanvasElement) => {
     const p = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
     const seen = new Set<number>();
-    for (let i = 0; i < p.length; i += 4 * 97) seen.add((p[i]! << 16) | (p[i + 1]! << 8) | p[i + 2]!);
+    for (let i = 0; i < p.length; i += 4) seen.add((p[i]! << 16) | (p[i + 1]! << 8) | p[i + 2]!);
     return seen.size;
   });
 

@@ -37,3 +37,4 @@
 - **Mock-up** of signing in, the garden (evolutions as plants, kept images, photos) and the images set aside
   (`docs/mockups/garden.html`).
 - **Browser tests on GitHub** draw fewer pixels, as its machines have no graphics card.
+- **Browser tests on GitHub** grow tissue in fewer steps: each step is slow without a graphics card.

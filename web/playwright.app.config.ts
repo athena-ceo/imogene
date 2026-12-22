@@ -5,7 +5,8 @@ import base from './playwright.config';
 
 const [SERVER, WEB] = [8072, 3073];
 
-// without a graphics card the same screens are drawn with fewer pixels: what they do is tested, not how fine they are
+// without a graphics card the same screens are drawn with fewer pixels, and tissue grows in fewer steps: what the screens
+// do is tested here, and how images look in drawing.spec.ts
 const slow = !!process.env.CI;
 const scale = slow ? { deviceScaleFactor: 0.3 } : {};
 
@@ -23,7 +24,7 @@ export default defineConfig({
     {
       command: `node node_modules/vite/bin/vite.js --mode steady --port ${WEB} --strictPort`,
       url: `http://localhost:${WEB}`,
-      env: { IMOGENE_SERVER: `http://localhost:${SERVER}` },
+      env: { IMOGENE_SERVER: `http://localhost:${SERVER}`, ...(slow && { VITE_SHARE_OF_STEPS: '0.05' }) },
       reuseExistingServer: false,
     },
   ],

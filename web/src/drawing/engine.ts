@@ -10,6 +10,8 @@ export type Photo = ImageBitmap | HTMLCanvasElement | HTMLImageElement;
 
 const SHADERS_KEPT = 150;
 const GROWTHS_KEPT = 24;
+// only for tests of the screens on a machine without a graphics card, where every step is slow
+const SHARE_OF_STEPS = Number(import.meta.env.VITE_SHARE_OF_STEPS ?? 1);
 const LARGEST_PICTURE = 1024; // pictures inside an expression are drawn no larger than this
 
 export class Engine {
@@ -199,10 +201,11 @@ export class Engine {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     const step = this.shader(S.VERTEX, S.GROWTH_STEP);
     this.set(step, { symmetry: pass.symmetry });
-    for (let i = 0; i <= S.GROWTH_STEPS; i++) {
+    const steps = Math.ceil(S.GROWTH_STEPS * SHARE_OF_STEPS);
+    for (let i = 0; i <= steps; i++) {
       this.read2D(step, 'state', now, 0);
       gl.generateMipmap(gl.TEXTURE_2D);
-      if (i === S.GROWTH_STEPS) break;
+      if (i === steps) break;
       this.target(next, area);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       [now, next] = [next, now];
