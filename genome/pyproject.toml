@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "imogene-genome"
+version = "0.1.0"
+description = "Imogene's genotype: a typed Lisp of images, and how its expressions vary and mate"
+readme = "README.md"
+license = {file = "LICENSE"}
+requires-python = ">=3.12"
+
+[project.optional-dependencies]
+test = ["pytest", "pytest-xdist"]
+
+[tool.setuptools]
+packages = ["imogene_genome"]
+
+[tool.setuptools.package-data]
+imogene_genome = ["genes.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-n 4"

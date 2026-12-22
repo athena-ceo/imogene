@@ -1,0 +1,167 @@
+// Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
+// The drawing library in a real browser: on a graphics card here, in software on GitHub.
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { expect, type Page, test } from '@playwright/test';
+import type { Bench } from '../src/bench';
+import type { Tree } from '../src/drawing/plan';
+import { breed, read } from '../tools/genome.mjs';
+
+declare global {
+  interface Window {
+    bench: Bench;
+    engine: InstanceType<Bench['Engine']>;
+  }
+}
+const software = !!process.env.CI;
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/bench.html');
+  await page.waitForFunction(() => window.bench);
+  await page.evaluate(() => {
+    // a made-up photo with large shapes and fine detail
+    const c = document.createElement('canvas');
+    [c.width, c.height] = [400, 300];
+    const g = c.getContext('2d')!;
+    const sky = g.createLinearGradient(0, 0, 0, 300);
+    sky.addColorStop(0, '#7fb2d9');
+    sky.addColorStop(1, '#f3d9c4');
+    g.fillStyle = sky;
+    g.fillRect(0, 0, 400, 300);
+    g.fillStyle = '#ee6a4d';
+    g.beginPath();
+    g.arc(130, 110, 60, 0, 7);
+    g.fill();
+    g.fillStyle = '#123c50';
+    for (let i = 0; i < 20; i++) g.fillRect(220 + i * 8, 120 + ((i * 37) % 60), 5, 180);
+    window.engine = new window.bench.Engine();
+    window.engine.setPhoto(c);
+  });
+});
+
+/** The mean difference between the two ways of drawing, for each expression, and any problem reported. */
+const compare = (page: Page, trees: Tree[]): Promise<{ apart: number[]; problem: number }> =>
+  page.evaluate(async (treesText) => {
+    const trees = JSON.parse(treesText) as Tree[];
+    const { engine } = window;
+    await engine.prepare(trees.slice(0, 100));
+    const [w, h] = [64, 48];
+    engine.sheet(trees, w, h, 8);
+    const tiles = engine.read(trees.length, w, h, 8);
+    const apart = trees.map((t, i) => {
+      engine.large(t, w, h);
+      return engine.read(1, w, h, 1)[0]!.reduce((s, v, k) => s + Math.abs(v - tiles[i]![k]!), 0) / (w * h * 3 * 255);
+    });
+    return { apart, problem: engine.problem() };
+  }, JSON.stringify(trees));
+
+test('every gene and every conversion draws, in both ways alike', async ({ page }) => {
+  const samples = await page.evaluate(() => {
+    const { GENES } = window.bench.catalogue;
+    const simple = { number: ['noise', 2, 7], place: ['turn', ['here'], 1], colour: { rgb: [0.9, 0.4, 0.3] }, picture: ['photo'] } as const;
+    const out: [string, unknown][] = [];
+    for (const [name, g] of Object.entries(GENES)) {
+      if (name === 'form' || name === 'inner') continue;
+      const args = g.takes.map((t) => (typeof t === 'object' ? (t.whole ? Math.round((t.min + t.max) / 2) : (t.min + t.max) / 2) : t === 'T' ? simple.number : simple[t]));
+      out.push([name, ['free', [name, ...args]]]);
+      // in the free form anything may feed anything
+      for (const [i, t] of g.takes.entries()) {
+        if (typeof t === 'object' || t === 'T') continue;
+        for (const [type, other] of Object.entries(simple)) if (type !== t) out.push([`${name} fed a ${type}`, ['free', [name, ...args.with(i, other as never)]]]);
+      }
+    }
+    return out;
+  });
+  expect(samples.length).toBeGreaterThan(150);
+  const { apart, problem } = await compare(page, samples.map((s) => s[1] as Tree));
+  expect(problem).toBe(0);
+  expect(samples.map((s, i) => [s[0], apart[i]!] as const).filter(([, d]) => d > 0.01)).toEqual([]);
+});
+
+for (const photo of [false, true])
+  test(`images from ${photo ? 'a photo' : 'chance'} draw in both ways alike`, async ({ page }) => {
+    const images = breed(software ? 30 : 100, 31, photo ? ['--photo'] : []);
+    const { apart, problem } = await compare(page, images.map((i) => i.tree));
+    expect(problem).toBe(0);
+    expect(images.map((i, k) => [i.text, apart[k]!] as const).filter(([, d]) => d > 0.02)).toEqual([]);
+  });
+
+test('a filter bred on one photo gives another image on another photo', async ({ page }) => {
+  const [tree] = read(['(image (form (tone (growth (tone photo) 0 5))) (light 0.8) (colour (look (blur photo 0.03))))']);
+  const same = await page.evaluate((treeText) => {
+    const tree = JSON.parse(treeText) as Tree;
+    const { engine } = window;
+    const draw = (): string => (engine.sheet([tree], 64, 48, 1), engine.read(1, 64, 48, 1)[0]!.join());
+    const [one, again] = [draw(), draw()];
+    const other = document.createElement('canvas');
+    [other.width, other.height] = [300, 300];
+    other.getContext('2d')!.fillRect(0, 0, 150, 300);
+    engine.setPhoto(other);
+    return { again: one === again, other: one === draw() };
+  }, JSON.stringify(tree));
+  expect(same).toEqual({ again: true, other: false });
+});
+
+test('a small image and a large one are the same picture', async ({ page }) => {
+  const trees = breed(24, 33).map((i) => i.tree);
+  const apart = await page.evaluate((treesText) => {
+    const trees = JSON.parse(treesText) as Tree[];
+    const { engine, bench } = window;
+    const look = (t: Tree, w: number, h: number) => (engine.sheet([t], w, h, 1), bench.checks.measure(engine.read(1, w, h, 1)[0]!, w, h));
+    return trees.map((t) => bench.checks.difference(look(t, 96, 72), look(t, 480, 360)));
+  }, JSON.stringify(trees));
+  expect(apart.sort((a, b) => a - b)[Math.floor(apart.length * 0.8)]).toBeLessThan(0.05);
+});
+
+// Drawn once and kept: a change to a gene's code that alters an image must be seen, and then accepted with UPDATE_PICTURES=1.
+test('known images still look as they did', async ({ page }) => {
+  const file = fileURLToPath(new URL('pictures.json', import.meta.url));
+  const known: { text: string; print?: number[] }[] = JSON.parse(readFileSync(file, 'utf8'));
+  const trees = read(known.map((k) => k.text));
+  const prints = await page.evaluate((treesText) => {
+    const trees = JSON.parse(treesText) as Tree[];
+    window.engine.sheet(trees, 96, 72, 4);
+    return window.engine.read(trees.length, 96, 72, 4).map((p) => [...window.bench.checks.measure(p, 96, 72).print]);
+  }, JSON.stringify(trees));
+  if (process.env.UPDATE_PICTURES) writeFileSync(file, `[\n${known.map((k, i) => JSON.stringify({ text: k.text, print: prints[i]!.map((v) => +v.toFixed(3)) })).join(',\n')}\n]\n`);
+  else
+    known.forEach((k, i) => {
+      expect(k.print, 'no picture is kept yet: run once with UPDATE_PICTURES=1').toBeDefined();
+      const apart = Math.sqrt(k.print!.reduce((s, v, j) => s + (v - prints[i]![j]!) ** 2, 0) / k.print!.length);
+      expect(apart, k.text).toBeLessThan(0.02);
+    });
+  expect(existsSync(file)).toBe(true);
+});
+
+test('a new generation appears in under half a second', async ({ page }) => {
+  const broods = (software ? [41] : [41, 42, 43, 44, 45]).map((s) => breed(30, s).map((i) => i.tree));
+  // in software only the working is checked, at a small size, not the speed
+  const size = software ? [240, 180] : [960, 720];
+  const times = await page.evaluate(([broodsText, w, h]) => {
+    const broods = JSON.parse(broodsText as string) as Tree[][];
+    const { engine, bench } = window;
+    const { measure, fault } = bench.checks;
+    const show = document.createElement('canvas').getContext('2d')!;
+    return broods.map((trees) => {
+      const start = performance.now();
+      engine.sheet(trees, 48, 36, 6);
+      const kept: Tree[] = [];
+      const looks: ReturnType<typeof measure>[] = [];
+      engine.read(trees.length, 48, 36, 6).forEach((p, i) => {
+        const look = measure(p, 48, 36);
+        if (kept.length < 12 && !fault(look, looks)) {
+          kept.push(trees[i]!);
+          looks.push(look);
+        }
+      });
+      engine.sheet(kept, w as number, h as number, 4);
+      show.drawImage(engine.canvas, 0, 0);
+      show.getImageData(0, 0, 1, 1);
+      engine.read(1, 2, 2, 1);
+      return Math.round(performance.now() - start);
+    });
+  }, [JSON.stringify(broods), ...size]);
+  console.log(`generations of 12 at ${size.join(' × ')}, in ms, the first with everything to prepare: ${times.join(', ')}`);
+  const usual = times.sort((a, b) => a - b)[Math.floor(times.length / 2)]!;
+  expect(usual).toBeLessThan(software ? 240_000 : 500);
+});

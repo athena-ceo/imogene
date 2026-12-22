@@ -1,0 +1,103 @@
+# Copyright (c) 2026 Athena Decision Systems SAS. MIT licence, see LICENSE.
+from collections import Counter
+from random import Random
+
+import pytest
+
+from imogene_genome import GENES, Rules, breed, check, first, mate, mutate, read, write
+from imogene_genome.language import uses, walk
+
+MANY = 1500
+
+
+def _sound(n):
+    check(n)
+    assert read(write(n)) == n
+
+
+@pytest.mark.parametrize("photo", [False, True])
+def test_chance_is_always_valid(photo):
+    brood = first(MANY, Random(1), Rules(photo=photo))
+    for b in brood:
+        _sound(b.expression)
+        assert uses(b.expression, "photo") == photo
+    assert len({write(b.expression) for b in brood}) == MANY
+
+
+def test_every_gene_turns_up():
+    seen = Counter(n.name for b in first(4000, Random(2), Rules(photo=True)) for _, n in walk(b.expression))
+    assert not [g for g in GENES if not seen[g]]
+
+
+@pytest.mark.parametrize("photo", [False, True])
+@pytest.mark.parametrize("boldness", [0, 0.5, 1])
+def test_descendants_stay_valid_for_many_generations(photo, boldness):
+    rng, rules = Random(3), Rules(photo=photo, boldness=boldness)
+    pool = [b.expression for b in first(12, rng, rules)]
+    for _ in range(40):
+        brood = breed(rng.sample(pool, 3), 12, rng, rules)
+        assert len(brood) == 12
+        for b in brood:
+            _sound(b.expression)
+            assert b.changes and b.parents
+            assert not photo or uses(b.expression, "photo")
+        pool = [b.expression for b in brood]
+
+
+def test_expressions_do_not_swell():
+    rng = Random(4)
+    pool = [b.expression for b in first(60, rng)]
+    size = lambda ns: sum(len(list(walk(n))) for n in ns) / len(ns)
+    start = size(pool)
+    for _ in range(60):
+        pool = [b.expression for b in breed(rng.sample(pool, 20), 60, rng)]
+    assert size(pool) < 2.5 * start
+
+
+@pytest.mark.parametrize("part", ["form", "light", "colour"])
+def test_a_kept_part_does_not_change(part):
+    rng = Random(5)
+    parents = [b.expression for b in first(2, rng)]
+    i = ["form", "light", "colour"].index(part)
+    for b in breed(parents, 200, rng, Rules(keep=frozenset({part}))):
+        assert b.expression.args[i] == parents[b.parents[0]].args[i]
+
+
+def test_the_same_seed_breeds_the_same_brood():
+    def run():
+        rng = Random(6)
+        return breed([b.expression for b in first(4, rng)], 30, rng)
+
+    assert run() == run()
+
+
+@pytest.mark.parametrize("seed", range(12))
+@pytest.mark.parametrize("photo", [False, True])
+def test_only_allowed_genes_are_used(seed, photo):
+    # any selection a person might make, not one chosen by hand
+    rng = Random(seed)
+    allowed = frozenset(g for g in GENES if rng.random() < 0.5) | {"noise", "add", "warp"} | ({"photo", "tone"} if photo else set())
+    rules = Rules(genes=allowed, photo=photo)
+    pool = [b.expression for b in first(40, rng, rules)]
+    pool += [b.expression for b in breed(pool, 80, rng, rules)]
+    used = {n.name for e in pool for _, n in walk(e)} & set(GENES)
+    assert used <= allowed | {"here", "form", "inner"}
+
+
+def test_a_change_says_what_happened():
+    rng = Random(8)
+    a, b = (x.expression for x in first(2, rng))
+    for _ in range(100):
+        for birth in (mutate(a, rng), mate(a, b, rng)):
+            text = write(birth.expression)
+            assert text != write(a)
+            assert birth.changes[-1].after in text or len(birth.changes) > 1
+
+
+def test_free_expressions_breed_too():
+    rng = Random(9)
+    a = read("(free (add here (palette (noise 2 3) red coral linen)))")
+    b = read("(free (at (grey (cells 3 4)) (swirl here 0.4)))")
+    for birth in breed([a, b], 100, rng):
+        _sound(birth.expression)
+        assert birth.expression.name == "free"

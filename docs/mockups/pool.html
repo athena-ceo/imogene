@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<!-- Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved. -->
+<!-- Mock-up of the main screen. The images are really evolved, in the page; nothing is saved. -->
+<html lang="en"><head><meta charset="utf-8"><title>Imogene pool mock-up</title>
+<meta name="viewport" content="width=device-width">
+<link href="https://fonts.googleapis.com/css2?family=Federo&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--deep:#123c50;--deeper:#0a1a30;--shell:#f3d9c4;--mist:#b9cfc4;--coral:#ee6a4d;--kelp:#7f9b63}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;color:var(--shell);font:17px/1.45 'Alegreya Sans',sans-serif;overflow-x:hidden;
+ background:var(--deeper) var(--ground,none) center/cover fixed}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+:focus-visible{outline:3px solid var(--shell);outline-offset:5px}
+#app{min-height:100%;display:grid;grid-template:auto 1fr auto/210px 1fr}
+header{grid-column:1/-1;display:flex;align-items:baseline;gap:28px;padding:18px 32px 0}
+h1{font:400 38px/1 Federo,serif;margin:0}header p{margin:0;color:var(--mist)}
+nav{margin-left:auto;display:flex;gap:26px}nav button{min-height:44px}nav [aria-current]{border-bottom:2px solid var(--coral)}
+#stem{position:relative;padding:20px 0 20px 32px;overflow:auto}
+#stem svg{position:absolute;left:0;top:0;width:210px;pointer-events:none}
+#stem path{fill:none;stroke:var(--kelp);stroke-width:4;stroke-linecap:round}
+.node{position:absolute;width:62px;height:62px;overflow:hidden;border-radius:58% 42% 55% 45%/48% 60% 40% 52%;box-shadow:0 0 0 3px var(--kelp)}
+.node[aria-current]{box-shadow:0 0 0 3px var(--coral)}
+.node canvas,.cell canvas{width:100%;height:100%;display:block}
+#pool{position:relative;min-height:560px}
+.cell{position:absolute;transform:translate(-50%,-50%);animation:grow .8s cubic-bezier(.2,1.3,.4,1) backwards}
+.look{width:100%;height:100%;display:block;overflow:hidden;transition:box-shadow .25s;
+ box-shadow:0 0 0 2px var(--deeper),0 0 0 4px rgba(243,217,196,.5),0 18px 30px -8px rgba(0,0,0,.5)}
+.chosen .look{box-shadow:0 0 0 4px var(--deeper),0 0 0 10px var(--coral),0 18px 30px -8px rgba(0,0,0,.5)}
+/* the bud: chooses an image without opening it */
+.bud{position:absolute;right:2%;bottom:2%;width:44px;height:44px;display:grid;place-items:center}
+.bud::before{content:'';width:24px;height:24px;border-radius:62% 38% 46% 54%/60% 52% 48% 40%;background:var(--deeper);box-shadow:0 0 0 2px var(--shell);transition:background .2s,transform .2s}
+.bud:hover::before{transform:scale(1.15)}.bud[aria-pressed=true]::before{background:var(--coral);transform:scale(1.25)}
+@keyframes grow{from{transform:translate(-50%,-50%) scale(.05);opacity:0}}
+footer{grid-column:1/-1;display:flex;align-items:center;justify-content:flex-end;gap:28px;padding:6px 32px 22px}
+#breed{background:var(--coral);color:#2a0f0a;font:400 24px/1 Federo,serif;padding:20px 38px;border-radius:62% 38% 46% 54%/60% 52% 48% 40%}
+#breed:disabled{background:#2c5567;color:#e3eef0;cursor:default}
+#big{border:0;padding:0;margin:0;width:100vw;height:100dvh;max-width:none;max-height:none;overflow:hidden;color:inherit;background:linear-gradient(#0a1a30b8,#0a1a30b8),var(--deeper) var(--ground,none) center/cover}
+#field{position:absolute;inset:0;overflow:hidden;touch-action:none;cursor:grab}#field:active{cursor:grabbing}
+#field svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#field path{fill:none;stroke:var(--kelp);stroke-linecap:round}
+.tile{position:absolute;left:0;top:0;overflow:hidden;will-change:transform;box-shadow:0 0 0 2px var(--deeper),0 0 0 4px rgba(243,217,196,.5)}
+.tile.chosen{box-shadow:0 0 0 3px var(--deeper),0 0 0 8px var(--coral)}
+#formula{position:absolute;left:0;top:0;bottom:84px;width:460px;margin:0;padding:32px 20px 20px 32px;overflow:auto;font:15px/1.6 ui-monospace,Menlo,monospace;color:var(--mist);display:none}
+#big.reading #formula{display:block}#big.reading #field{left:460px}
+.fn{color:var(--shell)}.val{color:#a9c98a}.named{color:var(--shell);border-bottom:3px solid}.num{color:#9fc3cf}.par{color:#6f8f88}
+/* every ancestor was once chosen, so in the tree the ring marks descent, not choice */
+.origins .tile,.origins .tile.chosen{box-shadow:0 0 0 2px var(--deeper),0 0 0 4px var(--kelp)}
+.tile canvas{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+#bar{position:absolute;left:0;right:0;bottom:0;height:84px;display:flex;align-items:center;gap:28px;padding:0 32px}
+#bar button{min-height:44px;white-space:nowrap}#lineage{flex:1;color:var(--mist)}
+#choose{color:#ffb39d}
+@media(max-width:760px){#app{grid-template-columns:1fr}#stem{display:none}header{flex-wrap:wrap;gap:4px 18px;padding:14px 16px 0}nav{margin:0}#pool{min-height:560px}footer{flex-wrap:wrap;gap:12px 24px;padding:8px 16px 20px}#bar{height:104px;flex-wrap:wrap;gap:0 18px;padding:0 16px;align-content:center}#lineage{flex-basis:100%}#formula{width:100%;top:auto;bottom:104px;height:40dvh;padding:14px 16px;font-size:14px}#big.reading #field{left:0;bottom:40dvh}}
+@media(prefers-reduced-motion:reduce){.cell{animation:none}}
+</style></head><body><div id="app">
+<header><h1>Imogene</h1><p id="where"></p><nav><button aria-current="page">Pool</button><button>Gallery</button><button>Genes</button><button>Playground</button></nav></header>
+<div id="stem" aria-label="Earlier generations"></div><main id="pool"></main>
+<footer><button id="breed" disabled>Pick your favourites</button></footer></div>
+<dialog id="big" aria-label="Look closer"><div id="field"></div><pre id="formula" tabindex="0" aria-label="Formula"></pre><div id="bar"><span id="lineage"></span><button id="read">Formula</button><button id="origins"></button><button id="choose"></button><button id="close">Pool</button></div></dialog>
+<script>{
+const $=s=>document.querySelector(s),R=Math.random,pick=a=>a[R()*a.length|0],rnd=(a,b)=>a+R()*(b-a);
+// ---- genes: name -> [argument count, GLSL]. A is the list of argument values; "space" genes move the point instead.
+const V={add:[2,A=>`${A[0]}+${A[1]}`],sub:[2,A=>`abs(${A[0]}-${A[1]})`],mul:[2,A=>`${A[0]}*${A[1]}`],min:[2,A=>`min(${A[0]},${A[1]})`],max:[2,A=>`max(${A[0]},${A[1]})`],
+ sin:[1,A=>`.5+.5*sin(6.283*${A[0]})`],bands:[2,A=>`.5+.5*sin(${A[0]}*(4.+14.*fract(${A[1]})))`],ridge:[1,A=>`1.-abs(2.*fract(${A[0]})-1.)`],
+ dissolve:[3,A=>`mix(${A[0]},${A[1]},clamp(${A[2]},0.,1.))`],distance:[2,A=>`vec3(length(${A[0]}-${A[1]}))`],turn:[1,A=>`${A[0]}.yzx`],
+ palette:[3,A=>`tint(dot(${A[0]},vec3(.6,.3,.1)),${A[1]},${A[2]})`]};
+const S={warp:[2,(q,A)=>`${q}+.7*(${A}.xy-.5)`],ripple:[2,(q,A)=>`${q}*(1.+.35*sin(9.*length(${q})+6.*${A}.x))`],swirl:[2,(q,A)=>`rot(${q},3.*${A}.x*exp(-length(${q})))`],petals:[1,q=>`petals(${q})`],invert:[1,q=>`${q}/(dot(${q},${q})+.25)`]};
+const T={x:q=>`vec3(${q}.x)`,y:q=>`vec3(${q}.y)`,radius:q=>`vec3(length(${q}))`,angle:q=>`vec3(abs(atan(${q}.y,${q}.x))/3.1416)`,noise:q=>`vec3(fbm(${q}*2.),fbm(${q}*2.+7.),fbm(${q}*2.+19.))`,cells:q=>`vec3(cell(${q}*3.))`};
+const ar=o=>(V[o]||S[o]||[0])[0],num=()=>[rnd(0,1),rnd(0,1),rnd(0,1)].map(v=>+v.toFixed(2));
+// the standard web colours, by name. Left out: tan, which is also a function, and second names for one colour (aqua, fuchsia, grey)
+const NAMED=Object.fromEntries('aliceblue f0f8ff antiquewhite faebd7 aquamarine 7fffd4 azure f0ffff beige f5f5dc bisque ffe4c4 black 000000 blanchedalmond ffebcd blue 0000ff blueviolet 8a2be2 brown a52a2a burlywood deb887 cadetblue 5f9ea0 chartreuse 7fff00 chocolate d2691e coral ff7f50 cornflowerblue 6495ed cornsilk fff8dc crimson dc143c cyan 00ffff darkblue 00008b darkcyan 008b8b darkgoldenrod b8860b darkgray a9a9a9 darkgreen 006400 darkkhaki bdb76b darkmagenta 8b008b darkolivegreen 556b2f darkorange ff8c00 darkorchid 9932cc darkred 8b0000 darksalmon e9967a darkseagreen 8fbc8f darkslateblue 483d8b darkslategray 2f4f4f darkturquoise 00ced1 darkviolet 9400d3 deeppink ff1493 deepskyblue 00bfff dimgray 696969 dodgerblue 1e90ff firebrick b22222 floralwhite fffaf0 forestgreen 228b22 gainsboro dcdcdc ghostwhite f8f8ff gold ffd700 goldenrod daa520 gray 808080 green 008000 greenyellow adff2f honeydew f0fff0 hotpink ff69b4 indianred cd5c5c indigo 4b0082 ivory fffff0 khaki f0e68c lavender e6e6fa lavenderblush fff0f5 lawngreen 7cfc00 lemonchiffon fffacd lightblue add8e6 lightcoral f08080 lightcyan e0ffff lightgoldenrodyellow fafad2 lightgray d3d3d3 lightgreen 90ee90 lightpink ffb6c1 lightsalmon ffa07a lightseagreen 20b2aa lightskyblue 87cefa lightslategray 778899 lightsteelblue b0c4de lightyellow ffffe0 lime 00ff00 limegreen 32cd32 linen faf0e6 magenta ff00ff maroon 800000 mediumaquamarine 66cdaa mediumblue 0000cd mediumorchid ba55d3 mediumpurple 9370db mediumseagreen 3cb371 mediumslateblue 7b68ee mediumspringgreen 00fa9a mediumturquoise 48d1cc mediumvioletred c71585 midnightblue 191970 mintcream f5fffa mistyrose ffe4e1 moccasin ffe4b5 navajowhite ffdead navy 000080 oldlace fdf5e6 olive 808000 olivedrab 6b8e23 orange ffa500 orangered ff4500 orchid da70d6 palegoldenrod eee8aa palegreen 98fb98 paleturquoise afeeee palevioletred db7093 papayawhip ffefd5 peachpuff ffdab9 peru cd853f pink ffc0cb plum dda0dd powderblue b0e0e6 purple 800080 rebeccapurple 663399 red ff0000 rosybrown bc8f8f royalblue 4169e1 saddlebrown 8b4513 salmon fa8072 sandybrown f4a460 seagreen 2e8b57 seashell fff5ee sienna a0522d silver c0c0c0 skyblue 87ceeb slateblue 6a5acd slategray 708090 snow fffafa springgreen 00ff7f steelblue 4682b4 teal 008080 thistle d8bfd8 tomato ff6347 turquoise 40e0d0 violet ee82ee wheat f5deb3 white ffffff whitesmoke f5f5f5 yellow ffff00 yellowgreen 9acd32'.match(/\w+ \w+/g).map(p=>{const[n,h]=p.split(' ');return[n,[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255)]}));
+const nameOf=Object.fromEntries(Object.entries(NAMED).map(([n,k])=>[k.join(),n])),far=(a,b)=>a.reduce((s,v,i)=>s+(v-b[i])**2,0);
+// a neighbouring named colour: one of the six nearest
+const kin=k=>pick(Object.values(NAMED).filter(c=>c.join()!==k.join()).sort((a,b)=>far(a,k)-far(b,k)).slice(0,6));
+const leaf=()=>R()<.25?{k:[...pick(Object.values(NAMED))]}:{o:pick(Object.keys(T)),a:[]};
+const tree=d=>{if(d<=0||R()<.12)return leaf();const o=R()<.35?pick(Object.keys(S)):pick(Object.keys(V));return{o,a:Array.from({length:ar(o)},()=>tree(d-1))}};
+const seed=()=>({o:'palette',a:[{o:pick(['warp','swirl','ripple','warp']),a:[tree(2),tree(2)]},{k:num()},{k:num()}]});
+const copy=n=>n.k?{k:[...n.k]}:{o:n.o,a:n.a.map(copy)},size=n=>1+(n.a||[]).reduce((s,c)=>s+size(c),0);
+const all=(n,l=[])=>{l.push(n);(n.a||[]).forEach(c=>all(c,l));return l};
+const put=(n,m)=>{const c=copy(m);delete n.k;delete n.o;delete n.a;Object.assign(n,c)};
+// a colour prints as its name only when it is exactly that colour; the last two arguments of palette are settings, not colours
+const setting=(n,i)=>n.o==='palette'&&i>0,show=(n,plain)=>n.k?(!plain&&nameOf[n.k.join()])||`#(${n.k.map(v=>+v.toFixed(3)).join(' ')})`:n.a.length?`(${n.o} ${n.a.map((c,i)=>show(c,setting(n,i))).join(' ')})`:n.o;
+// for reading: what fits stays on one line; otherwise each argument gets its own line, two steps in
+function pretty(n,width,at=0,tail=0,plain=false){const flat=show(n,plain);if(!n.a?.length||at+flat.length+tail<=width)return flat;
+ const nl='\n'+' '.repeat(at+2),last=n.a.length-1;return`(${n.o}${n.a.map((c,i)=>nl+pretty(c,width,at+2,i===last?tail+1:0,setting(n,i))).join('')})`}
+// functions, values, numbers and brackets each get their own tone
+function colour(e,text){e.replaceChildren(...text.split(/(#\([^)]*\)|\(|\)|\s+)/).filter(Boolean).map((w,i,l)=>{const x=document.createElement('span');x.textContent=w;x.className=w[0]==='#'?'num':/^[()]$/.test(w)?'par':/\S/.test(w)?l[i-1]==='('?'fn':'val':'';if(x.className==='val'&&NAMED[w]){x.className='val named';x.style.borderColor=w}return x}))}
+window.checks={NAMED,nameOf,show,pretty,seed:()=>seed(),mutate:g=>mutate(g)};
+// ---- variation, after Sims 1991: replace, nudge, change function, wrap, hoist, duplicate; graft from a second parent
+function mutate(g){g=copy(g);const times=1+(R()<.5);for(let i=0;i<times;i++){const L=all(g),n=pick(L.slice(1).length?L.slice(1):L),r=R();
+ if(n.k)n.k=nameOf[n.k.join()]&&R()<.6?[...kin(n.k)]:n.k.map(v=>+(v+rnd(-.25,.25)).toFixed(2));
+ else if(r<.2)put(n,tree(2));
+ else if(r<.45&&n.a.length){const f=(S[n.o]?Object.keys(S):Object.keys(V)).filter(o=>ar(o)==n.a.length);n.o=pick(f)}
+ else if(r<.65){const o=pick(['warp','swirl','ripple','bands','add','mul']);put(n,{o,a:[copy(n),tree(1)]})}
+ else if(r<.85&&n.a.length)put(n,pick(n.a));else put(n,pick(L))}return g}
+const cross=(a,b)=>{a=copy(a);put(pick(all(a).slice(1)),pick(all(b)));return a};
+// ---- expression -> shader
+function glsl(g){let s='',i=0;
+ const emit=(n,q)=>{if(n.k)return`vec3(${n.k.map(v=>v.toFixed(3))})`;let e;
+  if(T[n.o])e=T[n.o](q);
+  else if(S[n.o]){const A=n.a[1]?emit(n.a[1],q):'',p='p'+i++;s+=`vec2 ${p}=${S[n.o][1](q,A)};\n`;e=emit(n.a[0],p)}
+  else e=V[n.o][1](n.a.map(c=>emit(c,q)));
+  const v='v'+i++;s+=`vec3 ${v}=${e};\n`;return v},body=emit(g,'p');
+ return`#version 300 es
+precision highp float;uniform vec2 res;out vec4 c;
+float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+// one hue family per image: three close phases of one wave, so neighbouring values get neighbouring colours
+vec3 tint(float t,vec3 k,vec3 m){return vec3(.56,.47,.41)+(.3+.14*k.y)*vec3(1.,.94,.9)*cos(6.283*(t*(.45+.6*clamp(k.x,0.,1.))+m.x+(.06+.2*clamp(m.y,0.,1.))*vec3(0.,1.,2.)));}
+float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*n2(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.5;}return s;}
+float cell(vec2 p){vec2 i=floor(p);float d=9.;for(int x=-1;x<2;x++)for(int y=-1;y<2;y++){vec2 g=i+vec2(x,y);d=min(d,length(g+vec2(h(g),h(g+9.))-p));}return d;}
+vec2 rot(vec2 p,float a){return mat2(cos(a),-sin(a),sin(a),cos(a))*p;}
+vec2 petals(vec2 p){float a=abs(mod(atan(p.y,p.x),1.0472)-.5236);return length(p)*vec2(cos(a),sin(a));}
+vec3 f(vec2 p){${s}return ${body};}
+void main(){vec3 t=vec3(0);for(int i=0;i<2;i++)for(int j=0;j<2;j++)t+=clamp(f((2.*(gl_FragCoord.xy+vec2(i,j)*.5-.25)-res)/res.y*1.15),0.,1.);c=vec4(t/4.,1);}`}
+const cv=document.createElement('canvas'),gl=cv.getContext('webgl2',{preserveDrawingBuffer:true});let vs;
+function draw(g,w,hh){cv.width=w;cv.height=hh;gl.viewport(0,0,w,hh);const mk=(t,s)=>{const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);return x};
+ vs??=mk(gl.VERTEX_SHADER,'#version 300 es\nvoid main(){vec2 p=vec2(gl_VertexID%2,gl_VertexID/2)*4.-1.;gl_Position=vec4(p,0,1);}');
+ const p=gl.createProgram(),fs=mk(gl.FRAGMENT_SHADER,glsl(g));gl.attachShader(p,vs);gl.attachShader(p,fs);gl.linkProgram(p);
+ if(!gl.getProgramParameter(p,gl.LINK_STATUS)){console.error(gl.getShaderInfoLog(fs));return false}
+ gl.useProgram(p);gl.uniform2f(gl.getUniformLocation(p,'res'),w,hh);gl.drawArrays(gl.TRIANGLES,0,3);gl.deleteProgram(p);gl.deleteShader(fs);return true}
+// ---- triage: flat, black, white or pure static images are never shown
+function viable(g){const n=40;if(size(g)>45||!draw(g,n,n))return false;const b=new Uint8Array(n*n*4);gl.readPixels(0,0,n,n,gl.RGBA,gl.UNSIGNED_BYTE,b);
+ let m=0,q=0,d=0;for(let i=0;i<b.length;i+=4){const l=(b[i]+b[i+1]+b[i+2])/765;m+=l;q+=l*l;if((i/4)%n)d+=Math.abs(l-(b[i-4]+b[i-3]+b[i-2])/765)}
+ m/=n*n;const sd=Math.sqrt(q/(n*n)-m*m);d/=n*n;stats.tried++;const ok=sd>.09&&m>.12&&m<.88&&d<.07&&d>.008;if(!ok)stats.rejected++;return ok}
+const stats=window.stats={tried:0,rejected:0,ms:0};
+const make=f=>{let c;for(let i=0;i<40;i++)if(viable((c=f()).g))return c;return c};
+const paint=(c,g,w,h)=>{c.width=w;c.height=h;draw(g,w,h);c.getContext('2d').drawImage(cv,0,0)};
+// ---- the ground: water lit from above, written in Imogene's own language
+const K=(...k)=>({k}),E=(o,...a)=>({o,a}),shade=E('mul',K(.46,.46,.46),E('add',E('y'),K(1,1,1))),web=E('warp',E('cells'),E('noise')),web2=E('mul',web,web);
+const water=E('dissolve',E('dissolve',K(.035,.085,.19),K(.085,.37,.44),shade),K(.42,.78,.74),E('mul',E('mul',shade,K(.5,.5,.5)),E('mul',web2,web2)));
+function ground(){const c=document.createElement('canvas');paint(c,water,1600,1000);document.documentElement.style.setProperty('--ground',`url(${c.toDataURL('image/webp',.95)})`)}
+// ---- the pool
+const N=12,gens=[];let cur=0;// ps: positions of the parents in the generation before
+const brood=(G,ps)=>Array.from({length:N},()=>make(ps?()=>{const a=pick(ps),b=pick(ps),two=a!==b&&R()<.6;return{g:mutate(two?cross(G.g[a],G.g[b]):G.g[a]),par:two?[a,b]:[a]}}:()=>({g:seed(),par:[]})));
+const blob=()=>{const r=()=>rnd(40,60)|0,a=r(),b=r(),c=r(),d=r();return[a,100-a,b,100-b,c,d,100-d,100-c]};
+// k: 1 is the full membrane, 0 a rectangle
+const membrane=(m,k=1)=>{const v=m.map(x=>(x*k).toFixed(1)+'%');return v.slice(0,4).join(' ')+'/'+v.slice(4).join(' ')};
+function layout(){const P=$('#pool'),W=P.clientWidth,H=P.clientHeight,nar=W<620,cols=nar?3:4,rows=N/cols,s=Math.min(W/(cols+.35),H/(rows+.12));
+ P.querySelectorAll('.cell').forEach((e,i)=>{const c=i%cols,r=i/cols|0,z=s*(.9+.1*Math.sin(i*2.4));e.style.width=e.style.height=z+'px';
+ e.style.left=W/2+(c-(cols-1)/2+(r%2?.16:-.16))*s*(nar?1:Math.min(1.22,W/(s*(cols+.4))))+'px';e.style.top=H/2+(r-(rows-1)/2)*s*1.0+Math.sin(c*2+r)*s*.05+'px'})}
+function choose(G,i){G.sel.has(i)?G.sel.delete(i):G.sel.add(i);sync();stem()}
+function sync(){const n=gens[cur].sel.size;$('#breed').disabled=!n;$('#breed').textContent=n?`Breed ${n===1?'this one':'these '+n}`:'Pick your favourites'}
+function render(){const t=performance.now(),G=gens[cur],P=$('#pool');P.replaceChildren();G.g.forEach((g,i)=>{const b=document.createElement('button'),c=document.createElement('canvas');
+ const w=document.createElement('div'),u=document.createElement('button');w.className='cell';w.style.animationDelay=i*45+'ms';b.className='look';u.className='bud';b.style.borderRadius=membrane(G.shape[i]);
+ b.setAttribute('aria-label',`Look closer at image ${i+1}`);u.setAttribute('aria-label',`Choose image ${i+1}`);paint(c,g,440,440);b.append(c);w.append(b,u);
+ const mark=()=>{w.classList.toggle('chosen',G.sel.has(i));u.setAttribute('aria-pressed',G.sel.has(i))};mark();
+ b.onclick=()=>openFocus(cur,i);u.onclick=()=>{choose(G,i);mark()};P.append(w)});
+ stats.ms=Math.round(performance.now()-t);$('#where').textContent=`Tidal garden, generation ${cur+1}`;layout();sync();stem()}
+function stem(){const E=$('#stem');E.replaceChildren();const H=Math.max(E.clientHeight,gens.length*92+40),x=i=>70+38*Math.sin(i*1.3),y=i=>H-70-i*92;
+ let d=`M70 ${H}`;gens.forEach((_,i)=>d+=` S${x(i)+(i%2?34:-34)} ${y(i)+44} ${x(i)+31} ${y(i)+31}`);
+ E.insertAdjacentHTML('beforeend',`<svg height="${H}"><path d="${d}"/></svg>`);
+ gens.forEach((G,i)=>{const b=document.createElement('button'),c=document.createElement('canvas');b.className='node';b.style.left=x(i)+'px';b.style.top=y(i)+'px';b.setAttribute('aria-label','Generation '+(i+1));
+ if(i===cur)b.setAttribute('aria-current','step');paint(c,G.g[[...G.sel][0]??0],124,124);b.append(c);b.onclick=()=>{cur=i;render()};E.append(b)})}
+const birth=(G,ps)=>{const B=brood(G,ps);gens.push({g:B.map(c=>c.g),par:B.map(c=>c.par),sel:new Set,shape:Array.from({length:N},blob)})};
+$('#breed').onclick=()=>{const G=gens[cur],ps=[...G.sel];gens.length=cur+1;birth(G,ps);cur++;render()};
+// ---- look closer: the image in the middle, its brood at the sides, its children above, its parents below, shrinking with distance.
+// place(f) gives every visible tile's place when f is in the middle. The view is always a blend of two such arrangements, A and B.
+const F=$('#field'),calm=matchMedia('(prefers-reduced-motion:reduce)');let A,B,t=0,tiles,links,raf,came={};
+const stageH=()=>F.clientHeight-$('#bar').offsetHeight;
+const id=f=>f.join('-'),same=(a,b)=>a&&b&&id(a)===id(b)&&!a.tree===!b.tree;
+const parents=([g,i])=>gens[g].par[i].map(p=>[g-1,p]);
+const children=([g,i])=>gens[g+1]?gens[g+1].par.flatMap((p,c)=>p.includes(i)?[[g+1,c]]:[]):[];
+function place(f){const W=F.clientWidth,H=stageH(),nar=W<620,asp=nar?1:1.6,h=nar?Math.min(W*.68,H*.46):Math.min(H*.54,W*.52/1.6),w=h*asp,cy=H/2,L=new Map;
+ L.set(id(f),{x:W/2,y:cy,w,h,k:.04,z:50});
+ const side=(W-w)/2,first=Math.max(side*.5,nar?84:0);
+ for(const d of[-1,1])for(let j=1,e=w/2+16,s=Math.min(first,h*.66);f[1]+d*j>=0&&f[1]+d*j<N;j++,s*=.6){L.set(id([f[0],f[1]+d*j]),{x:W/2+d*(e+s/2),y:cy+j*j*5,w:s,h:s,k:1,z:40-j});e+=s+12*.8**j}
+ const row=(l,y,s)=>{const mid=(l.length-1)/2,z=l.map((_,j)=>s*.78**Math.floor(Math.abs(j-mid))),sum=z.reduce((a,b)=>a+b+12,-12),q=Math.min(1,W*.94/sum);let x=W/2-sum*q/2;
+  l.forEach((n,j)=>{const m=z[j]*q;L.set(id(n),{x:x+m/2,y,w:m,h:m,k:1,z:20});x+=m+12*q})};
+ const v=(H-h)/2;row(children(f),v*.5,v*.7);row(parents(f),H-v*.5,v*.7);return L}
+// origins: every ancestor of f, one row per generation, smaller the further back
+function ancestry(f){const rows=[[f]];for(;;){const seen=new Map;for(const n of rows.at(-1))for(const p of parents(n))seen.set(id(p),p);if(!seen.size)return rows;rows.push([...seen.values()])}}
+function placeTree(f){const W=F.clientWidth,H=stageH(),nar=W<620,asp=nar?1:1.6,rows=ancestry(f),L=new Map,q=.84,n=rows.length-1,
+  top=Math.min(H*.4,W*.6/asp),unit=(H-top-24)/(n?(1-q**n)/(1-q):1);let y=12+top;L.set(id(f),{x:W/2,y:12+top/2,w:top*asp,h:top,k:.04,z:50});
+ rows.slice(1).forEach((row,d)=>{const band=Math.min(unit,H*.3)*q**d,above=rows[d],want=p=>{const c=above.filter(n=>parents(n).some(a=>same(a,p)));return c.reduce((s,n)=>s+L.get(id(n)).x,0)/c.length};
+  // each ancestor sits under its children, then the row is spread so that none overlap
+  const l=row.map(p=>({p,x:want(p)})).sort((a,b)=>a.x-b.x),m=Math.min(band*.74,W*.94/l.length-10),gap=Math.max(m*1.18,Math.min(m*2.4,W*.8/l.length));l.forEach((e,i)=>{if(i)e.x=Math.max(e.x,l[i-1].x+gap)});
+  const mid=(l[0].x+l.at(-1).x)/2,aim=l.reduce((s,e)=>s+want(e.p),0)/l.length,span=(l.at(-1).x-l[0].x+m)/2,fit=Math.min(1,W*.47/span),c=Math.max(span*fit+8,Math.min(W-span*fit-8,aim));
+  for(const e of l)L.set(id(e.p),{x:c+(e.x-mid)*fit,y:y+band*.58,w:m,h:m,k:1,z:30-d});y+=band});return L}
+const arrange=f=>f.tree?placeTree(f):place(f);
+function tile(key){let e=tiles.get(key);if(e)return e;const f=key.split('-').map(Number),c=document.createElement('canvas');e=document.createElement('button');e.className='tile';e.append(c);
+ e.setAttribute('aria-label',`Generation ${f[0]+1}, image ${f[1]+1}`);e.classList.toggle('chosen',gens[f[0]].sel.has(f[1]));e.onclick=()=>{if(!dragged)go(f)};
+ const nar=F.clientWidth<620;paint(c,gens[f[0]].g[f[1]],nar?320:512,320);tiles.set(key,e);F.append(e);return e}
+function frame(){F.classList.toggle('origins',!!(B||A).tree);const a=arrange(A),b=B?arrange(B):a,m=(p,q)=>p+(q-p)*t,at=new Map;
+ for(const key of new Set([...a.keys(),...b.keys()])){const p=a.get(key),q=b.get(key),o=p&&q?1:p?1-t:t;
+  // a tile that belongs to one arrangement only grows from, or shrinks to, a point nearby
+  const u=p||{...q,w:q.w*.2,h:q.h*.2},v=q||{...p,w:p.w*.2,h:p.h*.2},w=m(u.w,v.w),h=m(u.h,v.h),x=m(u.x,v.x),y=m(u.y,v.y),e=tile(key),f=key.split('-').map(Number);at.set(key,{x,y,o});
+  e.style.cssText=`width:${w}px;height:${h}px;transform:translate(${x-w/2}px,${y-h/2}px);opacity:${o};z-index:${Math.round(m(u.z,v.z))};border-radius:${membrane(gens[f[0]].shape[f[1]],m(u.k,v.k))}`}
+ for(const[key,e]of tiles)if(!at.has(key))e.style.display='none';
+ let d='';const line=(f,o)=>{if(!f||o<.02)return;const c=at.get(id(f));for(const n of[...parents(f),...children(f)]){const e=at.get(id(n)),y=(c.y+e.y)/2;d+=`<path d="M${c.x} ${c.y}C${c.x} ${y} ${e.x} ${y} ${e.x} ${e.y}" stroke-width="4" opacity="${o*e.o}"/>`}};
+ // in the family tree every ancestor is joined to its own parents
+ const lines=(f,L,o)=>{if(!f)return;if(!f.tree)return line(f,o);for(const k of L.keys())for(const n of parents(k.split('-').map(Number))){const c=at.get(k),e=at.get(id(n)),y=(c.y+e.y)/2;d+=`<path d="M${c.x} ${c.y}C${c.x} ${y} ${e.x} ${y} ${e.x} ${e.y}" stroke-width="${Math.max(2,e.w/26)}" opacity="${o}"/>`}};
+ lines(A,a,1-t);lines(B,b,t);links.innerHTML=d}
+function write(g){const P=$('#formula');if(!$('#big').classList.contains('reading'))return;const c=getComputedStyle(P),x=document.createElement('canvas').getContext('2d');x.font=c.font;
+ colour(P,pretty(g,Math.floor((P.clientWidth-parseFloat(c.paddingLeft)-parseFloat(c.paddingRight))/x.measureText('0').width)));P.scrollTop=0}
+function settle(){const g=gens[A[0]].g[A[1]],e=tile(id(A)),nar=F.clientWidth<620;paint(e.firstChild,g,nar?900:1600,nar?900:1000);const rows=ancestry(A),n=rows.flat().length-1,O=$('#origins');
+ $('#lineage').textContent=A.tree?`${n} ${n===1?'ancestor':'ancestors'} over ${rows.length-1} ${rows.length===2?'generation':'generations'}`:'';write(g);O.style.display=n?'':'none';O.textContent=A.tree?'Close-up':'Family tree';
+ const C=$('#choose');C.style.display=A[0]===cur?'':'none';C.textContent=gens[A[0]].sel.has(A[1])?'Chosen. Undo':'Choose this one';C.setAttribute('aria-pressed',gens[A[0]].sel.has(A[1]))}
+function arrive(){if(parents(B).some(n=>same(n,A)))came[id(B)+'>']=A;if(children(B).some(n=>same(n,A)))came[id(B)+'<']=A;A=B;B=null;t=0;frame();settle();
+ // the tile that had the keyboard may have left the view
+ const h=document.activeElement;if(h===document.body||h===$('#big')||F.contains(h))tile(id(A)).focus({preventScroll:true})}
+function run(end){cancelAnimationFrame(raf);if(!B)return;const from=t,t0=performance.now(),ms=calm.matches?1:420*Math.max(.35,Math.abs(end-from));
+ const step=n=>{const q=Math.max(0,Math.min(1,(n-t0)/ms)),e=1-(1-q)**3;t=from+(end-from)*e;if(q<1){frame();raf=requestAnimationFrame(step)}else if(end)arrive();else{B=null;t=0;frame()}};raf=requestAnimationFrame(step)}
+function go(f){if(!f||same(f,A))return;cancelAnimationFrame(raf);if(B&&!same(f,B)&&t>.5){A=B;t=0}if(!same(f,B)){B=f;t=0}run(1)}
+// the neighbour in a direction; going back up or down returns to where you came from
+function next(x,y){if(x){const i=A[1]+x;return i>=0&&i<N?[A[0],i]:null}const l=y>0?parents(A):children(A),k=came[id(A)+(y>0?'>':'<')];return l.find(n=>same(n,k))||l[(l.length-1)>>1]||null}
+// dragging and scrolling move the same blend by hand
+let axis=null,reach=1,dragged=false,idle;
+function nudge(dx,dy){if(A.tree&&!B)return;cancelAnimationFrame(raf);if(!B){axis=Math.abs(dx)>=Math.abs(dy)?'x':'y';const v=axis==='x'?dx:dy;if(!v)return;const n=next(axis==='x'?-Math.sign(v):0,axis==='y'?-Math.sign(v):0);if(!n)return;
+  B=n;t=0;axis+=Math.sign(v);const p=place(A).get(id(n));reach=Math.max(120,Math.hypot(p.x-F.clientWidth/2,p.y-place(A).get(id(A)).y))}
+ if(!axis)return;t+=(axis[0]==='x'?dx:dy)*(axis.endsWith('-1')?-1:1)/reach;if(t>=1){arrive();axis=null}else if(t<=0){B=null;t=0;axis=null;frame()}else frame()}
+const release=()=>{axis=null;run(t>.3?1:0)};
+let hold=null;F.onpointerdown=e=>{hold=[e.clientX,e.clientY];dragged=false};
+addEventListener('pointermove',e=>{if(!hold)return;const dx=e.clientX-hold[0],dy=e.clientY-hold[1];if(!dragged&&Math.hypot(dx,dy)<6)return;dragged=true;hold=[e.clientX,e.clientY];nudge(dx,dy)});
+for(const n of['pointerup','pointercancel'])addEventListener(n,()=>{if(hold&&dragged)release();hold=null});
+F.addEventListener('wheel',e=>{e.preventDefault();const k=e.deltaMode?30:1;nudge(-(e.shiftKey&&!e.deltaX?e.deltaY:e.deltaX)*k,-(e.shiftKey?0:e.deltaY)*k);clearTimeout(idle);idle=setTimeout(release,130)},{passive:false});
+$('#big').onkeydown=e=>{const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(d){e.preventDefault();if(B)arrive();go(next(...d))}};
+function openFocus(g,i){A=[g,i];B=null;t=0;came={};tiles=new Map;F.replaceChildren();F.insertAdjacentHTML('beforeend','<svg aria-hidden="true"></svg>');links=F.firstChild;$('#big').showModal();frame();settle();tile(id(A)).focus({preventScroll:true})}
+$('#choose').onclick=()=>{choose(gens[A[0]],A[1]);tile(id(A)).classList.toggle('chosen',gens[A[0]].sel.has(A[1]));settle()};
+$('#read').onclick=()=>{const on=$('#big').classList.toggle('reading');$('#read').setAttribute('aria-pressed',on);$('#read').textContent=on?'Hide formula':'Formula';if(B)arrive();else{frame();settle()}};
+$('#origins').onclick=()=>{const f=[...A];f.tree=!A.tree;go(f)};
+$('#close').onclick=()=>$('#big').close();$('#big').onclose=()=>{cancelAnimationFrame(raf);render()};
+ground();birth();render();addEventListener('resize',()=>{layout();if($('#big').open){frame();settle()}});
+}</script></body></html>

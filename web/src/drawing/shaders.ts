@@ -1,0 +1,177 @@
+// Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
+// The two ways of running a program on the graphics card, made from the same operations and the same gene code:
+// one ready-made shader that runs any program, for small images at once, and a shader of its own for a large image.
+import { CONVERT, GENES } from './catalogue';
+import type { Program } from './plan';
+
+const HEAD = `#version 300 es
+precision highp float;precision highp int;precision highp sampler2D;precision highp sampler2DArray;
+#define N(v) vec4(float(v))
+`;
+
+export const VERTEX = `#version 300 es
+void main(){gl_Position=vec4(vec2(gl_VertexID%2,gl_VertexID/2)*4.-1.,0.,1.);}`;
+
+// a tile of a sheet for each program
+export const TILE_VERTEX = `#version 300 es
+uniform ivec2 grid;out vec2 uv;flat out int program;
+void main(){vec2 c=vec2(gl_VertexID&1,gl_VertexID>>1);uv=c;program=gl_InstanceID;
+ gl_Position=vec4((c+vec2(gl_InstanceID%grid.x,gl_InstanceID/grid.x))/vec2(grid)*2.-1.,0.,1.);}`;
+
+const COLOUR = `
+vec3 linear(vec3 c){return mix(c/12.92,pow((c+.055)/1.055,vec3(2.4)),step(.04045,c));}
+vec3 gamma(vec3 c){c=clamp(c,0.,1.);return mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));}
+vec3 to_lab(vec3 c){c=linear(clamp(c,0.,1.));vec3 l=pow(vec3(dot(c,vec3(.4122215,.5363325,.0514460)),dot(c,vec3(.2119035,.6806995,.1073970)),dot(c,vec3(.0883025,.2817188,.6299787))),vec3(1./3.));
+ return vec3(dot(l,vec3(.2104543,.7936178,-.0040720)),dot(l,vec3(1.9779985,-2.4285922,.4505937)),dot(l,vec3(.0259040,.7827718,-.8086758)));}
+vec3 from_lab(vec3 c){vec3 l=vec3(c.x+.3963378*c.y+.2158038*c.z,c.x-.1055613*c.y-.0638542*c.z,c.x-.0894842*c.y-1.2914855*c.z);l=l*l*l;
+ return gamma(vec3(dot(l,vec3(4.0767417,-3.3077116,.2309699)),dot(l,vec3(-1.2684380,2.6097574,-.3413194)),dot(l,vec3(-.0041961,-.7034186,1.7076147))));}
+`;
+
+// everything the gene code in the catalogue may call. A power of a negative number has no defined value: never write one
+const LIBRARY = `
+uniform float unit;     // the size of a pixel, in places
+uniform vec2 extent;    // half the image, in places
+uniform sampler2D photo;uniform vec2 photo_fit;uniform float photo_lod;
+uniform sampler2DArray pictures;
+${COLOUR}
+vec4 oklab4(vec3 lab){return vec4(from_lab(lab),1.);}
+vec3 oklab_mix(vec3 a,vec3 b,float t){return from_lab(mix(to_lab(a),to_lab(b),t));}
+// beyond its ends the scale folds back, so there is never a hard edge
+vec4 palette(float t,vec4 a,vec4 b,vec4 c){t=1.-abs(mod(t,2.)-1.);t*=2.;vec3 m=to_lab(b.rgb);return oklab4(t<1.?mix(to_lab(a.rgb),m,smoothstep(0.,1.,t)):mix(m,to_lab(c.rgb),smoothstep(0.,1.,t-1.)));}
+vec3 hueturn(vec3 c,float t){vec3 l=to_lab(c);float a=6.2831853*t;return from_lab(vec3(l.x,mat2(cos(a),sin(a),-sin(a),cos(a))*l.yz));}
+vec4 look(float n,vec2 p){vec2 q=p/extent;return vec4(n<.5?textureLod(photo,q*photo_fit*.5+.5,photo_lod).rgb:textureLod(pictures,vec3(q*.5+.5,n-1.),0.).rgb,1.);}
+float hash(vec2 p){uvec2 q=uvec2(ivec2(floor(p)))*uvec2(1597334673u,3812015801u);uint n=(q.x^q.y)*1597334673u;n^=n>>15;return float(n*2246822519u>>8)/16777216.;}
+vec2 away(vec2 p,float seed){return clamp(p,-1e4,1e4)+vec2(mod(seed*37.17,211.),mod(seed*91.73,197.));}
+float pull(vec2 i,vec2 d){float a=6.2831853*hash(i);return dot(vec2(cos(a),sin(a)),d);}
+float soft(vec2 p){vec2 i=floor(p),f=fract(p),u=f*f*f*(f*(f*6.-15.)+10.);
+ return .5+.75*mix(mix(pull(i,f),pull(i+vec2(1,0),f-vec2(1,0)),u.x),mix(pull(i+vec2(0,1),f-vec2(0,1)),pull(i+1.,f-1.),u.x),u.y);}
+float fbm(vec2 p,float seed){p=away(p,seed);float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*soft(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.4;}return smoothstep(.16,.64,s);}
+float ridged(vec2 p,float seed){p=away(p,seed);float s=0.,a=.55,w=1.;for(int i=0;i<5;i++){float r=1.-abs(2.*soft(p)-1.);r*=r;s+=a*r*w;w=clamp(r*1.6,0.,1.);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.42;}return clamp(s,0.,1.);}
+vec2 cells(vec2 p,float seed){p=away(p,seed);vec2 i=floor(p),d=vec2(9.);for(int x=-1;x<2;x++)for(int y=-1;y<2;y++){vec2 g=i+vec2(x,y);float e=length(g+.15+.7*vec2(hash(g),hash(g+91.))-p);if(e<d.x)d=vec2(e,d.x);else if(e<d.y)d.y=e;}return d;}
+float shell(vec2 p,float growth,float ribs){float r=length(p)+1e-4,a=atan(p.y,p.x),w=fract((log(r)*growth+a)/6.2831853);
+ return clamp(2.*sqrt(max(0.,w*(1.-w)))*(.75+.18*sin(a*floor(ribs)+3.*sin(w*6.))),0.,1.);}
+float julia(vec2 z,float a,float ring){float t=mix(3.1,.35,(a+.82)/1.16);vec2 c=1.035*(vec2(cos(t),sin(t))*.5-vec2(cos(2.*t),sin(2.*t))*.25);float d=9.;
+ z=clamp(z,-9.,9.)*1.15;for(int i=0;i<60;i++){z=vec2(z.x*z.x-z.y*z.y,2.*z.x*z.y)+c;d=min(d,abs(length(z)-ring));if(dot(z,z)>30.)break;}return pow(clamp(d*1.6,0.,1.),.4);}
+vec2 rot(vec2 p,float a){return mat2(cos(a),-sin(a),sin(a),cos(a))*p;}
+vec2 petals(vec2 p,float n){float k=6.2831853/n,a=abs(mod(atan(p.y,p.x)+1.5707963,k)-.5*k);return length(p)*vec2(cos(a),sin(a));}
+vec2 slope(float v){vec2 g=vec2(dFdx(v),dFdy(v))/unit;return g/(1.+.22*length(g));}
+float relief(float h,float s,float from){vec3 n=normalize(vec3(-slope(h)*s*.55,1.)),l=normalize(vec3(cos(from),sin(from),1.1));float d=max(dot(n,l),0.);return clamp(.12+.95*d+.5*pow(d,24.)-.1,0.,1.3);}
+float ink(float h,float n){float v=h*n,w=length(vec2(dFdx(v),dFdy(v)))/unit*.011+1e-4,f=min(fract(v),1.-fract(v));return mix(smoothstep(w*.45,w,f),1.,smoothstep(.12,.34,w));}
+vec4 sane(vec4 v){return any(isnan(v))||any(isinf(v))?vec4(0.):clamp(v,-1e4,1e4);}
+vec4 done(vec4 v){return vec4(clamp(v.rgb,0.,1.),1.);}
+`;
+
+/** The code of every operation. `lit` brings the three parts of an image together. */
+const CODES: Record<string, string> = {
+  ...Object.fromEntries(Object.entries(GENES).flatMap(([name, g]) => (g.glsl.length > 1 ? [[name, g.glsl]] : []))),
+  ...CONVERT,
+  lit: 'vec4(oklab_mix(a.rgb*min(.18+.95*b.x,1.),vec3(1.),clamp(b.x-.95,0.,.35)),1.)',
+};
+const NUMBERS = new Map(['constant', ...Object.keys(CODES)].map((name, i) => [name, i]));
+
+export const REGISTERS = 24;
+export const LONGEST = 220;
+
+const VARIABLES = 'abcd';
+
+/** One shader that runs any program, read from a texture: one row for each, two texels for each operation. */
+export const ANY_PROGRAM = `${HEAD}uniform sampler2D programs;in vec2 uv;flat in int program;out vec4 result;${LIBRARY}
+void main(){vec4 r[${REGISTERS}];r[0]=vec4((uv*2.-1.)*extent,0.,1.);
+ for(int i=0;i<${LONGEST};i++){vec4 s=texelFetch(programs,ivec2(2*i,program),0),t=texelFetch(programs,ivec2(2*i+1,program),0);
+  int code=int(s.x),to=int(s.y);if(code<0){result=done(r[to]);return;}
+  if(code==0){r[to]=t;continue;}
+  vec2 p=r[int(s.z)].xy;vec4 a=r[int(t.x)],b=r[int(t.y)],c=r[int(t.z)],d=r[int(t.w)],v=vec4(0.);
+  switch(code){
+${Object.entries(CODES).map(([name, glsl]) => `   case ${NUMBERS.get(name)}:v=${glsl};break;`).join('\n')}
+  }
+  r[to]=sane(v);}
+ result=vec4(1.,0.,1.,1.);}`;
+
+/** The program as numbers for the shader above, or null if it needs too much room. `first` is where its pictures start. */
+export function encode({ ops, out }: Program, first: number): Float32Array | null {
+  if (ops.length > LONGEST) return null;
+  const last = ops.map((_, i) => i);
+  ops.forEach((op, i) => [op.place, ...op.args].forEach((id) => (last[id] = i)));
+  last[out] = Infinity;
+  const free = Array.from({ length: REGISTERS }, (_, i) => REGISTERS - 1 - i);
+  const register: number[] = [];
+  const data = new Float32Array(LONGEST * 8);
+  let n = 0;
+  for (const [i, op] of ops.entries()) {
+    // what is read here for the last time gives up its register only afterwards
+    const to = free.pop();
+    if (to === undefined) return null;
+    register[i] = to;
+    if (i > 0) {
+      const c = op.constant;
+      data.set([NUMBERS.get(op.code)!, to, register[op.place]!, 0], n);
+      data.set(c ? (op.picture ? c.map((v) => (v ? v + first : 0)) : c) : [0, 1, 2, 3].map((k) => register[op.args[k] ?? op.place]!), n + 4);
+      n += 8;
+    }
+    for (const id of new Set([i, op.place, ...op.args])) if (last[id]! <= i && !(id === i && i === 0)) free.push(register[id]!);
+  }
+  if (n + 8 > data.length) return null;
+  data.set([-1, register[out]!], n);
+  return data;
+}
+
+/** A shader for one program. Its constants stay outside, so a nudged child can use its parent's shader. */
+export function ownShader({ ops, out }: Program): string {
+  let count = 0;
+  const lines = ops.slice(1).map((op, i) => {
+    if (op.constant) return `vec4 v${i + 1}=k[${count++}];`;
+    const args = op.args.map((id, k) => `${VARIABLES[k]}=v${id}`);
+    return `vec4 v${i + 1};{vec2 p=v${op.place}.xy;${args.length ? `vec4 ${args.join(',')};` : ''}v${i + 1}=sane(${CODES[op.code]});}`;
+  });
+  return `${HEAD}uniform vec2 pixels,corner;uniform vec4 k[${Math.max(1, count)}];out vec4 result;${LIBRARY}
+void main(){vec4 v0=vec4(((gl_FragCoord.xy-corner)/pixels*2.-1.)*extent,0.,1.);
+${lines.join('\n')}
+result=done(v${out});}`;
+}
+
+export const constants = ({ ops }: Program, first: number): Float32Array =>
+  Float32Array.from(ops.flatMap((op) => (op.constant ? (op.picture ? op.constant.map((v) => (v ? v + first : 0)) : op.constant) : [])));
+
+// ---- pictures made from pictures
+
+const SOURCE = `uniform vec2 pixels,extent;uniform sampler2D photo;uniform vec2 photo_fit;uniform float photo_lod;uniform sampler2DArray pictures;uniform float source;out vec4 result;
+vec3 look(vec2 q){return source<.5?textureLod(photo,(q-.5)*photo_fit+.5,photo_lod).rgb:textureLod(pictures,vec3(q,source-1.),0.).rgb;}
+`;
+/** One direction of a soft blur. The second time it reads what the first one drew. */
+export const BLUR = `${HEAD}${SOURCE}uniform vec2 along;uniform sampler2D half_done;uniform bool second;
+void main(){vec2 q=gl_FragCoord.xy/pixels;vec3 s=vec3(0.);float w=0.;for(int i=-10;i<=10;i++){float x=float(i)/10.,g=exp(-3.*x*x);vec2 o=q+along*x/extent;s+=g*(second?textureLod(half_done,o,0.).rgb:look(o));w+=g;}result=vec4(s/w,1.);}`;
+
+export const EDGES = `${HEAD}${SOURCE}
+float l(vec2 q){return dot(look(q),vec3(.299,.587,.114));}
+void main(){vec2 q=gl_FragCoord.xy/pixels,e=.006/extent;float a=l(q+e*vec2(-1,-1)),b=l(q+e*vec2(0,-1)),c=l(q+e*vec2(1,-1)),d=l(q+e*vec2(-1,0)),f=l(q+e*vec2(1,0)),g=l(q+e*vec2(-1,1)),h=l(q+e*vec2(0,1)),i=l(q+e);
+ result=vec4(vec3(smoothstep(.04,.9,length(vec2(c+2.*f+i-a-2.*d-g,g+2.*h+i-a-2.*b-c)))),1.);}`;
+
+// ---- growth, after McCabe 2010: at each point the scale with the least contrast wins, and takes a small step
+// The state holds the value, a trace of which scales won, the value squared, and the steering.
+
+export const GROWTH_SIZE = 256;
+export const GROWTH_REACH = 1.8; // half its side, in places: wide enough for a 16:9 image
+export const GROWTH_STEPS = 64;
+
+export const GROWTH_START = `${HEAD}uniform sampler2D steering;uniform float seed;uniform int symmetry;out vec4 result;
+float hash(uvec3 q){q*=uvec3(1597334673u,3812015801u,2798796415u);uint n=(q.x^q.y^q.z)*1597334673u;n^=n>>15;return float(n*2246822519u>>8)/16777216.;}
+void main(){vec2 q=gl_FragCoord.xy/${GROWTH_SIZE}.;float v=hash(uvec3(uvec2(gl_FragCoord.xy),uint(seed)))*2.-1.,s=0.;int n=max(symmetry,1);
+ for(int i=0;i<n;i++){float a=6.2831853*float(i)/float(n);s+=dot(textureLod(steering,mat2(cos(a),-sin(a),sin(a),cos(a))*(q-.5)+.5,0.).rgb,vec3(1./3.));}
+ result=vec4(v,.5,v*v,s/float(n));}`;
+
+export const GROWTH_STEP = `${HEAD}uniform sampler2D state;uniform int symmetry;out vec4 result;
+float around(vec2 q,float r){float l=max(0.,log2(r)-.4),s=2.*textureLod(state,q,l).x;for(int i=0;i<8;i++){float a=.7853982*float(i)+r;s+=textureLod(state,q+vec2(cos(a),sin(a))*r*.62/${GROWTH_SIZE}.,l).x;}return s*.1;}
+void main(){vec2 q=gl_FragCoord.xy/${GROWTH_SIZE}.;vec4 here=textureLod(state,q,0.),all=textureLod(state,q,16.);float sd=sqrt(max(all.z-all.x*all.x,1e-4)),v=here.x;
+ if(symmetry>1){float s=v;for(int i=1;i<symmetry;i++){float a=6.2831853*float(i)/float(symmetry);s+=textureLod(state,mat2(cos(a),-sin(a),sin(a),cos(a))*(q-.5)+.5,0.).x;}v=mix(v,s/float(symmetry),.35);}
+ v=clamp((v-all.x)/(2.1*sd),-1.,1.);
+ float wide=around(q,68.),least=1e9,move=0.,won=0.;
+ for(int i=0;i<5;i++){float near=around(q,34./exp2(float(i))),d=near-wide,c=abs(d)*(.35+3.2*abs(clamp(here.w,0.,1.)*4.-float(i)));
+  if(c<least){least=c;move=sign(d)*(.055-.0095*float(i));won=float(i)*.25;}wide=near;}
+ v+=move;result=vec4(v,mix(here.y,won,.08),v*v,here.w);}`;
+
+/** The grown tissue, enlarged smoothly. */
+export const GROWTH_SHOW = `${HEAD}uniform sampler2D state;uniform vec2 pixels,extent;out vec4 result;
+vec4 w(float t){return vec4(1.-t*(3.-t*(3.-t)),4.-t*t*(6.-3.*t),1.+t*(3.+t*(3.-3.*t)),t*t*t)/6.;}
+void main(){vec2 q=((gl_FragCoord.xy/pixels*2.-1.)*extent/${GROWTH_REACH.toFixed(1)}*.5+.5)*${GROWTH_SIZE}.-.5,f=fract(q);ivec2 i=ivec2(floor(q));vec4 x=w(f.x),y=w(f.y),all=textureLod(state,vec2(.5),16.);float v=0.;
+ for(int a=0;a<4;a++)for(int b=0;b<4;b++)v+=x[a]*y[b]*texelFetch(state,(i+ivec2(a-1,b-1)+${GROWTH_SIZE})%${GROWTH_SIZE},0).x;
+ result=vec4(vec3(clamp((v-all.x)/(4.2*sqrt(max(all.z-all.x*all.x,1e-4)))+.5,0.,1.)),1.);}`;

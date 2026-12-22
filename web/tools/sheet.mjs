@@ -1,0 +1,95 @@
+// Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
+// A contact sheet of a first generation: node tools/sheet.mjs --out page.png [--count 100] [--seed 1] [--photo file] [--columns 10] [--all]
+// Images the built-in checks set aside are left out, and counted; --all shows them too.
+// --measures prints contrast, busyness and detail for each image shown.
+import { readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { chromium } from '@playwright/test';
+import { createServer } from 'vite';
+import { breed } from './genome.mjs';
+
+const { values: o } = parseArgs({
+  options: {
+    out: { type: 'string', default: 'sheet.png' },
+    count: { type: 'string', default: '100' },
+    seed: { type: 'string', default: '1' },
+    columns: { type: 'string', default: '10' },
+    width: { type: 'string', default: '320' },
+    photo: { type: 'string' },
+    all: { type: 'boolean', default: false },
+    measures: { type: 'boolean', default: false },
+  },
+});
+const root = fileURLToPath(new URL('..', import.meta.url));
+const wanted = Number(o.count);
+const images = breed(Math.ceil(wanted * 1.8), Number(o.seed), o.photo ? ['--photo'] : []);
+const photo = o.photo && `data:image/*;base64,${readFileSync(o.photo).toString('base64')}`;
+
+const server = await createServer({ root, server: { port: 0 }, logLevel: 'error' });
+await server.listen();
+const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal'] });
+try {
+  const page = await browser.newPage();
+  page.on('pageerror', (e) => console.error(e.message));
+  await page.goto(`http://localhost:${server.httpServer.address().port}/bench.html`);
+  await page.waitForFunction(() => window.bench);
+  const { picture, aside, shown, measures } = await page.evaluate(
+    async ({ trees, photo, wanted, columns, width, all }) => {
+      const { Engine, checks } = window.bench;
+      const engine = new Engine();
+      let shape = 3 / 4;
+      if (photo) {
+        const image = new Image();
+        image.src = photo;
+        await image.decode();
+        engine.setPhoto(image);
+        shape = image.height / image.width;
+      }
+      const even = (v) => 2 * Math.round(v / 2);
+      const [w, h] = [48, even(48 * shape)];
+      engine.sheet(trees, w, h, 16);
+      const kept = [];
+      const measures = [];
+      // an image that is only the photo again is a twin of it
+      const looks = [];
+      if (photo) {
+        engine.sheet([['free', ['look', ['photo']]]], w, h, 1);
+        looks.push(checks.measure(engine.read(1, w, h, 1)[0], w, h));
+        engine.sheet(trees, w, h, 16);
+      }
+      const aside = {};
+      engine.read(trees.length, w, h, 16).forEach((pixels, i) => {
+        if (kept.length === wanted) return;
+        const look = checks.measure(pixels, w, h);
+        const fault = checks.fault(look, looks);
+        if (fault) aside[fault] = (aside[fault] ?? 0) + 1;
+        if (fault && !all) return;
+        kept.push(trees[i]);
+        looks.push(look);
+        measures.push([look.contrast, look.busy, look.detail].map((v) => v.toFixed(3)).join(' '));
+      });
+      const height = even(width * shape);
+      const sheet = document.createElement('canvas');
+      const gap = 6;
+      sheet.width = columns * (width + gap) + gap;
+      sheet.height = Math.ceil(kept.length / columns) * (height + gap) + gap;
+      const paper = sheet.getContext('2d');
+      paper.fillStyle = '#0a1a30';
+      paper.fillRect(0, 0, sheet.width, sheet.height);
+      paper.imageSmoothingQuality = 'high';
+      for (let i = 0; i < kept.length; i++) {
+        engine.sheet([kept[i]], width * 2, height * 2, 1);
+        paper.drawImage(engine.canvas, gap + (i % columns) * (width + gap), gap + Math.floor(i / columns) * (height + gap), width, height);
+      }
+      return { picture: sheet.toDataURL('image/png'), aside, shown: kept.length, measures };
+    },
+    { trees: images.map((i) => i.tree), photo, wanted, columns: Number(o.columns), width: Number(o.width), all: o.all },
+  );
+  writeFileSync(o.out, Buffer.from(picture.split(',')[1], 'base64'));
+  if (o.measures) measures.forEach((m, i) => console.log(i + 1, m));
+  console.log(`${o.out}: ${shown} images; set aside: ${JSON.stringify(aside)}`);
+} finally {
+  await browser.close();
+  await server.close();
+}

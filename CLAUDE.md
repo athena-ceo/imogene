@@ -5,7 +5,8 @@
 ## What this is
 
 A web application that evolves images and image filters by genetic programming, successor to Harley's 1993 Windows
-program. The vision is `docs/imogene-initial-overview.docx`. The project is at the design stage.
+program. The vision is `docs/imogene-initial-overview.docx`. The design is agreed
+(`docs/imogene-design-and-plan.md`); the image engine is being built.
 
 ## Conventions
 
@@ -18,3 +19,12 @@ Specific to Imogene:
 - **This repository is public.** Nothing goes in that is someone else's copyright (papers, third-party code without a
   licence), a secret, or a personal photo.
 - **`original/` is read-only history.** Never edit, reformat or build on those files in place.
+- **The backlog and the issues are private** (Harley, 2026-12-22): they are the GitHub Issues of
+  `athena-ceo/imogene-backlog`. Open none in this public repository, and do not copy theirs into it. A problem found
+  and not fixed at once, an idea put off and a question for Harley each get one there; close it when it is done.
+- **Every feature comes with automated tests, and all of them run on GitHub at every push** (Harley, 2026-12-22), in
+  `.github/workflows/ci.yml`. A new suite is added there in the same change.
+- The genetic engine: `cd genome && .venv/bin/pytest`.
+- The drawing library: in `web/`, `npm run check`, `npm test`, `npm run test:drawing` (real Chrome). When a gene's code
+  is meant to change an image, accept the new pictures with `UPDATE_PICTURES=1 npm run test:drawing -- -g known`.
+- Look at the images after touching a gene or the breeding: `npm run sheet -- --out page.png [--photo file]`.
