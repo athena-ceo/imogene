@@ -17,15 +17,17 @@ if [ "$ENVIRON" = prod ]; then
   COMPOSE="docker compose -p imogene -f docker-compose.server.yml"
   WEB="$WEB/imogene"
   API="$WEB/api"
+  SITE="https://apps.athenadecisions.com/imogene"
 else
   COMPOSE="docker compose -p imogene-dev -f docker-compose.dev.yml"
   API="http://localhost:${SERVER_PORT:-8070}/api"
+  SITE="$WEB"
 fi
 BUILT="imogene-server imogene-web"  # what a deploy replaces, and a rollback brings back
 
 urls() {
   echo "  Imogene:   $WEB/"
-  if [ "$ENVIRON" = prod ]; then echo "  Public:    https://apps.athenadecisions.com/imogene/"; else echo "  API docs:  $API/docs"; fi
+  if [ "$ENVIRON" = prod ]; then echo "  Public:    $SITE/"; else echo "  API docs:  $API/docs"; fi
 }
 
 health() { curl -fsS -o /dev/null "$WEB/" && curl -fsS "$API/health" && echo; }
@@ -47,6 +49,13 @@ case "$CMD" in
   ps)      $COMPOSE ps && urls ;;
   health)  health ;;
   backup)  backup ;;
+  invite)
+    [ -n "${1:-}" ] || { echo 'Who is it for? ./imogene.sh invite [dev|prod] "Ana"'; exit 1; }
+    code="$($COMPOSE exec -T server python -m app.command invite "$1")"
+    echo "$SITE/?invite=$code" ;;
+  admin)
+    [ -n "${1:-}" ] || { echo 'Which account? ./imogene.sh admin [dev|prod] ana@example.com'; exit 1; }
+    $COMPOSE exec -T server python -m app.command admin "$1" && echo "$1 now looks after the people" ;;
 
   db)      only dev; $COMPOSE up -d --wait db ;;
   setup)   # what the tests need, outside Docker
@@ -84,6 +93,9 @@ case "$CMD" in
   start | stop | restart | ps | health
   logs [dev|prod] [service]
   backup [dev|prod]    the database and the photos, into backups/
+
+  invite [dev|prod] "Ana"   a link that lets one person in
+  admin [dev|prod] ana@example.com   lets this account invite, suspend and remove people
 
   db                   only the database, for the tests
   setup                what the tests need, once

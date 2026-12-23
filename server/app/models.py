@@ -29,6 +29,8 @@ class Person(Base):
     email: Mapped[str | None] = mapped_column(unique=True)
     password: Mapped[str | None]
     created: Mapped[datetime] = _now()
+    admin: Mapped[bool] = mapped_column(default=False)  # may invite, suspend and remove people, and see nothing they made
+    suspended: Mapped[datetime | None]  # shut out, with everything kept as it was
 
 
 class SignIn(Base):
@@ -37,6 +39,17 @@ class SignIn(Base):
     person_id: Mapped[UUID] = mapped_column(ForeignKey("person.id", ondelete="CASCADE"), index=True)
     created: Mapped[datetime] = _now()
     person: Mapped[Person] = relationship()
+
+
+class Invitation(Base):
+    """A link for one person. It lets them in again until they have an account, which then takes its place."""
+
+    __tablename__ = "invitation"
+    code: Mapped[str] = mapped_column(primary_key=True)  # a digest: the link itself is not stored
+    note: Mapped[str]  # who it is for
+    created: Mapped[datetime] = _now()
+    person_id: Mapped[UUID | None] = mapped_column(ForeignKey("person.id", ondelete="SET NULL"))
+    person: Mapped[Person | None] = relationship()
 
 
 class Photo(Base):
@@ -70,7 +83,7 @@ class Generation(Base):
     __table_args__ = (UniqueConstraint("evolution_id", "place"),)
     id: Mapped[UUID] = _id()
     evolution_id: Mapped[UUID] = mapped_column(ForeignKey("evolution.id", ondelete="CASCADE"))
-    parent_id: Mapped[UUID | None] = mapped_column(ForeignKey("generation.id"))  # two children of one parent are a fork
+    parent_id: Mapped[UUID | None] = mapped_column(ForeignKey("generation.id", deferrable=True, initially="DEFERRED"))  # two children of one parent are a fork
     place: Mapped[int]  # order of breeding within the evolution
     seed: Mapped[int] = mapped_column(BigInteger)
     keep: Mapped[list] = mapped_column(default=list)
@@ -104,7 +117,7 @@ class Parentage(Base):
     __tablename__ = "parentage"
     child_id: Mapped[UUID] = mapped_column(ForeignKey("individual.id", ondelete="CASCADE"), primary_key=True)
     place: Mapped[int] = mapped_column(primary_key=True)
-    parent_id: Mapped[UUID] = mapped_column(ForeignKey("individual.id"), index=True)
+    parent_id: Mapped[UUID] = mapped_column(ForeignKey("individual.id", deferrable=True, initially="DEFERRED"), index=True)
 
 
 class Choice(Base):
@@ -124,7 +137,7 @@ class Kept(Base):
     __table_args__ = (UniqueConstraint("person_id", "individual_id"),)
     id: Mapped[UUID] = _id()
     person_id: Mapped[UUID] = mapped_column(ForeignKey("person.id", ondelete="CASCADE"))
-    individual_id: Mapped[UUID] = mapped_column(ForeignKey("individual.id"))
+    individual_id: Mapped[UUID] = mapped_column(ForeignKey("individual.id", deferrable=True, initially="DEFERRED"))
     name: Mapped[str] = mapped_column(default="")
     created: Mapped[datetime] = _now()
     individual: Mapped[Individual] = relationship()

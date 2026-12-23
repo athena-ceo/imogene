@@ -16,6 +16,14 @@
   growing tissue and diffusion patterns can follow its light and dark. All of them breed like any other gene.
 - **Two photos in one image**: add a second photo beside the first. One gives the shape and the other the colours, or both
   are seen, one through the other.
+- **By invitation**: production admits only people who open an invitation, each of which lets one person in and moves
+  with them into the account they open. Anyone else finds one page that says so, where they can sign in. A link's
+  code leaves the address once it is opened.
+- **People**: an admin makes invitation links, sees who came, and suspends, lets back in or removes anyone. Removing
+  deletes everything the person made, their photos included, and their link with it. The admin sees names and
+  addresses, never an image or a photo. `./imogene.sh invite` makes the first link and `./imogene.sh admin` the first
+  admin; both take `dev` or `prod`. Migrations 0004 and 0005.
+- **Two servers in the browser tests**: one open to everyone, one closed to whoever was not invited.
 - **`./imogene.sh` takes `dev` or `prod`**, as in the sibling projects, with `deploy prod` and `rollback prod`, and
   `docker-compose.server.yml` for apps.athenadecisions.com/imogene. A backup holds the photos too. GitHub builds and
   checks the production version at every push. Nothing is online yet.

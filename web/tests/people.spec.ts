@@ -1,0 +1,115 @@
+// Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
+// Coming in by invitation, and looking after the people, on a server closed to strangers.
+import { execFileSync } from 'node:child_process';
+import type { Browser, Page } from '@playwright/test';
+import { expect, noSideways, test, words } from './watched';
+
+const PASSWORD = 'correct horse';
+test.use({ baseURL: 'http://localhost:3075', permissions: ['clipboard-read', 'clipboard-write'] });
+
+const command = (...args: string[]): string =>
+  execFileSync('.venv/bin/python', ['-m', 'app.command', ...args], {
+    cwd: '../server',
+    env: { ...process.env, DATABASE_URL: `${(process.env.TEST_DATABASE ?? 'postgresql://imogene:imogene@localhost:5470').replace('postgresql:', 'postgresql+psycopg:')}/imogene_walk_closed` },
+    encoding: 'utf8',
+  }).trim();
+
+let people = 0;
+const address = (): string => `${test.info().project.name}-${test.info().workerIndex}-${++people}@example.com`;
+
+/** Open the garden of whoever has just come in. */
+async function openGarden(page: Page, email: string): Promise<void> {
+  await page.getByRole('link', { name: 'My garden' }).click();
+  await page.getByRole('textbox', { name: 'E-mail' }).fill(email);
+  await page.getByLabel('Password').fill(PASSWORD);
+  await words(page, 'Open my garden').click();
+  await expect(page.getByText('Nothing grows here yet.')).toBeVisible();
+}
+
+async function admin(page: Page): Promise<void> {
+  const email = address();
+  await page.goto(`/?invite=${command('invite', `Admin ${email}`)}`);
+  await openGarden(page, email);
+  await expect(page.getByRole('link', { name: 'People' })).toHaveCount(0);
+  command('admin', email);
+  await page.reload();
+  await page.getByRole('link', { name: 'People' }).click();
+  await expect(page.getByText('you', { exact: true })).toBeVisible();
+}
+
+/** Someone else, on a computer of their own. */
+const stranger = async (browser: Browser): Promise<Page> => (await browser.newContext({ baseURL: 'http://localhost:3075', viewport: test.info().project.use.viewport })).newPage();
+
+test('a stranger finds the door closed, whatever the address', async ({ page, refusals }) => {
+  refusals.push('404 ');
+  for (const path of ['/', '/garden', '/people', '/evolution/00000000-0000-0000-0000-000000000000']) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { name: 'Imogene is open by invitation for now' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'My garden' })).toHaveCount(0);
+  }
+  await noSideways(page);
+  await page.goto('/?invite=made-up');
+  await expect(page.getByRole('alert')).toHaveText('This invitation no longer works. Ask for a new one.');
+});
+
+test('an admin invites someone, who comes in, is suspended, let back in and removed', async ({ page, browser }) => {
+  await admin(page);
+  const [name, email] = [`Mei ${address()}`, address()];
+  const row = page.getByRole('listitem', { name }).or(page.getByRole('listitem').filter({ hasText: email })).first();
+  await page.getByRole('textbox', { name: 'Who is it for?' }).fill(name);
+  await words(page, 'Make a link').click();
+  await expect(row).toContainText('Invited');
+  await words(page, 'Copy').click();
+  await expect(words(page, 'Copied')).toBeVisible();
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  await noSideways(page);
+  // the longest header there is: every link, in French
+  await words(page, 'Français').click();
+  await page.getByRole('link', { name: 'Mon jardin' }).click();
+  await expect(page.getByRole('link', { name: 'Personnes' })).toBeInViewport({ ratio: 1 });
+  await expect(words(page, 'English')).toBeInViewport({ ratio: 1 });
+  await noSideways(page);
+  await words(page, 'English').click();
+  await page.getByRole('link', { name: 'People' }).click();
+
+  const mei = await stranger(browser);
+  await mei.goto(link);
+  await expect(mei.locator('.pool .cell')).toHaveCount(12);
+  expect(new URL(mei.url()).search).toBe(''); // the invitation does not stay in the address
+  await page.reload();
+  await expect(row).toContainText('Came in, no account yet');
+  await openGarden(mei, email);
+  await page.reload();
+  await expect(row).toContainText(`${email}, joined`);
+
+  await row.getByRole('button', { name: 'Suspend' }).click();
+  await expect(row).toContainText('suspended');
+  await mei.goto('/');
+  await mei.getByRole('textbox', { name: 'E-mail' }).fill(email);
+  await mei.getByLabel('Password').fill(PASSWORD);
+  await words(mei, 'Sign in').click();
+  await expect(mei.getByRole('alert')).toHaveText('This garden is closed for now.');
+  await row.getByRole('button', { name: 'Let back in' }).click();
+  await expect(row).toContainText('joined');
+  await words(mei, 'Sign in').click();
+  await expect(mei.locator('.pool .cell')).toHaveCount(12);
+
+  await row.getByRole('button', { name: 'Remove' }).click();
+  await row.getByRole('button', { name: 'Remove, with everything they made?' }).click();
+  await expect(row).toHaveCount(0);
+  await mei.goto(link);
+  await expect(mei.getByRole('alert')).toHaveText('This invitation no longer works. Ask for a new one.');
+});
+
+test('a withdrawn invitation is gone, and signing out closes the door again', async ({ page }) => {
+  await admin(page);
+  const name = `Sam ${address()}`;
+  const row = page.getByRole('listitem', { name });
+  await page.getByRole('textbox', { name: 'Who is it for?' }).fill(name);
+  await words(page, 'Make a link').click();
+  await row.getByRole('button', { name: 'Withdraw' }).click();
+  await expect(row).toHaveCount(0);
+  await page.getByRole('link', { name: 'My garden' }).click();
+  await words(page, 'Sign out').click();
+  await expect(page.getByRole('heading', { name: 'Imogene is open by invitation for now' })).toBeVisible();
+});

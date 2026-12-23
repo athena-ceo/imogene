@@ -100,6 +100,16 @@ export function Trouble({ with: trouble }: { with: Refusal | null }) {
   ) : null;
 }
 
+/** What cannot be undone is asked twice, on the same button. */
+export function SureButton({ label, sure, disabled, onSure }: { label: string; sure: string; disabled?: boolean; onSure: () => void }) {
+  const [asked, setAsked] = useState(false);
+  return (
+    <button className={asked ? 'quiet sure' : 'quiet'} disabled={disabled} onClick={() => (asked ? onSure() : setAsked(true))} onBlur={() => setAsked(false)}>
+      {asked ? sure : label}
+    </button>
+  );
+}
+
 /** Choose a photo from the computer or the phone. */
 export function PhotoButton({ label, onPhoto }: { label?: string; onPhoto: (file: File) => void }) {
   const t = useWords();

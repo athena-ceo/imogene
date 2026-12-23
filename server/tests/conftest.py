@@ -10,6 +10,7 @@ from database import fresh, url
 
 NAME = "imogene_test"
 os.environ["DATABASE_URL"] = url(NAME)
+os.environ["INVITED_ONLY"] = "false"
 
 
 @pytest.fixture(scope="session")

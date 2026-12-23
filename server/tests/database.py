@@ -23,10 +23,13 @@ def fresh(name: str) -> None:
     subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=Path(__file__).parent.parent, check=True, env=env)
 
 
-if __name__ == "__main__":  # a server for the browser tests, with nothing in it: python tests/database.py 8072
+if __name__ == "__main__":  # a server for the browser tests, with nothing in it: python tests/database.py 8072 open
     import tempfile
 
-    fresh("imogene_walk")
-    settings = {"DATABASE_URL": url("imogene_walk"), "PHOTOS": tempfile.mkdtemp(), "SECURE_COOKIES": "false"}
+    port, door = sys.argv[1:]  # open to everyone, or closed to whoever was not invited
+    name = f"imogene_walk_{door}"
+    fresh(name)
+    closed = str(door == "closed").lower()
+    settings = {"DATABASE_URL": url(name), "PHOTOS": tempfile.mkdtemp(), "SECURE_COOKIES": "false", "INVITED_ONLY": closed}
     os.chdir(Path(__file__).parent.parent)
-    os.execvpe(sys.executable, [sys.executable, "-m", "uvicorn", "app.main:app", "--port", sys.argv[1]], {**os.environ, **settings})
+    os.execvpe(sys.executable, [sys.executable, "-m", "uvicorn", "app.main:app", "--port", port], {**os.environ, **settings})

@@ -20,11 +20,11 @@ from imogene_genome import CHARACTERS, VERSION, Birth, ExpressionError, Node, Ru
 from imogene_genome.language import photos as used
 
 from . import photos
-from .account import Database, Known, Member, Visitor, Welcome
+from .account import Admitted, Database, Known, Member, Visitor, Welcome
 from .models import Choice, Evolution, Generation, Individual, Kept, Parentage, Person
 from .refusals import refuse
 
-router = APIRouter(prefix="/api", tags=["evolutions"])
+router = APIRouter(prefix="/api", tags=["evolutions"], dependencies=[Admitted])
 BROOD = 30
 MOST = 300  # candidates in one generation, however often more are asked for
 BOLDNESS = 0.4

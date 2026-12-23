@@ -25,6 +25,7 @@ services:
       DATABASE_URL: postgresql+psycopg://imogene:imogene@db:5432/imogene
       PHOTOS: /photos
       SECURE_COOKIES: "false"
+      INVITED_ONLY: ${INVITED_ONLY:-false}
     volumes:
       - ./server/app:/imogene/server/app
       - ./server/alembic:/imogene/server/alembic

@@ -1,27 +1,10 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // What a person does, from the first image to the one they take away.
 import { readFileSync } from 'node:fs';
-import { expect, type Page, test as plain } from '@playwright/test';
-
-/** Any error in the page fails the test; a refusal from the server is expected only where a test says so. */
-const test = plain.extend<{ refusals: string[]; watch: void }>({
-  refusals: async ({}, use) => use([]),
-  watch: [
-    async ({ page, refusals }, use) => {
-      const wrong: string[] = [];
-      page.on('pageerror', (e) => wrong.push(e.message));
-      page.on('response', (r) => {
-        if (r.status() >= 400 && !refusals.some((x) => `${r.status()} ${r.url()}`.includes(x))) wrong.push(`${r.status()} ${r.url()}`);
-      });
-      await use();
-      expect(wrong).toEqual([]);
-    },
-    { auto: true },
-  ],
-});
+import type { Page } from '@playwright/test';
+import { expect, noSideways, test, words } from './watched';
 
 const PHOTO = 'public/sample.jpg';
-const words = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
 
 async function begin(page: Page): Promise<void> {
   await page.goto('/');
@@ -43,9 +26,6 @@ const colours = (page: Page, selector: string): Promise<number> =>
     for (let i = 0; i < p.length; i += 4) seen.add((p[i]! << 16) | (p[i + 1]! << 8) | p[i + 2]!);
     return seen.size;
   });
-
-const noSideways = async (page: Page): Promise<void> =>
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 
 test('images are bred, and the evolution is still there on return', async ({ page }) => {
   await begin(page);

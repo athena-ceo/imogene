@@ -2,11 +2,11 @@
 from fastapi import FastAPI
 from sqlalchemy import text
 
-from . import account, evolutions, photos
+from . import account, evolutions, people, photos
 from .account import Database
 
 app = FastAPI(title="Imogene", docs_url="/api/docs", openapi_url="/api/openapi.json")
-for part in (account, photos, evolutions):
+for part in (account, photos, evolutions, people):
     app.include_router(part.router)
 
 

@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { type Glimpse, type Kept, type Photo, api, photoUrl } from '../api';
 import { membrane, outline } from '../membrane';
-import { Link, Picture, Trouble, Waiting, useMe, useSize, useWork } from '../pieces';
+import { Link, Picture, Trouble, Waiting, useMe, useSize, useWork, SureButton } from '../pieces';
 import { go } from '../place';
 import { type Spot, plant } from '../plant';
 import { useWords } from '../words';
@@ -20,7 +20,8 @@ export function Garden({ kept }: { kept: boolean }) {
   const leave = (): void =>
     void work(async () => {
       await api.signOut();
-      setMe({ email: null });
+      const next = await api.me();
+      setMe(next); // together, so that no page loads for someone who may no longer see it
       go({ screen: 'start' });
     });
   return (
@@ -197,20 +198,16 @@ function Shelf() {
 
 function OwnPhoto({ photo, label, onRemoved }: { photo: Photo; label: string; onRemoved: () => void }) {
   const t = useWords();
-  const [sure, setSure] = useState(false);
   const { busy, trouble, work } = useWork();
   const remove = (): void =>
     void work(async () => {
-      if (!sure) return setSure(true);
       await api.removePhoto(photo.id);
       onRemoved();
     });
   return (
     <figure>
       <img src={photoUrl(photo.id)} alt={label} loading="lazy" />
-      <button className="quiet" disabled={busy} onClick={remove} onBlur={() => setSure(false)}>
-        {sure ? t.removeSure : t.remove}
-      </button>
+      <SureButton label={t.remove} sure={t.removeSure} disabled={busy} onSure={remove} />
       <Trouble with={trouble} />
     </figure>
   );

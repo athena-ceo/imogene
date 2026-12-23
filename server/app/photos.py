@@ -1,6 +1,7 @@
 # Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 """Photos. Each is redrawn on arrival, which leaves behind its location and everything else hidden in the file."""
 
+from collections.abc import Iterable
 from io import BytesIO
 from pathlib import Path
 from typing import Annotated
@@ -13,12 +14,12 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .account import Database, Known, Welcome
+from .account import Admitted, Database, Known, Welcome
 from .models import Person, Photo
 from .refusals import refuse
 from .settings import settings
 
-router = APIRouter(prefix="/api/photos", tags=["photos"])
+router = APIRouter(prefix="/api/photos", tags=["photos"], dependencies=[Admitted])
 MOST_BYTES = 30 * 1024 * 1024
 MOST_PIXELS = 100_000_000
 LONGEST = 4096  # the largest picture every graphics card accepts
@@ -32,6 +33,11 @@ class PhotoOut(BaseModel):
 
 def _file(photo: UUID) -> Path:
     return settings.photos / f"{photo}.jpg"
+
+
+def forget(photos: Iterable[UUID]) -> None:
+    for id in photos:
+        _file(id).unlink(missing_ok=True)
 
 
 def mine(db: Session, person: Person, id: UUID) -> Photo:
@@ -80,4 +86,4 @@ def show(id: UUID, db: Database, person: Known) -> FileResponse:
 def remove(id: UUID, db: Database, person: Known) -> None:
     db.delete(mine(db, person, id))
     db.commit()
-    _file(id).unlink(missing_ok=True)
+    forget([id])

@@ -10,7 +10,9 @@ export type Glimpse = { id: string; name: string; photos: Pair; stem: Stem[] };
 /** The photo an evolution grows from and the second one, where there are any. */
 export type Pair = [string | null, string | null];
 export type Photo = { id: string; width: number; height: number };
-export type Me = { email: string | null };
+export type Me = { email: string | null; admitted: boolean; admin: boolean };
+export type Member = { id: string; name: string; email: string; joined: string; suspended: boolean; you: boolean };
+export type Invited = { id: string; name: string; created: string; came: boolean };
 export type Evolution = {
   id: string;
   name: string;
@@ -79,4 +81,10 @@ export const api = {
   openAccount: (email: string, password: string) => ask<Me>('POST', '/account', { email, password }),
   signIn: (email: string, password: string) => ask<Me>('POST', '/account/sign-in', { email, password }),
   signOut: () => ask<void>('POST', '/account/sign-out'),
+  accept: (code: string) => ask<Me>('POST', '/account/invitation', { code }),
+  people: () => ask<{ members: Member[]; invited: Invited[] }>('GET', '/people'),
+  invite: (name: string) => ask<{ code: string }>('POST', '/people/invitations', { name }),
+  withdraw: (invitation: string) => ask<void>('DELETE', `/people/invitations/${invitation}`),
+  suspend: (person: string, suspended: boolean) => ask<void>('PATCH', `/people/${person}`, { suspended }),
+  removePerson: (person: string) => ask<void>('DELETE', `/people/${person}`),
 };

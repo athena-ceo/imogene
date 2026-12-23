@@ -6,7 +6,8 @@ export type Place =
   | { screen: 'start' }
   | { screen: 'pool'; evolution: string; generation: string | null; image: string | null; aside?: boolean }
   | { screen: 'garden'; kept: boolean }
-  | { screen: 'keep'; image: string };
+  | { screen: 'keep'; image: string }
+  | { screen: 'people' };
 
 const BASE = import.meta.env.BASE_URL;
 
@@ -16,12 +17,14 @@ export function read(path: string, search = ''): Place {
   if (kind === 'evolution' && id)
     return { screen: 'pool', evolution: id, generation: query.get('generation'), image: query.get('image'), ...(query.has('aside') && { aside: true }) };
   if (kind === 'garden') return { screen: 'garden', kept: id === 'kept' };
+  if (kind === 'people') return { screen: 'people' };
   if (kind === 'keep' && id) return { screen: 'keep', image: id };
   return { screen: 'start' };
 }
 
 export function write(p: Place): string {
   if (p.screen === 'start') return BASE;
+  if (p.screen === 'people') return `${BASE}people`;
   if (p.screen === 'keep') return `${BASE}keep/${p.image}`;
   if (p.screen === 'garden') return `${BASE}garden${p.kept ? '/kept' : ''}`;
   const query = new URLSearchParams();
@@ -30,6 +33,10 @@ export function write(p: Place): string {
   if (p.aside) query.set('aside', '');
   return `${BASE}evolution/${p.evolution}${query.size ? `?${query}` : ''}`;
 }
+
+/** The invitation in an address, which is opened once and then leaves it. */
+export const invitation = (search: string): string | null => new URLSearchParams(search).get('invite');
+export const invitationLink = (code: string): string => `${location.origin}${BASE}?invite=${code}`;
 
 const listeners = new Set<() => void>();
 
