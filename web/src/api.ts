@@ -10,7 +10,7 @@ export type Glimpse = { id: string; name: string; photos: Pair; stem: Stem[] };
 /** The photo an evolution grows from and the second one, where there are any. */
 export type Pair = [string | null, string | null];
 export type Photo = { id: string; width: number; height: number };
-export type Me = { email: string | null; name: string; admitted: boolean; admin: boolean };
+export type Me = { email: string | null; name: string; admitted: boolean; admin: boolean; words: boolean };
 export type Member = { id: string; name: string; email: string; joined: string; suspended: boolean; you: boolean };
 export type Invited = { id: string; name: string; created: string; came: boolean };
 export type Evolution = {
@@ -23,7 +23,7 @@ export type Evolution = {
 };
 export type Kept = Individual & { kept: string; name: string; photos: Pair; filter: boolean };
 export type Family = { photos: Pair; images: Individual[]; children: Individual[]; siblings: Individual[] };
-export type Beginning = { origin: 'chance' | 'photo' | 'kept' | 'formula'; character?: string; photos?: string[]; image?: string; formula?: string };
+export type Beginning = { origin: 'chance' | 'words' | 'photo' | 'kept' | 'formula'; character?: string; photos?: string[]; asking?: string; image?: string; formula?: string };
 export type Shown = { shown: number[]; aside: Record<number, string> };
 export type Part = 'form' | 'light' | 'colour';
 
@@ -56,12 +56,14 @@ async function ask<T>(method: string, path: string, body?: unknown): Promise<T> 
 export const photoUrl = (id: string): string => `${import.meta.env.BASE_URL}api/photos/${id}`;
 
 export const api = {
+  /** Has formulas written for some words: to begin, or to change some images. */
+  imagine: (text: string, images: string[] = [], keep: Part[] = []) => ask<{ id: string }>('POST', '/words', { text, images, keep }),
   first: (b: Beginning, seed?: number) => ask<{ seed: number; source: Picture | null; images: Picture[] }>('POST', '/first', { ...b, seed }),
   begin: (b: Beginning, seed: number, s: Shown) => ask<Evolution>('POST', '/evolutions', { ...b, seed, ...s }),
   evolution: (id: string, generation?: string | null) =>
     ask<Evolution>('GET', `/evolutions/${id}${generation ? `?generation=${generation}` : ''}`),
-  breed: (generation: string, chosen: string[], keep: Part[], boldness: number) =>
-    ask<Evolution>('POST', `/generations/${generation}/breed`, { chosen, keep, boldness }),
+  breed: (generation: string, chosen: string[], keep: Part[], boldness: number, asking?: string) =>
+    ask<Evolution>('POST', `/generations/${generation}/breed`, { chosen, keep, boldness, asking }),
   again: (generation: string) => ask<Evolution>('POST', `/generations/${generation}/again`),
   more: (generation: string) => ask<Generation>('POST', `/generations/${generation}/more`),
   show: (generation: string, s: Shown) => ask<Generation>('PUT', `/generations/${generation}/shown`, s),

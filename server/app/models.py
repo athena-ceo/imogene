@@ -64,13 +64,27 @@ class Photo(Base):
     created: Mapped[datetime] = _now()
 
 
+class Asking(Base):
+    """What someone asked for in words and what Claude wrote. It also counts what each person asks in a day, and its cost."""
+
+    __tablename__ = "asking"
+    id: Mapped[UUID] = _id()
+    person_id: Mapped[UUID] = mapped_column(ForeignKey("person.id", ondelete="CASCADE"), index=True)
+    said: Mapped[str]
+    formulas: Mapped[list]
+    model: Mapped[str | None]  # none when no answer came
+    tokens_in: Mapped[int | None]
+    tokens_out: Mapped[int | None]
+    created: Mapped[datetime] = _now()
+
+
 class Evolution(Base):
     __tablename__ = "evolution"
     id: Mapped[UUID] = _id()
     person_id: Mapped[UUID] = mapped_column(ForeignKey("person.id", ondelete="CASCADE"), index=True)
     visibility: Mapped[str] = mapped_column(default="private")  # always private until public evolutions exist
     name: Mapped[str] = mapped_column(default="")
-    origin: Mapped[str]  # chance, photo, kept, formula
+    origin: Mapped[str]  # chance, words, photo, kept, formula
     character: Mapped[str] = mapped_column(default="everything")
     photo_id: Mapped[UUID | None] = mapped_column(ForeignKey("photo.id", ondelete="SET NULL"))
     photo2_id: Mapped[UUID | None] = mapped_column(ForeignKey("photo.id", ondelete="SET NULL"))
@@ -89,6 +103,7 @@ class Generation(Base):
     seed: Mapped[int] = mapped_column(BigInteger)
     keep: Mapped[list] = mapped_column(default=list)
     boldness: Mapped[float]
+    asking_id: Mapped[UUID | None] = mapped_column(ForeignKey("asking.id", ondelete="SET NULL"))  # the words it grew from
     created: Mapped[datetime] = _now()
     sorted: Mapped[datetime | None]  # when the browser had chosen what to show
     evolution: Mapped[Evolution] = relationship()

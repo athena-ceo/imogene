@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { type Evolution, type Generation, type Pair, type Part, Refusal, api, photoUrl } from '../api';
 import { membrane, outline } from '../membrane';
-import { Link, Picture, SAMPLE, Trouble, Waiting, useSize, useWork } from '../pieces';
+import { Link, Picture, SAMPLE, Trouble, Waiting, useMe, useSize, useWork } from '../pieces';
 import { go } from '../place';
 import { POOL, fill, ratio, sort } from '../studio';
 import { useWords } from '../words';
@@ -39,6 +39,8 @@ export function Pool({ evolution, generation, image, aside }: { evolution: strin
   const [shape, setShape] = useState(1.3);
   const [chosen, setChosen] = useState<string[]>([]);
   const [keep, setKeep] = useState<Part[]>([]);
+  const [change, setChange] = useState('');
+  const { me } = useMe();
   const [boldness, setBoldness] = useState(0.4);
   const { busy, trouble, work } = useWork();
   const [ref, size] = useSize<HTMLElement>();
@@ -57,6 +59,7 @@ export function Pool({ evolution, generation, image, aside }: { evolution: strin
     setShape(shape);
     setE(settled);
     setChosen([]);
+    setChange('');
     return true;
   };
 
@@ -73,6 +76,12 @@ export function Pool({ evolution, generation, image, aside }: { evolution: strin
     void work(async () => {
       if (await receive(asked)) go({ screen: 'pool', evolution, generation: null, image: null });
     });
+
+  const breed = (): void => {
+    const [from, said] = [e!.generation.id, change.trim()];
+    const children = async (): Promise<Evolution> => api.breed(from, chosen, keep, boldness, said ? (await api.imagine(said, chosen, keep)).id : undefined);
+    grow(children());
+  };
 
   const shown = e ? e.generation.images.filter((i) => i.shown !== null).sort((a, b) => a.shown! - b.shown!) : [];
   const photos = e ? photosOf(e.photos, shown) : [];
@@ -113,7 +122,13 @@ export function Pool({ evolution, generation, image, aside }: { evolution: strin
             );
           })}
       </section>
-      <div className="foot">
+      <form
+        className="foot"
+        onSubmit={(x) => {
+          x.preventDefault();
+          if (chosen.length && !busy) breed();
+        }}
+      >
         {away.length > 0 && (
           <Link className="quiet" to={{ screen: 'pool', evolution, generation, image: null, aside: true }}>
             {t.setAsideCount(away.length)}
@@ -123,7 +138,7 @@ export function Pool({ evolution, generation, image, aside }: { evolution: strin
         {chosen.length > 0 && (
           <div className="how">
             {(['form', 'colour'] as const).map((p) => (
-              <button key={p} aria-pressed={keep.includes(p)} onClick={() => setKeep(keep.includes(p) ? keep.filter((x) => x !== p) : [p])}>
+              <button type="button" key={p} aria-pressed={keep.includes(p)} onClick={() => setKeep(keep.includes(p) ? keep.filter((x) => x !== p) : [p])}>
                 {t.keepPart[p]}
               </button>
             ))}
@@ -134,15 +149,18 @@ export function Pool({ evolution, generation, image, aside }: { evolution: strin
             </label>
           </div>
         )}
+        {chosen.length > 0 && me?.words && (
+          <input className="tell" aria-label={t.change} placeholder={t.changeFor} maxLength={300} value={change} onChange={(x) => setChange(x.target.value)} />
+        )}
         {e && !chosen.length && (
-          <button className="quiet afresh" disabled={busy} onClick={() => grow(api.again(e.generation.id))}>
+          <button type="button" className="quiet afresh" disabled={busy} onClick={() => grow(api.again(e.generation.id))}>
             {t.others}
           </button>
         )}
-        <button className="go" disabled={!chosen.length || busy} onClick={() => grow(api.breed(e!.generation.id, chosen, keep, boldness))}>
+        <button className="go" disabled={!chosen.length || busy}>
           {chosen.length ? t.breed(chosen.length) : t.pick}
         </button>
-      </div>
+      </form>
       {image && e && (
         <CloseUp
           key={evolution}

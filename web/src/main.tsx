@@ -15,7 +15,7 @@ import { ground } from './studio';
 import './style.css';
 import { LANGUAGES, WordsContext, firstLanguage, rememberLanguage } from './words';
 
-const STRANGER: Me = { email: null, name: '', admitted: true, admin: false };
+const STRANGER: Me = { email: null, name: '', admitted: true, admin: false, words: false };
 
 /** Open the invitation in the address, if there is one. */
 async function arrive(): Promise<{ me: Me; refused: Refusal | null }> {

@@ -401,3 +401,36 @@ test('a close-up that changes size stays where it is, and stays closed once clos
   await page.keyboard.press('Escape');
   await expect(closeUp).toHaveCount(0);
 });
+
+test('images are imagined from words, and an evolution begins with them', async ({ page, refusals }) => {
+  refusals.push('/api/words');
+  await page.goto('/');
+  await words(page, 'Words').click();
+  await expect(page.locator('.pool .cell')).toHaveCount(0);
+  await expect(words(page, 'Begin')).toBeDisabled();
+  await expect(words(page, 'Imagine it')).toBeDisabled();
+  const said = page.getByLabel('Describe what you would like to see');
+  await said.fill('nonsense');
+  await words(page, 'Imagine it').click();
+  await expect(page.locator('.origins')).toContainText('Nothing grew from these words.');
+  await said.fill('bronze coral at dusk');
+  await said.press('Enter');
+  await expect(page.locator('.pool .cell')).toHaveCount(12);
+  await expect(page.locator('.origins')).not.toContainText('Nothing grew');
+  expect(await colours(page, '.pool canvas')).toBeGreaterThan(20);
+  await noSideways(page);
+  await words(page, 'Begin').click();
+  await expect(page.getByRole('region', { name: 'Generation 1' }).locator('.cell')).toHaveCount(12);
+  await expect(page.getByLabel('What should change?')).toHaveCount(0);
+  await words(page, 'Choose image 1').click();
+  await words(page, 'Keep the form').click();
+  const change = page.getByLabel('What should change?');
+  await change.fill('more blue');
+  await noSideways(page);
+  const asked = page.waitForRequest((r) => r.url().endsWith('/api/words'));
+  await change.press('Enter');
+  expect((await asked).postDataJSON()).toMatchObject({ text: 'more blue', keep: ['form'] });
+  await expect(page.getByRole('region', { name: 'Generation 2' }).locator('.cell')).toHaveCount(12);
+  await words(page, 'Choose image 1').click();
+  await expect(change).toHaveValue('');
+});

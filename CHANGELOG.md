@@ -25,11 +25,15 @@
   admin; both take `dev` or `prod`. Migrations 0004 and 0005.
 - **`./imogene.sh nginx prod`** adds Imogene to the site's nginx file on the server, which other applications share: it
   shows the change, keeps the old file, and puts it back if nginx refuses the new one. `imogene.athenadecisions.com` leads to the same place. The README says how to go online.
+- **Words**: describe what you would like to see, « bronze coral at dusk », and Claude writes ten formulas for it,
+  whose children complete the first images. When breeding, « What should change? » takes « more blue, calmer ». Other images grow from the same words without asking again. Each person may ask
+  thirty times a day. It needs `ANTHROPIC_API_KEY` in `.env`; without one, « Words » is not offered. The tests use a stand-in
+  for Claude and call nobody.
 - **What Imogene is, how to use it, and the ideas behind it**: three pages behind « Guide », in English and French, with images
-  drawn live. The first opens
-  with a real family, lets a gene be changed, and tells where Imogene comes from. The second goes from beginning to garden in
+  drawn live. The first opens with a real family and lets a gene be changed. The second goes from beginning to garden in
   six steps. The third is about genotype and phenotype, genetic programming beside other genetic algorithms and language
-  models, and Lisp. People without an invitation can read the first and the third.
+  models, Lisp, and the patterns that nature grows, from D'Arcy Thompson and Turing on, with what to read; it ends with the
+  history: Karl Sims, with thanks, the Connection Machine, and the Imogene of 1995. People without an invitation can read the first and the third.
 - **A photo stays recognisable**: an image grown from a photo that no longer shows it is set aside as « Photo lost », a check
   that can be switched off like the others. It looks for the photo's most telling pieces in each image. Twice as many
   candidates are grown from a photo, to make up for those that lose it.

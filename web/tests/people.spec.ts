@@ -58,6 +58,10 @@ test('a stranger finds the door closed, whatever the address', async ({ page, re
   await expect(page.getByRole('heading', { name: 'You are the environment' })).toBeVisible();
   await expect(page.getByRole('img', { name: 'The same formula, drawn as a tree' })).toBeVisible();
   await noSideways(page);
+  await expect(page.getByRole('link', { name: 'The Chemical Basis of Morphogenesis' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Karl Sims' })).toHaveAttribute('href', 'https://www.karlsims.com/');
+  await expect(page.getByRole('link', { name: 'Connection Machine' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Genetic Images' })).toHaveAttribute('href', /karlsims.*genetic-images/);
   await page.getByRole('link', { name: 'What it is' }).click();
   await page.getByRole('link', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { name: 'Imogene is open by invitation for now' })).toBeVisible();

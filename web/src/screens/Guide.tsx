@@ -51,13 +51,13 @@ export function About() {
   const { me } = useMe();
   const [turn, setTurn] = useState(0);
   const name = TURNS[turn]!;
-  const [before, after] = t.guide.exhibition.split('*Genetic Images*');
   return (
     <Page at="about">
       <div className="lead">
         <div>
           <h2>{t.guide.title}</h2>
           <p>{t.guide.lead}</p>
+          <p>{t.guide.kinds}</p>
         </div>
         <figure className="kin">
           <svg viewBox="0 0 520 500" preserveAspectRatio="none" aria-hidden="true">
@@ -82,16 +82,6 @@ export function About() {
           </div>
           <Formula text={family[name].text} unlike={family.flower.text} />
         </div>
-      </div>
-      <div className="past">
-        <h2>{t.guide.began}</h2>
-        <p>
-          {before}
-          <a href="https://www.karlsims.com/genetic-images.html">Genetic Images</a>
-          {after}
-        </p>
-        <p>{t.guide.first}</p>
-        <p>{t.guide.now}</p>
       </div>
       <Link className="go" to={{ screen: me?.admitted ? 'guide' : 'start' }}>
         {me?.admitted ? t.guide.pages.guide : t.signIn}
@@ -193,8 +183,38 @@ function Drawn({ text, label }: { text: string; label: string }) {
   );
 }
 
-/** Paragraphs, in which a book's title stands between underscores. */
-const Said = ({ text }: { text: string[] }) => text.map((p) => <p key={p}>{p.split('_').map((part, i) => (i % 2 ? <cite key={i}>{part}</cite> : part))}</p>);
+const SITES: Record<string, string> = {
+  'Karl Sims': 'https://www.karlsims.com/',
+  'Genetic Images': 'https://www.karlsims.com/genetic-images.html',
+  'Connection Machine': 'https://tamikothiel.com/cm/', // by its designer
+};
+
+/** Paragraphs, in which a book's title stands between underscores, and the name of a site between stars. */
+const Said = ({ text }: { text: string[] }) =>
+  text.map((p) => (
+    <p key={p}>
+      {p.split(/([_*].+?[_*])/).map((part, i) =>
+        part.startsWith('_') ? (
+          <cite key={i}>{part.slice(1, -1)}</cite>
+        ) : part.startsWith('*') ? (
+          <a key={i} href={SITES[part.slice(1, -1)]}>
+            {part.slice(1, -1)}
+          </a>
+        ) : (
+          part
+        ),
+      )}
+    </p>
+  ));
+
+const READING = [
+  ['D’Arcy Wentworth Thompson', 'On Growth and Form', 1917, 'https://www.gutenberg.org/ebooks/55264'],
+  ['Alan Turing', 'The Chemical Basis of Morphogenesis', 1952, 'https://doi.org/10.1098/rstb.1952.0012'],
+  ['Alfred Gierer, Hans Meinhardt', 'A Theory of Biological Pattern Formation', 1972, 'https://doi.org/10.1007/BF00289234'],
+  ['James D. Murray', 'How the Leopard Gets Its Spots', 1988, 'https://doi.org/10.1038/scientificamerican0388-80'],
+  ['Hans Meinhardt', 'The Algorithmic Beauty of Sea Shells', 1995, 'https://doi.org/10.1007/978-3-662-13135-0'],
+  ['Shigeru Kondo, Rihito Asai', 'A Reaction–Diffusion Wave on the Skin of the Marine Angelfish Pomacanthus', 1995, 'https://doi.org/10.1038/376765a0'],
+] as const;
 
 export function Ideas() {
   const { ideas } = useWords().guide;
@@ -237,6 +257,32 @@ export function Ideas() {
           <Drawn text={LISP} label={ideas.drawn} />
         </div>
       </div>
+      <section className="nature">
+        <div>
+          <h2>{ideas.nature[0]}</h2>
+          <Said text={ideas.nature.slice(1)} />
+        </div>
+        <figure>
+          {(['spots', 'whorl', 'reef'] as const).map((name, i) => (
+            <Organism key={name} name={name} label={ideas.grown[i]} />
+          ))}
+        </figure>
+        <div className="reading">
+          <h3>{ideas.reading}</h3>
+          <ul>
+            {READING.map(([who, title, year, site]) => (
+              <li key={title}>
+                {who}, <a href={site}>{title}</a>, {year}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+      <section className="past">
+        <h2>{ideas.history[0]}</h2>
+        <Said text={ideas.history.slice(1)} />
+        <p className="signed">Harley Davis</p>
+      </section>
     </Page>
   );
 }

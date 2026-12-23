@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { type Beginning, type Kept, type Pair, type Picture as Img, Refusal, api, photoUrl } from '../api';
 import { pretty } from '../formula';
 import { membrane, outline } from '../membrane';
-import { Picture, PhotoButton, SAMPLE, Trouble, Waiting, useSize, useWork } from '../pieces';
+import { Picture, PhotoButton, SAMPLE, Trouble, Waiting, useMe, useSize, useWork } from '../pieces';
 import { go } from '../place';
 import { photosOf } from './Pool';
 import { POOL, type Sorted, fill, ratio, sort } from '../studio';
@@ -20,9 +20,12 @@ export const PHOTO: Img['tree'] = ['free', ['look', ['photo']]];
 
 export function Start() {
   const t = useWords();
+  const { me } = useMe();
   const [origin, setOrigin] = useState<Origin>('chance');
   const [character, setCharacter] = useState('everything');
   const [own, setOwn] = useState<string[]>([]); // the person's photo, and a second one
+  const [said, setSaid] = useState('');
+  const [asking, setAsking] = useState<string | null>(null); // what came of the words, on the server
   const [shelf, setShelf] = useState<Kept[]>([]);
   const [image, setImage] = useState<string | null>(null);
   const [formula, setFormula] = useState(() => pretty(EXAMPLE, 32));
@@ -43,11 +46,13 @@ export function Start() {
     const mine = ++latest.current;
     const asked: Beginning = {
       chance: { origin, character },
+      words: { origin, asking: asking ?? undefined },
       photo: { origin, photos: own },
       kept: { origin, image: image ?? undefined },
       formula: { origin, formula },
     }[origin];
     setWrong(null);
+    if (origin === 'words' && !asking) return setFirst(null);
     const look = async (): Promise<void> => {
       const kept = shelf.find((k) => k.id === image);
       const pair: Pair = origin === 'photo' ? [own[0] ?? null, own[1] ?? null] : ((origin === 'kept' && kept?.photos) || [null, null]);
@@ -67,7 +72,7 @@ export function Start() {
     const timer = setTimeout(() => void work(look), origin === 'formula' ? 350 : 0);
     return () => clearTimeout(timer);
     // eslint-disable-next-line
-  }, [origin, character, own, image, formula, throws]);
+  }, [origin, character, asking, own, image, formula, throws]);
 
   const add = (file: File, place = 0): void =>
     void work(async () => {
@@ -75,6 +80,8 @@ export function Start() {
       setOwn((now) => (place ? [now[0]!, id] : [id, ...now.slice(1)]));
       setOrigin('photo');
     });
+
+  const imagine = (): void => void work(async () => setAsking((await api.imagine(said)).id));
 
   const begin = (): void =>
     void work(async () => {
@@ -85,6 +92,7 @@ export function Start() {
 
   const origins: [Origin, React.ReactNode][] = [
     ['chance', <Picture tree={CHANCE} width={70} height={70} photos={[]} />],
+    ...(me?.words ? ([['words', <i className="say" aria-hidden="true">“</i>]] as [Origin, React.ReactNode][]) : []),
     ['photo', <Picture tree={PHOTO} width={70} height={70} photos={[own[0] ? photoUrl(own[0]) : SAMPLE]} />],
     ...(shelf[0]
       ? ([['kept', <Picture tree={shelf[0].tree} width={70} height={70} photos={photosOf(shelf[0].photos, shelf)} />]] as [Origin, React.ReactNode][])
@@ -113,6 +121,33 @@ export function Start() {
             </button>
             {o === origin && o !== 'chance' && (
               <div className="more">
+                {o === 'words' && (
+                  <form
+                    className="saying"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      imagine();
+                    }}
+                  >
+                    <textarea
+                      className="words"
+                      rows={2}
+                      maxLength={300}
+                      aria-label={t.describe}
+                      placeholder={t.forInstance}
+                      value={said}
+                      onChange={(e) => setSaid(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key !== 'Enter' || e.shiftKey) return;
+                        e.preventDefault();
+                        e.currentTarget.form!.requestSubmit();
+                      }}
+                    />
+                    <button className="quiet" disabled={busy || !said.trim()}>
+                      {t.imagine}
+                    </button>
+                  </form>
+                )}
                 {o === 'photo' && (
                   <>
                     <PhotoButton onPhoto={add} />
@@ -163,7 +198,7 @@ export function Start() {
           </div>
         )}
         {origin !== 'formula' && (
-          <button className="quiet afresh" disabled={busy} onClick={() => setThrows(throws + 1)}>
+          <button className="quiet afresh" disabled={busy || !first} onClick={() => setThrows(throws + 1)}>
             {t.again}
           </button>
         )}

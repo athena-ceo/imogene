@@ -107,11 +107,11 @@ The mock-up has the first four, always on and invisible. The limits are my guess
 hundred images into « show » and « don't show », and the limits are set from that. Only the size and drawing-cost limits
 cannot be switched off, because they keep the page from freezing.
 
-**2. Your own criteria, in words**, for instance « calm, few colours, something like a plant, nothing symmetrical ». An AI
+**2. Your own criteria, in words**, for instance « calm, few colours, organic, nothing symmetrical ». An AI
 reads the sentence once and shows what it understood, for the person to correct:
 
 - what can be measured (few colours, mostly dark, not symmetrical) becomes a setting of the built-in kind, free and instant;
-- what needs an eye (« like a plant ») is judged by the AI, which looks at one sheet of about 24 candidates per generation.
+- what needs an eye (« organic »: like living things, from shells and coral to coats and camouflage) is judged by the AI, which looks at one sheet of about 24 candidates per generation.
 
 Criteria **prefer** by default; a person can mark one as **required**. The « stranger » ignores the preferences, since AI
 choosers are known to drift towards one kind of image (see the survey). « Set aside » opens the rejected images, each with its

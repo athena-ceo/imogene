@@ -40,13 +40,13 @@ def test_every_door_is_closed_without_an_invitation(app, browser):
             assert code(r) == (401, "invitation_needed"), (method, path)
             tried += 1
     assert tried > 15
-    assert b.get("/api/account").json() == {"email": None, "name": "", "admitted": False, "admin": False}
+    assert b.get("/api/account").json() == {"email": None, "name": "", "admitted": False, "admin": False, "words": False}
 
 
 @pytest.mark.usefixtures("closed")
 def test_an_invitation_lets_one_person_in_until_they_have_an_account(browser, invitation):
     a = browser()
-    assert a.post("/api/account/invitation", json=invitation).json() == {"email": None, "name": "", "admitted": True, "admin": False}
+    assert a.post("/api/account/invitation", json=invitation).json() == {"email": None, "name": "", "admitted": True, "admin": False, "words": False}
     e = a.post("/api/evolutions", json={**CHANCE, "shown": [0]}).json()
     # the same link on another device finds what was begun
     b = browser()
@@ -55,7 +55,7 @@ def test_an_invitation_lets_one_person_in_until_they_have_an_account(browser, in
     assert a.post("/api/account", json={"email": "ana@example.com", **WHO}).status_code == 201
     c = browser()
     assert code(c.post("/api/account/invitation", json=invitation)) == (409, "invitation_used")
-    assert c.post("/api/account/sign-in", json={"email": "ana@example.com", **WHO}).json() == {"email": "ana@example.com", "name": "Someone", "admitted": True, "admin": False}
+    assert c.post("/api/account/sign-in", json={"email": "ana@example.com", **WHO}).json() == {"email": "ana@example.com", "name": "Someone", "admitted": True, "admin": False, "words": False}
     # and one invitation does not open a second account
     assert code(a.post("/api/account", json={"email": "friend@example.com", **WHO})) == (401, "invitation_needed")
 

@@ -11,6 +11,7 @@ from database import fresh, url
 NAME = "imogene_test"
 os.environ["DATABASE_URL"] = url(NAME)
 os.environ["INVITED_ONLY"] = "false"
+os.environ["ANTHROPIC_API_KEY"] = ""  # nothing here may reach the real Claude
 
 
 @pytest.fixture(scope="session")

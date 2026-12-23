@@ -19,9 +19,9 @@ from sqlalchemy.orm import Session, selectinload
 from imogene_genome import CHARACTERS, VERSION, Birth, ExpressionError, Node, Rules, breed, read, tree, write
 from imogene_genome.language import photos as used
 
-from . import photos
+from . import photos, words
 from .account import Admitted, Database, Known, Member, Visitor, Welcome
-from .models import Choice, Evolution, Generation, Individual, Kept, Parentage, Person
+from .models import Asking, Choice, Evolution, Generation, Individual, Kept, Parentage, Person
 from .refusals import refuse
 
 router = APIRouter(prefix="/api", tags=["evolutions"], dependencies=[Admitted])
@@ -206,9 +206,10 @@ def _my_individual(db: Session, person: Person, id: UUID) -> Individual:
 class Beginning(BaseModel):
     """What an evolution grows from. With the seed, it always gives the same first images."""
 
-    origin: Literal["chance", "photo", "kept", "formula"]
+    origin: Literal["chance", "words", "photo", "kept", "formula"]
     character: str = "everything"
     photos: list[UUID] = Field([], max_length=2)
+    asking: UUID | None = None  # what was described in words
     image: UUID | None = None
     formula: str = Field("", max_length=20_000)
     seed: Seed | None = None
@@ -233,12 +234,21 @@ def _size(photos: int) -> int:
     return FROM_PHOTO if photos else BROOD
 
 
+def _sown(formulas: Sequence[Node], seed: int, rules: Rules, known: Collection[str] = (), parents: int = 0) -> list[Birth]:
+    """Images from formulas written for some words: these, then what they give, all children of the same parents."""
+    new = [f for f in formulas if write(f) not in known]
+    children = [b.expression for b in breed(formulas, _size(rules.photos) - len(new), Random(seed), rules)]
+    return [Birth(x, tuple(range(parents))) for x in (*new, *(c for c in children if write(c) not in known))]
+
+
 def _first(db: Session, person: Person | None, b: Beginning, seed: int) -> tuple[Node | None, list[Birth]]:
     genes, source = None, None
     if b.origin == "chance":
         if b.character not in CHARACTERS:
             raise refuse(422, "character_unknown")
         genes = CHARACTERS[b.character]
+    elif b.origin == "words":
+        return None, _sown(words.imagined(db, person, b.asking), seed, Rules(boldness=BOLDNESS))
     elif b.origin == "photo":
         for photo in b.photos if person else ():
             photos.mine(db, person, photo)
@@ -254,6 +264,23 @@ def _first(db: Session, person: Person | None, b: Beginning, seed: int) -> tuple
     count = max(1, len(b.photos)) if b.origin == "photo" else used(source) if source else 0
     rules = Rules(photos=count, genes=genes, boldness=BOLDNESS)
     return source, breed([source] if source else [], _size(count), Random(seed), rules)
+
+
+class Wish(BaseModel):
+    text: str = Field(min_length=1, max_length=300)
+    images: list[UUID] = Field([], max_length=12)  # to change; none to begin
+    keep: list[Part] = Field([], max_length=2)
+
+
+class WishOut(BaseModel):
+    id: UUID
+
+
+@router.post("/words", status_code=201)
+def imagine(w: Wish, db: Database, person: Welcome) -> WishOut:
+    """Formulas written for some words, before anything grows from them."""
+    parents = [read(_my_individual(db, person, i).formula) for i in w.images]
+    return WishOut(id=words.imagine(db, person, w.text, parents, w.keep if parents else ()))
 
 
 @router.post("/first")
@@ -297,6 +324,7 @@ def begin(b: BeginningShown, db: Database, person: Welcome) -> EvolutionOut:
         db.add(Choice(person_id=person.id, individual_id=root.id, kind="bred"))
     parent = root.generation_id if b.origin == "formula" and root else None
     g = Generation(evolution_id=e.id, parent_id=parent, place=1 if parent else 0, seed=b.seed, keep=[], boldness=BOLDNESS)
+    g.asking_id = b.asking if b.origin == "words" else None
     db.add(g)
     db.flush()
     _add(db, g, brood, [root] if root else [])
@@ -340,12 +368,14 @@ def _sort(g: Generation, s: Shown) -> None:
 
 
 def _brood(
-    e: Evolution, parents: Sequence[Individual], seed: int, keep: Sequence[str], boldness: float, known: Collection[str] = ()
+    db: Session, e: Evolution, g: Generation, parents: Sequence[Individual], seed: int, known: Collection[str] = ()
 ) -> list[Birth]:
-    """Children of some images, without the formulas already known."""
+    """Candidates for a generation: children of some images, without the formulas already known."""
     nodes = [read(p.formula) for p in parents]
     count = 2 if e.photo2_id else max([int(e.origin == "photo"), *map(used, nodes)])
-    rules = Rules(photos=count, keep=frozenset(keep), genes=CHARACTERS.get(e.character), boldness=boldness)
+    rules = Rules(photos=count, keep=frozenset(g.keep), genes=CHARACTERS.get(e.character), boldness=g.boldness)
+    if g.asking_id:
+        return _sown([read(f) for f in db.get_one(Asking, g.asking_id).formulas], seed, rules, known, len(parents))
     return [b for b in breed(nodes, _size(count), Random(seed), rules) if write(b.expression) not in known]
 
 
@@ -353,6 +383,7 @@ class Breeding(BaseModel):
     chosen: list[UUID] = Field(min_length=1, max_length=MOST)
     keep: list[Part] = Field([], max_length=2)
     boldness: float = Field(BOLDNESS, ge=0, le=1)
+    asking: UUID | None = None  # how they should change, in words
 
 
 @router.post("/generations/{id}/breed", status_code=201)
@@ -364,19 +395,20 @@ def breed_generation(id: UUID, b: Breeding, db: Database, person: Known) -> Evol
     if not set(b.chosen) <= images.keys():
         raise refuse(422, "image_missing")
     parents = [images[i] for i in dict.fromkeys(b.chosen)]
+    if b.asking:
+        words.imagined(db, person, b.asking)
     db.add_all(Choice(person_id=person.id, individual_id=p.id, kind="bred") for p in parents)
-    return _grow(db, e, g.id, parents, b.keep, b.boldness)
+    return _grow(db, e, Generation(parent_id=g.id, keep=b.keep, boldness=b.boldness, asking_id=b.asking), parents)
 
 
 def _grow(
-    db: Session, e: Evolution, after: UUID | None, parents: Sequence[Individual], keep: list, boldness: float, known: Collection[str] = ()
+    db: Session, e: Evolution, new: Generation, parents: Sequence[Individual], known: Collection[str] = ()
 ) -> EvolutionOut:
     place = db.scalar(select(func.max(Generation.place)).where(Generation.evolution_id == e.id)) or 0
-    seed = SystemRandom().randrange(2**53)
-    new = Generation(evolution_id=e.id, parent_id=after, place=place + 1, seed=seed, keep=keep, boldness=boldness)
+    new.evolution_id, new.place, new.seed = e.id, place + 1, SystemRandom().randrange(2**53)
     db.add(new)
     db.flush()
-    _add(db, new, _brood(e, parents, seed, keep, boldness, known), parents)
+    _add(db, new, _brood(db, e, new, parents, new.seed, known), parents)
     db.commit()
     return _evolution(db, e, new)
 
@@ -392,7 +424,7 @@ def again(id: UUID, db: Database, person: Known) -> EvolutionOut:
     e = db.get(Evolution, g.evolution_id, with_for_update=True)
     assert e
     known = set(db.scalars(select(Individual.formula).join(Generation).where(Generation.evolution_id == e.id)))
-    return _grow(db, e, g.parent_id, _parents(db, g), g.keep, g.boldness, known)
+    return _grow(db, e, Generation(parent_id=g.parent_id, keep=g.keep, boldness=g.boldness, asking_id=g.asking_id), _parents(db, g), known)
 
 
 @router.post("/generations/{id}/more")
@@ -404,7 +436,7 @@ def more(id: UUID, db: Database, person: Known) -> GenerationOut:
     e = g.evolution
     parents = _parents(db, g)
     known = {i.formula for i in g.individuals}
-    _add(db, g, _brood(e, parents, g.seed + len(g.individuals), g.keep, g.boldness, known), parents)
+    _add(db, g, _brood(db, e, g, parents, g.seed + len(g.individuals), known), parents)
     db.commit()
     return _generation(g)
 
