@@ -1,11 +1,12 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 import { useEffect, useRef, useState } from 'react';
-import { type Evolution, type Part, Refusal, api, photoUrl } from '../api';
+import { type Evolution, type Generation, type Part, Refusal, api, photoUrl } from '../api';
 import { membrane, outline } from '../membrane';
-import { Picture, SAMPLE, Trouble, Waiting, useSize, useWork } from '../pieces';
+import { Link, Picture, SAMPLE, Trouble, Waiting, useSize, useWork } from '../pieces';
 import { go } from '../place';
 import { POOL, fill, ratio, sort } from '../studio';
 import { useWords } from '../words';
+import { Aside, setAside } from './Aside';
 import { CloseUp } from './CloseUp';
 import { scatter } from './Start';
 
@@ -31,7 +32,7 @@ async function settle(e: Evolution, photo: string | null): Promise<Evolution> {
 export const photoOf = (photo: string | null, images: { formula: string }[]): string | null =>
   images.some((i) => /\bphoto\b/.test(i.formula)) ? (photo ? photoUrl(photo) : SAMPLE) : null;
 
-export function Pool({ evolution, generation, image }: { evolution: string; generation: string | null; image: string | null }) {
+export function Pool({ evolution, generation, image, aside }: { evolution: string; generation: string | null; image: string | null; aside?: boolean }) {
   const t = useWords();
   const [e, setE] = useState<Evolution | null>(null);
   const [shape, setShape] = useState(1.3);
@@ -74,12 +75,25 @@ export function Pool({ evolution, generation, image }: { evolution: string; gene
 
   const shown = e ? e.generation.images.filter((i) => i.shown !== null).sort((a, b) => a.shown! - b.shown!) : [];
   const photo = e ? photoOf(e.photo, shown) : null;
-  const { at } = scatter(size.width, size.height, shape);
+  const { at } = scatter(size.width, size.height, shape, shown.length);
+  const away = e ? setAside(e.generation) : [];
+  const update = (generation: Generation): void => setE((now) => now && { ...now, generation });
 
+  if (e && aside)
+    return (
+      <Aside
+        e={e}
+        photo={photoOf(e.photo, e.generation.images)}
+        ratio={shape}
+        onPutBack={update}
+        onChecks={(checks_off) => setE((now) => now && { ...now, checks_off })}
+        back={{ screen: 'pool', evolution, generation, image: null }}
+      />
+    );
   return (
     <main className="evolution">
       {e && <Stem e={e} />}
-      <section className="pool" ref={ref} aria-label={e ? t.generation(e.generation.place + 1) : t.pool}>
+      <section className="pool" ref={ref} style={{ '--rows': Math.ceil(Math.max(shown.length, POOL) / 3) } as React.CSSProperties} aria-label={e ? t.generation(e.generation.place + 1) : t.pool}>
         {size.width > 0 &&
           shown.map((i, n) => {
             const place = at(n);
@@ -99,6 +113,11 @@ export function Pool({ evolution, generation, image }: { evolution: string; gene
           })}
       </section>
       <div className="foot">
+        {away.length > 0 && (
+          <Link className="quiet" to={{ screen: 'pool', evolution, generation, image: null, aside: true }}>
+            {t.setAsideCount(away.length)}
+          </Link>
+        )}
         <Trouble with={trouble} />
         {chosen.length > 0 && (
           <div className="how">

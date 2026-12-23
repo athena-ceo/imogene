@@ -1,41 +1,96 @@
 #!/usr/bin/env bash
 # Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 #
-# Everything routine about running Imogene on this computer.
+# Everything routine about running Imogene: ./imogene.sh <command> [dev|prod]
+# dev is this computer, with the code read as it changes; prod is what the server at apps.athenadecisions.com runs.
 set -euo pipefail
 cd "$(dirname "$0")"
 
 if [ -f .env ]; then set -a; . ./.env; set +a; fi
-COMPOSE="docker compose -p imogene-dev -f docker-compose.dev.yml"
+CMD="${1:-help}"
+shift || true
+ENVIRON=dev
+case "${1:-}" in dev|prod) ENVIRON="$1"; shift ;; esac
+
 WEB="http://localhost:${WEB_PORT:-3070}"
-SERVER="http://localhost:${SERVER_PORT:-8070}"
+if [ "$ENVIRON" = prod ]; then
+  COMPOSE="docker compose -p imogene -f docker-compose.server.yml"
+  WEB="$WEB/imogene"
+  API="$WEB/api"
+else
+  COMPOSE="docker compose -p imogene-dev -f docker-compose.dev.yml"
+  API="http://localhost:${SERVER_PORT:-8070}/api"
+fi
+BUILT="imogene-server imogene-web"  # what a deploy replaces, and a rollback brings back
 
 urls() {
-  echo "  Imogene:   $WEB"
-  echo "  API docs:  $SERVER/api/docs"
+  echo "  Imogene:   $WEB/"
+  if [ "$ENVIRON" = prod ]; then echo "  Public:    https://apps.athenadecisions.com/imogene/"; else echo "  API docs:  $API/docs"; fi
 }
 
-case "${1:-help}" in
+health() { curl -fsS -o /dev/null "$WEB/" && curl -fsS "$API/health" && echo; }
+
+only() { [ "$ENVIRON" = "$1" ] || { echo "$CMD is for $1: ./imogene.sh $CMD${2:-}"; exit 1; }; }
+
+backup() {
+  mkdir -p backups
+  local to="backups/imogene-$ENVIRON-$(date +%Y-%m-%d-%H%M%S)"
+  $COMPOSE exec -T db pg_dump -U imogene imogene | gzip > "$to.sql.gz" && echo "$to.sql.gz"
+  $COMPOSE exec -T server tar -C /photos -cf - . > "$to.photos.tar" && echo "$to.photos.tar"
+}
+
+case "$CMD" in
   start)   $COMPOSE up -d --build --wait && urls ;;
   stop)    $COMPOSE down ;;
   restart) $COMPOSE down && $COMPOSE up -d --build --wait && urls ;;
-  db)      $COMPOSE up -d --wait db ;;
-  logs)    shift; $COMPOSE logs -f "$@" ;;
+  logs)    $COMPOSE logs -f "$@" ;;
   ps)      $COMPOSE ps && urls ;;
-  health)  curl -fsS "$SERVER/api/health" && echo ;;
+  health)  health ;;
+  backup)  backup ;;
+
+  db)      only dev; $COMPOSE up -d --wait db ;;
   setup)   # what the tests need, outside Docker
+    only dev
     for part in genome server; do [ -d "$part/.venv" ] || python3.12 -m venv "$part/.venv"; done
     genome/.venv/bin/pip install -q -e 'genome[test]'
     server/.venv/bin/pip install -q -r server/requirements-test.txt -e genome
     (cd web && npm ci --no-audit --no-fund) ;;
   test)
+    only dev
     $COMPOSE up -d --wait db
     (cd genome && .venv/bin/pytest -q)
     (cd server && .venv/bin/pytest -q)
     (cd web && npm run check && npm test && npm run test:drawing && npm run test:app) ;;
-  backup)
-    mkdir -p backups
-    to="backups/imogene-$(date +%Y-%m-%d-%H%M%S).sql.gz"
-    $COMPOSE exec -T db pg_dump -U imogene imogene | gzip > "$to" && echo "$to" ;;
-  *) echo "usage: ./imogene.sh {start|stop|restart|db|logs [service]|ps|health|setup|test|backup}" ;;
+
+  deploy)  # on the server, from its checkout
+    only prod " prod"
+    git pull --ff-only
+    if [ -n "$($COMPOSE ps -q db)" ]; then backup; fi
+    for image in $BUILT; do
+      if docker image inspect "$image" >/dev/null 2>&1; then docker tag "$image" "$image:rollback"; fi
+    done
+    $COMPOSE up -d --build --wait --remove-orphans && health && urls ;;
+  rollback)  # to the build the last deploy replaced; what people made since stays
+    only prod " prod"
+    for image in $BUILT; do
+      docker image inspect "$image:rollback" >/dev/null 2>&1 || { echo "No earlier build is kept."; exit 1; }
+    done
+    for image in $BUILT; do docker tag "$image:rollback" "$image"; done
+    $COMPOSE up -d --no-build --wait && health && urls ;;
+
+  *) cat <<'EOF'
+./imogene.sh <command> [dev|prod]     dev when nothing is said
+
+  start | stop | restart | ps | health
+  logs [dev|prod] [service]
+  backup [dev|prod]    the database and the photos, into backups/
+
+  db                   only the database, for the tests
+  setup                what the tests need, once
+  test                 every suite
+
+  deploy prod          on the server: pull, back up, rebuild, restart, check
+  rollback prod        on the server: back to the build the last deploy replaced
+EOF
+  ;;
 esac

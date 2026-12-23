@@ -272,3 +272,47 @@ def test_shells_drawn_before_they_had_arms_are_given_one(app, visitor):
     with engine.connect() as db:
         assert formula in db.scalars(stored).all()
     assert visitor.get(f"/api/evolutions/{evolution}").status_code == 200
+
+
+def test_an_image_set_aside_can_be_put_back(visitor, browser):
+    _, e = begin(visitor, origin="chance", shown=[4, 2], aside={3: "noisy", 5: "flat"})
+    images = e["generation"]["images"]
+    for n, place in enumerate([3, 5, 3]):  # the third time changes nothing
+        g = visitor.post(f"/api/images/{images[place]['id']}/put-back").json()
+        assert [g["images"][p]["shown"] for p in (4, 2, 3, 5)] == [0, 1, 2, 3 if n else None]
+        assert g["images"][3]["fault"] is None and g["images"][5]["fault"] == (None if n else "flat")
+    # it can be bred from like any other
+    breed(visitor, g, [images[3]])
+    assert browser().post(f"/api/images/{images[3]['id']}/put-back").status_code == 401
+
+
+def test_nobody_puts_back_an_image_of_someone_else(member, visitor):
+    _, e = begin(member, origin="chance", shown=[0])
+    begin(visitor, origin="chance")
+    assert visitor.post(f"/api/images/{e['generation']['images'][1]['id']}/put-back").status_code == 404
+
+
+def test_a_pool_may_hold_more_than_twelve(visitor):
+    _, e = begin(visitor, origin="chance")
+    for i in e["generation"]["images"][12:15]:
+        g = visitor.post(f"/api/images/{i['id']}/put-back").json()
+    shown = [i for i in g["images"] if i["shown"] is not None]
+    assert len(shown) == 15
+    breed(visitor, g, shown)
+
+
+def test_the_garden_shows_every_generation_of_every_evolution(visitor):
+    _, a = begin(visitor, origin="chance")
+    grown = breed(visitor, a["generation"], a["generation"]["images"][2:4])
+    show(visitor, grown["generation"])
+    # a fork: back to the first generation, and another way
+    breed(visitor, a["generation"], a["generation"]["images"][5:6])
+    _, b = begin(visitor, origin="chance", shown=[7])
+    assert visitor.patch(f"/api/evolutions/{a['id']}", json={"name": "  Low tide "}).status_code == 204
+    garden = visitor.get("/api/evolutions").json()
+    assert [(x["id"], x["name"], len(x["stem"])) for x in garden] == [(b["id"], "", 1), (a["id"], "Low tide", 3)]
+    stem = garden[1]["stem"]
+    assert [s["parent"] for s in stem] == [None, a["generation"]["id"], a["generation"]["id"]]
+    assert stem[0]["images"][0]["formula"] == a["generation"]["images"][2]["formula"]
+    assert len(stem[1]["images"]) == 1 and stem[2]["images"] == []  # nobody has seen the last one yet
+    assert garden[0]["stem"][0]["images"][0]["formula"] == b["generation"]["images"][7]["formula"]

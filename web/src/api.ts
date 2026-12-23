@@ -5,12 +5,16 @@ import type { Tree } from './drawing/plan';
 export type Picture = { formula: string; tree: Tree };
 export type Individual = Picture & { id: string; generation: string; evolution: string; parents: string[]; shown: number | null; fault: string | null };
 export type Generation = { id: string; parent: string | null; place: number; sorted: boolean; images: Individual[] };
+export type Stem = { id: string; parent: string | null; place: number; images: Picture[] };
+export type Glimpse = { id: string; name: string; photo: string | null; stem: Stem[] };
+export type Photo = { id: string; width: number; height: number };
+export type Me = { email: string | null };
 export type Evolution = {
   id: string;
   name: string;
   photo: string | null;
   checks_off: string[];
-  stem: { id: string; parent: string | null; place: number; images: Picture[] }[];
+  stem: Stem[];
   generation: Generation;
 };
 export type Kept = Individual & { kept: string; name: string; photo: string | null; filter: boolean };
@@ -57,11 +61,20 @@ export const api = {
   more: (generation: string) => ask<Generation>('POST', `/generations/${generation}/more`),
   show: (generation: string, s: Shown) => ask<Generation>('PUT', `/generations/${generation}/shown`, s),
   family: (image: string) => ask<Family>('GET', `/images/${image}/family`),
+  putBack: (image: string) => ask<Generation>('POST', `/images/${image}/put-back`),
+  change: (evolution: string, c: { name?: string; checks_off?: string[] }) => ask<void>('PATCH', `/evolutions/${evolution}`, c),
+  garden: () => ask<Glimpse[]>('GET', '/evolutions'),
   kept: () => ask<Kept[]>('GET', '/kept'),
   keep: (image: string, name: string) => ask<Kept>('PUT', '/kept', { image, name }),
   addPhoto: (file: File) => {
     const form = new FormData();
     form.append('file', file);
-    return ask<{ id: string; width: number; height: number }>('POST', '/photos', form);
+    return ask<Photo>('POST', '/photos', form);
   },
+  photos: () => ask<Photo[]>('GET', '/photos'),
+  removePhoto: (id: string) => ask<void>('DELETE', `/photos/${id}`),
+  me: () => ask<Me>('GET', '/account'),
+  openAccount: (email: string, password: string) => ask<Me>('POST', '/account', { email, password }),
+  signIn: (email: string, password: string) => ask<Me>('POST', '/account/sign-in', { email, password }),
+  signOut: () => ask<void>('POST', '/account/sign-out'),
 };

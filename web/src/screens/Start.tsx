@@ -5,7 +5,7 @@ import { pretty } from '../formula';
 import { membrane, outline } from '../membrane';
 import { Picture, PhotoButton, SAMPLE, Trouble, Waiting, useSize, useWork } from '../pieces';
 import { go } from '../place';
-import { type Sorted, fill, ratio, sort } from '../studio';
+import { POOL, type Sorted, fill, ratio, sort } from '../studio';
 import { explain, useWords } from '../words';
 
 type Origin = Beginning['origin'];
@@ -14,7 +14,7 @@ type First = { seed: number; source: Img | null; images: Img[]; sorted: Sorted; 
 const CHARACTERS = ['everything', 'tissue', 'land', 'ink', 'geometry'];
 const EXAMPLE =
   '(image (form (ridge (shell 4.957 10.686 1))) (light (relief form 0.35 0.736)) (colour (dissolve (palette form rebeccapurple mediumpurple lightsteelblue) teal inner)))';
-const CHANCE = ['image', ['form', ['ridge', ['shell', 4.957, 10.686, 1]]], ['light', ['relief', ['form'], 0.35, 0.736]], ['colour', ['palette', ['form'], { rgb: [0.4, 0.2, 0.6] }, { rgb: [0, 0.5, 0.5] }, { rgb: [0.69, 0.77, 0.87] }]]] as Img['tree'];
+export const CHANCE = ['image', ['form', ['ridge', ['shell', 4.957, 10.686, 1]]], ['light', ['relief', ['form'], 0.35, 0.736]], ['colour', ['palette', ['form'], { rgb: [0.4, 0.2, 0.6] }, { rgb: [0, 0.5, 0.5] }, { rgb: [0.69, 0.77, 0.87] }]]] as Img['tree'];
 const PHOTO: Img['tree'] = ['free', ['look', ['photo']]];
 
 export function Start() {
@@ -166,10 +166,10 @@ export function Start() {
   );
 }
 
-/** Where each of twelve images sits: loosely in rows, like things in a rock pool. */
-export function scatter(width: number, height: number, shape: number): { columns: number; at: (i: number) => { width: number; height: number; left: number; top: number } } {
+/** Where each image of a pool sits: loosely in rows, like things in a rock pool. */
+export function scatter(width: number, height: number, shape: number, count = POOL): { columns: number; at: (i: number) => { width: number; height: number; left: number; top: number } } {
   const columns = width < 560 ? 3 : 4;
-  const rows = 12 / columns;
+  const rows = Math.ceil(Math.max(count, POOL) / columns);
   const [cw, ch] = [width / (columns + 0.35), height / (rows + 0.15)];
   return {
     columns,

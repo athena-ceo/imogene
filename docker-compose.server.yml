@@ -1,0 +1,61 @@
+# Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
+#
+# Production, for https://apps.athenadecisions.com/imogene/. The site's nginx sends /imogene/ to the web port
+# (nginx/imogene-apps-location.conf); nothing else is reachable from outside.
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: imogene
+      POSTGRES_USER: imogene
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?put DB_PASSWORD in .env}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U imogene -d imogene"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  server:
+    image: imogene-server
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    restart: unless-stopped
+    command: sh -c "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg://imogene:${DB_PASSWORD}@db:5432/imogene
+      PHOTOS: /photos
+    volumes:
+      - photos:/photos
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/api/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  web:
+    image: imogene-web
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3070}:80"
+    depends_on:
+      server:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1/imogene/"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  db: {}
+  photos: {}

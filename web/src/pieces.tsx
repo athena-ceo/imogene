@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // Pieces that several screens share.
-import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type MouseEvent, type ReactNode, createContext, useContext, useEffect, useRef, useState } from 'react';
 import type { Tree } from './drawing/plan';
-import { Refusal } from './api';
+import { type Me, Refusal } from './api';
 import { spin } from './helix';
 import { type Place, go, write } from './place';
 import { coloursOf, paint } from './studio';
@@ -17,19 +17,26 @@ export function Picture({ tree, width, height, photo, className }: { tree: Tree;
   return <canvas ref={canvas} className={className} />;
 }
 
+/** Who is here: null while the server has not said. Only it knows; this is its last answer. */
+export const MeContext = createContext<{ me: Me | null; setMe: (me: Me) => void }>({ me: null, setMe: () => undefined });
+export const useMe = () => useContext(MeContext);
+
 /** The size of an element, followed as it changes. */
 export function useSize<T extends HTMLElement>(): [React.RefObject<T | null>, { width: number; height: number }] {
   const ref = useRef<T>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
+  const [element, setElement] = useState<T | null>(null);
+  useEffect(() => setElement(ref.current)); // a screen may put another element in its place
   useEffect(() => {
+    if (!element) return;
     const watcher = new ResizeObserver(([e]) => setSize({ width: e!.contentRect.width, height: e!.contentRect.height }));
-    watcher.observe(ref.current!);
+    watcher.observe(element);
     return () => watcher.disconnect();
-  }, []);
+  }, [element]);
   return [ref, size];
 }
 
-export function Link({ to, children, ...more }: { to: Place; children: ReactNode; className?: string; 'aria-current'?: 'page' }) {
+export function Link({ to, children, ...more }: { to: Place; children: ReactNode; className?: string; 'aria-current'?: 'page'; 'aria-label'?: string }) {
   const follow = (e: MouseEvent): void => {
     if (e.metaKey || e.ctrlKey || e.shiftKey) return;
     e.preventDefault();

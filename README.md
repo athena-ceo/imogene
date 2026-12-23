@@ -9,7 +9,7 @@ The first Imogene was Windows freeware written by Harley Davis in 1993, inspired
 exhibit at the Centre Pompidou. This repository is its new version: a multi-user web application for evolving both
 images and image filters.
 
-**Status:** evolving, looking closer and keeping work on your own computer; signing in and the garden come next.
+**Status:** evolving, looking closer, keeping images and a garden of one's own, on your own computer; not online yet.
 
 ```bash
 ./imogene.sh start    # then open http://localhost:3070

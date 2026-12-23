@@ -11,7 +11,9 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Cookie, Depends, Response
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, Field
+from pydantic.networks import validate_email
+from pydantic_core import PydanticCustomError
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -110,8 +112,15 @@ Welcome = Annotated[Person, Depends(welcome)]
 
 
 class Credentials(BaseModel):
-    email: EmailStr
+    email: str = Field(max_length=320)
     password: str = Field(max_length=200)
+
+
+def _address(email: str) -> str:
+    try:
+        return validate_email(email.strip())[1].lower()
+    except PydanticCustomError:
+        raise refuse(422, "email_wrong") from None
 
 
 class Me(BaseModel):
@@ -125,12 +134,13 @@ def me(person: Visitor) -> Me:
 
 @router.post("", status_code=201)
 def open_account(who: Credentials, db: Database, person: Visitor, response: Response) -> Me:
+    email = _address(who.email)
     if len(who.password) < 10:
         raise refuse(422, "password_short")
     if person is None or person.email is not None:
         person = Person()
         db.add(person)
-    person.email, person.password = who.email.lower(), hide(who.password)
+    person.email, person.password = email, hide(who.password)
     try:
         db.flush()
     except IntegrityError:
@@ -142,7 +152,7 @@ def open_account(who: Credentials, db: Database, person: Visitor, response: Resp
 
 @router.post("/sign-in")
 def sign_in(who: Credentials, db: Database, guest: Visitor, response: Response) -> Me:
-    email, now = who.email.lower(), time.monotonic()
+    email, now = _address(who.email), time.monotonic()
     _failed[email] = [t for t in _failed[email] if now - t < WINDOW]
     if len(_failed[email]) >= TRIES:
         raise refuse(429, "too_many_tries")

@@ -1,11 +1,12 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 import { useEffect, useState } from 'react';
-import { type Individual, api, photoUrl } from '../api';
+import { type Individual, Refusal, api, photoUrl } from '../api';
 import type { Tree } from '../drawing/plan';
 import { Picture, PhotoButton, Trouble, Waiting, useSize, useWork } from '../pieces';
 import { file, load } from '../studio';
 import { useWords } from '../words';
 import { photoOf } from './Pool';
+import { SignIn } from './SignIn';
 
 type ShapeName = 'screen' | 'phone' | 'square' | 'a4' | 'a3' | 'photo';
 const SHAPES: Record<Exclude<ShapeName, 'photo'>, [number, number]> = {
@@ -27,6 +28,7 @@ export function Keep({ image }: { image: string }) {
   const [own, setOwn] = useState<[number, number]>([3, 2]);
   const [ref, stage] = useSize<HTMLDivElement>();
   const { busy, trouble, work } = useWork();
+  const [asked, setAsked] = useState(false); // to sign in, before the image can be kept
 
   const show = async (s: Subject): Promise<void> => {
     if (s.photo) {
@@ -54,7 +56,13 @@ export function Keep({ image }: { image: string }) {
 
   const save = (): void =>
     void work(async () => {
-      await api.keep(image, name);
+      try {
+        await api.keep(image, name);
+      } catch (e) {
+        if (!(e instanceof Refusal) || e.code !== 'account_needed') throw e;
+        return setAsked(true);
+      }
+      setAsked(false);
       setKept(true);
     });
 
@@ -77,6 +85,8 @@ export function Keep({ image }: { image: string }) {
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
     });
+
+  if (asked && subject) return <SignIn beside={subject.image} photo={subject.photo} onDone={save} />;
 
   const k = Math.min((stage.width - 20) / w, (stage.height - 20) / h);
   return (

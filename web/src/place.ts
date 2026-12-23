@@ -4,7 +4,8 @@ import { useSyncExternalStore } from 'react';
 
 export type Place =
   | { screen: 'start' }
-  | { screen: 'pool'; evolution: string; generation: string | null; image: string | null }
+  | { screen: 'pool'; evolution: string; generation: string | null; image: string | null; aside?: boolean }
+  | { screen: 'garden'; kept: boolean }
   | { screen: 'keep'; image: string };
 
 const BASE = import.meta.env.BASE_URL;
@@ -12,7 +13,9 @@ const BASE = import.meta.env.BASE_URL;
 export function read(path: string, search = ''): Place {
   const [kind, id] = path.slice(BASE.length).split('/');
   const query = new URLSearchParams(search);
-  if (kind === 'evolution' && id) return { screen: 'pool', evolution: id, generation: query.get('generation'), image: query.get('image') };
+  if (kind === 'evolution' && id)
+    return { screen: 'pool', evolution: id, generation: query.get('generation'), image: query.get('image'), ...(query.has('aside') && { aside: true }) };
+  if (kind === 'garden') return { screen: 'garden', kept: id === 'kept' };
   if (kind === 'keep' && id) return { screen: 'keep', image: id };
   return { screen: 'start' };
 }
@@ -20,14 +23,15 @@ export function read(path: string, search = ''): Place {
 export function write(p: Place): string {
   if (p.screen === 'start') return BASE;
   if (p.screen === 'keep') return `${BASE}keep/${p.image}`;
+  if (p.screen === 'garden') return `${BASE}garden${p.kept ? '/kept' : ''}`;
   const query = new URLSearchParams();
   if (p.generation) query.set('generation', p.generation);
   if (p.image) query.set('image', p.image);
+  if (p.aside) query.set('aside', '');
   return `${BASE}evolution/${p.evolution}${query.size ? `?${query}` : ''}`;
 }
 
 const listeners = new Set<() => void>();
-addEventListener('popstate', () => listeners.forEach((l) => l()));
 
 export function go(p: Place, replace = false): void {
   history[replace ? 'replaceState' : 'pushState'](null, '', write(p));
@@ -38,7 +42,11 @@ export function usePlace(): Place {
   const at = useSyncExternalStore(
     (l) => {
       listeners.add(l);
-      return () => listeners.delete(l);
+      addEventListener('popstate', l);
+      return () => {
+        listeners.delete(l);
+        removeEventListener('popstate', l);
+      };
     },
     () => location.pathname + location.search,
   );

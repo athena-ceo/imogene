@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // What a person does, from the first image to the one they take away.
+import { readFileSync } from 'node:fs';
 import { expect, type Page, test as plain } from '@playwright/test';
 
 /** Any error in the page fails the test; a refusal from the server is expected only where a test says so. */
@@ -131,23 +132,126 @@ test('a photo grows into filters, and one is taken away', async ({ page }) => {
   expect(file.suggestedFilename()).toBe('Imogene.png');
 });
 
-test('an image is kept with an account, and a new evolution grows from it', async ({ page, refusals }, info) => {
+const PASSWORD = 'correct horse';
+let people = 0;
+
+/** Fill in the way into the garden, and take it. Each test has a person of its own. */
+async function openGarden(page: Page): Promise<string> {
+  const email = `${test.info().project.name}-${test.info().workerIndex}-${++people}@example.com`;
+  await page.getByRole('textbox', { name: 'E-mail' }).fill(email);
+  await page.getByLabel('Password').fill(PASSWORD);
+  await words(page, 'Open my garden').click();
+  return email;
+}
+
+test('an image is kept by opening a garden, and a new evolution grows from it', async ({ page, refusals }) => {
   refusals.push('403 ');
   await begin(page);
   await words(page, 'Look closer at image 3').click();
   await page.getByRole('link', { name: 'Keep' }).click();
   await page.getByRole('textbox', { name: 'Name' }).fill('Tide');
   await words(page, 'Keep it').click();
-  await expect(page.getByRole('alert')).toHaveText('You need an account to keep an image.');
-  const answer = await page.request.post('/api/account', { data: { email: `${info.project.name}@example.com`, password: 'correct horse' } });
-  expect(answer.status()).toBe(201);
-  await words(page, 'Keep it').click();
+  await expect(page.getByRole('heading', { name: 'Keep it in a garden of your own' })).toBeVisible();
+  await noSideways(page);
+  await openGarden(page);
+  // the image that was being kept is kept, without asking again
   await expect(words(page, 'Kept')).toBeDisabled();
   await page.reload();
   await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Tide');
   await page.goto('/');
   await words(page, 'An image I kept').click();
   await expect(words(page, 'Tide')).toHaveAttribute('aria-pressed', 'true');
+  // and it hangs in the garden
+  await page.getByRole('link', { name: 'My garden' }).click();
+  await page.getByRole('link', { name: 'Kept' }).click();
+  await noSideways(page);
+  await words(page, 'Tide').click();
+  await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Tide');
+});
+
+test('evolutions grow in the garden, are named there, and are continued', async ({ page }) => {
+  await begin(page);
+  await breed(page, 2, 5);
+  await expect(page.getByRole('region', { name: 'Generation 2' }).locator('.cell')).toHaveCount(12);
+  await page.getByRole('link', { name: 'My garden' }).click();
+  await openGarden(page);
+  const plant = page.getByRole('region', { name: 'Untitled' });
+  await expect(plant).toContainText('2 generations');
+  expect(await colours(page, '.plant canvas')).toBeGreaterThan(1);
+  await noSideways(page);
+  const name = page.getByRole('textbox', { name: 'Name' });
+  await name.fill('Low tide');
+  await Promise.all([page.waitForResponse((r) => r.request().method() === 'PATCH'), name.press('Enter')]);
+  await page.reload();
+  await words(page, 'Continue Low tide').click();
+  await expect(page.getByRole('region', { name: 'Generation 2' })).toBeVisible();
+  await page.goBack();
+  await words(page, 'Generation 1').click();
+  await expect(page.getByRole('region', { name: 'Generation 1' })).toBeVisible();
+});
+
+test('one leaves the garden and comes back to it', async ({ page, refusals }) => {
+  await page.goto('/garden');
+  const mail = page.getByRole('textbox', { name: 'E-mail' });
+  refusals.push('422 ', '401 ');
+  await mail.fill('nobody');
+  await words(page, 'Open my garden').click();
+  await expect(page.getByRole('alert')).toHaveText('This e-mail address doesn’t look right.');
+  const email = await openGarden(page);
+  await expect(page.getByText('Nothing grows here yet.')).toBeVisible();
+  await words(page, 'Sign out').click();
+  await expect(page.locator('.pool .cell')).toHaveCount(12);
+  await page.getByRole('link', { name: 'My garden' }).click();
+  await words(page, 'I already have one').click();
+  await mail.fill(email);
+  await page.getByLabel('Password').fill('not this one');
+  await words(page, 'Sign in').click();
+  await expect(page.getByRole('alert')).toHaveText('The address or the password is wrong.');
+  await page.getByLabel('Password').fill(PASSWORD);
+  await words(page, 'Sign in').click();
+  await expect(page.getByText('Nothing grows here yet.')).toBeVisible();
+});
+
+test('a photo is removed for good, once one is sure', async ({ page }) => {
+  await page.goto('/garden');
+  await openGarden(page);
+  await expect(page.getByText('Nothing grows here yet.')).toBeVisible();
+  const file = { name: 'cat.jpg', mimeType: 'image/jpeg', buffer: readFileSync(PHOTO) };
+  expect((await page.request.post('/api/photos', { multipart: { file } })).status()).toBe(201);
+  await page.getByRole('link', { name: 'Kept' }).click();
+  await expect(page.getByRole('img', { name: 'Your photo 1' })).toBeVisible();
+  await words(page, 'Remove').click();
+  await words(page, 'Remove it for good?').click();
+  await expect(page.getByRole('heading', { name: 'Your photos' })).toHaveCount(0);
+  expect(await (await page.request.get('/api/photos')).json()).toEqual([]);
+});
+
+test('what was set aside is shown with its reason, and can be put back', async ({ page }) => {
+  await begin(page);
+  // chance decides what is set aside, so the reasons are given here
+  const [evolution] = await (await page.request.get('/api/evolutions')).json();
+  const shown = await page.request.put(`/api/generations/${evolution.stem[0].id}/shown`, {
+    data: { shown: [...Array(12).keys()], aside: { 12: 'flat', 13: 'flat', 14: 'noisy', 15: 'spare' } },
+  });
+  expect(shown.status()).toBe(200);
+  await page.reload();
+  await page.getByRole('link', { name: 'Set aside: 3' }).click();
+  const flat = page.getByRole('region', { name: 'Too flat' });
+  await expect(flat.getByRole('button', { name: /^Put back/ })).toHaveCount(2);
+  await noSideways(page);
+  await flat.getByRole('button', { name: 'Put back image 1' }).click();
+  await expect(flat.getByRole('button', { name: /^Put back/ })).toHaveCount(1);
+  const check = page.getByRole('switch', { name: 'Static: Set aside' });
+  await check.click();
+  await expect(check).not.toBeChecked();
+  await page.reload();
+  await expect(check).not.toBeChecked();
+  await page.getByRole('link', { name: 'Back to the pool' }).click();
+  await expect(page.locator('.pool .cell')).toHaveCount(13);
+  await expect(page.getByRole('link', { name: 'Set aside: 2' })).toBeVisible();
+  await noSideways(page);
+  await breed(page, 13, 1);
+  await expect(page.getByRole('region', { name: 'Generation 2' })).toBeVisible();
 });
 
 test('a formula is drawn as it is typed, and a mistake is explained', async ({ page, refusals }) => {

@@ -98,3 +98,14 @@ jobs:
         working-directory: web
       - run: npm run test:app -- --project=${{ matrix.size }}
         working-directory: web
+
+  production:
+    # the production build starts from nothing, and answers where the public site will look for it
+    runs-on: ubuntu-latest
+    env:
+      DB_PASSWORD: onlyforthistest
+    steps:
+      - uses: actions/checkout@v7
+      - run: ./imogene.sh start prod
+      - run: scripts/check-production.sh
+      - run: ./imogene.sh backup prod

@@ -25,6 +25,7 @@ Specific to Imogene:
 - **Every feature comes with automated tests, and all of them run on GitHub at every push** (Harley, 2026-12-22), in
   `.github/workflows/ci.yml`. A new suite is added there in the same change.
 - **Run it**: `./imogene.sh start` (web 3070, server 8070, database 5470); `setup` once, then `test`, for every suite.
+  Commands take `dev` (the default) or `prod`; a write to production needs Harley's go-ahead each time.
 - The server: `cd server && .venv/bin/pytest` (needs `./imogene.sh db`). A refusal is a code; its sentences, in English
   and French, are in `web/src/words.ts`, with every other word on the screens.
 - The whole path in a browser: in `web/`, `npm run test:app`.

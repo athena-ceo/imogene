@@ -82,11 +82,12 @@ class EvolutionOut(BaseModel):
 
 
 class Glimpse(BaseModel):
+    """An evolution as it stands in the garden: one image for each generation."""
+
     id: UUID
     name: str
     photo: UUID | None
-    generations: int
-    images: list[ImageOut]
+    stem: list[Stem]
 
 
 class KeptOut(IndividualOut):
@@ -136,22 +137,31 @@ def _generation(g: Generation) -> GenerationOut:
     )
 
 
-def _evolution(db: Session, e: Evolution, g: Generation) -> EvolutionOut:
+def _stems(db: Session, evolutions: Sequence[Evolution]) -> dict[UUID, list[Stem]]:
+    """Every generation of some evolutions, in the order they were bred."""
+    ids = [e.id for e in evolutions]
     chosen: dict[UUID, list[ImageOut]] = {}
     picked = select(Individual).join(Choice).where(Choice.kind == "bred")
-    for i in db.scalars(picked.join(Generation).where(Generation.evolution_id == e.id).order_by(Individual.place).distinct()):
+    for i in db.scalars(picked.join(Generation).where(Generation.evolution_id.in_(ids)).order_by(Individual.place).distinct()):
         chosen.setdefault(i.generation_id, []).append(_image(i.formula))
-    fallback = select(Individual).join(Generation).where(Generation.evolution_id == e.id, Individual.shown == 0)
+    fallback = select(Individual).join(Generation).where(Generation.evolution_id.in_(ids), Individual.shown == 0)
     for i in db.scalars(fallback):
-        chosen.setdefault(i.generation_id, [_image(i.formula)])
-    generations = db.scalars(select(Generation).where(Generation.evolution_id == e.id).order_by(Generation.place))
+        if i.generation_id not in chosen:
+            chosen[i.generation_id] = [_image(i.formula)]
+    stems: dict[UUID, list[Stem]] = {id: [] for id in ids}
+    for g in db.scalars(select(Generation).where(Generation.evolution_id.in_(ids)).order_by(Generation.place)):
+        stems[g.evolution_id].append(Stem(id=g.id, parent=g.parent_id, place=g.place, images=chosen.get(g.id, [])))
+    return stems
+
+
+def _evolution(db: Session, e: Evolution, g: Generation) -> EvolutionOut:
     return EvolutionOut(
         id=e.id,
         name=e.name,
         origin=e.origin,
         photo=e.photo_id,
         checks_off=e.checks_off,
-        stem=[Stem(id=x.id, parent=x.parent_id, place=x.place, images=chosen.get(x.id, [])) for x in generations],
+        stem=_stems(db, [e])[e.id],
         generation=_generation(g),
     )
 
@@ -203,7 +213,7 @@ class FirstOut(BaseModel):
 
 
 class Shown(BaseModel):
-    shown: list[int] = Field(max_length=12)  # places of the images in the pool, in order
+    shown: list[int] = Field(max_length=MOST)  # places of the images in the pool, in order
     aside: dict[int, Fault] = {}
 
 
@@ -323,7 +333,7 @@ def _brood(e: Evolution, parents: Sequence[Individual], seed: int, keep: Sequenc
 
 
 class Breeding(BaseModel):
-    chosen: list[UUID] = Field(min_length=1, max_length=12)
+    chosen: list[UUID] = Field(min_length=1, max_length=MOST)
     keep: list[Part] = Field([], max_length=2)
     boldness: float = Field(BOLDNESS, ge=0, le=1)
 
@@ -372,6 +382,19 @@ def sort(id: UUID, s: Shown, db: Database, person: Known) -> GenerationOut:
     return _generation(g)
 
 
+@router.post("/images/{id}/put-back")
+def put_back(id: UUID, db: Database, person: Known) -> GenerationOut:
+    """Show an image that was set aside, after the others. That it was missed is worth remembering."""
+    g = _my_generation(db, person, _my_individual(db, person, id).generation_id, lock=True)
+    i = next(i for i in g.individuals if i.id == id)
+    if i.shown is None:
+        i.shown = max((x.shown for x in g.individuals if x.shown is not None), default=-1) + 1
+        i.fault = None
+        db.add(Choice(person_id=person.id, individual_id=i.id, kind="put back"))
+    db.commit()
+    return _generation(g)
+
+
 # ---- the garden
 
 
@@ -380,12 +403,10 @@ def garden(db: Database, person: Visitor) -> list[Glimpse]:
     if person is None:
         return []
     mine = select(Evolution).where(Evolution.person_id == person.id, Evolution.removed.is_(None))
-    found = []
-    for e in db.scalars(mine.order_by(Evolution.created.desc())):
-        last = _latest(db, e)
-        shown = [_image(i.formula) for i in _shown(last.individuals)[:3]]
-        found.append(Glimpse(id=e.id, name=e.name, photo=e.photo_id, generations=last.place + 1, images=shown))
-    return found
+    found = db.scalars(mine.order_by(Evolution.created.desc())).all()
+    stems = _stems(db, found)
+    first = lambda s: s.model_copy(update={"images": s.images[:1]})
+    return [Glimpse(id=e.id, name=e.name, photo=e.photo_id, stem=[first(s) for s in stems[e.id]]) for e in found]
 
 
 def _latest(db: Session, e: Evolution) -> Generation:
@@ -410,8 +431,10 @@ class EvolutionChange(BaseModel):
 @router.patch("/evolutions/{id}", status_code=204)
 def change(id: UUID, c: EvolutionChange, db: Database, person: Known) -> None:
     e = _mine(db, person, id)
-    for field, value in c.model_dump(exclude_none=True).items():
-        setattr(e, field, value)
+    if c.name is not None:
+        e.name = c.name.strip()
+    if c.checks_off is not None:
+        e.checks_off = c.checks_off
     db.commit()
 
 

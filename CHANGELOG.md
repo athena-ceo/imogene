@@ -4,6 +4,19 @@
 
 ## [Unreleased]
 
+### 2026-12-23
+
+- **A garden of one's own**: open an account or sign in beside the image being kept, which is then kept without asking
+  again. The garden shows each evolution as a plant, one image for each generation and the latest in flower; its name
+  is edited in place, and any generation opens from there. Kept images and one's photos are beside it; a photo can be
+  removed for good.
+- **Images set aside** can be seen with the reason, and put back in the pool, which may now hold more than twelve. Each
+  check can be switched off for an evolution, from its next generation on.
+- **`./imogene.sh` takes `dev` or `prod`**, as in the sibling projects, with `deploy prod` and `rollback prod`, and
+  `docker-compose.server.yml` for apps.athenadecisions.com/imogene. A backup holds the photos too. GitHub builds and
+  checks the production version at every push. Nothing is online yet.
+- **Fixed**: coming back to a screen that had been replaced by another could leave it empty.
+
 ### 2026-12-22
 
 - **Repository created** with Harley's overview, his source files from the 1994, 1998, 1999 and 2010 versions, a link

@@ -114,7 +114,7 @@ class Choice(Base):
     id: Mapped[UUID] = _id()
     person_id: Mapped[UUID] = mapped_column(ForeignKey("person.id", ondelete="CASCADE"), index=True)
     individual_id: Mapped[UUID] = mapped_column(ForeignKey("individual.id", ondelete="CASCADE"), index=True)
-    kind: Mapped[str]  # bred, kept
+    kind: Mapped[str]  # bred, kept, put back
     created: Mapped[datetime] = _now()
 
 

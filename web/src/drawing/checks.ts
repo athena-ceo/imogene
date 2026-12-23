@@ -42,6 +42,8 @@ const CHECKS: Record<Fault, (look: Look, others: Look[]) => boolean> = {
   twin: (l, others) => others.some((o) => difference(l, o) < 0.045),
 };
 
+export const FAULTS = Object.keys(CHECKS) as Fault[];
+
 /** The first reason to set an image aside, or null. `others` are the images already kept, `off` the checks switched off. */
 export const fault = (look: Look, others: Look[] = [], off: string[] = []): Fault | null =>
-  (Object.keys(CHECKS) as Fault[]).find((f) => !off.includes(f) && CHECKS[f](look, others)) ?? null;
+  FAULTS.find((f) => !off.includes(f) && CHECKS[f](look, others)) ?? null;

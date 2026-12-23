@@ -91,3 +91,10 @@ def test_what_is_not_a_photo_is_refused(member, content):
 
 def test_health(visitor):
     assert visitor.get("/api/health").json() == {"status": "ok"}
+
+
+@pytest.mark.parametrize("path", ["/api/account", "/api/account/sign-in"])
+@pytest.mark.parametrize("email", ["", "ada", "ada@", "ada@example", "a b@example.com"])
+def test_a_mistyped_address_is_explained(visitor, path, email):
+    r = visitor.post(path, json={"email": email, "password": "correct horse"})
+    assert (r.status_code, r.json()["detail"]["code"]) == (422, "email_wrong")
