@@ -148,7 +148,7 @@ test('a close-up is dragged to its neighbour', async ({ page, viewport }) => {
   }).toPass();
 });
 
-test('two photos grow into one image, and the second can be taken away', async ({ page }) => {
+test('two photos grow into one image', async ({ page }) => {
   await page.goto('/');
   await words(page, 'A photo').click();
   const input = page.locator('input[type=file]');
@@ -172,12 +172,17 @@ test('two photos grow into one image, and the second can be taken away', async (
   expect((await middle('[data-origin=photo] canvas'))[2]).toBeLessThan(200);
   await words(page, 'Begin').click();
   await expect(page.getByRole('region', { name: 'Generation 1' }).locator('.cell')).toHaveCount(12);
+});
+
+test('a second photo can be taken away', async ({ page }) => {
   await page.goto('/');
   await words(page, 'A photo').click();
-  await Promise.all([page.waitForResponse('**/api/photos'), input.first().setInputFiles(PHOTO)]);
+  const input = page.locator('input[type=file]');
+  await Promise.all([page.waitForResponse('**/api/photos'), input.setInputFiles(PHOTO)]);
   await expect(input).toHaveCount(2);
   await Promise.all([page.waitForResponse('**/api/photos'), input.last().setInputFiles(PHOTO)]);
-  await words(page, 'Remove the second photo').click();
+  // the page is drawing, which takes minutes without a graphics card: this may wait as long as the test may last
+  await words(page, 'Remove the second photo').click({ timeout: 0 });
   await expect(words(page, 'Add a second photo')).toBeVisible();
   await expect(words(page, 'Remove the second photo')).toHaveCount(0);
 });

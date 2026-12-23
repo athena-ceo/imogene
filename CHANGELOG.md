@@ -25,6 +25,8 @@
   admin; both take `dev` or `prod`. Migrations 0004 and 0005.
 - **`./imogene.sh nginx prod`** adds Imogene to the site's nginx file on the server, which other applications share: it
   shows the change, keeps the old file, and puts it back if nginx refuses the new one. `imogene.athenadecisions.com` leads to the same place. The README says how to go online.
+- **GitHub's tests**: taking away a second photo has a test of its own, which waits for the drawing to end; it ran out of
+  time where there is no graphics card.
 - **Words**: describe what you would like to see, « bronze coral at dusk », and Claude writes ten formulas for it,
   whose children complete the first images. When breeding, « What should change? » takes « more blue, calmer ». Other images grow from the same words without asking again. Each person may ask
   thirty times a day. It needs `ANTHROPIC_API_KEY` in `.env`; without one, « Words » is not offered. The tests use a stand-in
