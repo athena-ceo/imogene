@@ -194,14 +194,16 @@ export class Engine {
     this.target(steering, area);
     this.run(pass.program, first, area, false, S.GROWTH_REACH);
 
-    const start = this.shader(S.VERTEX, S.GROWTH_START);
+    const law = S.LAWS[pass.law];
+    const settings = [...pass.settings, 0].slice(0, 2);
+    const start = this.shader(S.VERTEX, law.start);
     this.target(now, area);
-    this.set(start, { seed: pass.seed, symmetry: pass.symmetry });
+    this.set(start, { seed: pass.seed, settings });
     this.read2D(start, 'steering', steering, 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    const step = this.shader(S.VERTEX, S.GROWTH_STEP);
-    this.set(step, { symmetry: pass.symmetry });
-    const steps = Math.ceil(S.GROWTH_STEPS * SHARE_OF_STEPS);
+    const step = this.shader(S.VERTEX, law.step);
+    this.set(step, { settings });
+    const steps = Math.ceil(law.steps * SHARE_OF_STEPS);
     for (let i = 0; i <= steps; i++) {
       this.read2D(step, 'state', now, 0);
       gl.generateMipmap(gl.TEXTURE_2D);
@@ -285,7 +287,7 @@ export class Engine {
       const at = s.at(name);
       if (!at) continue;
       if (name === 'grid') gl.uniform2iv(at, v as number[]);
-      else if (name === 'symmetry' || name === 'second') gl.uniform1i(at, v as number);
+      else if (name === 'second') gl.uniform1i(at, v as number);
       else if (typeof v === 'number') gl.uniform1f(at, v);
       else gl.uniform2fv(at, v);
     }
@@ -375,6 +377,6 @@ export class Engine {
   }
 }
 
-const READY_MADE = new Set([S.ANY_PROGRAM, S.BLUR, S.EDGES, S.GROWTH_START, S.GROWTH_STEP, S.GROWTH_SHOW]);
+const READY_MADE = new Set([S.ANY_PROGRAM, S.BLUR, S.EDGES, S.GROWTH_SHOW, ...Object.values(S.LAWS).flatMap((l) => [l.start, l.step])]);
 
 const extent = ({ width, height }: Frame, reach?: number): [number, number] => (reach ? [reach, reach] : [width / height, 1]);

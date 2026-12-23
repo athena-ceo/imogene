@@ -29,7 +29,7 @@
   "ridged": {"gives": "number", "takes": [{"min": 0.6, "max": 4}, {"min": 1, "max": 999, "whole": true, "seed": true}], "glsl": "N(ridged(p*a.x,b.x))", "cost": 4, "weight": 1.6, "about": "Noise folded into sharp crests"},
   "cells": {"gives": "number", "takes": [{"min": 1, "max": 7}, {"min": 1, "max": 999, "whole": true, "seed": true}], "glsl": "N(cells(p*a.x,b.x).x)", "cost": 4, "weight": 1.4, "about": "Rounded cells"},
   "veins": {"gives": "number", "takes": [{"min": 1, "max": 6}, {"min": 1, "max": 999, "whole": true, "seed": true}], "glsl": "N(smoothstep(0.,.22,cells(p*a.x,b.x).y-cells(p*a.x,b.x).x))", "cost": 7, "weight": 1.2, "about": "The walls between cells"},
-  "shell": {"gives": "number", "takes": [{"min": 1.4, "max": 5}, {"min": 8, "max": 60}], "glsl": "N(shell(p,a.x,b.x))", "cost": 3, "weight": 0.3, "about": "A ribbed shell on a growing spiral"},
+  "shell": {"gives": "number", "takes": [{"min": 1.4, "max": 5}, {"min": 8, "max": 60}, {"min": -6, "max": 6, "whole": true}], "glsl": "N(shell(p,a.x,b.x,c.x))", "cost": 3, "weight": 0.3, "about": "A ribbed shell on growing spirals: how many arms, and which way they turn; with none, rings"},
   "julia": {"gives": "number", "takes": [{"min": -0.82, "max": 0.34}, {"min": 0.05, "max": 0.7}], "glsl": "N(julia(p,a.x,b.x))", "cost": 14, "weight": 0.5, "about": "A fractal, valued by how near it passes to a ring"},
   "island": {"gives": "number", "takes": [{"min": 0.35, "max": 0.95}, {"min": 1, "max": 999, "whole": true, "seed": true}], "glsl": "N(island(p,a.x,b.x))", "cost": 4, "weight": 0.5, "about": "One large shape, standing clear of what is around it"},
   "horizon": {"gives": "number", "takes": [{"min": -0.5, "max": 0.5}, {"min": 1, "max": 999, "whole": true, "seed": true}], "glsl": "N(horizon(p,a.x,b.x))", "cost": 4, "weight": 0.35, "about": "Land below, sky above"},
@@ -59,6 +59,8 @@
   "turn": {"gives": "place", "takes": ["place", {"min": 0, "max": 6.28}], "glsl": "vec4(rot(a.xy,b.x),0.,1.)", "cost": 1, "weight": 0.5, "about": "Rotated"},
   "zoom": {"gives": "place", "takes": ["place", {"min": 0.35, "max": 2.5}], "glsl": "vec4(a.xy*b.x,0.,1.)", "cost": 1, "weight": 0.6, "about": "Nearer or farther"},
   "tile": {"gives": "place", "takes": ["place", {"min": 1, "max": 3}], "glsl": "vec4(1.-2.*abs(fract(a.xy*b.x*.25+.5)*2.-1.),0.,1.)", "cost": 1, "weight": 0.25, "about": "Mirrored tiles"},
+  "shift": {"gives": "place", "takes": ["place", {"min": -1, "max": 1}, {"min": -0.8, "max": 0.8}], "glsl": "vec4(a.xy-vec2(b.x,c.x),0.,1.)", "cost": 1, "weight": 0.5, "about": "Moved, so that the centre is elsewhere"},
+  "scatter": {"gives": "place", "takes": ["place", {"min": 0.8, "max": 4}, {"min": 1, "max": 999, "whole": true, "seed": true}], "glsl": "vec4(scatter(a.xy,b.x,c.x),0.,1.)", "cost": 4, "weight": 0.5, "about": "Many centres, each with its own size, angle and direction"},
   "spiral": {"gives": "place", "takes": ["place", {"min": -2.5, "max": 2.5}], "glsl": "vec4(rot(a.xy,b.x*log(length(a.xy)+.08)),0.,1.)", "cost": 1, "weight": 0.7, "about": "Wound along a growing spiral"},
   "at": {"gives": "T", "takes": ["T", "place"], "glsl": "", "cost": 0, "weight": 2.2, "about": "A value looked up at another place"},
   "palette": {"gives": "colour", "takes": ["number", "colour", "colour", "colour"], "glsl": "palette(a.x,b,c,d)", "cost": 2, "weight": 5, "harmony": true, "about": "A value, through three colours"},
@@ -68,17 +70,19 @@
   "grey": {"gives": "colour", "takes": ["number"], "glsl": "vec4(vec3(a.x),1.)", "cost": 1, "weight": 0.15, "about": "A value as a grey"},
   "look": {"gives": "colour", "takes": ["picture"], "glsl": "look(a.x,p)", "cost": 1, "weight": 0.35, "about": "A picture's colour here"},
   "photo": {"gives": "picture", "takes": [], "glsl": "", "cost": 1, "weight": 0, "about": "Your photo"},
-  "draw": {"gives": "picture", "takes": ["colour"], "glsl": "", "cost": 3, "weight": 0.6, "pass": "draw", "about": "An expression, drawn first"},
+  "draw": {"gives": "picture", "takes": ["colour"], "glsl": "", "cost": 3, "weight": 1.0, "pass": "draw", "about": "An expression, drawn first"},
   "blur": {"gives": "picture", "takes": ["picture", {"min": 0.01, "max": 0.12}], "glsl": "", "cost": 6, "weight": 0.7, "pass": "blur", "about": "Softened"},
   "edges": {"gives": "picture", "takes": ["picture"], "glsl": "", "cost": 4, "weight": 0.6, "pass": "edges", "about": "Where the picture changes"},
-  "growth": {"gives": "picture", "takes": ["number", {"min": 0, "max": 7, "whole": true}, {"min": 1, "max": 999, "whole": true, "seed": true}], "glsl": "", "cost": 40, "weight": 1.6, "pass": "growth", "about": "Tissue that grows, fine or broad as a value decides"}
+  "growth": {"gives": "picture", "takes": ["number", {"min": 0, "max": 7, "whole": true}, {"min": 1, "max": 999, "whole": true, "seed": true}], "glsl": "", "cost": 40, "weight": 1.6, "pass": "growth", "about": "Tissue that grows, fine or broad as a value decides"},
+  "diffusion": {"gives": "picture", "takes": ["number", {"min": -1, "max": 1}, {"min": 2.5, "max": 11}, {"min": 1, "max": 999, "whole": true, "seed": true}], "glsl": "", "cost": 40, "weight": 1.2, "pass": "growth", "about": "Spots, labyrinths or holes, as on an animal's coat; a value leads from one to the other"},
+  "reef": {"gives": "picture", "takes": ["number", {"min": 1, "max": 6, "whole": true}, {"min": 2.5, "max": 7}, {"min": 1, "max": 999, "whole": true, "seed": true}], "glsl": "", "cost": 40, "weight": 1.0, "pass": "growth", "about": "Coral: branches that spread and divide from a few points, faster where a value is high"}
  },
  "characters": {
   "everything": null,
-  "tissue": ["noise", "add", "mul", "blend", "palette", "dissolve", "shade", "at", "here", "warp", "relief", "growth", "tone", "cells", "veins", "island", "swirl", "sin", "ridge", "zoom"],
+  "tissue": ["noise", "add", "mul", "blend", "palette", "dissolve", "shade", "at", "here", "warp", "relief", "growth", "diffusion", "reef", "tone", "cells", "veins", "island", "swirl", "scatter", "sin", "ridge", "zoom"],
   "land": ["noise", "add", "mul", "blend", "palette", "dissolve", "shade", "at", "here", "warp", "relief", "ridged", "horizon", "power", "zoom", "max", "min"],
-  "ink": ["noise", "add", "mul", "blend", "palette", "dissolve", "shade", "at", "here", "warp", "ink", "island", "petals", "shell", "swirl", "cells", "ripple"],
-  "geometry": ["x", "y", "radius", "angle", "cells", "veins", "julia", "shell", "petals", "tile", "invert", "spiral", "turn", "sub", "min", "max", "bands", "ridge", "at", "here", "palette", "dissolve", "relief", "ink"]
+  "ink": ["noise", "add", "mul", "blend", "palette", "dissolve", "shade", "at", "here", "warp", "ink", "island", "petals", "shell", "swirl", "shift", "scatter", "cells", "ripple"],
+  "geometry": ["x", "y", "radius", "angle", "cells", "veins", "julia", "shell", "petals", "tile", "invert", "spiral", "shift", "scatter", "turn", "sub", "min", "max", "bands", "ridge", "at", "here", "palette", "dissolve", "relief", "ink"]
  },
  "colours": {
   "aliceblue": "f0f8ff",

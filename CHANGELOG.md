@@ -36,5 +36,14 @@
 - **Formula mistakes carry a code** beside their English message, so that the screens explain them in French too.
 - **Mock-up** of signing in, the garden (evolutions as plants, kept images, photos) and the images set aside
   (`docs/mockups/garden.html`).
+- **Spirals vary**: a shell has up to six arms, turning either way, or none and is made of rings; two new genes, `shift`
+  and `scatter`, move a centre away from the middle or make many of them. Saved formulas are converted. Growing tissue
+  comes up more often in first images, about one in four before a large shape is added.
+- **No more streaks** in smooth areas: Chrome's saved shaders lost precision for some seeds of noise.
 - **Browser tests on GitHub** draw fewer pixels, as its machines have no graphics card.
 - **Browser tests on GitHub** grow tissue in fewer steps: each step is slow without a graphics card.
+- **On a phone**, the earlier generations grow in a strip above the pool, so that one can go back there too.
+- **Diffusion patterns**: two genes beside `growth`. `diffusion` leads from spots through labyrinths to holes, and another
+  value can shift it from place to place; `reef` grows branches that spread and divide from a few points, like coral.
+  An image still holds one growing pattern at most.
+- **A close-up stays closed**: on a slow machine, one closed just as its size changed could open again by itself.

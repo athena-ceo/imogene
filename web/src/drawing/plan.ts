@@ -10,11 +10,13 @@ export type Vec4 = [number, number, number, number];
 /** One step. Its value is known by its position in the list; step 0 is the place being drawn. */
 export type Op = { code: string; place: number; args: number[]; constant?: Vec4; picture?: boolean };
 export type Program = { ops: Op[]; out: number };
+/** What a growing picture follows, named after its gene. */
+export type Law = 'growth' | 'diffusion' | 'reef';
 export type Pass =
   | { kind: 'draw'; program: Program }
   | { kind: 'blur'; source: number; radius: number }
   | { kind: 'edges'; source: number }
-  | { kind: 'growth'; program: Program; symmetry: number; seed: number; key: string };
+  | { kind: 'growth'; law: Law; program: Program; settings: number[]; seed: number; key: string };
 /** Pictures are numbered from 1 in the order of `passes`; picture 0 is the photo. */
 export type Plan = { passes: Pass[]; main: Program };
 
@@ -73,8 +75,10 @@ export function plan(expression: Tree): Plan {
     if (t[0] === 'draw') pass = { kind: 'draw', program: program((b) => b.as(t[1]!, 0, 'colour')) };
     else if (t[0] === 'blur') pass = { kind: 'blur', source: picture(t[1]!), radius: t[2] as number };
     else if (t[0] === 'edges') pass = { kind: 'edges', source: picture(t[1]!) };
-    else if (t[0] === 'growth')
-      pass = { kind: 'growth', program: program((b) => b.as(t[1]!, 0, 'number')), symmetry: t[2] as number, seed: t[3] as number, key };
+    else if (GENES[t[0]]!.pass === 'growth') {
+      const settings = t.slice(2) as number[];
+      pass = { kind: 'growth', law: t[0] as Law, program: program((b) => b.as(t[1]!, 0, 'number')), seed: settings.pop()!, settings, key };
+    }
     else pass = { kind: 'draw', program: program((b) => b.as(['at', ['look', t[1]!], t[2]!], 0, 'colour')) }; // a picture seen from another place
     passes.push(pass);
     pictures.set(key, passes.length);

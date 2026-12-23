@@ -63,6 +63,8 @@ class Rules:
 
 
 SHAPES = ("island", "horizon")  # genes that draw one large shape
+GROWING = tuple(g.name for g in GENES.values() if g.grows)
+CENTRED = ("shell", "spiral", "swirl")  # genes that wind around a centre
 
 
 # ---- from chance
@@ -84,7 +86,7 @@ class _Grower:
                 continue
             if g.name in SHAPES and not self.bare:
                 continue
-            if PICTURE in g.takes and not (self.rules.photo or self.can("draw") or self.can("growth")):
+            if PICTURE in g.takes and not (self.rules.photo or self.can("draw") or any(map(self.can, GROWING))):
                 continue  # no picture could be made for it
             if depth >= max((_floor(t, want, self.rules.photo) for t in g.takes if isinstance(t, str)), default=-1) + 1:
                 found.append(g)
@@ -119,7 +121,19 @@ class _Grower:
             else:
                 varied = any(a.value is None for a, s in zip(args, gene.takes) if s == NUMBER)
                 args.append(self.grow(t, depth - 1, parts, constants=varied))
-        return Node(gene.name, tuple(args))
+        node = Node(gene.name, tuple(args))
+        return self.elsewhere(node) if gene.name in CENTRED else node
+
+    def elsewhere(self, n: Node) -> Node:
+        """Often move what winds around a centre away from the middle, or make many of it."""
+        roll = self.rng.random()
+        name = "scatter" if roll < 0.3 else "shift"
+        if roll > 0.75 or not self.can(name):
+            return n
+        around = lambda place: Node(name, (place, *map(self.setting, GENES[name].takes[1:])))
+        if GENES[n.name].gives == PLACE:
+            return Node(n.name, (around(n.args[0]), *n.args[1:]))
+        return Node("at", (n, around(Node("here")))) if self.can("at") else n
 
     def setting(self, s: Setting) -> Node:
         rng = self.rng
@@ -153,13 +167,15 @@ class _Grower:
     def image(self) -> Node:
         rng, photo = self.rng, self.rules.photo
         self.bare = False
+        growing = [GENES[g] for g in GROWING if self.can(g)]
         plan = rng.random()
         if photo and plan < 0.55 and self.can("tone"):
             form = Node("tone", (self.photo(),))
             if plan < 0.3 and self.can("at"):
                 form = Node("at", (form, self.grow(PLACE, 2)))
-        elif plan > 0.86 and self.can("growth") and self.can("tone"):
-            form = Node("tone", (self.fill(GENES["growth"], PICTURE, 3, False),))
+        elif plan > 0.76 and growing and self.can("tone"):
+            gene = rng.choices(growing, [g.weight for g in growing])[0]
+            form = Node("tone", (self.fill(gene, PICTURE, 3, False),))
         elif plan > 0.4 and self.can("at"):
             form = Node("at", (self.grow(NUMBER, 3, constants=False), self.grow(PLACE, 3)))
         else:
@@ -226,7 +242,7 @@ class _Grower:
 
 def textured(n: Node) -> bool:
     """Whether an expression has detail of its own, rather than a gradient or one large shape."""
-    return any(uses(n, g) for g in ("noise", "ridged", "cells", "veins", "shell", "julia", "growth", "photo"))
+    return any(uses(n, g) for g in ("noise", "ridged", "cells", "veins", "shell", "julia", "photo", *GROWING))
 
 
 def _floor(t: str, want: str, photo: bool) -> int:

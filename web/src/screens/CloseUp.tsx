@@ -49,6 +49,11 @@ export function CloseUp({ image, pool, chosen, onChoose, onMove, onClose }: Prop
   useEffect(() => glide.current?.resize(), [size.width, size.height]);
 
   const i = here?.image;
+  const close = (): void => {
+    if (!i) return;
+    glide.current!.end();
+    onClose(i);
+  };
   return (
     <dialog
       ref={dialog}
@@ -59,7 +64,7 @@ export function CloseUp({ image, pool, chosen, onChoose, onMove, onClose }: Prop
       }}
       onCancel={(e) => {
         e.preventDefault();
-        if (i) onClose(i);
+        close();
       }}
     >
       {reading && i && <Formula text={i.formula} />}
@@ -77,7 +82,7 @@ export function CloseUp({ image, pool, chosen, onChoose, onMove, onClose }: Prop
           </button>
         )}
         {i && <Link to={{ screen: 'keep', image: i.id }}>{t.keep}</Link>}
-        <button onClick={() => i && onClose(i)}>{t.pool}</button>
+        <button onClick={close}>{t.pool}</button>
       </div>
     </dialog>
   );

@@ -165,3 +165,49 @@ test('a new generation appears in under half a second', async ({ page }) => {
   const usual = times.sort((a, b) => a - b)[Math.floor(times.length / 2)]!;
   expect(usual).toBeLessThan(software ? 240_000 : 500);
 });
+
+test('a smooth sky has no streaks, for a returning visitor too', async ({ context }) => {
+  const [sky] = read(['(image (form (noise 0.736 881)) (light (relief form 0.251 4.862)) (colour rosybrown))']);
+  // Chrome prepares the shaders on the first page, and reuses what it saved on the next ones
+  for (let visit = 0; visit < 3; visit++) {
+    const page = await context.newPage();
+    await page.goto('/bench.html');
+    await page.waitForFunction(() => window.bench);
+    const apart = await page.evaluate((treeText) => {
+      const engine = new window.bench.Engine();
+      const [w, h] = [448, 344];
+      const tree = JSON.parse(treeText) as Tree;
+      engine.sheet([tree], w, h, 1);
+      const small = engine.read(1, w, h, 1)[0]!;
+      engine.large(tree, w, h);
+      const large = engine.read(1, w, h, 1)[0]!;
+      return small.reduce((s, v, i) => s + Math.abs(v - large[i]!), 0) / small.length;
+    }, JSON.stringify(sky));
+    expect(apart, `visit ${visit + 1}`).toBeLessThan(0.5);
+    await page.close();
+  }
+});
+
+test('diffusion goes from spots to holes, and coral spreads from its points', async ({ page }) => {
+  await page.goto('/bench.html');
+  await page.waitForFunction(() => window.bench);
+  const picture = (g: string) => `(free (tone ${g}))`;
+  const trees = read(['(diffusion 0.5 -1 5 3)', '(diffusion 0.5 0 5 3)', '(diffusion 0.5 1 5 3)', '(reef 0.8 1 3.5 5)', '(reef 0.8 5 3.5 5)'].map(picture));
+  const [spots, labyrinth, holes, one, five] = await page.evaluate((all) => {
+    const engine = new window.bench.Engine();
+    const list = JSON.parse(all) as Tree[];
+    engine.sheet(list, 160, 100, list.length);
+    // how much of the image lies nearer its brightest value than its darkest
+    return engine.read(list.length, 160, 100, list.length).map((px) => {
+      const values = Array.from({ length: px.length / 4 }, (_, i) => px[i * 4]!);
+      const [low, high] = [Math.min(...values), Math.max(...values)];
+      if (high - low < 60) throw new Error('nothing grew');
+      return values.filter((v) => v > (low + high) / 2).length / values.length;
+    });
+  }, JSON.stringify(trees));
+  expect(spots).toBeLessThan(0.4);
+  expect(labyrinth).toBeGreaterThan(spots! + 0.05);
+  expect(holes).toBeGreaterThan(labyrinth! + 0.05);
+  expect(one).toBeGreaterThan(0.03);
+  expect(five).toBeGreaterThan(one!);
+});

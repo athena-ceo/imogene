@@ -5,7 +5,7 @@ from random import Random
 import pytest
 
 from imogene_genome import CHARACTERS, GENES, Rules, breed, check, first, mate, mutate, read, write
-from imogene_genome.breeding import SHAPES, textured
+from imogene_genome.breeding import GROWING, SHAPES, textured
 from imogene_genome.language import uses, walk
 
 MANY = 1500
@@ -122,3 +122,22 @@ def test_every_character_gives_a_varied_brood(name):
     assert genes is None or genes <= set(GENES)
     brood = first(200, Random(11), Rules(genes=genes))
     assert len({write(b.expression) for b in brood}) == 200
+
+
+def test_spirals_differ_in_arms_direction_and_centre():
+    """Harley, 2026-12-22: they all turned the same way, from the middle, one to an image."""
+    images = [b.expression for b in first(3000, Random(5))]
+    shells = [n for i in images for _, n in walk(i) if n.name == "shell"]
+    arms = {n.args[2].value[0] for n in shells}
+    assert min(arms) < 0 < max(arms) and len(arms) >= 10
+    winding = [i for i in images if any(uses(i, g) for g in ("shell", "spiral", "swirl"))]
+    moved = sum(uses(i, "shift") for i in winding) / len(winding)
+    many = sum(uses(i, "scatter") for i in winding) / len(winding)
+    assert moved > 0.25 and many > 0.15 and moved + many < 0.95
+
+
+def test_first_images_grow_patterns_of_every_kind():
+    images = [b.expression for b in first(400, Random(8))]
+    grown = {g: sum(uses(i, g) for i in images) for g in GROWING}
+    assert set(GROWING) == {"growth", "diffusion", "reef"}
+    assert all(n >= 10 for n in grown.values()), grown

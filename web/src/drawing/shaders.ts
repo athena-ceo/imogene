@@ -2,7 +2,7 @@
 // The two ways of running a program on the graphics card, made from the same operations and the same gene code:
 // one ready-made shader that runs any program, for small images at once, and a shader of its own for a large image.
 import { CONVERT, GENES } from './catalogue';
-import type { Program } from './plan';
+import type { Law, Program } from './plan';
 
 const HEAD = `#version 300 es
 precision highp float;precision highp int;precision highp sampler2D;precision highp sampler2DArray;
@@ -41,14 +41,16 @@ vec4 palette(float t,vec4 a,vec4 b,vec4 c){t=1.-abs(mod(t,2.)-1.);t*=2.;vec3 m=t
 vec3 hueturn(vec3 c,float t){vec3 l=to_lab(c);float a=6.2831853*t;return from_lab(vec3(l.x,mat2(cos(a),sin(a),-sin(a),cos(a))*l.yz));}
 vec4 look(float n,vec2 p){vec2 q=p/extent;return vec4(n<.5?textureLod(photo,q*photo_fit*.5+.5,photo_lod).rgb:textureLod(pictures,vec3(q*.5+.5,n-1.),0.).rgb,1.);}
 float hash(vec2 p){uvec2 q=uvec2(ivec2(floor(p)))*uvec2(1597334673u,3812015801u);uint n=(q.x^q.y)*1597334673u;n^=n>>15;return float(n*2246822519u>>8)/16777216.;}
-vec2 away(vec2 p,float seed){return clamp(p,-1e4,1e4)+vec2(mod(seed*37.17,211.),mod(seed*91.73,197.));}
+// the whole numbers keep the compiler from adding the place to seed*91.73 before the mod, where it would lose its fine
+// detail and leave streaks: Chrome did so for some seeds, and only from the second visit on
+vec2 away(vec2 p,float seed){ivec2 far=ivec2(vec2(mod(seed*37.17,211.),mod(seed*91.73,197.))*128.);return clamp(p,-1e4,1e4)+vec2(far)/128.;}
 float pull(vec2 i,vec2 d){float a=6.2831853*hash(i);return dot(vec2(cos(a),sin(a)),d);}
 float soft(vec2 p){vec2 i=floor(p),f=fract(p),u=f*f*f*(f*(f*6.-15.)+10.);
  return .5+.75*mix(mix(pull(i,f),pull(i+vec2(1,0),f-vec2(1,0)),u.x),mix(pull(i+vec2(0,1),f-vec2(0,1)),pull(i+1.,f-1.),u.x),u.y);}
 float fbm(vec2 p,float seed){p=away(p,seed);float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*soft(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.4;}return smoothstep(.16,.64,s);}
 float ridged(vec2 p,float seed){p=away(p,seed);float s=0.,a=.55,w=1.;for(int i=0;i<5;i++){float r=1.-abs(2.*soft(p)-1.);r*=r;s+=a*r*w;w=clamp(r*1.6,0.,1.);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.42;}return clamp(s,0.,1.);}
 vec2 cells(vec2 p,float seed){p=away(p,seed);vec2 i=floor(p),d=vec2(9.);for(int x=-1;x<2;x++)for(int y=-1;y<2;y++){vec2 g=i+vec2(x,y);float e=length(g+.15+.7*vec2(hash(g),hash(g+91.))-p);if(e<d.x)d=vec2(e,d.x);else if(e<d.y)d.y=e;}return d;}
-float shell(vec2 p,float growth,float ribs){float r=length(p)+1e-4,a=atan(p.y,p.x),w=fract((log(r)*growth+a)/6.2831853);
+float shell(vec2 p,float growth,float ribs,float arms){float r=length(p)+1e-4,a=atan(p.y,p.x),w=fract((log(r)*growth+a*floor(arms+.5))/6.2831853);
  return clamp(2.*sqrt(max(0.,w*(1.-w)))*(.75+.18*sin(a*floor(ribs)+3.*sin(w*6.))),0.,1.);}
 float julia(vec2 z,float a,float ring){float t=mix(3.1,.35,(a+.82)/1.16);vec2 c=1.035*(vec2(cos(t),sin(t))*.5-vec2(cos(2.*t),sin(2.*t))*.25);float d=9.;
  z=clamp(z,-9.,9.)*1.15;for(int i=0;i<60;i++){z=vec2(z.x*z.x-z.y*z.y,2.*z.x*z.y)+c;d=min(d,abs(length(z)-ring));if(dot(z,z)>30.)break;}return pow(clamp(d*1.6,0.,1.),.4);}
@@ -56,6 +58,9 @@ float julia(vec2 z,float a,float ring){float t=mix(3.1,.35,(a+.82)/1.16);vec2 c=
 float island(vec2 p,float size,float seed){vec2 c=.45*(vec2(hash(vec2(seed,3.)),hash(vec2(seed,8.)))-.5),q=p-c;float edge=size*(.95+1.5*(soft(away(q*1.7,seed))-.5)+.35*(soft(away(q*4.3,seed+5.))-.5));return smoothstep(edge+.035,edge-.035,length(q));}
 float horizon(vec2 p,float height,float seed){return smoothstep(.03,-.03,p.y-height-.7*(fbm(vec2(p.x*.9,.5),seed)-.5));}
 vec2 rot(vec2 p,float a){return mat2(cos(a),-sin(a),sin(a),cos(a))*p;}
+// the nearest of many centres: the place is measured from it, turned, resized and sometimes mirrored
+vec2 scatter(vec2 p,float many,float seed){p=away(p*many,seed);vec2 i=floor(p),q=vec2(9.),c=i;for(int x=-1;x<2;x++)for(int y=-1;y<2;y++){vec2 g=i+vec2(x,y),e=p-g-.15-.7*vec2(hash(g),hash(g+91.));if(dot(e,e)<dot(q,q)){q=e;c=g;}}
+ q=rot(q,6.2831853*hash(c+17.))*(1.+1.2*hash(c+37.));return hash(c+53.)<.5?q:vec2(-q.x,q.y);}
 vec2 petals(vec2 p,float n){float k=6.2831853/n,a=abs(mod(atan(p.y,p.x)+1.5707963,k)-.5*k);return length(p)*vec2(cos(a),sin(a));}
 vec2 slope(float v){vec2 g=vec2(dFdx(v),dFdy(v))/unit;return g/(1.+.22*length(g));}
 float relief(float h,float s,float from){vec3 n=normalize(vec3(-slope(h)*s*.55,1.)),l=normalize(vec3(cos(from),sin(from),1.1));float d=max(dot(n,l),0.);return clamp(.12+.95*d+.5*pow(d,24.)-.1,0.,1.3);}
@@ -154,23 +159,48 @@ void main(){vec2 q=gl_FragCoord.xy/pixels,e=.006/extent;float a=l(q+e*vec2(-1,-1
 
 export const GROWTH_SIZE = 256;
 export const GROWTH_REACH = 1.8; // half its side, in places: wide enough for a 16:9 image
-export const GROWTH_STEPS = 64;
 
-export const GROWTH_START = `${HEAD}uniform sampler2D steering;uniform float seed;uniform int symmetry;out vec4 result;
+// each point starts from chance, with the steering averaged over the turns of a symmetry
+const start = (turns: string, value: string): string => `${HEAD}uniform sampler2D steering;uniform float seed;uniform vec2 settings;out vec4 result;
 float hash(uvec3 q){q*=uvec3(1597334673u,3812015801u,2798796415u);uint n=(q.x^q.y^q.z)*1597334673u;n^=n>>15;return float(n*2246822519u>>8)/16777216.;}
-void main(){vec2 q=gl_FragCoord.xy/${GROWTH_SIZE}.;float v=hash(uvec3(uvec2(gl_FragCoord.xy),uint(seed)))*2.-1.,s=0.;int n=max(symmetry,1);
+void main(){vec2 q=gl_FragCoord.xy/${GROWTH_SIZE}.;float v=hash(uvec3(uvec2(gl_FragCoord.xy),uint(seed)))*2.-1.,s=0.;int n=${turns};
  for(int i=0;i<n;i++){float a=6.2831853*float(i)/float(n);s+=dot(textureLod(steering,mat2(cos(a),-sin(a),sin(a),cos(a))*(q-.5)+.5,0.).rgb,vec3(1./3.));}
- result=vec4(v,.5,v*v,s/float(n));}`;
+ ${value}result=vec4(v,.5,v*v,s/float(n));}`;
 
-export const GROWTH_STEP = `${HEAD}uniform sampler2D state;uniform int symmetry;out vec4 result;
+const STEP = `${HEAD}uniform sampler2D state;uniform vec2 settings;out vec4 result;
 float around(vec2 q,float r){float l=max(0.,log2(r)-.4),s=2.*textureLod(state,q,l).x;for(int i=0;i<8;i++){float a=.7853982*float(i)+r;s+=textureLod(state,q+vec2(cos(a),sin(a))*r*.62/${GROWTH_SIZE}.,l).x;}return s*.1;}
-void main(){vec2 q=gl_FragCoord.xy/${GROWTH_SIZE}.;vec4 here=textureLod(state,q,0.),all=textureLod(state,q,16.);float sd=sqrt(max(all.z-all.x*all.x,1e-4)),v=here.x;
+void main(){vec2 q=gl_FragCoord.xy/${GROWTH_SIZE}.;vec4 here=textureLod(state,q,0.);float v=here.x;
+`;
+
+const GROWTH_STEP = `${STEP} int symmetry=int(settings.x);vec4 all=textureLod(state,q,16.);float sd=sqrt(max(all.z-all.x*all.x,1e-4));
  if(symmetry>1){float s=v;for(int i=1;i<symmetry;i++){float a=6.2831853*float(i)/float(symmetry);s+=textureLod(state,mat2(cos(a),-sin(a),sin(a),cos(a))*(q-.5)+.5,0.).x;}v=mix(v,s/float(symmetry),.35);}
  v=clamp((v-all.x)/(2.1*sd),-1.,1.);
  float wide=around(q,68.),least=1e9,move=0.,won=0.;
  for(int i=0;i<5;i++){float near=around(q,34./exp2(float(i))),d=near-wide,c=abs(d)*(.35+3.2*abs(clamp(here.w,0.,1.)*4.-float(i)));
   if(c<least){least=c;move=sign(d)*(.055-.0095*float(i));won=float(i)*.25;}wide=near;}
  v+=move;result=vec4(v,mix(here.y,won,.08),v*v,here.w);}`;
+
+// the average over a disc, by enough points that the pattern does not follow the rows of pixels
+const DISC = `float disc(vec2 q,float r,float turn){float l=max(0.,log2(r)-1.7),s=textureLod(state,q,l).x;for(int i=0;i<18;i++){bool far=i>5;float a=(far?.5235988:1.0471976)*float(i)+turn;s+=textureLod(state,q+vec2(cos(a),sin(a))*r*(far?.85:.45)/${GROWTH_SIZE}.,l).x;}return s/19.;}
+void main(){`;
+const TURING = STEP.replace('void main(){', DISC);
+
+// What activates reaches near and what inhibits reaches further, after Turing 1952. The balance between them leads from
+// spots through labyrinths to holes, and the steering shifts it from place to place.
+const DIFFUSION_STEP = `${TURING} float d=disc(q,settings.y,.3)-disc(q,settings.y*2.1,.8),lean=settings.x*.75+(clamp(here.w,0.,1.)-.5)*1.6;
+ v=mix(v,tanh(6.*d+lean),.45);result=vec4(v,here.y,v*v,here.w);}`;
+
+// The same two reaches, but nothing appears by itself: what is there spreads, and leaves room between its branches.
+const REEF_STEP = `${TURING} float near=disc(q,settings.y,.3),wide=disc(q,settings.y*2.3,.8);
+ v=mix(v,tanh(6.*near-4.5*wide-.46+clamp(here.w,0.,1.)*.3),.9);result=vec4(v,here.y,v*v,here.w);}`;
+const REEF_SEEDS = `float near=1e9;for(int i=0;i<int(settings.x);i++){vec2 c=vec2(hash(uvec3(uint(i),7u,uint(seed))),hash(uvec3(uint(i),8u,uint(seed))))*.5+.25;near=min(near,length(q-c)*${GROWTH_SIZE}.);}
+ v=near<settings.y*1.6+v*2.?1.:-1.;`;
+
+export const LAWS: Record<Law, { start: string; step: string; steps: number }> = {
+  growth: { start: start('max(int(settings.x),1)', ''), step: GROWTH_STEP, steps: 64 },
+  diffusion: { start: start('1', 'v*=.4;'), step: DIFFUSION_STEP, steps: 56 },
+  reef: { start: start('1', REEF_SEEDS), step: REEF_STEP, steps: 200 },
+};
 
 /** The grown tissue, enlarged smoothly. */
 export const GROWTH_SHOW = `${HEAD}uniform sampler2D state;uniform vec2 pixels,extent;out vec4 result;

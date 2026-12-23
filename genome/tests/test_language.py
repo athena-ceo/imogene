@@ -63,15 +63,19 @@ def test_the_free_form_accepts_any_type_anywhere():
     read("(free (add here (palette red x y noonlight)))".replace("noonlight", "coral"))
 
 
+@pytest.mark.parametrize("other", ["(growth x 0 1)", "(diffusion x 0 4 1)", "(reef x 2 4 1)"])
+def test_one_growing_pattern_at_most(other):
+    read(f"(free (tone {other}))")
+    with pytest.raises(ExpressionError, match="limit for growth"):
+        read(f"(free (add (tone (growth y 0 2)) (tone {other})))")
+
+
 def test_limits_hold():
     wide = "x"
     for _ in range(6):
         wide = f"(add {wide} {wide})"
     with pytest.raises(ExpressionError, match="limit for size"):
         read(f"(free {wide})")
-    grown = "(tone (growth x 0 1))"
-    with pytest.raises(ExpressionError, match="limit for growth"):
-        read(f"(free (add {grown} {grown}))")
 
 
 def test_the_catalogue_is_coherent():

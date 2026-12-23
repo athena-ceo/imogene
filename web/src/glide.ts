@@ -99,7 +99,7 @@ export class Glide {
   }
 
   resize(): void {
-    if (this.at && !this.to) this.settle();
+    if (this.at && !this.to) this.redraw();
   }
 
   // ---- drawing one moment
@@ -173,10 +173,17 @@ export class Glide {
 
   // ---- arriving
 
-  private settle(): void {
-    const { image, tree } = this.at!;
+  private redraw(): void {
+    const { image } = this.at!;
     this.frame();
     this.draw(this.tile(image), image, this.field().height * 0.54);
+  }
+
+  private settle(): void {
+    // once ended, nothing arrives any more: it would open again what the person has just closed
+    if (this.stop.signal.aborted) return;
+    const { image, tree } = this.at!;
+    this.redraw();
     const rows = ancestry(image, this.kin);
     this.o.arrived({ image: this.images.get(image)!, tree, ancestors: rows.flat().length - 1, generations: rows.length - 1 });
     // the next step is probably to a neighbour: know it already

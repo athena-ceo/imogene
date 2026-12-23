@@ -254,7 +254,7 @@ def measure(root: Node) -> dict[str, float]:
         "depth": max((d for d, _ in genes), default=0),
         "cost": sum(GENES[n.name].cost for _, n in genes),
         "pictures": sum(GENES[n.name].gives == PICTURE and n.name != "photo" for _, n in genes),
-        "growth": sum(n.name == "growth" for _, n in genes),
+        "growth": sum(GENES[n.name].grows for _, n in genes),
     }
 
 

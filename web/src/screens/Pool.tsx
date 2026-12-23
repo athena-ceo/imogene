@@ -136,24 +136,31 @@ export function Pool({ evolution, generation, image }: { evolution: string; gene
 
 const STEP = 92;
 
-/** The generations so far, growing upward, with a fork wherever the person went back. */
+/** The generations so far, with a fork wherever the person went back. It grows upward beside the pool, and to the right
+ * above it where the screen is narrow. */
 function Stem({ e }: { e: Evolution }) {
   const t = useWords();
-  const [ref, { height }] = useSize<HTMLElement>();
+  const [ref, { width, height }] = useSize<HTMLElement>();
   const photo = photoOf(e.photo, e.stem.flatMap((s) => s.images));
-  const tall = Math.max(height, e.stem.length * STEP + 40);
-  const spot = (place: number): [number, number] => [101 + 38 * Math.sin(place * 1.3), tall - 39 - place * STEP];
+  const across = width > height;
+  const long = Math.max(across ? width : height, e.stem.length * STEP + 40);
+  const spot = (place: number): [number, number] =>
+    across ? [39 + place * STEP, 48 + 8 * Math.sin(place * 1.3)] : [101 + 38 * Math.sin(place * 1.3), long - 39 - place * STEP];
+  const root: [number, number] = across ? [0, 48] : [70, long];
   const places = new Map(e.stem.map((s) => [s.id, s.place]));
   const curve = (from: [number, number], to: [number, number]): string => {
-    const middle = (from[1] + to[1]) / 2;
-    return `M${from[0]} ${from[1]}C${from[0]} ${middle} ${to[0]} ${middle} ${to[0]} ${to[1]}`;
+    const [x, y] = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+    return across ? `M${from}C${x} ${from[1]} ${x} ${to[1]} ${to}` : `M${from}C${from[0]} ${y} ${to[0]} ${y} ${to}`;
   };
+  useEffect(() => {
+    ref.current!.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [ref, e.generation.id, across]);
   return (
     <nav className="lineage" ref={ref} aria-label={t.earlier}>
-      <div style={{ height: tall }}>
-        <svg height={tall} aria-hidden="true">
+      <div style={across ? { width: long, height: 96 } : { height: long }}>
+        <svg aria-hidden="true">
           {e.stem.map((s) => (
-            <path key={s.id} d={curve(s.parent ? spot(places.get(s.parent)!) : [70, tall], spot(s.place))} />
+            <path key={s.id} d={curve(s.parent ? spot(places.get(s.parent)!) : root, spot(s.place))} />
           ))}
         </svg>
         {e.stem.map((s) => {

@@ -3,7 +3,7 @@ import pytest
 
 from imogene_genome import CHARACTERS, read
 
-CORAL = "(image (form (ridge (shell 4.957 10.686))) (light (relief form 0.35 0.736)) (colour (palette form teal coral linen)))"
+CORAL = "(image (form (ridge (shell 4.957 10.686 1))) (light (relief form 0.35 0.736)) (colour (palette form teal coral linen)))"
 
 
 def begin(browser, shown=range(12), aside=None, **what):
@@ -249,3 +249,26 @@ def test_a_brood_is_read_in_few_questions(visitor):
     asked.clear()
     breed(visitor, e["generation"], e["generation"]["images"][:3])
     assert 0 < len(asked) <= 20, asked
+
+
+def test_shells_drawn_before_they_had_arms_are_given_one(app, visitor):
+    from pathlib import Path
+
+    from alembic import command
+    from alembic.config import Config
+    from app.db import engine
+    from sqlalchemy import text
+
+    formula = "(image (form (max (shell 4.957 10.686 1) (shell 2 9 1))) (light 0.8) (colour (palette form navy teal linen)))"
+    asked = {"origin": "formula", "formula": formula, "seed": 1, "shown": [], "aside": {}}
+    evolution = visitor.post("/api/evolutions", json=asked).json()["id"]
+    stored = text("select formula from individual where formula like '%(max (shell 4.957%'")
+    config = Config(str(Path(__file__).parent.parent / "alembic.ini"))
+    config.set_main_option("script_location", str(Path(__file__).parent.parent / "alembic"))
+    command.downgrade(config, "0001")
+    with engine.connect() as db:
+        assert formula.replace(" 1)", ")") in db.scalars(stored).all()
+    command.upgrade(config, "head")
+    with engine.connect() as db:
+        assert formula in db.scalars(stored).all()
+    assert visitor.get(f"/api/evolutions/{evolution}").status_code == 200

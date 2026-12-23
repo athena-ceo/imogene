@@ -59,19 +59,17 @@ test('images are bred, and the evolution is still there on return', async ({ pag
   expect(await formulas()).toEqual(before);
 });
 
-test('one can go back and take another way', async ({ page, viewport }) => {
+test('one can go back and take another way', async ({ page }) => {
   await begin(page);
   await breed(page, 1);
   await expect(page.getByRole('region', { name: 'Generation 2' })).toBeVisible();
-  if (viewport!.width > 860) await words(page, 'Generation 1').click();
-  else await page.goto(`${page.url()}?generation=${await page.evaluate(async () => {
-    const id = location.pathname.split('/').pop();
-    return (await (await fetch(`/api/evolutions/${id}`)).json()).stem[0].id;
-  })}`);
+  await words(page, 'Generation 1').click();
   await expect(page.getByRole('region', { name: 'Generation 1' })).toBeVisible();
   await breed(page, 3);
   await expect(page.getByRole('region', { name: 'Generation 3' })).toBeVisible();
-  if (viewport!.width > 860) await expect(page.locator('.node')).toHaveCount(3);
+  await expect(page.locator('.node')).toHaveCount(3);
+  await expect(words(page, 'Generation 3')).toBeInViewport();
+  await noSideways(page);
 });
 
 test('an image is looked at closely, with its family and its formula', async ({ page }) => {
@@ -194,4 +192,27 @@ test.describe('in French', () => {
     await page.reload();
     await expect(words(page, 'Begin')).toBeVisible();
   });
+});
+
+test('a close-up that changes size stays where it is, and stays closed once closed', async ({ page }) => {
+  await begin(page);
+  await words(page, 'Look closer at image 2').click();
+  const closeUp = page.getByRole('dialog', { name: 'Look closer' });
+  await expect(closeUp.getByRole('button', { name: 'Choose this one' })).toBeVisible();
+  // whoever writes the address during a change of size could open again what was just closed
+  await page.evaluate(() => {
+    const replace = history.replaceState;
+    history.replaceState = function (...a) {
+      document.title = 'address written';
+      return replace.apply(this, a);
+    };
+  });
+  const { width, height } = page.viewportSize()!;
+  const before = await closeUp.locator('.field').boundingBox();
+  await page.setViewportSize({ width: width - 40, height: height - 60 });
+  await expect.poll(async () => (await closeUp.locator('.field').boundingBox())!.height).toBeLessThan(before!.height);
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  expect(await page.title()).not.toBe('address written');
+  await page.keyboard.press('Escape');
+  await expect(closeUp).toHaveCount(0);
 });
