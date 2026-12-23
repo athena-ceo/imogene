@@ -23,3 +23,31 @@ images and image filters.
 - `web/` — the screens and the drawing library, in TypeScript; `npm run sheet` there draws a page of images
 - [`original/`](original/README.md) — source code of the earlier versions
 - [`Papers/`](Papers/README.md) — the paper the technique comes from
+
+## Online
+
+Production runs at <https://apps.athenadecisions.com/imogene/>, by invitation. The first time, on the server, beside the
+other applications:
+
+```bash
+git clone https://github.com/athena-ceo/imogene.git && cd imogene
+(umask 077; echo "DB_PASSWORD=$(openssl rand -hex 24)" > .env)
+./imogene.sh deploy prod
+./imogene.sh nginx prod                      # adds /imogene/ to the site, and leaves the rest of its file alone
+./imogene.sh invite prod "Ana"               # open the link it prints, then My garden, and open an account
+./imogene.sh admin prod ana@example.com      # that account now invites the others, on the People screen
+```
+
+The short address, <https://imogene.athenadecisions.com/>, leads there too. It needs a DNS record of that name pointing
+at the server, and then, once:
+
+```bash
+sudo cp nginx/imogene.athenadecisions.com /etc/nginx/sites-available/
+sudo ln -s /etc/nginx/sites-available/imogene.athenadecisions.com /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d imogene.athenadecisions.com
+```
+
+After that, `./imogene.sh deploy prod` brings a new version, with a backup first, and `./imogene.sh rollback prod` goes
+back to the one before.
+

@@ -23,6 +23,8 @@
   deletes everything the person made, their photos included, and their link with it. The admin sees names and
   addresses, never an image or a photo. `./imogene.sh invite` makes the first link and `./imogene.sh admin` the first
   admin; both take `dev` or `prod`. Migrations 0004 and 0005.
+- **`./imogene.sh nginx prod`** adds Imogene to the site's nginx file on the server, which other applications share: it
+  shows the change, keeps the old file, and puts it back if nginx refuses the new one. `imogene.athenadecisions.com` leads to the same place. The README says how to go online.
 - **Two servers in the browser tests**: one open to everyone, one closed to whoever was not invited.
 - **`./imogene.sh` takes `dev` or `prod`**, as in the sibling projects, with `deploy prod` and `rollback prod`, and
   `docker-compose.server.yml` for apps.athenadecisions.com/imogene. A backup holds the photos too. GitHub builds and

@@ -79,6 +79,23 @@ case "$CMD" in
       if docker image inspect "$image" >/dev/null 2>&1; then docker tag "$image" "$image:rollback"; fi
     done
     $COMPOSE up -d --build --wait --remove-orphans && health && urls ;;
+  nginx)  # on the server: our part of the site's nginx file, checked before it is used, and taken back if it is wrong
+    only prod " prod"
+    site="$(readlink -f "${NGINX_SITE:-/etc/nginx/sites-enabled/apps.athenadecisions.com}")"
+    [ -f "$site" ] || { echo "No nginx file at $site: set NGINX_SITE to the site's file."; exit 1; }
+    mkdir -p backups
+    old="backups/nginx-$(date +%Y-%m-%d-%H%M%S).conf"
+    sudo cat "$site" > "$old"
+    python3 scripts/nginx_install.py "$old" > "$old.new"
+    diff "$old" "$old.new" && { rm "$old" "$old.new"; echo "Already there."; exit 0; }
+    sudo tee "$site" < "$old.new" >/dev/null
+    rm "$old.new"
+    if sudo nginx -t; then
+      sudo systemctl reload nginx && echo "$SITE/ is served. The file as it was: $old"
+    else
+      sudo tee "$site" < "$old" >/dev/null
+      echo "nginx refused it: $site is back as it was."; exit 1
+    fi ;;
   rollback)  # to the build the last deploy replaced; what people made since stays
     only prod " prod"
     for image in $BUILT; do
@@ -102,6 +119,7 @@ case "$CMD" in
   test                 every suite
 
   deploy prod          on the server: pull, back up, rebuild, restart, check
+  nginx prod           on the server: add /imogene/ to the site, once
   rollback prod        on the server: back to the build the last deploy replaced
 EOF
   ;;
