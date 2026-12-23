@@ -37,3 +37,31 @@ export function words(text: string): Word[] {
     return { text: w, kind: found[i - 1] === '(' ? 'function' : 'value' };
   });
 }
+
+/** Where one formula differs from another: the first word that does, and the one after the last. */
+export function changed(text: string, other: string): [number, number] {
+  const [a, b] = [text, other].map((t) => words(t).filter((w) => w.kind !== 'space').map((w) => w.text)) as [string[], string[]];
+  const first = a.findIndex((w, i) => w !== b[i]);
+  if (first < 0) return [0, 0];
+  let end = 0;
+  while (end < Math.min(a.length, b.length) - first && a.at(-1 - end) === b.at(-1 - end)) end++;
+  return [first, a.length - end];
+}
+
+export type Branch = { name: string; x: number; y: number; from: Branch | null };
+
+/** A formula as the tree it is: across, a branch stands over the middle of its own; down, one step for each generation. */
+export function branches(text: string): Branch[] {
+  const all: Branch[] = [];
+  let leaves = 0;
+  const grow = (part: string, y: number, from: Branch | null): Branch => {
+    const [name, ...args] = part.startsWith('(') ? parts(part) : [part];
+    const b: Branch = { name: name!, x: 0, y, from };
+    all.push(b);
+    const own = args.map((a) => grow(a, y + 1, b));
+    b.x = own.length ? own.reduce((sum, o) => sum + o.x, 0) / own.length : leaves++;
+    return b;
+  };
+  grow(text, 0, null);
+  return all;
+}

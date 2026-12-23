@@ -49,6 +49,20 @@ test('a stranger finds the door closed, whatever the address', async ({ page, re
     await expect(page.getByRole('link', { name: 'My garden' })).toHaveCount(0);
   }
   await noSideways(page);
+  // what Imogene is, is for everyone to read; how to use it is for those who can
+  await page.getByRole('link', { name: 'What is Imogene?' }).click();
+  await expect(page.getByRole('heading', { name: 'Pictures that are bred, not drawn' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'How to use it' })).toHaveCount(0);
+  await noSideways(page);
+  await page.getByRole('link', { name: 'Ideas behind it' }).click();
+  await expect(page.getByRole('heading', { name: 'You are the environment' })).toBeVisible();
+  await expect(page.getByRole('img', { name: 'The same formula, drawn as a tree' })).toBeVisible();
+  await noSideways(page);
+  await page.getByRole('link', { name: 'What it is' }).click();
+  await page.getByRole('link', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { name: 'Imogene is open by invitation for now' })).toBeVisible();
+  await page.goto('/guide');
+  await expect(page.getByRole('heading', { name: 'Imogene is open by invitation for now' })).toBeVisible();
   await page.goto('/?invite=made-up');
   await expect(page.getByRole('alert')).toHaveText('This invitation no longer works. Ask for a new one.');
 });

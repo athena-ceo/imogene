@@ -3,6 +3,7 @@
 import { type MouseEvent, type ReactNode, createContext, useContext, useEffect, useRef, useState } from 'react';
 import type { Tree } from './drawing/plan';
 import { type Me, Refusal } from './api';
+import { changed, pretty, words } from './formula';
 import { spin } from './helix';
 import { type Place, go, write } from './place';
 import { coloursOf, paint } from './studio';
@@ -136,3 +137,32 @@ export function PhotoButton({ label, onPhoto }: { label?: string; onPhoto: (file
 
 /** The person's photo, or the sample when there is none to show. */
 export const SAMPLE = `${import.meta.env.BASE_URL}sample.jpg`;
+
+/** A formula laid out in the width there is. What differs from another formula can be marked. */
+export function Formula({ text, unlike }: { text: string; unlike?: string }) {
+  const t = useWords();
+  const [ref, { width }] = useSize<HTMLPreElement>();
+  const [letter, setLetter] = useState(9);
+  useEffect(() => {
+    const g = document.createElement('canvas').getContext('2d')!;
+    g.font = getComputedStyle(ref.current!).font;
+    setLetter(g.measureText('0').width);
+  }, [ref]);
+  const laid = words(pretty(text, Math.max(20, Math.floor(width / letter))));
+  const [from, to] = unlike ? changed(text, unlike) : [0, 0];
+  let word = 0; // spaces are not counted: they depend on the width
+  return (
+    <pre className="formula" ref={ref} tabIndex={0} aria-label={t.formula}>
+      {laid.map((w, n) => {
+        const at = w.kind === 'space' ? -1 : word++;
+        const mark = at >= from && at < to;
+        // a colour's name is underlined in that colour
+        return (
+          <span key={n} className={mark ? `${w.kind} mark` : w.kind} style={w.kind === 'value' && CSS.supports('color', w.text) ? { borderBottom: `3px solid ${w.text}` } : undefined}>
+            {w.text}
+          </span>
+        );
+      })}
+    </pre>
+  );
+}

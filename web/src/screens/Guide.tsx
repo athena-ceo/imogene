@@ -1,0 +1,242 @@
+// Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
+// What Imogene is, for everyone, and how to use it. Every image is really evolved: `child` was bred from `flower` and `maze`.
+import { type ReactNode, useEffect, useState } from 'react';
+import type { Tree } from '../drawing/plan';
+import { type Branch, branches } from '../formula';
+import { membrane, outline } from '../membrane';
+import { Formula, Link, Picture, SAMPLE, useMe, useSize } from '../pieces';
+import { useWords } from '../words';
+import family from './family.json';
+import { PHOTO } from './Start';
+
+type Name = keyof typeof family;
+const NONE: string[] = [];
+const OWN = [SAMPLE];
+const TURNS: Name[] = ['flower', 'eleven', 'warm', 'carved'];
+
+/** One of the family, or the photo, as wide as it is told and room allows. */
+function Organism({ name, width, label, className = '' }: { name: Name | 'photo'; width?: number; label?: string; className?: string }) {
+  const [ref, size] = useSize<HTMLSpanElement>();
+  const tree = name === 'photo' ? PHOTO : (family[name].tree as Tree);
+  return (
+    <span ref={ref} className={`organism ${className}`} role={label ? 'img' : undefined} aria-label={label} aria-hidden={!label} style={{ width, borderRadius: outline(membrane(name)) }}>
+      <Picture tree={tree} width={size.width} height={size.height} photos={name === 'photo' ? OWN : NONE} />
+    </span>
+  );
+}
+
+const PAGES = ['about', 'guide', 'ideas'] as const;
+
+function Page({ at, children }: { at: (typeof PAGES)[number]; children: ReactNode }) {
+  const t = useWords();
+  const { me } = useMe();
+  useEffect(() => void scrollTo(0, 0), []);
+  return (
+    <>
+      <nav className="tabs">
+        {/* how to use it is of no use to someone who cannot come in */}
+        {PAGES.filter((p) => p !== 'guide' || me?.admitted).map((p) => (
+          <Link key={p} to={{ screen: p }} aria-current={at === p ? 'page' : undefined}>
+            {t.guide.pages[p]}
+          </Link>
+        ))}
+      </nav>
+      <main className="about">{children}</main>
+    </>
+  );
+}
+
+export function About() {
+  const t = useWords();
+  const { me } = useMe();
+  const [turn, setTurn] = useState(0);
+  const name = TURNS[turn]!;
+  const [before, after] = t.guide.exhibition.split('*Genetic Images*');
+  return (
+    <Page at="about">
+      <div className="lead">
+        <div>
+          <h2>{t.guide.title}</h2>
+          <p>{t.guide.lead}</p>
+        </div>
+        <figure className="kin">
+          <svg viewBox="0 0 520 500" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M112 150C112 230 200 210 240 300M405 160C405 235 310 215 270 300" />
+          </svg>
+          <Organism name="flower" label={t.guide.family[0]} />
+          <Organism name="maze" label={t.guide.family[1]} />
+          <Organism name="child" label={t.guide.family[2]} />
+        </figure>
+      </div>
+      <div className="genes">
+        <Organism key={name} name={name} label={t.guide.turns[turn]} />
+        <div>
+          <h2>{t.guide.gene}</h2>
+          <p>{t.guide.geneText}</p>
+          <div className="turns">
+            {t.guide.turns.map((label, i) => (
+              <button key={label} aria-pressed={i === turn} onClick={() => setTurn(i)}>
+                {label}
+              </button>
+            ))}
+          </div>
+          <Formula text={family[name].text} unlike={family.flower.text} />
+        </div>
+      </div>
+      <div className="past">
+        <h2>{t.guide.began}</h2>
+        <p>
+          {before}
+          <a href="https://www.karlsims.com/genetic-images.html">Genetic Images</a>
+          {after}
+        </p>
+        <p>{t.guide.first}</p>
+        <p>{t.guide.now}</p>
+      </div>
+      <Link className="go" to={{ screen: me?.admitted ? 'guide' : 'start' }}>
+        {me?.admitted ? t.guide.pages.guide : t.signIn}
+      </Link>
+    </Page>
+  );
+}
+
+export function Guide() {
+  const t = useWords();
+  const figures: Record<keyof typeof t.guide.steps, ReactNode> = {
+    begin: (
+      <>
+        <Organism name="flower" width={120} />
+        <Organism name="photo" width={132} />
+        <i>( )</i>
+      </>
+    ),
+    pick: (
+      <>
+        <Organism name="maze" width={128} className="picked" />
+        <Organism name="coral" width={122} />
+        <Organism name="flower" width={128} className="picked" />
+        <Organism name="daisy" width={118} />
+      </>
+    ),
+    none: (
+      <>
+        <Organism name="glow" width={116} className="refused" />
+        <Organism name="half" width={116} className="refused" />
+        <Organism name="ten" width={130} />
+        <Organism name="sinuous" width={130} />
+      </>
+    ),
+    closer: (
+      <>
+        <Organism name="maze" width={96} />
+        <Organism name="child" width={236} />
+        <Organism name="cells" width={96} />
+      </>
+    ),
+    keep: (
+      <>
+        <Organism name="ten" className="cut screen" />
+        <Organism name="ten" className="cut phone" />
+        <Organism name="ten" className="cut square" />
+      </>
+    ),
+    back: (
+      <span className="stalk">
+        <svg viewBox="0 0 200 250" aria-hidden="true">
+          <path d="M100 250C100 226 105 214 105 180C105 140 100 130 100 80" />
+        </svg>
+        <Organism name="flower" width={54} />
+        <Organism name="child" width={128} />
+      </span>
+    ),
+  };
+  return (
+    <Page at="guide">
+      {Object.entries(t.guide.steps).map(([key, [title, text]]) => (
+        <section className="step" key={key}>
+          <div>
+            <h2>{title}</h2>
+            {/* between asterisks: what is written on a button */}
+            <p>{text!.split('*').map((part, i) => (i % 2 ? <b key={i}>{part}</b> : part))}</p>
+          </div>
+          <figure aria-hidden="true">{figures[key as keyof typeof figures]}</figure>
+        </section>
+      ))}
+      <Link className="go" to={{ screen: 'start' }}>
+        {t.begin}
+      </Link>
+    </Page>
+  );
+}
+
+const LISP = family.simple.text;
+const GRAFT = 'veins'; // the branch that stands out, in the text and in the tree
+const PRUNED = LISP.replace('(veins 3 7)', 'x');
+
+/** A formula drawn as a tree. */
+function Drawn({ text, label }: { text: string; label: string }) {
+  const all = branches(text);
+  const [x, y] = [(b: Branch) => 34 + b.x * 78, (b: Branch) => 26 + b.y * 76];
+  const cut = (b: Branch | null): boolean => !!b && (b.name === GRAFT || cut(b.from));
+  const [width, height] = [Math.max(...all.map(x)) + 34, Math.max(...all.map(y)) + 20];
+  return (
+    <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label}>
+      {all.map((b, i) => (
+        <g key={i}>
+          {b.from && <path className={cut(b.from) ? 'cut' : ''} d={`M${x(b.from)} ${y(b.from) + 14}C${x(b.from)} ${y(b.from) + 44} ${x(b)} ${y(b) - 42} ${x(b)} ${y(b) - 16}`} />}
+          <text className={cut(b) ? 'cut' : ''} x={x(b)} y={y(b) + 6}>
+            {b.name}
+          </text>
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+/** Paragraphs, in which a book's title stands between underscores. */
+const Said = ({ text }: { text: string[] }) => text.map((p) => <p key={p}>{p.split('_').map((part, i) => (i % 2 ? <cite key={i}>{part}</cite> : part))}</p>);
+
+export function Ideas() {
+  const { ideas } = useWords().guide;
+  return (
+    <Page at="ideas">
+      <div className="idea">
+        <div>
+          <h2>{ideas.environment[0]}</h2>
+          <Said text={ideas.environment.slice(1)} />
+        </div>
+        <div className="grows">
+          <figure>
+            <Formula text={family.flower.text} />
+            <figcaption>{ideas.genotype}</figcaption>
+          </figure>
+          <svg viewBox="0 0 60 24" aria-hidden="true">
+            <path d="M4 12H50M42 5L51 12L42 19" />
+          </svg>
+          <figure>
+            <Organism name="flower" />
+            <figcaption>{ideas.phenotype}</figcaption>
+          </figure>
+        </div>
+      </div>
+      <div className="ideas">
+        {[ideas.programs, ideas.models].map(([title, ...text]) => (
+          <section key={title}>
+            <h2>{title}</h2>
+            <Said text={text} />
+          </section>
+        ))}
+      </div>
+      <div className="idea">
+        <div>
+          <h2>{ideas.lisp[0]}</h2>
+          <Said text={ideas.lisp.slice(1)} />
+        </div>
+        <div>
+          <Formula text={LISP} unlike={PRUNED} />
+          <Drawn text={LISP} label={ideas.drawn} />
+        </div>
+      </div>
+    </Page>
+  );
+}

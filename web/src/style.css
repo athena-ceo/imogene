@@ -138,3 +138,25 @@ form{display:grid;gap:22px;justify-items:start}form :is(h2,p){margin:0}form labe
 }
 /* a finger cannot hover: what a tap will do is written on the image */
 @media(hover:none){.row span{opacity:1;inset:auto 0 0;padding:4px 0 8px;font-size:15px}.row button{filter:none}}
+
+/* what it is, and how to use it */
+.about{flex:1 0 auto;width:min(1120px,100%);margin:0 auto;padding:44px 40px 70px}.about p{margin:0;max-width:34em;font-size:20px;line-height:1.5}.about h2{margin:0 0 14px}.about>.go{display:inline-block;margin-top:60px}
+.organism{display:block;flex:0 1 auto;aspect-ratio:4/3;overflow:hidden;box-shadow:var(--rim),var(--under)}.about path{fill:none;stroke:var(--kelp);stroke-width:4;stroke-linecap:round}
+.lead{display:grid;grid-template-columns:1fr 520px;gap:30px 60px;align-items:center}.lead h2{font-size:clamp(38px,4.6vw,58px);line-height:1.04}
+.kin{position:relative;aspect-ratio:52/50;margin:0}.kin svg,.stalk svg{position:absolute;inset:0;width:100%;height:100%}.kin .organism{position:absolute;width:45%;left:0;top:0}.kin .organism:nth-of-type(2){left:auto;right:0;top:3%}.kin .organism:nth-of-type(3){width:65%;left:17%;top:auto;bottom:0}
+.genes{display:grid;grid-template-columns:460px 1fr;gap:20px 60px;align-items:center;margin-top:96px}.genes .formula{min-height:232px}.mark{color:var(--shell);background:rgb(238 106 77/.42);border-radius:4px}
+.turns{display:flex;flex-wrap:wrap;gap:4px 26px;margin-top:18px}.turns button{min-height:44px;color:var(--mist);border-bottom:2px solid transparent}.turns [aria-pressed=true]{color:var(--shell);border-color:var(--coral)}
+.past{margin-top:96px;display:grid;grid-template-columns:repeat(3,1fr);gap:24px 44px}.past h2{grid-column:1/-1;margin:0}.past p{font-size:18px}.past a{border-bottom:2px solid var(--kelp)}
+.step{display:grid;grid-template-columns:1fr 560px;gap:20px 60px;align-items:center;padding:34px 0 34px 74px;position:relative}.step b{font-weight:500;color:#fff}
+.step figure{margin:0;display:flex;align-items:center;justify-content:center;gap:18px}.step::before{content:'';position:absolute;left:17px;top:0;bottom:0;width:4px;background:var(--kelp)}.step:first-of-type::before{top:50%}.step:last-of-type::before{bottom:50%}
+.step::after{content:'';position:absolute;left:4px;top:calc(50% - 15px);width:30px;height:30px;border-radius:var(--bud);background:var(--deeper);box-shadow:0 0 0 3px var(--kelp)}
+.step i{width:104px;height:96px;flex:none;display:grid;place-items:center;border-radius:58% 42% 55% 45%/48% 60% 40% 52%;box-shadow:0 0 0 3px var(--kelp);background:var(--deeper);font:400 30px/1 ui-monospace,Menlo,monospace}
+.picked{box-shadow:0 0 0 4px var(--deeper),0 0 0 9px var(--coral),var(--under)}.refused{opacity:.38}.step .cut{border-radius:0!important}.screen{width:200px;aspect-ratio:16/9}.phone{width:78px;aspect-ratio:9/18}.square{width:116px;aspect-ratio:1}
+.stalk{position:relative;width:200px;height:250px;flex:none}.stalk .organism{position:absolute;left:78px;top:158px}.stalk .organism:last-child{left:36px;top:16px}
+.idea{display:grid;grid-template-columns:1fr 600px;gap:30px 60px;align-items:center}.about p+p{margin-top:16px}.past p+p{margin-top:0}.about .formula{grid-area:auto;width:auto;padding:0;overflow:visible}.genes .formula{padding-top:22px}.about cite{font-style:italic}
+.ideas{display:grid;grid-template-columns:1fr 1fr;gap:40px 60px;margin:84px 0}.grows{display:grid;grid-template-columns:1fr 50px 250px;gap:18px;align-items:center}.grows figure{margin:0;display:grid;gap:16px}.grows .formula{font-size:13px}figcaption{color:var(--mist)}
+.idea [role=img]:is(svg){display:block;width:100%;margin-top:26px}.idea text{fill:var(--shell);font-size:17px;text-anchor:middle}.idea path{stroke-width:3}.idea path.cut{stroke:var(--coral)}.idea text.cut{fill:var(--warn)}
+@media(max-width:860px){.idea,.ideas{grid-template-columns:1fr}.ideas{margin:50px 0}.grows{grid-template-columns:1fr}.grows>svg{width:50px;transform:rotate(90deg)}.grows .organism{width:250px}.tabs{flex-wrap:wrap;row-gap:8px}}
+@media(max-width:860px){.about{padding:26px 20px 60px}.about p{font-size:18px}.lead,.genes,.past{grid-template-columns:1fr}.genes,.past{margin-top:60px}
+ .step{grid-template-columns:1fr;padding:24px 0 30px 48px}.step::before,.step:first-of-type::before{left:11px;top:0}.step:first-of-type::before{top:42px}.step:last-of-type::before{bottom:calc(100% - 42px)}.step::after{left:0;top:28px;width:26px;height:26px}
+ .step figure{justify-content:flex-start;gap:12px}.step i{width:80px;height:74px}}

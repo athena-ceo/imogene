@@ -2,11 +2,12 @@
 import { describe, expect, test } from 'vitest';
 import { type Kin, type Spot, ancestry, around, between, descent } from '../src/arrange';
 import type { Look } from '../src/drawing/checks';
-import { pretty, words } from '../src/formula';
+import { branches, changed, pretty, words } from '../src/formula';
 import { membrane, outline } from '../src/membrane';
 import { POOL, choose, fill } from '../src/studio';
 import { LANGUAGES } from '../src/words';
-import { breed, mistakes } from '../tools/genome.mjs';
+import examples from '../src/screens/family.json';
+import { breed, mistakes, read } from '../tools/genome.mjs';
 
 const FIELDS = [
   { width: 1440, height: 800, shape: 1.6 },
@@ -75,6 +76,41 @@ describe('a formula laid out', () => {
       for (const line of text.split('\n')) if (line.length > width) expect(line.trim().replace(/\)+$/, '')).not.toContain(' ');
     }
   });
+});
+
+test('what differs between two formulas is found, and nothing else', () => {
+  const marked = (a: string, b: string): string => {
+    const [from, to] = changed(a, b);
+    return words(a).filter((w) => w.kind !== 'space').slice(from, to).map((w) => w.text).join(' ');
+  };
+  expect(marked('(a (b 1 2) gold)', '(a (b 1 2) gold)')).toBe('');
+  expect(marked('(a (b 1 3) gold)', '(a (b 1 2) gold)')).toBe('3');
+  expect(marked('(a (relief x 0.5 1) gold)', '(a (ink x 4) gold)')).toBe('relief x 0.5 1');
+  expect(marked('(a 1 1 1)', '(a 1 1)')).toBe('1');
+});
+
+test('a formula is drawn as the tree it is', () => {
+  const all = branches('(a (b 1 2) gold)');
+  expect(all.map((b) => [b.name, b.x, b.y, b.from?.name])).toEqual([['a', 1.25, 0, undefined], ['b', 0.5, 1, 'a'], ['1', 0, 2, 'b'], ['2', 1, 2, 'b'], ['gold', 2, 1, 'a']]);
+  // every word of a formula has its place, and no two the same
+  for (const { text } of breed(10, 3)) {
+    const drawn = branches(text);
+    expect(drawn.map((b) => b.name)).toEqual(words(text).filter((w) => !['space', 'bracket'].includes(w.kind)).map((w) => w.text));
+    expect(new Set(drawn.map((b) => `${b.x} ${b.y}`)).size).toBe(drawn.length);
+  }
+});
+
+test('the images of the guide are those the genetic engine reads in their formulas', () => {
+  const all = Object.values(examples);
+  expect(read(all.map((i) => i.text))).toEqual(all.map((i) => i.tree));
+});
+
+test.each(['en', 'fr'] as const)('the guide in %s names buttons as they are written', (language) => {
+  const { guide, ...rest } = LANGUAGES[language];
+  const written = JSON.stringify(rest);
+  const named = Object.values(guide.steps).flatMap(([, text]) => text!.split('*').filter((_, i) => i % 2));
+  expect(named).toHaveLength(5);
+  for (const name of named) expect(written).toContain(`"${name}"`);
 });
 
 test('membranes are the same for one name, differ between names, and flatten into a rectangle', () => {

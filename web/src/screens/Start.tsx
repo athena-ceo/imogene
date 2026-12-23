@@ -16,7 +16,7 @@ const CHARACTERS = ['everything', 'tissue', 'land', 'ink', 'geometry'];
 const EXAMPLE =
   '(image (form (ridge (shell 4.957 10.686 1))) (light (relief form 0.35 0.736)) (colour (dissolve (palette form rebeccapurple mediumpurple lightsteelblue) teal inner)))';
 export const CHANCE = ['image', ['form', ['ridge', ['shell', 4.957, 10.686, 1]]], ['light', ['relief', ['form'], 0.35, 0.736]], ['colour', ['palette', ['form'], { rgb: [0.4, 0.2, 0.6] }, { rgb: [0, 0.5, 0.5] }, { rgb: [0.69, 0.77, 0.87] }]]] as Img['tree'];
-const PHOTO: Img['tree'] = ['free', ['look', ['photo']]];
+export const PHOTO: Img['tree'] = ['free', ['look', ['photo']]];
 
 export function Start() {
   const t = useWords();

@@ -1,9 +1,8 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 import { useEffect, useRef, useState } from 'react';
 import { type Individual, Refusal } from '../api';
-import { pretty, words } from '../formula';
 import { type Arrival, Glide } from '../glide';
-import { Link, Trouble, useSize } from '../pieces';
+import { Formula, Link, Trouble, useSize } from '../pieces';
 import { useWords } from '../words';
 import { photosOf } from './Pool';
 
@@ -85,26 +84,5 @@ export function CloseUp({ image, pool, chosen, onChoose, onMove, onClose }: Prop
         <button onClick={close}>{t.pool}</button>
       </div>
     </dialog>
-  );
-}
-
-function Formula({ text }: { text: string }) {
-  const t = useWords();
-  const [ref, { width }] = useSize<HTMLPreElement>();
-  const [letter, setLetter] = useState(9);
-  useEffect(() => {
-    const g = document.createElement('canvas').getContext('2d')!;
-    g.font = getComputedStyle(ref.current!).font;
-    setLetter(g.measureText('0').width);
-  }, [ref]);
-  return (
-    <pre className="formula" ref={ref} tabIndex={0} aria-label={t.formula}>
-      {words(pretty(text, Math.max(20, Math.floor(width / letter)))).map((w, n) => (
-        // a colour's name is underlined in that colour
-        <span key={n} className={w.kind} style={w.kind === 'value' && CSS.supports('color', w.text) ? { borderBottom: `3px solid ${w.text}` } : undefined}>
-          {w.text}
-        </span>
-      ))}
-    </pre>
   );
 }

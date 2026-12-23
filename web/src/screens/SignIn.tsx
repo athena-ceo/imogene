@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 import { type FormEvent, useState } from 'react';
 import { type Picture as Img, type Refusal, api } from '../api';
-import { Picture, Trouble, useMe, useSize, useWork } from '../pieces';
+import { Link, Picture, Trouble, useMe, useSize, useWork } from '../pieces';
 import { useWords } from '../words';
 
 /** Open a garden, or come back to it, beside the image that is to be kept. While Imogene is closed to strangers, one can
@@ -67,6 +67,11 @@ export function SignIn({ beside, photos, onDone, closed, refused = null }: { bes
         <button className="go" disabled={busy}>
           {fresh ? t.openGarden : t.signIn}
         </button>
+        {closed && (
+          <Link className="quiet" to={{ screen: 'about' }}>
+            {t.guide.whatIs}
+          </Link>
+        )}
         {!closed && (
           <button type="button" className="quiet" onClick={() => setFresh(!fresh)}>
             {fresh ? t.haveOne : t.haveNone}

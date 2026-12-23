@@ -102,6 +102,35 @@ test('when nothing pleases, other images take the place of these', async ({ page
   await noSideways(page);
 });
 
+test('one reads what Imogene is and how to use it, then begins', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Guide' }).click();
+  await expect(page).toHaveURL(/about$/);
+  const shown = (): Promise<string> => page.locator('.genes canvas').evaluate((c: HTMLCanvasElement) => c.toDataURL());
+  const blank = await page.evaluate(() => document.createElement('canvas').toDataURL());
+  await expect.poll(shown).not.toBe(blank);
+  const flower = await shown();
+  await expect(page.locator('.genes .mark')).toHaveCount(0);
+  await words(page, 'Eleven petals').click();
+  await expect(page.locator('.genes .mark')).toHaveText('11');
+  await expect.poll(shown).not.toBe(flower);
+  await noSideways(page);
+  await page.getByRole('link', { name: 'How to use it' }).last().click();
+  await expect(page.locator('.step')).toHaveCount(6);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  await noSideways(page);
+  await words(page, 'Français').click();
+  await expect(page.getByRole('heading', { name: 'Retrouver votre jardin' })).toBeVisible();
+  await noSideways(page);
+  await page.getByRole('link', { name: 'Les idées derrière' }).click();
+  await expect(page.locator('.idea .mark').first()).toBeVisible();
+  expect((await page.locator('.idea .mark').allTextContents()).join(' ')).toBe('( veins 3 7 )');
+  await noSideways(page);
+  await page.getByRole('link', { name: 'Comment s’en servir' }).click();
+  await page.getByRole('link', { name: 'Commencer' }).click();
+  await expect(page.locator('.pool .cell')).toHaveCount(12);
+});
+
 test('a close-up is dragged to its neighbour', async ({ page, viewport }) => {
   await begin(page);
   await words(page, 'Look closer at image 5').click();

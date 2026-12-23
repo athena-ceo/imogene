@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { type Me, Refusal, api } from './api';
 import { Link, MeContext } from './pieces';
 import { go, invitation, usePlace } from './place';
+import { About, Guide, Ideas } from './screens/Guide';
 import { Garden } from './screens/Garden';
 import { Keep } from './screens/Keep';
 import { People } from './screens/People';
@@ -59,6 +60,7 @@ function App() {
         </h1>
         <nav>
           {me?.admin && place.screen !== 'people' && <Link to={{ screen: 'people' }}>{t.people}</Link>}
+          {me?.admitted && !['about', 'guide', 'ideas'].includes(place.screen) && <Link to={{ screen: 'about' }}>{t.guide.link}</Link>}
           {me?.admitted && place.screen !== 'garden' && <Link to={{ screen: 'garden', kept: false }}>{t.garden}</Link>}
           {me?.admitted && place.screen !== 'start' && (
             <Link to={{ screen: 'start' }} aria-label={t.start}>
@@ -72,7 +74,10 @@ function App() {
         </nav>
       </header>
       {!me && <main />}
-      {me && !me.admitted && <SignIn beside={{ tree: CHANCE, formula: '' }} photos={[]} closed refused={refused} onDone={() => go({ screen: 'garden', kept: false })} />}
+      {/* what Imogene is, and the ideas behind it, are for everyone to read */}
+      {me && place.screen === 'about' && <About />}
+      {me && place.screen === 'ideas' && <Ideas />}
+      {me && !me.admitted && place.screen !== 'about' && place.screen !== 'ideas' && <SignIn beside={{ tree: CHANCE, formula: '' }} photos={[]} closed refused={refused} onDone={() => go({ screen: 'garden', kept: false })} />}
       {me?.admitted && (
         <>
           {place.screen === 'start' && <Start />}
@@ -80,6 +85,7 @@ function App() {
           {place.screen === 'garden' && <Garden kept={place.kept} />}
           {place.screen === 'keep' && <Keep key={place.image} image={place.image} />}
           {place.screen === 'people' && <People />}
+          {place.screen === 'guide' && <Guide />}
         </>
       )}
     </MeContext>
