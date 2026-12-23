@@ -5,7 +5,7 @@ A generation is about 30 candidates. The browser draws them all very small, sets
 shows. Until it has, the generation is unsorted, and whoever opens it sorts it.
 """
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import datetime, timezone
 from random import Random, SystemRandom
 from typing import Annotated, Literal
@@ -26,11 +26,12 @@ from .refusals import refuse
 
 router = APIRouter(prefix="/api", tags=["evolutions"], dependencies=[Admitted])
 BROOD = 30
+FROM_PHOTO = 60  # about half of what grows from a photo no longer shows it
 MOST = 300  # candidates in one generation, however often more are asked for
 BOLDNESS = 0.4
 
 Part = Literal["form", "light", "colour"]
-Fault = Literal["flat", "plain", "dark", "pale", "noisy", "twin", "spare"]
+Fault = Literal["flat", "plain", "dark", "pale", "noisy", "lost", "twin", "spare"]
 Seed = Annotated[int, Field(ge=0, lt=2**53)]  # what a browser can hold exactly
 
 
@@ -228,6 +229,10 @@ class BeginningShown(Beginning, Shown):
     seed: Seed
 
 
+def _size(photos: int) -> int:
+    return FROM_PHOTO if photos else BROOD
+
+
 def _first(db: Session, person: Person | None, b: Beginning, seed: int) -> tuple[Node | None, list[Birth]]:
     genes, source = None, None
     if b.origin == "chance":
@@ -247,7 +252,8 @@ def _first(db: Session, person: Person | None, b: Beginning, seed: int) -> tuple
         except ExpressionError as e:
             raise refuse(422, "formula", message=str(e), mistake=e.code, about=e.about) from None
     count = max(1, len(b.photos)) if b.origin == "photo" else used(source) if source else 0
-    return source, breed([source] if source else [], BROOD, Random(seed), Rules(photos=count, genes=genes, boldness=BOLDNESS))
+    rules = Rules(photos=count, genes=genes, boldness=BOLDNESS)
+    return source, breed([source] if source else [], _size(count), Random(seed), rules)
 
 
 @router.post("/first")
@@ -333,11 +339,14 @@ def _sort(g: Generation, s: Shown) -> None:
     g.sorted = _now()
 
 
-def _brood(e: Evolution, parents: Sequence[Individual], seed: int, keep: Sequence[str], boldness: float) -> list[Birth]:
+def _brood(
+    e: Evolution, parents: Sequence[Individual], seed: int, keep: Sequence[str], boldness: float, known: Collection[str] = ()
+) -> list[Birth]:
+    """Children of some images, without the formulas already known."""
     nodes = [read(p.formula) for p in parents]
-    count = 2 if e.photo2_id else max(int(e.origin == "photo"), *map(used, nodes))
+    count = 2 if e.photo2_id else max([int(e.origin == "photo"), *map(used, nodes)])
     rules = Rules(photos=count, keep=frozenset(keep), genes=CHARACTERS.get(e.character), boldness=boldness)
-    return breed(nodes, BROOD, Random(seed), rules)
+    return [b for b in breed(nodes, _size(count), Random(seed), rules) if write(b.expression) not in known]
 
 
 class Breeding(BaseModel):
@@ -355,29 +364,47 @@ def breed_generation(id: UUID, b: Breeding, db: Database, person: Known) -> Evol
     if not set(b.chosen) <= images.keys():
         raise refuse(422, "image_missing")
     parents = [images[i] for i in dict.fromkeys(b.chosen)]
+    db.add_all(Choice(person_id=person.id, individual_id=p.id, kind="bred") for p in parents)
+    return _grow(db, e, g.id, parents, b.keep, b.boldness)
+
+
+def _grow(
+    db: Session, e: Evolution, after: UUID | None, parents: Sequence[Individual], keep: list, boldness: float, known: Collection[str] = ()
+) -> EvolutionOut:
     place = db.scalar(select(func.max(Generation.place)).where(Generation.evolution_id == e.id)) or 0
     seed = SystemRandom().randrange(2**53)
-    new = Generation(evolution_id=e.id, parent_id=g.id, place=place + 1, seed=seed, keep=b.keep, boldness=b.boldness)
+    new = Generation(evolution_id=e.id, parent_id=after, place=place + 1, seed=seed, keep=keep, boldness=boldness)
     db.add(new)
-    db.add_all(Choice(person_id=person.id, individual_id=p.id, kind="bred") for p in parents)
     db.flush()
-    _add(db, new, _brood(e, parents, seed, b.keep, b.boldness), parents)
+    _add(db, new, _brood(e, parents, seed, keep, boldness, known), parents)
     db.commit()
     return _evolution(db, e, new)
+
+
+def _parents(db: Session, g: Generation) -> list[Individual]:
+    return [db.get_one(Individual, i) for i in dict.fromkeys(p.parent_id for i in g.individuals for p in i.parents)]
+
+
+@router.post("/generations/{id}/again", status_code=201)
+def again(id: UUID, db: Database, person: Known) -> EvolutionOut:
+    """Other images from the same parents, or from chance as these were, when none of them pleases. These stay beside."""
+    g = _my_generation(db, person, id)
+    e = db.get(Evolution, g.evolution_id, with_for_update=True)
+    assert e
+    known = set(db.scalars(select(Individual.formula).join(Generation).where(Generation.evolution_id == e.id)))
+    return _grow(db, e, g.parent_id, _parents(db, g), g.keep, g.boldness, known)
 
 
 @router.post("/generations/{id}/more")
 def more(id: UUID, db: Database, person: Known) -> GenerationOut:
     """More candidates, when too few were worth showing."""
     g = _my_generation(db, person, id, lock=True)
-    if len(g.individuals) + BROOD > MOST:
+    if len(g.individuals) + FROM_PHOTO > MOST:
         raise refuse(409, "enough")
     e = g.evolution
-    ids = dict.fromkeys(p.parent_id for i in g.individuals for p in i.parents)
-    parents = [db.get_one(Individual, i) for i in ids]
+    parents = _parents(db, g)
     known = {i.formula for i in g.individuals}
-    brood = _brood(e, parents, g.seed + len(g.individuals), g.keep, g.boldness)
-    _add(db, g, [b for b in brood if write(b.expression) not in known], parents)
+    _add(db, g, _brood(e, parents, g.seed + len(g.individuals), g.keep, g.boldness, known), parents)
     db.commit()
     return _generation(g)
 

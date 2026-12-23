@@ -69,9 +69,9 @@ export function Pool({ evolution, generation, image, aside }: { evolution: strin
 
   const toggle = (id: string): void => setChosen((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]));
 
-  const breed = (): void =>
+  const grow = (asked: Promise<Evolution>): void =>
     void work(async () => {
-      if (await receive(api.breed(e!.generation.id, chosen, keep, boldness))) go({ screen: 'pool', evolution, generation: null, image: null });
+      if (await receive(asked)) go({ screen: 'pool', evolution, generation: null, image: null });
     });
 
   const shown = e ? e.generation.images.filter((i) => i.shown !== null).sort((a, b) => a.shown! - b.shown!) : [];
@@ -134,7 +134,12 @@ export function Pool({ evolution, generation, image, aside }: { evolution: strin
             </label>
           </div>
         )}
-        <button className="go" disabled={!chosen.length || busy} onClick={breed}>
+        {e && !chosen.length && (
+          <button className="quiet afresh" disabled={busy} onClick={() => grow(api.again(e.generation.id))}>
+            {t.others}
+          </button>
+        )}
+        <button className="go" disabled={!chosen.length || busy} onClick={() => grow(api.breed(e!.generation.id, chosen, keep, boldness))}>
           {chosen.length ? t.breed(chosen.length) : t.pick}
         </button>
       </div>

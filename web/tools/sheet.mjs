@@ -2,7 +2,7 @@
 // A contact sheet of a first generation: node tools/sheet.mjs --out page.png [--count 100] [--seed 1] [--photo file [--photo another]] [--columns 10] [--all]
 // Images the built-in checks set aside are left out, and counted; --all shows them too.
 // --formulas prints the formula of each image shown, numbered along the rows.
-// --measures prints contrast, busyness and detail for each image shown.
+// --measures prints contrast, busyness, detail and how much the photo shows for each image shown.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -37,8 +37,8 @@ try {
   await page.goto(`http://localhost:${server.httpServer.address().port}/bench.html`);
   await page.waitForFunction(() => window.bench);
   const { picture, aside, shown, measures } = await page.evaluate(
-    async ({ trees, photos, wanted, columns, width, all }) => {
-      const { Engine, checks } = window.bench;
+    async ({ trees, photos, wanted, columns, width, every }) => {
+      const { Engine, checks, survey } = window.bench;
       const engine = new Engine();
       let shape = 3 / 4;
       if (photos.length) {
@@ -47,34 +47,23 @@ try {
         engine.setPhotos(images);
         shape = images[0].height / images[0].width;
       }
-      const even = (v) => 2 * Math.round(v / 2);
-      const [w, h] = [48, even(48 * shape)];
-      engine.sheet(trees, w, h, 16);
+      const { looks: all, known } = survey(engine, trees, photos.length, shape);
       const kept = [];
       const measures = [];
       const shown = [];
-      // an image that is only a photo again is a twin of it
-      const looks = [];
-      if (photos.length) {
-        for (const name of ['photo', 'photo2'].slice(0, photos.length)) {
-          engine.sheet([['free', ['look', [name]]]], w, h, 1);
-          looks.push(checks.measure(engine.read(1, w, h, 1)[0], w, h));
-        }
-        engine.sheet(trees, w, h, 16);
-      }
+      const looks = [...known]; // an image that is only a photo again is a twin of it
       const aside = {};
-      engine.read(trees.length, w, h, 16).forEach((pixels, i) => {
+      all.forEach((look, i) => {
         if (kept.length === wanted) return;
-        const look = checks.measure(pixels, w, h);
         const fault = checks.fault(look, looks);
         if (fault) aside[fault] = (aside[fault] ?? 0) + 1;
-        if (fault && !all) return;
+        if (fault && !every) return;
         kept.push(trees[i]);
         shown.push(i);
         looks.push(look);
-        measures.push([look.contrast, look.busy, look.detail].map((v) => v.toFixed(3)).join(' '));
+        measures.push([look.contrast, look.busy, look.detail, look.photo ?? 1].map((v) => v.toFixed(3)).join(' '));
       });
-      const height = even(width * shape);
+      const height = 2 * Math.round((width * shape) / 2);
       const sheet = document.createElement('canvas');
       const gap = 6;
       sheet.width = columns * (width + gap) + gap;
@@ -89,7 +78,7 @@ try {
       }
       return { picture: sheet.toDataURL('image/png'), aside, shown, measures };
     },
-    { trees: images.map((i) => i.tree), photos, wanted, columns: Number(o.columns), width: Number(o.width), all: o.all },
+    { trees: images.map((i) => i.tree), photos, wanted, columns: Number(o.columns), width: Number(o.width), every: o.all },
   );
   writeFileSync(o.out, Buffer.from(picture.split(',')[1], 'base64'));
   if (o.formulas) shown.forEach((at, i) => console.log(i + 1, images[at].text));

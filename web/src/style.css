@@ -27,7 +27,7 @@ main{flex:1;min-height:640px}
 .bud::before{content:'';width:24px;height:24px;border-radius:var(--bud);background:var(--deeper);box-shadow:0 0 0 2px var(--shell);transition:background .2s,transform .2s}
 .bud:hover::before{transform:scale(1.15)}.bud[aria-pressed=true]::before{background:var(--coral);transform:scale(1.25)}
 @keyframes grow{from{transform:translate(-50%,-50%) scale(.05);opacity:0}}
-.foot{display:flex;align-items:center;gap:8px 28px;padding:12px 40px 24px 50px;min-height:112px}.foot .go{margin-left:auto}
+.foot{display:flex;align-items:center;gap:8px 28px;padding:12px 40px 24px 50px;min-height:112px}.foot .go,.afresh{margin-left:auto}.afresh+.go{margin-left:0}
 .how{display:flex;flex-wrap:wrap;align-items:center;gap:4px 24px}.how label{display:flex;align-items:center;gap:12px;color:var(--mist)}.how input{accent-color:var(--kelp);width:130px;height:44px}
 .how button,.characters button{min-height:44px;color:var(--mist);border-bottom:2px solid transparent}:is(.how,.characters) [aria-pressed=true]{color:var(--shell);border-color:var(--coral)}
 
@@ -94,6 +94,7 @@ textarea{width:100%;height:220px;resize:vertical;background:var(--veil);padding:
 /* the garden */
 .narrow,.wide{display:contents}.narrow{display:none}
 .tabs{padding:16px 40px 0;gap:30px;align-items:baseline}.tabs a{font:400 26px/1.2 Federo,serif;min-height:44px;color:var(--mist);border-bottom:2px solid transparent}.tabs a[aria-current]{color:var(--shell);border-color:var(--coral)}
+.greeting{display:flex;flex-wrap:wrap;align-items:center;gap:4px 28px;padding:18px 40px 0}.greeting h2{margin:0;overflow-wrap:anywhere}.greeting label{width:min(300px,100%)}.greeting .leave{margin:0}
 .leave{margin-left:auto;white-space:nowrap;min-height:44px;color:var(--mist)}.leave:hover{color:var(--shell)}
 .garden{display:flex;flex-direction:column}.plants{flex:1;overflow-x:auto;overflow-y:hidden;min-height:560px;position:relative}.plots{display:flex;width:max-content;min-width:100%;justify-content:safe center;position:absolute;inset:0 auto 0 0}
 .plant{position:relative;flex:none}.plant svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.plant path{fill:none;stroke:var(--kelp);stroke-width:5;stroke-linecap:round}
@@ -107,6 +108,11 @@ textarea{width:100%;height:220px;resize:vertical;background:var(--veil);padding:
 .sign{display:grid;grid-template-columns:1fr 440px;align-items:center;gap:60px;padding:0 60px}
 .shot{aspect-ratio:1.3;max-height:70vh;overflow:hidden;box-shadow:var(--rim),0 30px 60px -12px rgb(0 0 0/.6);border-radius:52% 48% 57% 43%/46% 55% 45% 54%;justify-self:center;width:min(100%,86vh)}.shot canvas{width:100%;height:100%}
 form{display:grid;gap:22px;justify-items:start}form :is(h2,p){margin:0}form label{display:grid;gap:4px;width:100%;color:var(--mist)}form input{color:var(--shell);border-bottom:2px solid var(--kelp);font-size:22px;min-height:44px;width:100%}form input:focus{outline:0;border-color:var(--coral)}
+
+.secret{position:relative;width:100%}.secret input{padding-right:52px}
+.eye{position:absolute;right:0;top:calc(1lh + 4px);width:44px;height:44px;display:grid;place-items:center;color:var(--mist)}.eye:hover,.eye.open{color:var(--shell)}
+.eye svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.eye circle{fill:var(--kelp);stroke:none}.eye .glint{fill:var(--shell)}
+.awake,.asleep{transform-origin:16px 16px;transition:transform .22s,opacity .12s}.awake{transform:scaleY(.05);opacity:0}.open .awake{transform:none;opacity:1}.open .asleep{transform:translateY(-5px) scaleY(.4);opacity:0}
 
 /* who may come in */
 .people{padding:22px 40px 60px;max-width:1080px;width:100%;margin:0 auto}.people ul{list-style:none;margin:0;padding:0}
@@ -127,7 +133,7 @@ form{display:grid;gap:22px;justify-items:start}form :is(h2,p){margin:0}form labe
 [aria-checked=true] i{background:var(--coral)}[aria-checked=true] i::after{transform:translateX(20px)}
 
 @media(max-width:860px){
- .tabs{gap:18px}.tabs a{font-size:22px}.wide{display:none}.narrow{display:contents}.tabs,.shelfful,.aside{padding-left:20px;padding-right:20px}
+ .tabs{gap:18px}.tabs a{font-size:22px}.wide{display:none}.narrow{display:contents}.greeting,.tabs,.shelfful,.aside{padding-left:20px;padding-right:20px}
  .sign{display:block;padding:24px 20px}.shot{width:62%;margin:0 auto 30px}.aside section{grid-template-columns:1fr;gap:10px}
 }
 /* a finger cannot hover: what a tap will do is written on the image */

@@ -10,7 +10,7 @@ export type Glimpse = { id: string; name: string; photos: Pair; stem: Stem[] };
 /** The photo an evolution grows from and the second one, where there are any. */
 export type Pair = [string | null, string | null];
 export type Photo = { id: string; width: number; height: number };
-export type Me = { email: string | null; admitted: boolean; admin: boolean };
+export type Me = { email: string | null; name: string; admitted: boolean; admin: boolean };
 export type Member = { id: string; name: string; email: string; joined: string; suspended: boolean; you: boolean };
 export type Invited = { id: string; name: string; created: string; came: boolean };
 export type Evolution = {
@@ -62,6 +62,7 @@ export const api = {
     ask<Evolution>('GET', `/evolutions/${id}${generation ? `?generation=${generation}` : ''}`),
   breed: (generation: string, chosen: string[], keep: Part[], boldness: number) =>
     ask<Evolution>('POST', `/generations/${generation}/breed`, { chosen, keep, boldness }),
+  again: (generation: string) => ask<Evolution>('POST', `/generations/${generation}/again`),
   more: (generation: string) => ask<Generation>('POST', `/generations/${generation}/more`),
   show: (generation: string, s: Shown) => ask<Generation>('PUT', `/generations/${generation}/shown`, s),
   family: (image: string) => ask<Family>('GET', `/images/${image}/family`),
@@ -78,7 +79,8 @@ export const api = {
   photos: () => ask<Photo[]>('GET', '/photos'),
   removePhoto: (id: string) => ask<void>('DELETE', `/photos/${id}`),
   me: () => ask<Me>('GET', '/account'),
-  openAccount: (email: string, password: string) => ask<Me>('POST', '/account', { email, password }),
+  openAccount: (name: string, email: string, password: string) => ask<Me>('POST', '/account', { name, email, password }),
+  rename: (name: string) => ask<Me>('PATCH', '/account', { name }),
   signIn: (email: string, password: string) => ask<Me>('POST', '/account/sign-in', { email, password }),
   signOut: () => ask<void>('POST', '/account/sign-out'),
   accept: (code: string) => ask<Me>('POST', '/account/invitation', { code }),

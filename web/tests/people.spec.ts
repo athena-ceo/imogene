@@ -20,6 +20,7 @@ const address = (): string => `${test.info().project.name}-${test.info().workerI
 /** Open the garden of whoever has just come in. */
 async function openGarden(page: Page, email: string): Promise<void> {
   await page.getByRole('link', { name: 'My garden' }).click();
+  await page.getByRole('textbox', { name: 'Your name' }).fill('Ada');
   await page.getByRole('textbox', { name: 'E-mail' }).fill(email);
   await page.getByLabel('Password').fill(PASSWORD);
   await words(page, 'Open my garden').click();
@@ -92,7 +93,7 @@ test('an admin invites someone, who comes in, is suspended, let back in and remo
   await row.getByRole('button', { name: 'Let back in' }).click();
   await expect(row).toContainText('joined');
   await words(mei, 'Sign in').click();
-  await expect(mei.locator('.pool .cell')).toHaveCount(12);
+  await expect(mei.getByRole('heading', { name: 'Welcome back Ada' })).toBeVisible();
 
   await row.getByRole('button', { name: 'Remove' }).click();
   await row.getByRole('button', { name: 'Remove, with everything they made?' }).click();
@@ -110,6 +111,7 @@ test('a withdrawn invitation is gone, and signing out closes the door again', as
   await row.getByRole('button', { name: 'Withdraw' }).click();
   await expect(row).toHaveCount(0);
   await page.getByRole('link', { name: 'My garden' }).click();
+  await expect(page.getByText('Nothing grows here yet.')).toBeVisible(); // or its list would be asked for by nobody
   await words(page, 'Sign out').click();
   await expect(page.getByRole('heading', { name: 'Imogene is open by invitation for now' })).toBeVisible();
 });

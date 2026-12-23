@@ -14,7 +14,7 @@ import { ground } from './studio';
 import './style.css';
 import { LANGUAGES, WordsContext, firstLanguage, rememberLanguage } from './words';
 
-const STRANGER: Me = { email: null, admitted: true, admin: false };
+const STRANGER: Me = { email: null, name: '', admitted: true, admin: false };
 
 /** Open the invitation in the address, if there is one. */
 async function arrive(): Promise<{ me: Me; refused: Refusal | null }> {
@@ -72,7 +72,7 @@ function App() {
         </nav>
       </header>
       {!me && <main />}
-      {me && !me.admitted && <SignIn beside={{ tree: CHANCE, formula: '' }} photos={[]} closed refused={refused} />}
+      {me && !me.admitted && <SignIn beside={{ tree: CHANCE, formula: '' }} photos={[]} closed refused={refused} onDone={() => go({ screen: 'garden', kept: false })} />}
       {me?.admitted && (
         <>
           {place.screen === 'start' && <Start />}

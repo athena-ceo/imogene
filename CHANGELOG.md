@@ -25,6 +25,16 @@
   admin; both take `dev` or `prod`. Migrations 0004 and 0005.
 - **`./imogene.sh nginx prod`** adds Imogene to the site's nginx file on the server, which other applications share: it
   shows the change, keeps the old file, and puts it back if nginx refuses the new one. `imogene.athenadecisions.com` leads to the same place. The README says how to go online.
+- **A photo stays recognisable**: an image grown from a photo that no longer shows it is set aside as « Photo lost », a check
+  that can be switched off like the others. It looks for the photo's most telling pieces in each image. Twice as many
+  candidates are grown from a photo, to make up for those that lose it.
+- **Other images when none pleases**: « Throw again » works from a photo or a kept image too, and « Other images » in the pool
+  grows another set from the same parents. The set that did not please stays in the family tree.
+- **People's names**: asked for with the account, shown as « Welcome back Ada » in the garden and to the admin, and changed
+  there. An account opened before takes the name its invitation gave. Migration 0006.
+- **Credit for the original corrected**: Imogene was Harley's own project, its genes and core structures included. Who wrote the
+  byte-code compiler and machine is being confirmed.
+- **An eye in the password field**, when opening a garden or signing in: it opens to show what is typed.
 - **Two servers in the browser tests**: one open to everyone, one closed to whoever was not invited.
 - **`./imogene.sh` takes `dev` or `prod`**, as in the sibling projects, with `deploy prod` and `rollback prod`, and
   `docker-compose.server.yml` for apps.athenadecisions.com/imogene. A backup holds the photos too. GitHub builds and
@@ -48,7 +58,7 @@
   ground, so that fewer are only texture.
 - **Mock-ups** of starting an evolution and of keeping an image (`docs/mockups/begin.html`), drawn by the real engine.
   The engine's command line can be given the only genes allowed.
-- **Nitsan Seniak's byte-code files** (1994 and 1998) added to `original/`, unchanged.
+- **The byte-code files**, with the genes and core structures that go with them (1994 and 1998), added to `original/`, unchanged.
 - **No more flat cut-outs**: a large shape in a first image always has texture inside, relief, and muted, related colours
   around it. `npm run sheet -- --formulas` prints the formula of each image on the page.
 - **A turning double helix** for slow moments (`web/src/helix.ts`), its rungs in the colours of the images concerned;

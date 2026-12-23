@@ -142,14 +142,29 @@ def _address(email: str) -> str:
         raise refuse(422, "email_wrong") from None
 
 
+class Named(BaseModel):
+    name: str = Field("", max_length=60)
+
+
+class Newcomer(Credentials, Named):
+    pass
+
+
+def _name(given: str) -> str:
+    if not (name := given.strip()):
+        raise refuse(422, "name_missing")
+    return name
+
+
 class Me(BaseModel):
     email: str | None = None
+    name: str = ""
     admitted: bool = True
     admin: bool = False
 
 
 def _me(person: Person) -> Me:
-    return Me(email=person.email, admin=person.admin)
+    return Me(email=person.email, name=person.name, admin=person.admin)
 
 
 @router.get("")
@@ -158,7 +173,8 @@ def me(person: Visitor) -> Me:
 
 
 @router.post("", status_code=201)
-def open_account(who: Credentials, db: Database, person: Visitor, response: Response) -> Me:
+def open_account(who: Newcomer, db: Database, person: Visitor, response: Response) -> Me:
+    name = _name(who.name)
     email = _address(who.email)
     if len(who.password) < 10:
         raise refuse(422, "password_short")
@@ -167,12 +183,19 @@ def open_account(who: Credentials, db: Database, person: Visitor, response: Resp
             raise refuse(401, "invitation_needed")
         person = Person()
         db.add(person)
-    person.email, person.password = email, hide(who.password)
+    person.name, person.email, person.password = name, email, hide(who.password)
     try:
         db.flush()
     except IntegrityError:
         raise refuse(409, "email_taken") from None
     remember(db, person, response)
+    db.commit()
+    return _me(person)
+
+
+@router.patch("", dependencies=[Admitted])
+def rename(who: Named, db: Database, person: Member) -> Me:
+    person.name = _name(who.name)
     db.commit()
     return _me(person)
 

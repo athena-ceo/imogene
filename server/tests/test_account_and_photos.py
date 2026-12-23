@@ -4,37 +4,38 @@ from io import BytesIO
 import pytest
 from PIL import Image
 
-WHO = {"email": "Ada@Example.com", "password": "correct horse"}
+WHO = {"name": " Ada ", "email": "Ada@Example.com", "password": "correct horse"}
 
 
 def test_an_account_can_be_opened_left_and_returned_to(browser):
     a = browser()
-    assert a.get("/api/account").json() == {"email": None, "admitted": True, "admin": False}
-    assert a.post("/api/account", json=WHO).json() == {"email": "ada@example.com", "admitted": True, "admin": False}
-    assert a.get("/api/account").json() == {"email": "ada@example.com", "admitted": True, "admin": False}
+    assert a.get("/api/account").json() == {"email": None, "name": "", "admitted": True, "admin": False}
+    assert a.post("/api/account", json=WHO).json() == {"email": "ada@example.com", "name": "Ada", "admitted": True, "admin": False}
+    assert a.get("/api/account").json() == {"email": "ada@example.com", "name": "Ada", "admitted": True, "admin": False}
     assert a.post("/api/account/sign-out").status_code == 204
-    assert a.get("/api/account").json() == {"email": None, "admitted": True, "admin": False}
+    assert a.get("/api/account").json() == {"email": None, "name": "", "admitted": True, "admin": False}
     b = browser()
     assert b.post("/api/account/sign-in", json={**WHO, "email": "ada@example.com"}).status_code == 200
-    assert b.get("/api/account").json() == {"email": "ada@example.com", "admitted": True, "admin": False}
+    assert b.get("/api/account").json() == {"email": "ada@example.com", "name": "Ada", "admitted": True, "admin": False}
 
 
 def test_signing_out_ends_the_session_on_the_server(member):
     cookie = dict(member.cookies)
     member.post("/api/account/sign-out")
     member.cookies.update(cookie)
-    assert member.get("/api/account").json() == {"email": None, "admitted": True, "admin": False}
+    assert member.get("/api/account").json() == {"email": None, "name": "", "admitted": True, "admin": False}
 
 
 @pytest.mark.parametrize(
     "who, status, code",
     [
-        ({"email": "short@example.com", "password": "short"}, 422, "password_short"),
-        ({"email": "taken@example.com", "password": "correct horse"}, 409, "email_taken"),
+        ({"name": "  ", "email": "new@example.com", "password": "correct horse"}, 422, "name_missing"),
+        ({"name": "Someone", "email": "short@example.com", "password": "short"}, 422, "password_short"),
+        ({"name": "Someone", "email": "taken@example.com", "password": "correct horse"}, 409, "email_taken"),
     ],
 )
 def test_accounts_that_cannot_be_opened(browser, who, status, code):
-    browser().post("/api/account", json={"email": "Taken@example.com", "password": "correct horse"})
+    browser().post("/api/account", json={"name": "Someone", "email": "Taken@example.com", "password": "correct horse"})
     r = browser().post("/api/account", json=who)
     assert (r.status_code, r.json()["detail"]["code"]) == (status, code)
 
@@ -54,7 +55,7 @@ def test_guessing_is_stopped(browser, member):
 
 
 def test_the_cookie_is_out_of_reach_of_scripts_and_other_sites(browser):
-    header = browser().post("/api/account", json={**WHO, "email": "cookie@example.com"}).headers["set-cookie"].lower()
+    header = browser().post("/api/account", json={"name": "Someone", **WHO, "email": "cookie@example.com"}).headers["set-cookie"].lower()
     assert "httponly" in header and "secure" in header and "samesite=lax" in header
 
 
@@ -96,5 +97,12 @@ def test_health(visitor):
 @pytest.mark.parametrize("path", ["/api/account", "/api/account/sign-in"])
 @pytest.mark.parametrize("email", ["", "ada", "ada@", "ada@example", "a b@example.com"])
 def test_a_mistyped_address_is_explained(visitor, path, email):
-    r = visitor.post(path, json={"email": email, "password": "correct horse"})
+    r = visitor.post(path, json={"name": "Someone", "email": email, "password": "correct horse"})
     assert (r.status_code, r.json()["detail"]["code"]) == (422, "email_wrong")
+
+
+def test_one_can_change_the_name_one_goes_by(member, visitor):
+    assert member.patch("/api/account", json={"name": " Zoé "}).json()["name"] == "Zoé"
+    assert member.get("/api/account").json()["name"] == "Zoé"
+    assert member.patch("/api/account", json={"name": " "}).json()["detail"]["code"] == "name_missing"
+    assert visitor.patch("/api/account", json={"name": "Nobody"}).status_code in (401, 403)

@@ -102,6 +102,12 @@ describe('choosing what is shown', () => {
     expect(choose([look(1, { light: 0.01 })], ['dark']).shown).toEqual([0]);
   });
 
+  test('an image that lost its photo is set aside, unless nearly all have', () => {
+    const { aside } = choose([look(100, { photo: 0.3 }), ...looks(6).map((l) => ({ ...l, photo: 0.9 }))]);
+    expect(aside).toEqual({ 0: 'lost' });
+    expect(choose(looks(12).map((l) => ({ ...l, photo: 0.3 }))).shown).toHaveLength(12);
+  });
+
   test('a pool too small is filled with the nearest, each once', () => {
     const { shown, aside } = fill(choose([...looks(5), ...Array.from({ length: 10 }, (_, i) => look(50 + i, { light: 0.01 }))]));
     expect(shown).toHaveLength(POOL);

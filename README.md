@@ -5,11 +5,11 @@
 Evolve images. Imogene shows a generation of pictures, each grown from a small mathematical expression; you pick the
 ones you like, and they breed the next generation.
 
-The first Imogene was Windows freeware written by Harley Davis in 1993, inspired by Karl Sims' *Genetic Images*
+The first Imogene was Windows freeware written by Harley Davis and released in 1995, inspired by Karl Sims' *Genetic Images*
 exhibit at the Centre Pompidou. This repository is its new version: a multi-user web application for evolving both
 images and image filters.
 
-**Status:** evolving, looking closer, keeping images and a garden of one's own, on your own computer; not online yet.
+**Status:** evolving, looking closer, keeping images and a garden of one's own; online by invitation.
 
 ```bash
 ./imogene.sh start    # then open http://localhost:3070

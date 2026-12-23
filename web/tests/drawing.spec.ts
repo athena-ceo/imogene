@@ -166,6 +166,26 @@ test('a new generation appears in under half a second', async ({ page }) => {
   expect(usual).toBeLessThan(software ? 240_000 : 500);
 });
 
+test('one can tell whether an image still shows its photo', async ({ page }) => {
+  const seen = [
+    '(free (look photo))',
+    '(free (look (engraving photo 0.04 1)))',
+    '(free (look (strokes photo 0.04 1)))',
+    '(image (form (tone photo)) (light (relief form 0.3 1)) (colour (palette form navy teal gold)))',
+  ];
+  const lost = [
+    '(image (form (noise 3 7)) (light (relief form 0.3 1)) (colour (palette form navy teal gold)))',
+    '(image (form (shell 4.957 10.686 1)) (light (relief form 0.3 1)) (colour (dissolve gold teal form)))',
+    '(free (at (look photo) (warp (warp here (noise 5 1) (noise 5 2)) (noise 4 3) (noise 4 4))))',
+  ];
+  const marks = await page.evaluate((text) => {
+    const { engine, bench } = window;
+    return bench.survey(engine, JSON.parse(text) as Tree[], 1, 0.75).looks.map((l) => l.photo!);
+  }, JSON.stringify(read([...seen, ...lost])));
+  marks.slice(0, seen.length).forEach((m, i) => expect(m, seen[i]).toBeGreaterThan(0.7));
+  marks.slice(seen.length).forEach((m, i) => expect(m, lost[i]).toBeLessThan(0.62));
+});
+
 test('a smooth sky has no streaks, for a returning visitor too', async ({ context }) => {
   const [sky] = read(['(image (form (noise 0.736 881)) (light (relief form 0.251 4.862)) (colour rosybrown))']);
   // Chrome prepares the shaders on the first page, and reuses what it saved on the next ones

@@ -20,7 +20,7 @@ router = APIRouter(prefix="/api/people", tags=["people"], dependencies=[Admitted
 
 class Member(BaseModel):
     id: UUID
-    name: str  # as the invitation says; empty for someone who came without one
+    name: str  # theirs, or while they have not said, what the invitation calls them
     email: str
     joined: datetime
     suspended: bool
@@ -48,7 +48,7 @@ def people(db: Database, person: Known) -> People:
     members = db.scalars(select(Person).where(Person.email.is_not(None)).order_by(Person.created.desc()))
     return People(
         members=[
-            Member(id=p.id, name=names.get(p.id, ""), email=p.email, joined=p.created, suspended=p.suspended is not None, you=p.id == person.id)
+            Member(id=p.id, name=p.name or names.get(p.id, ""), email=p.email, joined=p.created, suspended=p.suspended is not None, you=p.id == person.id)
             for p in members
         ],
         invited=[

@@ -29,7 +29,7 @@ can say. Its conclusions are included below.
 - *His future work is our roadmap*: momentum in the direction of past choices, asking for « more blue », and learning
   from the record of human choices. All three are now practical.
 
-**The old source.** The code is marked 1993 and the files February 1994, so the overview's « 1995 » looks late.
+**The old source.** The code is marked 1993 and the files February 1994, so it was written before its release in 1995 (Harley, 2026-12-23).
 
 | In the original | Consequence for the new version |
 |---|---|
@@ -302,7 +302,7 @@ These are a few runs on one fast machine. They show that a server without a grap
 public generation, but not many people breeding at once.
 
 **The main technical risk** is also in that table. Drawing is almost free; most of the time goes into preparing each
-new expression for the graphics card. The remedy to try first is the one Nitsan Seniak used in 1993: turn expressions
+new expression for the graphics card. The remedy to try first is the one the 1993 program used: turn expressions
 into byte code (it gained 15 to 20% then, by its own comments; the reason here is different, to avoid preparing each
 expression separately) run by one ready-made program, for the small triage images, and prepare only the twelve survivors, in
 parallel. Growth genes add a second question: they took about 2 s in plain code, without the graphics card, and must be
@@ -358,7 +358,8 @@ GitHub at every push (Harley, 2026-12-22).
 3. **The tidal garden.** Agreed, with a livelier ground; other environments later. Decided, 2026-12-22.
 4. **Licence.** MIT for `imogene-genome`; the application's code stays visible with rights reserved until Harley decides
    otherwise. Decided, 2026-12-22.
-5. **Nitsan Seniak's files.** Nitsan agrees to the use of anything from that period (Harley, 2026-12-22). The four files are now
+5. **The files that name Nitsan Seniak.** Nitsan agrees to the use of anything from that period (Harley, 2026-12-22). The original
+   Imogene was Harley's own project; who wrote its two byte-code files is being confirmed (Harley, 2026-12-23). The four files are now
    in `original/`, in both the 1994 and 1998 versions, with a fifth that the 1998 version split off.
 6. **Images in three parts, form, light and colour.** Agreed, together with typed functions (Harley, 2026-12-22). The free form
    stays available.

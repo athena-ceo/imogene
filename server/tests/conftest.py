@@ -48,7 +48,7 @@ def member(browser):
     _count += 1
     b = browser()
     b.email = f"person{_count}@example.com"
-    assert b.post("/api/account", json={"email": b.email, "password": "correct horse"}).status_code == 201
+    assert b.post("/api/account", json={"name": "Someone", "email": b.email, "password": "correct horse"}).status_code == 201
     return b
 
 

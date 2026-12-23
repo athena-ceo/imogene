@@ -28,6 +28,7 @@ class Person(Base):
     id: Mapped[UUID] = _id()
     email: Mapped[str | None] = mapped_column(unique=True)
     password: Mapped[str | None]
+    name: Mapped[str] = mapped_column(default="")  # what they like to be called
     created: Mapped[datetime] = _now()
     admin: Mapped[bool] = mapped_column(default=False)  # may invite, suspend and remove people, and see nothing they made
     suspended: Mapped[datetime | None]  # shut out, with everything kept as it was

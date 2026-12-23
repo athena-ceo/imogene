@@ -111,13 +111,8 @@ export function Start() {
               {sign}
               <b>{t.origins[o]}</b>
             </button>
-            {o === origin && (
+            {o === origin && o !== 'chance' && (
               <div className="more">
-                {o === 'chance' && (
-                  <button className="quiet" onClick={() => setThrows(throws + 1)}>
-                    {t.again}
-                  </button>
-                )}
                 {o === 'photo' && (
                   <>
                     <PhotoButton onPhoto={add} />
@@ -166,6 +161,11 @@ export function Start() {
               </button>
             ))}
           </div>
+        )}
+        {origin !== 'formula' && (
+          <button className="quiet afresh" disabled={busy} onClick={() => setThrows(throws + 1)}>
+            {t.again}
+          </button>
         )}
         <button className="go" disabled={!first || busy} onClick={begin}>
           {t.begin}

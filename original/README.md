@@ -2,7 +2,7 @@
 
 # The original Imogene
 
-Source files by Harley Davis, with the byte-code parts by Nitsan Seniak, from earlier versions, unmodified (old line endings and encodings included).
+Imogene is Harley Davis's own project. These are its source files, from earlier versions, unmodified (old line endings and encodings included).
 Dates are those of the files.
 
 | Folder | What it is |
@@ -13,8 +13,10 @@ Dates are those of the files.
 | `1999-java/` | « Version 2.0 » in Java: colour genes, pools of genes and mutations. |
 | `2010-java/` | The last Java attempt: works on whole images, takes photos and standard image filters as genes. |
 
-Nitsan Seniak wrote the byte-code compiler and machine (`IMBYTEC.CPP`, `IMBYTEC.H`) and the byte-code parts of the genes
-(`IMGENE.H`, and `ImGeneLit.h` in 1998) and core structures (`IMOBJ.H`). They are included with Nitsan's agreement, as reported by Harley (2026-12-22).
+Who wrote the byte-code compiler and machine (`IMBYTEC.CPP`, `IMBYTEC.H`) is being confirmed: their copyright lines name
+Nitsan Seniak, with whom Harley talked about the project. The genes (`IMGENE.H`, and `ImGeneLit.h` in 1998) and the core
+structures (`IMOBJ.H`) are Harley's (Harley, 2026-12-23), though their old copyright lines name Nitsan too, for byte code.
+Nitsan agrees to the use of anything from that period, as reported by Harley (2026-12-22).
 
 These are reference material and do not build as they stand. Left out because they are other people's work:
 

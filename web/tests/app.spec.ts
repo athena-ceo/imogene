@@ -80,6 +80,28 @@ test('an image is looked at closely, with its family and its formula', async ({ 
   await expect(page.getByRole('region', { name: 'Generation 1' })).toBeVisible();
 });
 
+test('when nothing pleases, other images take the place of these', async ({ page }) => {
+  const shapes = (): Promise<string[]> => page.locator('.pool .cell').evaluateAll((all) => all.map((b) => (b as HTMLElement).style.borderRadius || (b.firstElementChild as HTMLElement).style.borderRadius));
+  const fresh = async (button: string): Promise<void> => {
+    await expect(page.locator('.pool .cell')).toHaveCount(12);
+    const before = await shapes();
+    await words(page, button).click();
+    await expect.poll(async () => (await shapes()).filter((s) => before.includes(s)).length).toBe(0);
+    await expect(page.locator('.pool .cell')).toHaveCount(12);
+  };
+  await page.goto('/');
+  await fresh('Throw again');
+  await words(page, 'A photo').click();
+  await page.waitForResponse('**/api/first');
+  await expect(words(page, 'Throw again')).toBeEnabled();
+  await fresh('Throw again');
+  await words(page, 'Begin').click();
+  await expect(page.getByRole('region', { name: 'Generation 1' })).toBeVisible();
+  await fresh('Other images');
+  await expect(page.getByRole('region', { name: 'Generation 2' })).toBeVisible();
+  await noSideways(page);
+});
+
 test('a close-up is dragged to its neighbour', async ({ page, viewport }) => {
   await begin(page);
   await words(page, 'Look closer at image 5').click();
@@ -151,6 +173,7 @@ let people = 0;
 
 /** Fill in the way into the garden, and take it. Each test has a person of its own. */
 async function openGarden(page: Page): Promise<string> {
+  await page.getByRole('textbox', { name: 'Your name' }).fill('Ada');
   const email = `${test.info().project.name}-${test.info().workerIndex}-${++people}@example.com`;
   await page.getByRole('textbox', { name: 'E-mail' }).fill(email);
   await page.getByLabel('Password').fill(PASSWORD);
@@ -210,6 +233,9 @@ test('one leaves the garden and comes back to it', async ({ page, refusals }) =>
   refusals.push('422 ', '401 ');
   await mail.fill('nobody');
   await words(page, 'Open my garden').click();
+  await expect(page.getByRole('alert')).toHaveText('Tell Imogene your name.');
+  await page.getByRole('textbox', { name: 'Your name' }).fill('Ada');
+  await words(page, 'Open my garden').click();
   await expect(page.getByRole('alert')).toHaveText('This e-mail address doesn’t look right.');
   const email = await openGarden(page);
   await expect(page.getByText('Nothing grows here yet.')).toBeVisible();
@@ -218,12 +244,24 @@ test('one leaves the garden and comes back to it', async ({ page, refusals }) =>
   await page.getByRole('link', { name: 'My garden' }).click();
   await words(page, 'I already have one').click();
   await mail.fill(email);
-  await page.getByLabel('Password').fill('not this one');
+  const typed = page.getByLabel('Password');
+  await typed.fill('not this one');
+  await expect(typed).toHaveAttribute('type', 'password');
+  await words(page, 'Show what I type').click();
+  await expect(typed).toHaveAttribute('type', 'text');
+  await expect(typed).toHaveValue('not this one');
+  await words(page, 'Hide what I type').click();
+  await expect(typed).toHaveAttribute('type', 'password');
   await words(page, 'Sign in').click();
   await expect(page.getByRole('alert')).toHaveText('The address or the password is wrong.');
   await page.getByLabel('Password').fill(PASSWORD);
   await words(page, 'Sign in').click();
   await expect(page.getByText('Nothing grows here yet.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Welcome back Ada' })).toBeVisible();
+  await words(page, 'Change my name').click();
+  await page.getByRole('textbox', { name: 'Your name' }).fill('Zoé');
+  await words(page, 'Keep').click();
+  await expect(page.getByRole('heading', { name: 'Welcome back Zoé' })).toBeVisible();
 });
 
 test('a photo is removed for good, once one is sure', async ({ page }) => {

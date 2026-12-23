@@ -132,7 +132,7 @@ def test_keeping_needs_an_account_and_opening_one_loses_nothing(visitor):
     image = {"image": e["generation"]["images"][0]["id"], "name": "Whiskers"}
     r = visitor.put("/api/kept", json=image)
     assert (r.status_code, r.json()["detail"]["code"]) == (403, "account_needed")
-    visitor.post("/api/account", json={"email": "keeper@example.com", "password": "correct horse"})
+    visitor.post("/api/account", json={"name": "Someone", "email": "keeper@example.com", "password": "correct horse"})
     assert visitor.put("/api/kept", json=image).status_code == 200
     renamed = visitor.put("/api/kept", json={**image, "name": "Riverbed"}).json()
     kept = visitor.get("/api/kept").json()
@@ -210,7 +210,7 @@ def test_nobody_reaches_what_belongs_to_someone_else(member, browser, picture):
     kept = member.put("/api/kept", json={"image": image}).json()["kept"]
     stranger, passer = browser(), browser()
     begin(stranger, origin="chance")
-    stranger.post("/api/account", json={"email": "stranger@example.com", "password": "correct horse"})
+    stranger.post("/api/account", json={"name": "Someone", "email": "stranger@example.com", "password": "correct horse"})
     asks = [
         ("GET", f"/api/photos/{photo}", None),
         ("DELETE", f"/api/photos/{photo}", None),
@@ -333,3 +333,25 @@ def test_an_evolution_grows_from_two_photos_and_goes_on_without_the_second(membe
     assert all("photo" in i["formula"] for i in bred.json()["generation"]["images"])
     three = member.post("/api/first", json={"origin": "photo", "photos": [pair[0]] * 3})
     assert three.status_code == 422
+
+
+@pytest.mark.parametrize("how", [{"origin": "chance"}, {"origin": "photo"}, {"origin": "formula", "formula": CORAL}])
+def test_other_images_are_grown_in_place_of_these(visitor, how):
+    _, e = begin(visitor, **how)
+    first = e["generation"]
+    ask = lambda g: visitor.post(f"/api/generations/{g['id']}/again").json()
+    other = ask(first)["generation"]
+    assert other["parent"] == first["parent"] and not other["sorted"]
+    assert not {i["formula"] for i in other["images"]} & {i["formula"] for i in first["images"]}
+    # and again further on: from the same parents, beside the ones that did not please
+    other = show(visitor, other)
+    bred = breed(visitor, other, other["images"][:2], keep=["form"], boldness=0.1)["generation"]
+    again = ask(bred)
+    assert [s["parent"] for s in again["stem"]][-2:] == [other["id"]] * 2
+    family = visitor.get(f"/api/images/{again['generation']['images'][0]['id']}/family").json()["images"]
+    assert {i["id"] for i in family} & {i["id"] for i in other["images"][:2]}
+
+
+def test_more_grow_from_a_photo_since_some_will_have_lost_it(visitor):
+    grown = lambda **how: len(visitor.post("/api/first", json=how).json()["images"])
+    assert grown(origin="photo") == 2 * grown(origin="chance")

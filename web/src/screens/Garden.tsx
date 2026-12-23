@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
-import { useEffect, useState } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
 import { type Glimpse, type Kept, type Photo, api, photoUrl } from '../api';
 import { membrane, outline } from '../membrane';
 import { Link, Picture, Trouble, Waiting, useMe, useSize, useWork, SureButton } from '../pieces';
@@ -26,6 +26,7 @@ export function Garden({ kept }: { kept: boolean }) {
     });
   return (
     <main className="garden">
+      <Greeting />
       <nav className="tabs">
         <Link to={{ screen: 'garden', kept: false }} aria-current={kept ? undefined : 'page'}>
           {t.evolutions}
@@ -192,6 +193,42 @@ function Shelf() {
         </section>
       )}
       <Waiting when={busy} />
+    </div>
+  );
+}
+
+/** Who the garden belongs to, and what they like to be called. */
+function Greeting() {
+  const t = useWords();
+  const { me, setMe } = useMe();
+  const [name, setName] = useState<string | null>(null); // while it is being changed
+  const { busy, trouble, work } = useWork();
+  const change = (e: FormEvent): void => {
+    e.preventDefault();
+    void work(async () => {
+      setMe(await api.rename(name!));
+      setName(null);
+    });
+  };
+  if (name !== null)
+    return (
+      <form className="greeting" onSubmit={change}>
+        <label>
+          {t.yourName}
+          <input autoFocus autoComplete="name" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setName(null)} />
+        </label>
+        <button className="quiet" disabled={busy}>
+          {t.keep}
+        </button>
+        <Trouble with={trouble} />
+      </form>
+    );
+  return (
+    <div className="greeting">
+      <h2>{me!.name ? t.welcome(me!.name) : t.garden}</h2>
+      <button className="leave" onClick={() => setName(me!.name)}>
+        {me!.name ? t.changeName : t.addName}
+      </button>
     </div>
   );
 }

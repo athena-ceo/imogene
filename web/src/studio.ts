@@ -1,8 +1,9 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // The one place where images are drawn and sorted: a page has a single drawing engine.
-import { type Fault, type Look, difference, fault, measure } from './drawing/checks';
+import { CHECKS, type Fault, type Look, difference, fault } from './drawing/checks';
 import { Engine } from './drawing/engine';
 import type { Tree } from './drawing/plan';
+import { survey } from './drawing/survey';
 
 export const POOL = 12;
 const LONGEST = 4096;
@@ -75,10 +76,14 @@ export async function file(tree: Tree, width: number, height: number, photos: st
 
 export type Sorted = { shown: number[]; aside: Record<number, Fault | 'spare'> };
 
+const LEFT_BEHIND = 0.85;
+
 /** Choose what is worth showing. The last of the twelve is the stranger, the candidate least like the others. */
 export function choose(looks: Look[], off: string[] = [], known: Look[] = []): Sorted {
   const aside: Sorted['aside'] = {};
   const good: number[] = [];
+  // where hardly any image shows the photo, the person has bred away from it, and that is no fault
+  if (looks.filter((l) => CHECKS.lost(l, [])).length > LEFT_BEHIND * looks.length) off = [...off, 'lost'];
   const kept = [...known];
   looks.forEach((look, i) => {
     const wrong = fault(look, kept, off);
@@ -98,7 +103,7 @@ export function choose(looks: Look[], off: string[] = [], known: Look[] = []): S
   return { shown, aside };
 }
 
-const LEAST_BAD: Fault[] = ['plain', 'twin', 'pale', 'dark', 'noisy', 'flat'];
+const LEAST_BAD: Fault[] = ['plain', 'twin', 'pale', 'dark', 'noisy', 'lost', 'flat'];
 
 /** Fill a pool that stayed too small with the nearest candidates. */
 export function fill({ shown, aside }: Sorted): Sorted {
@@ -110,16 +115,10 @@ export function fill({ shown, aside }: Sorted): Sorted {
 
 /** Draw the candidates very small and sort them. */
 export async function sort(trees: Tree[], photos: string[], off: string[] = []): Promise<Sorted> {
-  const w = 48;
   await Promise.all(photos.map(load));
-  const h = even(w / (await ratio(photos)));
-  const e = drawing(photos);
-  const measured = (some: Tree[]): Look[] => {
-    e.sheet(some, w, h, 8);
-    return e.read(some.length, w, h, 8).map((p) => measure(p, w, h));
-  };
-  // an image that is only a photo again is a twin of it
-  return choose(measured(trees), off, photos.length ? measured(photos.map((_, i) => ['free', ['look', [i ? 'photo2' : 'photo']]])) : []);
+  const shape = 1 / (await ratio(photos));
+  const { looks, known } = survey(drawing(photos), trees, photos.length, shape);
+  return choose(looks, off, known); // an image that is only a photo again is a twin of it
 }
 
 /** A few colours from each image, for the rungs of the helix. */
