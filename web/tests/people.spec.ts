@@ -71,6 +71,25 @@ test('a stranger finds the door closed, whatever the address', async ({ page, re
   await expect(page.getByRole('alert')).toHaveText('This invitation no longer works. Ask for a new one.');
 });
 
+test('a frame never grows with the image drawn to fit it', async ({ page }) => {
+  // Safari lets a frame of fixed proportions grow with what is in it, and Chrome does so when nothing is cut off
+  const grown = () =>
+    page.evaluate(() => {
+      const frames = [...document.querySelectorAll<HTMLElement>('.organism, .shot')];
+      const before = frames.map((f) => f.offsetHeight);
+      for (const f of frames) {
+        f.style.overflow = 'visible';
+        f.querySelector('canvas')!.height += 3000;
+      }
+      return { frames: frames.length, grown: frames.filter((f, i) => f.offsetHeight !== before[i]).length };
+    });
+  for (const [address, frames] of [['/', 1], ['/about', 4], ['/ideas', 4]] as const) {
+    await page.goto(address);
+    await expect(page.locator('.organism canvas, .shot canvas')).toHaveCount(frames);
+    expect(await grown(), address).toEqual({ frames, grown: 0 });
+  }
+});
+
 test('an admin invites someone, who comes in, is suspended, let back in and removed', async ({ page, browser }) => {
   await admin(page);
   const [name, email] = [`Mei ${address()}`, address()];

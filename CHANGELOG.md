@@ -25,6 +25,7 @@
   admin; both take `dev` or `prod`. Migrations 0004 and 0005.
 - **`./imogene.sh nginx prod`** adds Imogene to the site's nginx file on the server, which other applications share: it
   shows the change, keeps the old file, and puts it back if nginx refuses the new one. `imogene.athenadecisions.com` leads to the same place. The README says how to go online.
+- **The guide on an iPhone**: its pages no longer grow without end in Safari, which froze them.
 - **GitHub's tests**: taking away a second photo has a test of its own, which waits for the drawing to end; it ran out of
   time where there is no graphics card.
 - **Words**: describe what you would like to see, « bronze coral at dusk », and Claude writes ten formulas for it,
