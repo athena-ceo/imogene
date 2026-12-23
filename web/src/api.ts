@@ -6,20 +6,22 @@ export type Picture = { formula: string; tree: Tree };
 export type Individual = Picture & { id: string; generation: string; evolution: string; parents: string[]; shown: number | null; fault: string | null };
 export type Generation = { id: string; parent: string | null; place: number; sorted: boolean; images: Individual[] };
 export type Stem = { id: string; parent: string | null; place: number; images: Picture[] };
-export type Glimpse = { id: string; name: string; photo: string | null; stem: Stem[] };
+export type Glimpse = { id: string; name: string; photos: Pair; stem: Stem[] };
+/** The photo an evolution grows from and the second one, where there are any. */
+export type Pair = [string | null, string | null];
 export type Photo = { id: string; width: number; height: number };
 export type Me = { email: string | null };
 export type Evolution = {
   id: string;
   name: string;
-  photo: string | null;
+  photos: Pair;
   checks_off: string[];
   stem: Stem[];
   generation: Generation;
 };
-export type Kept = Individual & { kept: string; name: string; photo: string | null; filter: boolean };
-export type Family = { photo: string | null; images: Individual[]; children: Individual[]; siblings: Individual[] };
-export type Beginning = { origin: 'chance' | 'photo' | 'kept' | 'formula'; character?: string; photo?: string; image?: string; formula?: string };
+export type Kept = Individual & { kept: string; name: string; photos: Pair; filter: boolean };
+export type Family = { photos: Pair; images: Individual[]; children: Individual[]; siblings: Individual[] };
+export type Beginning = { origin: 'chance' | 'photo' | 'kept' | 'formula'; character?: string; photos?: string[]; image?: string; formula?: string };
 export type Shown = { shown: number[]; aside: Record<number, string> };
 export type Part = 'form' | 'light' | 'colour';
 

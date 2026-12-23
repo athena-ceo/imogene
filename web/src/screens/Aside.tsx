@@ -13,7 +13,7 @@ export const setAside = (g: Generation): Individual[] => g.images.filter((i) => 
 
 type Props = {
   e: Evolution;
-  photo: string | null;
+  photos: string[];
   ratio: number;
   onPutBack: (g: Generation) => void;
   onChecks: (off: string[]) => void;
@@ -21,7 +21,7 @@ type Props = {
 };
 
 /** What was set aside and why. Any image can be put back, and any check switched off for this evolution. */
-export function Aside({ e, photo, ratio, onPutBack, onChecks, back }: Props) {
+export function Aside({ e, photos, ratio, onPutBack, onChecks, back }: Props) {
   const t = useWords();
   const { busy, trouble, work } = useWork();
   const away = setAside(e.generation);
@@ -64,7 +64,7 @@ export function Aside({ e, photo, ratio, onPutBack, onChecks, back }: Props) {
                   style={{ width: WIDTH, height: WIDTH / ratio, borderRadius: outline(membrane(i.id)) }}
                   onClick={() => void work(async () => onPutBack(await api.putBack(i.id)))}
                 >
-                  <Picture tree={i.tree} width={WIDTH} height={WIDTH / ratio} photo={photo} />
+                  <Picture tree={i.tree} width={WIDTH} height={WIDTH / ratio} photos={photos} />
                   <span>{t.putBackShort}</span>
                 </button>
               ))}

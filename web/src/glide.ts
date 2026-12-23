@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // The close-up's movement: gliding from one image to its relatives, by click, key, wheel or finger.
 // The view is always a blend of two arrangements: where it is, `at`, and where it goes, `to`.
-import { type Individual, api } from './api';
+import { type Pair, type Individual, api } from './api';
 import { type Kin, type Spot, type View, ancestry, arrange, between } from './arrange';
 import { membrane, outline } from './membrane';
 import { paint, ratio } from './studio';
@@ -12,7 +12,7 @@ const same = (a: View | null, b: View | null): boolean => a?.image === b?.image 
 export type Arrival = { image: Individual; tree: boolean; ancestors: number; generations: number };
 type Options = {
   field: HTMLElement;
-  photo: (photo: string | null, images: Individual[]) => string | null;
+  photos: (photos: Pair, images: Individual[]) => string[];
   label: (i: Individual) => string;
   arrived: (a: Arrival) => void;
   failed: (e: unknown) => void;
@@ -30,7 +30,7 @@ export class Glide {
   private to: View | null = null;
   private t = 0;
   private frameId = 0;
-  private photo: string | null = null;
+  private photos: string[] = [];
   private shape = 1.6;
   private chosen: string[] = [];
   private axis: { along: 'x' | 'y'; sign: number } | null = null;
@@ -68,7 +68,7 @@ export class Glide {
         const brood = [...f.siblings, itself].filter((i) => i.shown !== null || i === itself);
         this.broods.set(itself.generation, brood.sort((a, b) => (a.shown ?? 99) - (b.shown ?? 99)).map((i) => i.id));
         this.young.set(id, f.children.map((i) => i.id));
-        this.photo ??= this.o.photo(f.photo, f.images);
+        if (!this.photos.length) this.photos = this.o.photos(f.photos, f.images);
       });
       found.catch(() => this.asked.delete(id));
       this.asked.set(id, found);
@@ -79,7 +79,7 @@ export class Glide {
   async open(id: string): Promise<void> {
     try {
       await this.know(id);
-      if (this.photo) this.shape = await ratio(this.photo);
+      if (this.photos.length) this.shape = await ratio(this.photos);
     } catch (e) {
       return this.o.failed(e);
     }
@@ -106,7 +106,7 @@ export class Glide {
 
   private field = () => {
     const { clientWidth: width, clientHeight: height } = this.o.field;
-    return { width, height, shape: this.photo ? this.shape : width < 620 ? 1 : 1.6 };
+    return { width, height, shape: this.photos.length ? this.shape : width < 620 ? 1 : 1.6 };
   };
 
   private tile(id: string): HTMLButtonElement {
@@ -130,8 +130,7 @@ export class Glide {
 
   private draw(tile: HTMLButtonElement, id: string, height: number): void {
     const canvas = tile.firstChild as HTMLCanvasElement;
-    const uses = /\bphoto\b/.test(this.images.get(id)!.formula) ? this.photo : null;
-    void paint(canvas, this.images.get(id)!.tree, height * this.field().shape, height, uses).catch(this.o.failed);
+    void paint(canvas, this.images.get(id)!.tree, height * this.field().shape, height, this.photos).catch(this.o.failed);
   }
 
   private frame(): void {

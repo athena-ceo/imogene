@@ -39,6 +39,7 @@ main{flex:1;min-height:640px}
 .origin i{display:grid;place-items:center;font:400 26px/1 ui-monospace,Menlo,monospace;background:var(--deeper)}
 .origin[aria-pressed=true] :is(canvas,i){box-shadow:0 0 0 3px var(--deeper),0 0 0 8px var(--coral)}
 .origin b{font-size:24px;line-height:1.1}
+.second{display:flex;align-items:center;gap:14px}.second canvas{border-radius:50%;box-shadow:var(--rim)}
 .more{padding:2px 8px 18px 106px;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center}
 .shelf{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.shelf canvas{width:100%;height:auto;border-radius:30% 34% 28% 36%/36% 30% 34% 28%;box-shadow:0 0 0 2px var(--kelp)}
 .shelf [aria-pressed=true] canvas{box-shadow:0 0 0 2px var(--deeper),0 0 0 6px var(--coral)}

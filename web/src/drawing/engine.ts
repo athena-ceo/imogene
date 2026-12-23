@@ -21,9 +21,9 @@ export class Engine {
   private growths = new Map<string, WebGLTexture>();
   private frame: WebGLFramebuffer;
   private programs: WebGLTexture;
-  private photo: WebGLTexture;
-  private photos = 0; // how many there have been
-  private photoSize: Frame = { width: 1, height: 1 };
+  private photos: ({ texture: WebGLTexture } & Frame)[];
+  private two = false; // whether there is a second photo
+  private changes = 0; // how many times the photos were changed
   private pictures: { texture: WebGLTexture; scratch: [WebGLTexture, WebGLTexture]; layers: number } & Frame;
 
   constructor() {
@@ -35,21 +35,28 @@ export class Engine {
     gl.bindVertexArray(gl.createVertexArray());
     this.frame = gl.createFramebuffer();
     this.programs = this.texture(gl.TEXTURE_2D, gl.NEAREST);
-    this.photo = this.texture(gl.TEXTURE_2D, gl.LINEAR, gl.MIRRORED_REPEAT);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([128, 128, 128, 255]));
+    this.photos = [0, 1].map(() => {
+      const texture = this.texture(gl.TEXTURE_2D, gl.LINEAR, gl.MIRRORED_REPEAT);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([128, 128, 128, 255]));
+      return { texture, width: 1, height: 1 };
+    });
     this.pictures = this.room(2, 2, 1);
   }
 
-  setPhoto(photo: Photo): void {
+  /** The photo that images are made from, and a second one if there are two. Without it, the first stands in for it. */
+  setPhotos(photos: Photo[]): void {
     const { gl } = this;
-    gl.bindTexture(gl.TEXTURE_2D, this.photo);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, photo);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-    gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    this.photos++;
-    this.photoSize = { width: photo.width, height: photo.height };
+    photos.slice(0, 2).forEach((photo, i) => {
+      gl.bindTexture(gl.TEXTURE_2D, this.photos[i]!.texture);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, photo);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      Object.assign(this.photos[i]!, { width: photo.width, height: photo.height });
+    });
+    this.two = photos.length > 1;
+    this.changes++;
   }
 
   /** Draw many expressions at once, side by side on the canvas, without preparing any of them. Each side must be even. */
@@ -150,8 +157,8 @@ export class Engine {
       this.read2D(s, 'state', grown, 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     } else {
-      const s = this.shader(S.VERTEX, pass.kind === 'blur' ? S.BLUR : S.EDGES);
-      const source = pass.source && pass.source + first;
+      const s = this.shader(S.VERTEX, S.FROM_PICTURE[pass.kind]);
+      const source = S.numbered(pass.source, first);
       const draw = (into: WebGLTexture, values: Values): void => {
         this.target(into, area);
         gl.useProgram(s.id);
@@ -160,13 +167,14 @@ export class Engine {
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       };
       if (pass.kind === 'edges') return draw(one, {});
-      // textures 0 to 2 are taken by the surroundings; the half-done blur is the fourth
+      if (pass.kind !== 'blur') return draw(one, { size: pass.size, seed: pass.seed });
+      // textures 0 to 2 and 4 are taken by the surroundings, 3 is for the half-done blur
       gl.useProgram(s.id);
-      this.read2D(s, 'half_done', this.photo, 3);
+      this.read2D(s, 'half_done', this.photos[0]!.texture, 3);
       draw(two, { along: [pass.radius / 2, 0], second: 0 });
       this.read2D(s, 'half_done', two, 3);
       draw(one, { along: [0, pass.radius / 2], second: 1 });
-      this.read2D(s, 'half_done', this.photo, 3);
+      this.read2D(s, 'half_done', this.photos[0]!.texture, 3);
     }
   }
 
@@ -174,7 +182,7 @@ export class Engine {
   private grow(pass: Extract<Pass, { kind: 'growth' }>, first: number): WebGLTexture {
     const { gl } = this;
     // steering that looks at the photo gives other tissue for another photo
-    const key = `${pass.key}|${pass.key.includes('"photo"') ? this.photos : ''}`;
+    const key = `${pass.key}|${/"photo2?"/.test(pass.key) ? this.changes : ''}`;
     const known = this.growths.get(key);
     if (known) {
       this.growths.delete(key);
@@ -260,19 +268,23 @@ export class Engine {
     gl.disable(gl.SCISSOR_TEST);
   }
 
-  /** What every program can see: the photo, the pictures drawn before, and how large a pixel is. */
+  /** What every program can see: the photos, the pictures drawn before, and how large a pixel is. */
   private surroundings(s: Shader, area: Frame, reach?: number): void {
     const { gl } = this;
     const seen = extent(area, reach);
-    const { width, height } = this.photoSize;
-    // the photo covers the image and is cut where the shapes differ
-    const [px, py] = [width / height, 1];
-    const [ex, ey] = reach ? [px, py] : seen;
-    const cover = Math.max(ex / px, ey / py);
-    const fit = [seen[0] / (px * cover), seen[1] / (py * cover)];
     gl.useProgram(s.id);
-    this.set(s, { unit: (2 * seen[1]) / area.height, extent: seen, photo_fit: fit, photo_lod: Math.max(0, Math.log2((height * fit[1]!) / area.height)) });
-    this.read2D(s, 'photo', this.photo, 0);
+    const shape = this.photos[0]!.width / this.photos[0]!.height;
+    ['photo', 'photo2'].forEach((name, i) => {
+      const { texture, width, height } = this.photos[this.two ? i : 0]!;
+      // a photo covers the image and is cut where the shapes differ; tissue is grown for the shape of the first
+      const [px, py] = [width / height, 1];
+      const [ex, ey] = reach ? [shape, 1] : seen;
+      const cover = Math.max(ex / px, ey / py);
+      const fit = [seen[0] / (px * cover), seen[1] / (py * cover)];
+      this.set(s, { [`${name}_fit`]: fit, [`${name}_lod`]: Math.max(0, Math.log2((height * fit[1]!) / area.height)) });
+      this.read2D(s, name, texture, i && 4);
+    });
+    this.set(s, { unit: (2 * seen[1]) / area.height, extent: seen });
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.pictures.texture);
     gl.uniform1i(s.at('pictures'), 1);
@@ -377,6 +389,6 @@ export class Engine {
   }
 }
 
-const READY_MADE = new Set([S.ANY_PROGRAM, S.BLUR, S.EDGES, S.GROWTH_SHOW, ...Object.values(S.LAWS).flatMap((l) => [l.start, l.step])]);
+const READY_MADE = new Set([S.ANY_PROGRAM, ...Object.values(S.FROM_PICTURE), S.GROWTH_SHOW, ...Object.values(S.LAWS).flatMap((l) => [l.start, l.step])]);
 
 const extent = ({ width, height }: Frame, reach?: number): [number, number] => (reach ? [reach, reach] : [width / height, 1]);

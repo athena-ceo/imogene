@@ -17,7 +17,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from imogene_genome import CHARACTERS, VERSION, Birth, ExpressionError, Node, Rules, breed, read, tree, write
-from imogene_genome.language import uses
+from imogene_genome.language import photos as used
 
 from . import photos
 from .account import Database, Known, Member, Visitor, Welcome
@@ -62,6 +62,9 @@ class GenerationOut(BaseModel):
     images: list[IndividualOut]
 
 
+Photos = tuple[UUID | None, UUID | None]  # the photo and the second one; none where there is none, or it was removed
+
+
 class Stem(BaseModel):
     """One generation as the stem shows it: where it grew from, and the images chosen in it, or the first shown."""
 
@@ -75,7 +78,7 @@ class EvolutionOut(BaseModel):
     id: UUID
     name: str
     origin: str
-    photo: UUID | None
+    photos: Photos
     checks_off: list[Fault]
     stem: list[Stem]
     generation: GenerationOut
@@ -86,22 +89,26 @@ class Glimpse(BaseModel):
 
     id: UUID
     name: str
-    photo: UUID | None
+    photos: Photos
     stem: list[Stem]
 
 
 class KeptOut(IndividualOut):
     kept: UUID
     name: str
-    photo: UUID | None
+    photos: Photos
     filter: bool
 
 
 class Family(BaseModel):
-    photo: UUID | None
+    photos: Photos
     images: list[IndividualOut]  # the image itself, then its ancestors, nearest first
     children: list[IndividualOut]
     siblings: list[IndividualOut]
+
+
+def _photos(e: Evolution) -> Photos:
+    return e.photo_id, e.photo2_id
 
 
 def _image(formula: str) -> ImageOut:
@@ -159,7 +166,7 @@ def _evolution(db: Session, e: Evolution, g: Generation) -> EvolutionOut:
         id=e.id,
         name=e.name,
         origin=e.origin,
-        photo=e.photo_id,
+        photos=_photos(e),
         checks_off=e.checks_off,
         stem=_stems(db, [e])[e.id],
         generation=_generation(g),
@@ -200,7 +207,7 @@ class Beginning(BaseModel):
 
     origin: Literal["chance", "photo", "kept", "formula"]
     character: str = "everything"
-    photo: UUID | None = None
+    photos: list[UUID] = Field([], max_length=2)
     image: UUID | None = None
     formula: str = Field("", max_length=20_000)
     seed: Seed | None = None
@@ -228,8 +235,8 @@ def _first(db: Session, person: Person | None, b: Beginning, seed: int) -> tuple
             raise refuse(422, "character_unknown")
         genes = CHARACTERS[b.character]
     elif b.origin == "photo":
-        if b.photo and person:
-            photos.mine(db, person, b.photo)
+        for photo in b.photos if person else ():
+            photos.mine(db, person, photo)
     elif b.origin == "kept":
         if person is None or b.image is None:
             raise refuse(404, "image_missing")
@@ -239,8 +246,8 @@ def _first(db: Session, person: Person | None, b: Beginning, seed: int) -> tuple
             source = read(b.formula)
         except ExpressionError as e:
             raise refuse(422, "formula", message=str(e), mistake=e.code, about=e.about) from None
-    photo = b.origin == "photo" or (source is not None and uses(source, "photo"))
-    return source, breed([source] if source else [], BROOD, Random(seed), Rules(photo=photo, genes=genes, boldness=BOLDNESS))
+    count = max(1, len(b.photos)) if b.origin == "photo" else used(source) if source else 0
+    return source, breed([source] if source else [], BROOD, Random(seed), Rules(photos=count, genes=genes, boldness=BOLDNESS))
 
 
 @router.post("/first")
@@ -263,14 +270,15 @@ def characters() -> list[str]:
 @router.post("/evolutions", status_code=201)
 def begin(b: BeginningShown, db: Database, person: Welcome) -> EvolutionOut:
     source, brood = _first(db, person, b, b.seed)
-    photo = b.photo
+    chosen: list[UUID | None] = [*b.photos]
     root: Individual | None = None
     if b.origin == "kept" and b.image:
         root = _my_individual(db, person, b.image)
-        photo = photo or root.generation.evolution.photo_id
-    if photo:
+        chosen = chosen or [*_photos(root.generation.evolution)]
+    for photo in filter(None, chosen):
         photos.mine(db, person, photo)
-    e = Evolution(person_id=person.id, origin=b.origin, character=b.character, photo_id=photo, checks_off=[])
+    one, two = [*chosen, None, None][:2]
+    e = Evolution(person_id=person.id, origin=b.origin, character=b.character, photo_id=one, photo2_id=two, checks_off=[])
     db.add(e)
     db.flush()
     if b.origin == "formula" and source:
@@ -327,8 +335,8 @@ def _sort(g: Generation, s: Shown) -> None:
 
 def _brood(e: Evolution, parents: Sequence[Individual], seed: int, keep: Sequence[str], boldness: float) -> list[Birth]:
     nodes = [read(p.formula) for p in parents]
-    photo = e.origin == "photo" or any(uses(n, "photo") for n in nodes)
-    rules = Rules(photo=photo, keep=frozenset(keep), genes=CHARACTERS.get(e.character), boldness=boldness)
+    count = 2 if e.photo2_id else max(int(e.origin == "photo"), *map(used, nodes))
+    rules = Rules(photos=count, keep=frozenset(keep), genes=CHARACTERS.get(e.character), boldness=boldness)
     return breed(nodes, BROOD, Random(seed), rules)
 
 
@@ -406,7 +414,7 @@ def garden(db: Database, person: Visitor) -> list[Glimpse]:
     found = db.scalars(mine.order_by(Evolution.created.desc())).all()
     stems = _stems(db, found)
     first = lambda s: s.model_copy(update={"images": s.images[:1]})
-    return [Glimpse(id=e.id, name=e.name, photo=e.photo_id, stem=[first(s) for s in stems[e.id]]) for e in found]
+    return [Glimpse(id=e.id, name=e.name, photos=_photos(e), stem=[first(s) for s in stems[e.id]]) for e in found]
 
 
 def _latest(db: Session, e: Evolution) -> Generation:
@@ -459,7 +467,7 @@ def family(id: UUID, db: Database, person: Known) -> Family:
     born = select(Individual).join(Parentage, Parentage.child_id == Individual.id)
     children = db.scalars(born.where(Parentage.parent_id == id, Individual.shown.is_not(None)).order_by(Individual.shown))
     return Family(
-        photo=root.generation.evolution.photo_id,
+        photos=_photos(root.generation.evolution),
         images=[_individual(i) for i in images.values()],
         children=[_individual(i) for i in children.unique()][:24],
         siblings=[_individual(i) for i in _shown(root.generation.individuals) if i.id != id],
@@ -473,8 +481,8 @@ class Keeping(BaseModel):
 
 def _kept(k: Kept) -> KeptOut:
     i = _individual(k.individual)
-    photo = k.individual.generation.evolution.photo_id
-    return KeptOut(**i.model_dump(), kept=k.id, name=k.name, photo=photo, filter=uses(read(i.formula), "photo"))
+    mine = _photos(k.individual.generation.evolution)
+    return KeptOut(**i.model_dump(), kept=k.id, name=k.name, photos=mine, filter=used(read(i.formula)) > 0)
 
 
 @router.get("/kept")

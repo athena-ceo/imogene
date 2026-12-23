@@ -1,4 +1,5 @@
 # Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
+import re
 import pytest
 
 from imogene_genome import CHARACTERS, read
@@ -143,17 +144,17 @@ def test_keeping_needs_an_account_and_opening_one_loses_nothing(visitor):
 
 def test_a_photo_evolution_uses_the_photo_and_a_kept_filter_goes_on(member, picture):
     photo = member.post("/api/photos", files={"file": picture()}).json()["id"]
-    _, e = begin(member, origin="photo", photo=photo)
-    assert e["photo"] == photo
+    _, e = begin(member, origin="photo", photos=[photo])
+    assert e["photos"] == [photo, None]
     g = breed(member, e["generation"], e["generation"]["images"][:2])["generation"]
     assert all("photo" in i["formula"] for i in e["generation"]["images"] + g["images"])
     kept = member.put("/api/kept", json={"image": e["generation"]["images"][0]["id"]}).json()
-    assert kept["filter"] and kept["photo"] == photo
+    assert kept["filter"] and kept["photos"] == [photo, None]
     _, e2 = begin(member, origin="kept", image=kept["id"])
-    assert e2["photo"] == photo
+    assert e2["photos"] == [photo, None]
     # the photo can go; the evolutions stay
     assert member.delete(f"/api/photos/{photo}").status_code == 204
-    assert member.get(f"/api/evolutions/{e['id']}").json()["photo"] is None
+    assert member.get(f"/api/evolutions/{e['id']}").json()["photos"] == [None, None]
 
 
 def test_choices_are_recorded(member):
@@ -204,7 +205,7 @@ def test_an_image_set_aside_cannot_breed_until_it_is_put_back(visitor):
 
 def test_nobody_reaches_what_belongs_to_someone_else(member, browser, picture):
     photo = member.post("/api/photos", files={"file": picture()}).json()["id"]
-    _, e = begin(member, origin="photo", photo=photo)
+    _, e = begin(member, origin="photo", photos=[photo])
     g, image = e["generation"], e["generation"]["images"][0]["id"]
     kept = member.put("/api/kept", json={"image": image}).json()["kept"]
     stranger, passer = browser(), browser()
@@ -223,8 +224,8 @@ def test_nobody_reaches_what_belongs_to_someone_else(member, browser, picture):
         ("PUT", "/api/kept", {"image": image}),
         ("DELETE", f"/api/kept/{kept}", None),
         ("POST", "/api/first", {"origin": "kept", "image": image}),
-        ("POST", "/api/first", {"origin": "photo", "photo": photo}),
-        ("POST", "/api/evolutions", {"origin": "chance", "photo": photo, "seed": 1, "shown": []}),
+        ("POST", "/api/first", {"origin": "photo", "photos": [photo]}),
+        ("POST", "/api/evolutions", {"origin": "chance", "photos": [photo], "seed": 1, "shown": []}),
     ]
     for method, path, body in asks:
         assert stranger.request(method, path, json=body).status_code == 404, (method, path)
@@ -316,3 +317,19 @@ def test_the_garden_shows_every_generation_of_every_evolution(visitor):
     assert stem[0]["images"][0]["formula"] == a["generation"]["images"][2]["formula"]
     assert len(stem[1]["images"]) == 1 and stem[2]["images"] == []  # nobody has seen the last one yet
     assert garden[0]["stem"][0]["images"][0]["formula"] == b["generation"]["images"][7]["formula"]
+
+
+def test_an_evolution_grows_from_two_photos_and_goes_on_without_the_second(member, picture):
+    pair = [member.post("/api/photos", files={"file": picture(60 + n, 40)}).json()["id"] for n in range(2)]
+    first, e = begin(member, origin="photo", photos=pair)
+    assert e["photos"] == pair
+    assert all({"photo", "photo2"} <= set(re.findall(r"\w+", i["formula"])) for i in first["images"])
+    image = e["generation"]["images"][0]["id"]
+    assert member.get(f"/api/images/{image}/family").json()["photos"] == pair
+    member.delete(f"/api/photos/{pair[1]}")
+    assert member.get("/api/evolutions").json()[0]["photos"] == [pair[0], None]
+    bred = member.post(f"/api/generations/{e['generation']['id']}/breed", json={"chosen": [image]})
+    assert bred.status_code == 201
+    assert all("photo" in i["formula"] for i in bred.json()["generation"]["images"])
+    three = member.post("/api/first", json={"origin": "photo", "photos": [pair[0]] * 3})
+    assert three.status_code == 422

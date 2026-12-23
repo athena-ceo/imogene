@@ -16,8 +16,9 @@ export type Pass =
   | { kind: 'draw'; program: Program }
   | { kind: 'blur'; source: number; radius: number }
   | { kind: 'edges'; source: number }
+  | { kind: 'strokes' | 'engraving'; source: number; size: number; seed: number }
   | { kind: 'growth'; law: Law; program: Program; settings: number[]; seed: number; key: string };
-/** Pictures are numbered from 1 in the order of `passes`; picture 0 is the photo. */
+/** Pictures are numbered from 1 in the order of `passes`; picture 0 is the photo and -1 the second one. */
 export type Plan = { passes: Pass[]; main: Program };
 
 const isCall = (t: Tree): t is Call => Array.isArray(t);
@@ -68,6 +69,7 @@ export function plan(expression: Tree): Plan {
   function picture(t: Tree): number {
     if (!isCall(t) || typeOf(t) !== 'picture') return picture(['draw', t]);
     if (t[0] === 'photo') return 0;
+    if (t[0] === 'photo2') return -1;
     const key = JSON.stringify(t);
     const known = pictures.get(key);
     if (known !== undefined) return known;
@@ -75,6 +77,7 @@ export function plan(expression: Tree): Plan {
     if (t[0] === 'draw') pass = { kind: 'draw', program: program((b) => b.as(t[1]!, 0, 'colour')) };
     else if (t[0] === 'blur') pass = { kind: 'blur', source: picture(t[1]!), radius: t[2] as number };
     else if (t[0] === 'edges') pass = { kind: 'edges', source: picture(t[1]!) };
+    else if (t[0] === 'strokes' || t[0] === 'engraving') pass = { kind: t[0], source: picture(t[1]!), size: t[2] as number, seed: t[3] as number };
     else if (GENES[t[0]]!.pass === 'growth') {
       const settings = t.slice(2) as number[];
       pass = { kind: 'growth', law: t[0] as Law, program: program((b) => b.as(t[1]!, 0, 'number')), seed: settings.pop()!, settings, key };

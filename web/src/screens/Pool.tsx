@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 import { useEffect, useRef, useState } from 'react';
-import { type Evolution, type Generation, type Part, Refusal, api, photoUrl } from '../api';
+import { type Evolution, type Generation, type Pair, type Part, Refusal, api, photoUrl } from '../api';
 import { membrane, outline } from '../membrane';
 import { Link, Picture, SAMPLE, Trouble, Waiting, useSize, useWork } from '../pieces';
 import { go } from '../place';
@@ -13,10 +13,10 @@ import { scatter } from './Start';
 const ROUNDS = 3; // how many times more candidates are asked for before the pool is filled with the nearest
 
 /** Sort a generation the server has bred but nobody has seen yet. */
-async function settle(e: Evolution, photo: string | null): Promise<Evolution> {
+async function settle(e: Evolution, photos: string[]): Promise<Evolution> {
   let g = e.generation;
   if (g.sorted) return e;
-  let sorted = await sort(g.images.map((i) => i.tree), photo, e.checks_off);
+  let sorted = await sort(g.images.map((i) => i.tree), photos, e.checks_off);
   for (let i = 0; i < ROUNDS && sorted.shown.length < POOL; i++) {
     try {
       g = await api.more(g.id);
@@ -24,13 +24,14 @@ async function settle(e: Evolution, photo: string | null): Promise<Evolution> {
       if (wrong instanceof Refusal && wrong.code === 'enough') break;
       throw wrong;
     }
-    sorted = await sort(g.images.map((x) => x.tree), photo, e.checks_off);
+    sorted = await sort(g.images.map((x) => x.tree), photos, e.checks_off);
   }
   return { ...e, generation: await api.show(g.id, fill(sorted)) };
 }
 
-export const photoOf = (photo: string | null, images: { formula: string }[]): string | null =>
-  images.some((i) => /\bphoto\b/.test(i.formula)) ? (photo ? photoUrl(photo) : SAMPLE) : null;
+/** The photos to draw some images with: none if they use none, and the sample where the first is missing. */
+export const photosOf = ([one, two]: Pair, images: { formula: string }[]): string[] =>
+  images.some((i) => /\bphoto2?\b/.test(i.formula)) ? [one ? photoUrl(one) : SAMPLE, ...(two ? [photoUrl(two)] : [])] : [];
 
 export function Pool({ evolution, generation, image, aside }: { evolution: string; generation: string | null; image: string | null; aside?: boolean }) {
   const t = useWords();
@@ -49,9 +50,9 @@ export function Pool({ evolution, generation, image, aside }: { evolution: strin
     const mine = ++latest.current;
     const next = await asked;
     if (mine !== latest.current) return false;
-    const photo = photoOf(next.photo, next.generation.images);
-    const settled = await settle(next, photo);
-    const shape = await ratio(photo);
+    const photos = photosOf(next.photos, next.generation.images);
+    const settled = await settle(next, photos);
+    const shape = await ratio(photos);
     if (mine !== latest.current) return false;
     setShape(shape);
     setE(settled);
@@ -74,7 +75,7 @@ export function Pool({ evolution, generation, image, aside }: { evolution: strin
     });
 
   const shown = e ? e.generation.images.filter((i) => i.shown !== null).sort((a, b) => a.shown! - b.shown!) : [];
-  const photo = e ? photoOf(e.photo, shown) : null;
+  const photos = e ? photosOf(e.photos, shown) : [];
   const { at } = scatter(size.width, size.height, shape, shown.length);
   const away = e ? setAside(e.generation) : [];
   const update = (generation: Generation): void => setE((now) => now && { ...now, generation });
@@ -83,7 +84,7 @@ export function Pool({ evolution, generation, image, aside }: { evolution: strin
     return (
       <Aside
         e={e}
-        photo={photoOf(e.photo, e.generation.images)}
+        photos={photosOf(e.photos, e.generation.images)}
         ratio={shape}
         onPutBack={update}
         onChecks={(checks_off) => setE((now) => now && { ...now, checks_off })}
@@ -105,7 +106,7 @@ export function Pool({ evolution, generation, image, aside }: { evolution: strin
                   style={{ borderRadius: outline(membrane(i.id)) }}
                   onClick={() => go({ screen: 'pool', evolution, generation, image: i.id })}
                 >
-                  <Picture tree={i.tree} width={place.width} height={place.height} photo={photo} />
+                  <Picture tree={i.tree} width={place.width} height={place.height} photos={photos} />
                 </button>
                 <button className="bud" aria-label={t.choose(n + 1)} aria-pressed={chosen.includes(i.id)} onClick={() => toggle(i.id)} />
               </div>
@@ -160,7 +161,7 @@ const STEP = 92;
 function Stem({ e }: { e: Evolution }) {
   const t = useWords();
   const [ref, { width, height }] = useSize<HTMLElement>();
-  const photo = photoOf(e.photo, e.stem.flatMap((s) => s.images));
+  const photos = photosOf(e.photos, e.stem.flatMap((s) => s.images));
   const across = width > height;
   const long = Math.max(across ? width : height, e.stem.length * STEP + 40);
   const spot = (place: number): [number, number] =>
@@ -195,7 +196,7 @@ function Stem({ e }: { e: Evolution }) {
               style={{ left: x - 31, top: y - 31 }}
               onClick={() => go({ screen: 'pool', evolution: e.id, generation: s.id, image: null })}
             >
-              {sign && <Picture tree={sign.tree} width={62} height={62} photo={photo} />}
+              {sign && <Picture tree={sign.tree} width={62} height={62} photos={photos} />}
             </button>
           );
         })}

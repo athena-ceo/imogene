@@ -35,26 +35,27 @@ export function load(photo: string): Promise<HTMLCanvasElement> {
   return found;
 }
 
-function drawing(photo: string | null): Engine {
+/** The engine with these photos, all loaded before. Nothing may wait between this and the drawing: another image could change them. */
+function drawing(photos: string[]): Engine {
   engine ??= new Engine();
-  if (photo && photo !== current) {
-    engine.setPhoto(ready.get(photo)!);
-    current = photo;
+  if (photos.length && photos.join() !== current) {
+    engine.setPhotos(photos.map((p) => ready.get(p)!));
+    current = photos.join();
   }
   return engine;
 }
 
-/** Width over height: a photo's own, or that of the pool. */
-export async function ratio(photo: string | null): Promise<number> {
+/** Width over height: that of the photo, the first if there are two, or that of the pool. */
+export async function ratio([photo]: string[]): Promise<number> {
   if (!photo) return 1.3;
   const canvas = await load(photo);
   return canvas.width / canvas.height;
 }
 
 /** Draw into a canvas, at twice the size and reduced, for smooth edges. */
-export async function paint(canvas: HTMLCanvasElement, tree: Tree, width: number, height: number, photo: string | null): Promise<void> {
-  if (photo) await load(photo);
-  const e = drawing(photo);
+export async function paint(canvas: HTMLCanvasElement, tree: Tree, width: number, height: number, photos: string[]): Promise<void> {
+  await Promise.all(photos.map(load));
+  const e = drawing(photos);
   const [w, h] = [even(width * sharp()), even(height * sharp())];
   const twice = Math.max(w, h) * 2 <= LONGEST ? 2 : 1;
   e.sheet([tree], w * twice, h * twice, 1);
@@ -65,9 +66,9 @@ export async function paint(canvas: HTMLCanvasElement, tree: Tree, width: number
 }
 
 /** One image at full size, as a file. */
-export async function file(tree: Tree, width: number, height: number, photo: string | null): Promise<Blob> {
-  if (photo) await load(photo);
-  const e = drawing(photo);
+export async function file(tree: Tree, width: number, height: number, photos: string[]): Promise<Blob> {
+  await Promise.all(photos.map(load));
+  const e = drawing(photos);
   e.large(tree, even(width), even(height));
   return new Promise((done, failed) => e.canvas.toBlob((b) => (b ? done(b) : failed(new Error('no image'))), 'image/png'));
 }
@@ -108,16 +109,17 @@ export function fill({ shown, aside }: Sorted): Sorted {
 }
 
 /** Draw the candidates very small and sort them. */
-export async function sort(trees: Tree[], photo: string | null, off: string[] = []): Promise<Sorted> {
+export async function sort(trees: Tree[], photos: string[], off: string[] = []): Promise<Sorted> {
   const w = 48;
-  const h = even(w / (await ratio(photo)));
-  const e = drawing(photo);
+  await Promise.all(photos.map(load));
+  const h = even(w / (await ratio(photos)));
+  const e = drawing(photos);
   const measured = (some: Tree[]): Look[] => {
     e.sheet(some, w, h, 8);
     return e.read(some.length, w, h, 8).map((p) => measure(p, w, h));
   };
-  // an image that is only the photo again is a twin of it
-  return choose(measured(trees), off, photo ? measured([['free', ['look', ['photo']]]]) : []);
+  // an image that is only a photo again is a twin of it
+  return choose(measured(trees), off, photos.length ? measured(photos.map((_, i) => ['free', ['look', [i ? 'photo2' : 'photo']]])) : []);
 }
 
 /** A few colours from each image, for the rungs of the helix. */
@@ -137,7 +139,7 @@ export function ground(): string {
   const web: Tree = ['at', ['cells', 2.2, 5], ['warp', ['here'], ['noise', 1.2, 3], ['noise', 1.2, 4]]];
   const deep: Tree = ['dissolve', { rgb: [0.035, 0.085, 0.19] }, { rgb: [0.085, 0.33, 0.41] }, ['mul', ['y'], ['y']]];
   const water: Tree = ['free', ['dissolve', deep, { rgb: [0.42, 0.78, 0.74] }, ['mul', ['mul', ['y'], 0.3], ['power', web, 3]]]];
-  const e = drawing(null);
+  const e = drawing([]);
   e.sheet([water], 1600, 1000, 1);
   const c = document.createElement('canvas');
   Object.assign(c, { width: 1600, height: 1000 });

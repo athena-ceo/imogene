@@ -59,6 +59,7 @@ class Evolution(Base):
     origin: Mapped[str]  # chance, photo, kept, formula
     character: Mapped[str] = mapped_column(default="everything")
     photo_id: Mapped[UUID | None] = mapped_column(ForeignKey("photo.id", ondelete="SET NULL"))
+    photo2_id: Mapped[UUID | None] = mapped_column(ForeignKey("photo.id", ondelete="SET NULL"))
     checks_off: Mapped[list] = mapped_column(default=list)
     created: Mapped[datetime] = _now()
     removed: Mapped[datetime | None]  # leaves the garden; its images stay, since kept images may descend from them

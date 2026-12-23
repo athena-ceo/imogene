@@ -9,11 +9,11 @@ import { coloursOf, paint } from './studio';
 import { explain, useWords } from './words';
 
 /** An image, drawn at the size it is given. */
-export function Picture({ tree, width, height, photo, className }: { tree: Tree; width: number; height: number; photo: string | null; className?: string }) {
+export function Picture({ tree, width, height, photos, className }: { tree: Tree; width: number; height: number; photos: string[]; className?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    if (width > 0 && height > 0) void paint(canvas.current!, tree, width, height, photo).catch(() => undefined);
-  }, [tree, width, height, photo]);
+    if (width > 0 && height > 0) void paint(canvas.current!, tree, width, height, photos).catch(() => undefined);
+  }, [tree, width, height, photos.join()]);
   return <canvas ref={canvas} className={className} />;
 }
 
@@ -101,13 +101,13 @@ export function Trouble({ with: trouble }: { with: Refusal | null }) {
 }
 
 /** Choose a photo from the computer or the phone. */
-export function PhotoButton({ onPhoto }: { onPhoto: (file: File) => void }) {
+export function PhotoButton({ label, onPhoto }: { label?: string; onPhoto: (file: File) => void }) {
   const t = useWords();
   const input = useRef<HTMLInputElement>(null);
   return (
     <>
       <button className="quiet" onClick={() => input.current!.click()}>
-        {t.choosePhoto}
+        {label ?? t.choosePhoto}
       </button>
       <input
         ref={input}

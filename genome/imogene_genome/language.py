@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from .catalogue import ANY, COLOUR, COLOUR_NAMES, COLOURS, GENES, LIMITS, NUMBER, PICTURE, Setting, tidy
 
 Path = tuple[int, ...]
+PHOTOS = ("photo", "photo2")  # the first, which gives an image its shape, and the second
 PARTS = {"form": NUMBER, "light": NUMBER, "colour": COLOUR}
 
 
@@ -253,9 +254,14 @@ def measure(root: Node) -> dict[str, float]:
         "size": len(genes),
         "depth": max((d for d, _ in genes), default=0),
         "cost": sum(GENES[n.name].cost for _, n in genes),
-        "pictures": sum(GENES[n.name].gives == PICTURE and n.name != "photo" for _, n in genes),
+        "pictures": sum(GENES[n.name].gives == PICTURE and n.name not in PHOTOS for _, n in genes),
         "growth": sum(GENES[n.name].grows for _, n in genes),
     }
+
+
+def photos(root: Node) -> int:
+    """How many photos an expression was made for."""
+    return max((i + 1 for i, name in enumerate(PHOTOS) if uses(root, name)), default=0)
 
 
 def uses(root: Node, name: str) -> bool:

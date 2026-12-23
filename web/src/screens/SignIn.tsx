@@ -5,7 +5,7 @@ import { Picture, Trouble, useMe, useSize, useWork } from '../pieces';
 import { useWords } from '../words';
 
 /** Open a garden, or come back to it, beside the image that is to be kept. */
-export function SignIn({ beside, photo, onDone }: { beside: Img; photo: string | null; onDone?: () => void }) {
+export function SignIn({ beside, photos, onDone }: { beside: Img; photos: string[]; onDone?: () => void }) {
   const t = useWords();
   const { setMe } = useMe();
   const [fresh, setFresh] = useState(true);
@@ -25,7 +25,7 @@ export function SignIn({ beside, photo, onDone }: { beside: Img; photo: string |
   return (
     <main className="sign">
       <div className="shot" ref={ref}>
-        <Picture tree={beside.tree} width={width} height={height} photo={photo} />
+        <Picture tree={beside.tree} width={width} height={height} photos={photos} />
       </div>
       {/* the sentences about what is wrong are Imogene's own, in the language of the page */}
       <form onSubmit={enter} noValidate>

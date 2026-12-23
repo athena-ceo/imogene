@@ -2,7 +2,7 @@
 // The two ways of running a program on the graphics card, made from the same operations and the same gene code:
 // one ready-made shader that runs any program, for small images at once, and a shader of its own for a large image.
 import { CONVERT, GENES } from './catalogue';
-import type { Law, Program } from './plan';
+import type { Law, Op, Program, Vec4 } from './plan';
 
 const HEAD = `#version 300 es
 precision highp float;precision highp int;precision highp sampler2D;precision highp sampler2DArray;
@@ -27,26 +27,32 @@ vec3 from_lab(vec3 c){vec3 l=vec3(c.x+.3963378*c.y+.2158038*c.z,c.x-.1055613*c.y
  return gamma(vec3(dot(l,vec3(4.0767417,-3.3077116,.2309699)),dot(l,vec3(-1.2684380,2.6097574,-.3413194)),dot(l,vec3(-.0041961,-.7034186,1.7076147))));}
 `;
 
+const NOISE = `
+float hash(vec2 p){uvec2 q=uvec2(ivec2(floor(p)))*uvec2(1597334673u,3812015801u);uint n=(q.x^q.y)*1597334673u;n^=n>>15;return float(n*2246822519u>>8)/16777216.;}
+float pull(vec2 i,vec2 d){float a=6.2831853*hash(i);return dot(vec2(cos(a),sin(a)),d);}
+float soft(vec2 p){vec2 i=floor(p),f=fract(p),u=f*f*f*(f*(f*6.-15.)+10.);
+ return .5+.75*mix(mix(pull(i,f),pull(i+vec2(1,0),f-vec2(1,0)),u.x),mix(pull(i+vec2(0,1),f-vec2(0,1)),pull(i+1.,f-1.),u.x),u.y);}
+`;
+
+// a picture by its number, from its left bottom corner: 0 is the photo, -1 the second one, and the others were drawn before
+const PHOTOS = `uniform sampler2D photo,photo2;uniform vec2 photo_fit,photo2_fit;uniform float photo_lod,photo2_lod;uniform sampler2DArray pictures;
+vec3 picture(float n,vec2 q){return n<-.5?textureLod(photo2,(q-.5)*photo2_fit+.5,photo2_lod).rgb:n<.5?textureLod(photo,(q-.5)*photo_fit+.5,photo_lod).rgb:textureLod(pictures,vec3(q,n-1.),0.).rgb;}`;
+
 // everything the gene code in the catalogue may call. A power of a negative number has no defined value: never write one
 const LIBRARY = `
 uniform float unit;     // the size of a pixel, in places
 uniform vec2 extent;    // half the image, in places
-uniform sampler2D photo;uniform vec2 photo_fit;uniform float photo_lod;
-uniform sampler2DArray pictures;
-${COLOUR}
+${PHOTOS}
+${COLOUR}${NOISE}
 vec4 oklab4(vec3 lab){return vec4(from_lab(lab),1.);}
 vec3 oklab_mix(vec3 a,vec3 b,float t){return from_lab(mix(to_lab(a),to_lab(b),t));}
 // beyond its ends the scale folds back, so there is never a hard edge
 vec4 palette(float t,vec4 a,vec4 b,vec4 c){t=1.-abs(mod(t,2.)-1.);t*=2.;vec3 m=to_lab(b.rgb);return oklab4(t<1.?mix(to_lab(a.rgb),m,smoothstep(0.,1.,t)):mix(m,to_lab(c.rgb),smoothstep(0.,1.,t-1.)));}
 vec3 hueturn(vec3 c,float t){vec3 l=to_lab(c);float a=6.2831853*t;return from_lab(vec3(l.x,mat2(cos(a),sin(a),-sin(a),cos(a))*l.yz));}
-vec4 look(float n,vec2 p){vec2 q=p/extent;return vec4(n<.5?textureLod(photo,q*photo_fit*.5+.5,photo_lod).rgb:textureLod(pictures,vec3(q*.5+.5,n-1.),0.).rgb,1.);}
-float hash(vec2 p){uvec2 q=uvec2(ivec2(floor(p)))*uvec2(1597334673u,3812015801u);uint n=(q.x^q.y)*1597334673u;n^=n>>15;return float(n*2246822519u>>8)/16777216.;}
+vec4 look(float n,vec2 p){vec2 q=p/extent;return vec4(picture(n,q*.5+.5),1.);}
 // the whole numbers keep the compiler from adding the place to seed*91.73 before the mod, where it would lose its fine
 // detail and leave streaks: Chrome did so for some seeds, and only from the second visit on
 vec2 away(vec2 p,float seed){ivec2 far=ivec2(vec2(mod(seed*37.17,211.),mod(seed*91.73,197.))*128.);return clamp(p,-1e4,1e4)+vec2(far)/128.;}
-float pull(vec2 i,vec2 d){float a=6.2831853*hash(i);return dot(vec2(cos(a),sin(a)),d);}
-float soft(vec2 p){vec2 i=floor(p),f=fract(p),u=f*f*f*(f*(f*6.-15.)+10.);
- return .5+.75*mix(mix(pull(i,f),pull(i+vec2(1,0),f-vec2(1,0)),u.x),mix(pull(i+vec2(0,1),f-vec2(0,1)),pull(i+1.,f-1.),u.x),u.y);}
 float fbm(vec2 p,float seed){p=away(p,seed);float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*soft(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.4;}return smoothstep(.16,.64,s);}
 float ridged(vec2 p,float seed){p=away(p,seed);float s=0.,a=.55,w=1.;for(int i=0;i<5;i++){float r=1.-abs(2.*soft(p)-1.);r*=r;s+=a*r*w;w=clamp(r*1.6,0.,1.);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.42;}return clamp(s,0.,1.);}
 vec2 cells(vec2 p,float seed){p=away(p,seed);vec2 i=floor(p),d=vec2(9.);for(int x=-1;x<2;x++)for(int y=-1;y<2;y++){vec2 g=i+vec2(x,y);float e=length(g+.15+.7*vec2(hash(g),hash(g+91.))-p);if(e<d.x)d=vec2(e,d.x);else if(e<d.y)d.y=e;}return d;}
@@ -95,6 +101,12 @@ ${Object.entries(CODES).map(([name, glsl]) => `   case ${NUMBERS.get(name)}:v=${
   r[to]=sane(v);}
  result=vec4(1.,0.,1.,1.);}`;
 
+/** The number of a picture among those of many images, where the pictures of each start at `first`. The photos are everyone's. */
+export const numbered = (picture: number, first: number): number => (picture > 0 ? picture + first : picture);
+
+/** A constant as the shader wants it. */
+const constant = ({ constant, picture }: Op, first: number): Vec4 | undefined => (picture ? (constant!.map((v) => numbered(v, first)) as Vec4) : constant);
+
 /** The program as numbers for the shader above, or null if it needs too much room. `first` is where its pictures start. */
 export function encode({ ops, out }: Program, first: number): Float32Array | null {
   if (ops.length > LONGEST) return null;
@@ -113,7 +125,7 @@ export function encode({ ops, out }: Program, first: number): Float32Array | nul
     if (i > 0) {
       const c = op.constant;
       data.set([NUMBERS.get(op.code)!, to, register[op.place]!, 0], n);
-      data.set(c ? (op.picture ? c.map((v) => (v ? v + first : 0)) : c) : [0, 1, 2, 3].map((k) => register[op.args[k] ?? op.place]!), n + 4);
+      data.set(c ? constant(op, first)! : [0, 1, 2, 3].map((k) => register[op.args[k] ?? op.place]!), n + 4);
       n += 8;
     }
     for (const id of new Set([i, op.place, ...op.args])) if (last[id]! <= i && !(id === i && i === 0)) free.push(register[id]!);
@@ -138,21 +150,55 @@ result=done(v${out});}`;
 }
 
 export const constants = ({ ops }: Program, first: number): Float32Array =>
-  Float32Array.from(ops.flatMap((op) => (op.constant ? (op.picture ? op.constant.map((v) => (v ? v + first : 0)) : op.constant) : [])));
+  Float32Array.from(ops.flatMap((op) => constant(op, first) ?? []));
 
 // ---- pictures made from pictures
 
-const SOURCE = `uniform vec2 pixels,extent;uniform sampler2D photo;uniform vec2 photo_fit;uniform float photo_lod;uniform sampler2DArray pictures;uniform float source;out vec4 result;
-vec3 look(vec2 q){return source<.5?textureLod(photo,(q-.5)*photo_fit+.5,photo_lod).rgb:textureLod(pictures,vec3(q,source-1.),0.).rgb;}
+const SOURCE = `uniform vec2 pixels,extent;${PHOTOS}uniform float source;out vec4 result;
+vec3 look(vec2 q){return picture(source,q);}
 `;
 /** One direction of a soft blur. The second time it reads what the first one drew. */
-export const BLUR = `${HEAD}${SOURCE}uniform vec2 along;uniform sampler2D half_done;uniform bool second;
+const BLUR = `${HEAD}${SOURCE}uniform vec2 along;uniform sampler2D half_done;uniform bool second;
 void main(){vec2 q=gl_FragCoord.xy/pixels;vec3 s=vec3(0.);float w=0.;for(int i=-10;i<=10;i++){float x=float(i)/10.,g=exp(-3.*x*x);vec2 o=q+along*x/extent;s+=g*(second?textureLod(half_done,o,0.).rgb:look(o));w+=g;}result=vec4(s/w,1.);}`;
 
-export const EDGES = `${HEAD}${SOURCE}
+const EDGES = `${HEAD}${SOURCE}
 float l(vec2 q){return dot(look(q),vec3(.299,.587,.114));}
 void main(){vec2 q=gl_FragCoord.xy/pixels,e=.006/extent;float a=l(q+e*vec2(-1,-1)),b=l(q+e*vec2(0,-1)),c=l(q+e*vec2(1,-1)),d=l(q+e*vec2(-1,0)),f=l(q+e*vec2(1,0)),g=l(q+e*vec2(-1,1)),h=l(q+e*vec2(0,1)),i=l(q+e);
  result=vec4(vec3(smoothstep(.04,.9,length(vec2(c+2.*f+i-a-2.*d-g,g+2.*h+i-a-2.*b-c)))),1.);}`;
+
+// Which way the contours run at a place: across the change of lightness around it. Where nothing changes, a slow drift.
+const CONTOURS = `${SOURCE}${NOISE}uniform float size,seed;
+vec3 seen(vec2 p){return look(p/extent*.5+.5);}
+float light(vec2 p){return dot(seen(p),vec3(.299,.587,.114));}
+vec3 contour(vec2 p,float reach){vec2 g=vec2(0.);for(int i=0;i<8;i++){float a=.7853982*float(i);vec2 o=vec2(cos(a),sin(a));g+=o*light(p+o*reach);}
+ float much=length(g)*.25,a=6.2831853*soft(p*1.3+seed);g=mix(.04*vec2(cos(a),sin(a)),g,smoothstep(.0,.05,much));return vec3(normalize(vec2(-g.y,g.x)+1e-5),much);}
+`;
+
+// Three coats, broad to fine. Each stroke lies along the contour at its own middle, in the colour found there; the
+// finest are laid only where there is something to draw.
+const STROKES = `${HEAD}${CONTOURS}
+void main(){vec2 p=(gl_FragCoord.xy/pixels*2.-1.)*extent;float pixel=2.*extent.y/pixels.y;vec3 paint=seen(p);
+ for(int coat=0;coat<3;coat++){float cell=size*(coat==0?2.2:coat==1?1.25:.65),top=-1.;vec3 laid=paint;float cover=0.;vec2 shift=vec2(float(coat)*17.+seed,seed*3.);
+  for(int x=-1;x<2;x++)for(int y=-1;y<2;y++){vec2 g=floor(p/cell)+vec2(x,y),h=g+shift;vec2 c=(g+.5+.7*(vec2(hash(h),hash(h+41.))-.5))*cell;
+   vec3 way=contour(c,cell*.55);if(coat==2&&way.z<.05)continue;
+   float turn=.35*(hash(h+83.)-.5);vec2 d=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*way.xy,o=p-c;float u=dot(o,d)/cell,v=dot(o,vec2(-d.y,d.x))/cell+.12*u*u;
+   float bristle=soft(vec2(v*15.,u*1.6)+h*7.),edge=pixel/cell+.05,a=smoothstep(.36+edge,.36-edge,abs(v)+.1*(bristle-.5))*smoothstep(1.02+edge,1.02-edge*3.,abs(u)+.5*(bristle-.5)),rank=hash(h+129.);
+   if(a>.02&&rank>top){top=rank;cover=a;laid=clamp(seen(c)*(1.+.42*(bristle-.5)+.16*(hash(h+7.)-.5)),0.,1.);}}
+  paint=mix(paint,laid,cover);}
+ result=vec4(paint,1.);}`;
+
+// Pen strokes along the contours, wider where it is dark, and none where it is light.
+const ENGRAVING = `${HEAD}${CONTOURS}
+void main(){vec2 p=(gl_FragCoord.xy/pixels*2.-1.)*extent;float pixel=2.*extent.y/pixels.y,here=light(p),paper=1.;
+ for(int coat=0;coat<4;coat++){vec2 shift=vec2(float(coat)*17.+seed,seed*3.),start=vec2(coat&1,coat>>1)*.5;
+  for(int x=-1;x<2;x++)for(int y=-1;y<2;y++){vec2 g=floor(p/size-start)+vec2(x,y),h=g+shift,c=(g+start+.5+.6*(vec2(hash(h),hash(h+41.))-.5))*size;
+   float dark=smoothstep(.82,.12,mix(light(c),here,.6));if(dark<.03)continue;
+   vec2 d=contour(c,size*.8).xy,o=p-c;float u=dot(o,d)/size,v=dot(o,vec2(-d.y,d.x))/size+.1*u*u,wide=.2*dark*(1.-u*u*.9)*(.8+.4*hash(h+83.)),edge=.6*pixel/size+.012;
+   if(abs(u)<1.05)paper=min(paper,smoothstep(wide-edge,wide+edge,abs(v)));}}
+ result=vec4(vec3(paper),1.);}`;
+
+/** The shader of each way to make a picture from another. */
+export const FROM_PICTURE = { blur: BLUR, edges: EDGES, strokes: STROKES, engraving: ENGRAVING };
 
 // ---- growth, after McCabe 2010: at each point the scale with the least contrast wins, and takes a small step
 // The state holds the value, a trace of which scales won, the value squared, and the steering.

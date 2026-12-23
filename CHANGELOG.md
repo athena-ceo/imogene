@@ -12,6 +12,10 @@
   removed for good.
 - **Images set aside** can be seen with the reason, and put back in the pool, which may now hold more than twelve. Each
   check can be switched off for an evolution, from its next generation on.
+- **New photo filters**: a photo can be painted with brush strokes or drawn with a pen, both following its contours, and
+  growing tissue and diffusion patterns can follow its light and dark. All of them breed like any other gene.
+- **Two photos in one image**: add a second photo beside the first. One gives the shape and the other the colours, or both
+  are seen, one through the other.
 - **`./imogene.sh` takes `dev` or `prod`**, as in the sibling projects, with `deploy prod` and `rollback prod`, and
   `docker-compose.server.yml` for apps.athenadecisions.com/imogene. A backup holds the photos too. GitHub builds and
   checks the production version at every push. Nothing is online yet.

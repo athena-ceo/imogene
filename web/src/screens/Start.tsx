@@ -1,15 +1,16 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 import { useEffect, useRef, useState } from 'react';
-import { type Beginning, type Kept, type Picture as Img, Refusal, api, photoUrl } from '../api';
+import { type Beginning, type Kept, type Pair, type Picture as Img, Refusal, api, photoUrl } from '../api';
 import { pretty } from '../formula';
 import { membrane, outline } from '../membrane';
 import { Picture, PhotoButton, SAMPLE, Trouble, Waiting, useSize, useWork } from '../pieces';
 import { go } from '../place';
+import { photosOf } from './Pool';
 import { POOL, type Sorted, fill, ratio, sort } from '../studio';
 import { explain, useWords } from '../words';
 
 type Origin = Beginning['origin'];
-type First = { seed: number; source: Img | null; images: Img[]; sorted: Sorted; asked: Beginning; photo: string | null; ratio: number };
+type First = { seed: number; source: Img | null; images: Img[]; sorted: Sorted; asked: Beginning; photos: string[]; ratio: number };
 
 const CHARACTERS = ['everything', 'tissue', 'land', 'ink', 'geometry'];
 const EXAMPLE =
@@ -21,7 +22,7 @@ export function Start() {
   const t = useWords();
   const [origin, setOrigin] = useState<Origin>('chance');
   const [character, setCharacter] = useState('everything');
-  const [photo, setPhoto] = useState<string | null>(null);
+  const [own, setOwn] = useState<string[]>([]); // the person's photo, and a second one
   const [shelf, setShelf] = useState<Kept[]>([]);
   const [image, setImage] = useState<string | null>(null);
   const [formula, setFormula] = useState(() => pretty(EXAMPLE, 32));
@@ -42,20 +43,19 @@ export function Start() {
     const mine = ++latest.current;
     const asked: Beginning = {
       chance: { origin, character },
-      photo: { origin, photo: photo ?? undefined },
+      photo: { origin, photos: own },
       kept: { origin, image: image ?? undefined },
       formula: { origin, formula },
     }[origin];
     setWrong(null);
     const look = async (): Promise<void> => {
       const kept = shelf.find((k) => k.id === image);
-      const id = origin === 'photo' ? photo : origin === 'kept' ? (kept?.photo ?? null) : null;
+      const pair: Pair = origin === 'photo' ? [own[0] ?? null, own[1] ?? null] : ((origin === 'kept' && kept?.photos) || [null, null]);
       try {
         const answer = await api.first(asked);
-        const uses = [answer.source, ...answer.images].some((i) => i?.formula.includes('photo'));
-        const seen = uses ? (id ? photoUrl(id) : SAMPLE) : null;
+        const seen = photosOf(pair, answer.source ? [answer.source, ...answer.images] : answer.images);
         const sorted = fill(await sort(answer.images.map((i) => i.tree), seen));
-        if (mine === latest.current) setFirst({ ...answer, sorted, asked, photo: seen, ratio: await ratio(seen) });
+        if (mine === latest.current) setFirst({ ...answer, sorted, asked, photos: seen, ratio: await ratio(seen) });
       } catch (e) {
         if (mine !== latest.current) return;
         if (!(e instanceof Refusal) || e.code !== 'formula') throw e;
@@ -67,11 +67,12 @@ export function Start() {
     const timer = setTimeout(() => void work(look), origin === 'formula' ? 350 : 0);
     return () => clearTimeout(timer);
     // eslint-disable-next-line
-  }, [origin, character, photo, image, formula, throws]);
+  }, [origin, character, own, image, formula, throws]);
 
-  const add = (file: File): void =>
+  const add = (file: File, place = 0): void =>
     void work(async () => {
-      setPhoto((await api.addPhoto(file)).id);
+      const { id } = await api.addPhoto(file);
+      setOwn((now) => (place ? [now[0]!, id] : [id, ...now.slice(1)]));
       setOrigin('photo');
     });
 
@@ -83,10 +84,10 @@ export function Start() {
     });
 
   const origins: [Origin, React.ReactNode][] = [
-    ['chance', <Picture tree={CHANCE} width={70} height={70} photo={null} />],
-    ['photo', <Picture tree={PHOTO} width={70} height={70} photo={photo ? photoUrl(photo) : SAMPLE} />],
+    ['chance', <Picture tree={CHANCE} width={70} height={70} photos={[]} />],
+    ['photo', <Picture tree={PHOTO} width={70} height={70} photos={[own[0] ? photoUrl(own[0]) : SAMPLE]} />],
     ...(shelf[0]
-      ? ([['kept', <Picture tree={shelf[0].tree} width={70} height={70} photo={shelf[0].photo ? photoUrl(shelf[0].photo) : SAMPLE} />]] as [Origin, React.ReactNode][])
+      ? ([['kept', <Picture tree={shelf[0].tree} width={70} height={70} photos={photosOf(shelf[0].photos, shelf)} />]] as [Origin, React.ReactNode][])
       : []),
     ['formula', <i aria-hidden="true">( )</i>],
   ];
@@ -120,6 +121,15 @@ export function Start() {
                 {o === 'photo' && (
                   <>
                     <PhotoButton onPhoto={add} />
+                    {own[0] && !own[1] && <PhotoButton label={t.addSecond} onPhoto={(f) => add(f, 1)} />}
+                    {own[1] && (
+                      <div className="second">
+                        <Picture tree={PHOTO} width={44} height={44} photos={[photoUrl(own[1])]} />
+                        <button className="quiet" aria-label={t.removeSecond} onClick={() => setOwn(own.slice(0, 1))}>
+                          {t.removeIt}
+                        </button>
+                      </div>
+                    )}
                     <span>{t.private}</span>
                   </>
                 )}
@@ -127,7 +137,7 @@ export function Start() {
                   <div className="shelf">
                     {shelf.map((k) => (
                       <button key={k.id} aria-label={k.name || t.untitled} aria-pressed={k.id === image} onClick={() => setImage(k.id)}>
-                        <Picture tree={k.tree} width={84} height={64} photo={k.photo ? photoUrl(k.photo) : SAMPLE} />
+                        <Picture tree={k.tree} width={84} height={64} photos={photosOf(k.photos, [k])} />
                       </button>
                     ))}
                   </div>
@@ -191,7 +201,7 @@ function FirstImages({ first }: { first: First | null }) {
     <section className="pool" ref={ref} aria-label={t.firstImages}>
       {first && single && (
         <div className="cell" style={{ width: big, height: big / first.ratio, left: '50%', top: '50%', borderRadius: outline(membrane('single')) }}>
-          <Picture tree={single.tree} width={big} height={big / first.ratio} photo={first.photo} />
+          <Picture tree={single.tree} width={big} height={big / first.ratio} photos={first.photos} />
         </div>
       )}
       {first &&
@@ -201,7 +211,7 @@ function FirstImages({ first }: { first: First | null }) {
           const place = at(i);
           return (
             <div key={image.formula} className="cell" style={{ ...place, borderRadius: outline(membrane(image.formula)), animationDelay: `${i * 35}ms` }}>
-              <Picture tree={image.tree} width={place.width} height={place.height} photo={first.photo} />
+              <Picture tree={image.tree} width={place.width} height={place.height} photos={first.photos} />
             </div>
           );
         })}

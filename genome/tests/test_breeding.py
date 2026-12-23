@@ -4,9 +4,9 @@ from random import Random
 
 import pytest
 
-from imogene_genome import CHARACTERS, GENES, Rules, breed, check, first, mate, mutate, read, write
+from imogene_genome import CHARACTERS, GENES, Rules, breed, check, first, mate, mutate, photos, read, write
 from imogene_genome.breeding import GROWING, SHAPES, textured
-from imogene_genome.language import uses, walk
+from imogene_genome.language import PHOTOS, uses, walk
 
 MANY = 1500
 
@@ -16,24 +16,24 @@ def _sound(n):
     assert read(write(n)) == n
 
 
-@pytest.mark.parametrize("photo", [False, True])
+@pytest.mark.parametrize("photo", [0, 1, 2])
 def test_chance_is_always_valid(photo):
-    brood = first(MANY, Random(1), Rules(photo=photo))
+    brood = first(MANY, Random(1), Rules(photos=photo))
     for b in brood:
         _sound(b.expression)
-        assert uses(b.expression, "photo") == photo
+        assert photos(b.expression) == photo
     assert len({write(b.expression) for b in brood}) == MANY
 
 
 def test_every_gene_turns_up():
-    seen = Counter(n.name for b in first(4000, Random(2), Rules(photo=True)) for _, n in walk(b.expression))
+    seen = Counter(n.name for n, photos in ((4000, 1), (200, 2)) for b in first(n, Random(2), Rules(photos=photos)) for _, n in walk(b.expression))
     assert not [g for g in GENES if not seen[g]]
 
 
-@pytest.mark.parametrize("photo", [False, True])
+@pytest.mark.parametrize("photo", [0, 1, 2])
 @pytest.mark.parametrize("shape", SHAPES)
 def test_a_large_shape_is_never_a_flat_cut_out(shape, photo):
-    images = [b.expression for b in first(MANY, Random(10), Rules(photo=photo)) if uses(b.expression, shape)]
+    images = [b.expression for b in first(MANY, Random(10), Rules(photos=photo)) if uses(b.expression, shape)]
     assert len(images) > 20
     for form, light, _ in (e.args for e in images):
         around, inside, where = form.args[0].args
@@ -42,10 +42,10 @@ def test_a_large_shape_is_never_a_flat_cut_out(shape, photo):
         assert uses(light, "relief")
 
 
-@pytest.mark.parametrize("photo", [False, True])
+@pytest.mark.parametrize("photo", [0, 1, 2])
 @pytest.mark.parametrize("boldness", [0, 0.5, 1])
 def test_descendants_stay_valid_for_many_generations(photo, boldness):
-    rng, rules = Random(3), Rules(photo=photo, boldness=boldness)
+    rng, rules = Random(3), Rules(photos=photo, boldness=boldness)
     pool = [b.expression for b in first(12, rng, rules)]
     for _ in range(40):
         brood = breed(rng.sample(pool, 3), 12, rng, rules)
@@ -53,7 +53,7 @@ def test_descendants_stay_valid_for_many_generations(photo, boldness):
         for b in brood:
             _sound(b.expression)
             assert b.changes and b.parents
-            assert not photo or uses(b.expression, "photo")
+            assert not photo or photos(b.expression)
         pool = [b.expression for b in brood]
 
 
@@ -85,12 +85,12 @@ def test_the_same_seed_breeds_the_same_brood():
 
 
 @pytest.mark.parametrize("seed", range(12))
-@pytest.mark.parametrize("photo", [False, True])
+@pytest.mark.parametrize("photo", [0, 1, 2])
 def test_only_allowed_genes_are_used(seed, photo):
     # any selection a person might make, not one chosen by hand
     rng = Random(seed)
-    allowed = frozenset(g for g in GENES if rng.random() < 0.5) | {"noise", "add", "warp"} | ({"photo", "tone"} if photo else set())
-    rules = Rules(genes=allowed, photo=photo)
+    allowed = frozenset(g for g in GENES if rng.random() < 0.5) | {"noise", "add", "warp"} | ({"tone", *PHOTOS[:photo]} if photo else set())
+    rules = Rules(genes=allowed, photos=photo)
     pool = [b.expression for b in first(40, rng, rules)]
     pool += [b.expression for b in breed(pool, 80, rng, rules)]
     used = {n.name for e in pool for _, n in walk(e)} & set(GENES)
@@ -141,3 +141,22 @@ def test_first_images_grow_patterns_of_every_kind():
     grown = {g: sum(uses(i, g) for i in images) for g in GROWING}
     assert set(GROWING) == {"growth", "diffusion", "reef"}
     assert all(n >= 10 for n in grown.values()), grown
+
+
+def test_a_photo_is_painted_drawn_and_grown():
+    images = [b.expression for b in first(MANY, Random(12), Rules(photos=1))]
+    for gene in ("strokes", "engraving"):
+        assert sum(uses(i, gene) for i in images) > MANY * 0.08, gene
+    # whatever grows from a photo in the form follows it
+    steered = [n for i in images for _, n in walk(i) if n.name in ("growth", "diffusion") and uses(n.args[0], "photo")]
+    assert len(steered) > MANY * 0.08
+
+
+def test_two_photos_are_both_there_from_the_start_and_descendants_keep_one():
+    rng, rules = Random(13), Rules(photos=2)
+    brood = [b.expression for b in first(200, rng, rules)]
+    assert all(uses(i, "photo") and uses(i, "photo2") for i in brood)
+    for b in breed(brood[:6], 60, rng, rules):
+        assert photos(b.expression)
+    # with one photo only, the second never comes in
+    assert not any(uses(b.expression, "photo2") for b in first(200, rng, Rules(photos=1)))

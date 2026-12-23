@@ -117,6 +117,40 @@ test('a close-up is dragged to its neighbour', async ({ page, viewport }) => {
   }).toPass();
 });
 
+test('two photos grow into one image, and the second can be taken away', async ({ page }) => {
+  await page.goto('/');
+  await words(page, 'A photo').click();
+  const input = page.locator('input[type=file]');
+  await Promise.all([page.waitForResponse('**/api/photos'), input.setInputFiles(PHOTO)]);
+  await expect(input).toHaveCount(2);
+  const first = page.waitForResponse(async (r) => r.url().endsWith('/api/first') && r.request().postDataJSON().photos.length === 2);
+  const blue = await page.evaluate(() => {
+    const c = Object.assign(document.createElement('canvas'), { width: 60, height: 40 });
+    const g = c.getContext('2d')!;
+    g.fillStyle = '#0000ff';
+    g.fillRect(0, 0, 60, 40);
+    return c.toDataURL('image/png').split(',')[1]!;
+  });
+  await input.last().setInputFiles({ name: 'blue.png', mimeType: 'image/png', buffer: Buffer.from(blue, 'base64') });
+  expect((await (await first).json()).images.every((i: { formula: string }) => /\bphoto2\b/.test(i.formula))).toBe(true);
+  await expect(words(page, 'Remove the second photo')).toBeVisible();
+  // each photo is drawn as itself, though many images are drawn at the same moment
+  const middle = (selector: string) =>
+    page.locator(selector).evaluate((c: HTMLCanvasElement) => [...c.getContext('2d')!.getImageData(c.width / 2, c.height / 2, 1, 1).data].slice(0, 3));
+  await expect.poll(async () => (await middle('.second canvas'))[2]! - (await middle('.second canvas'))[0]!).toBeGreaterThan(200);
+  expect((await middle('[data-origin=photo] canvas'))[2]).toBeLessThan(200);
+  await words(page, 'Begin').click();
+  await expect(page.getByRole('region', { name: 'Generation 1' }).locator('.cell')).toHaveCount(12);
+  await page.goto('/');
+  await words(page, 'A photo').click();
+  await Promise.all([page.waitForResponse('**/api/photos'), input.first().setInputFiles(PHOTO)]);
+  await expect(input).toHaveCount(2);
+  await Promise.all([page.waitForResponse('**/api/photos'), input.last().setInputFiles(PHOTO)]);
+  await words(page, 'Remove the second photo').click();
+  await expect(words(page, 'Add a second photo')).toBeVisible();
+  await expect(words(page, 'Remove the second photo')).toHaveCount(0);
+});
+
 test('a photo grows into filters, and one is taken away', async ({ page }) => {
   await page.goto('/');
   await words(page, 'A photo').click();

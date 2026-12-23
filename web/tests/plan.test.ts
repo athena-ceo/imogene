@@ -61,6 +61,14 @@ describe('planning', () => {
     p.passes.forEach((x, i) => 'source' in x && expect(x.source).toBeLessThanOrEqual(i));
   });
 
+  test('a photo is painted and then drawn with a pen, each with its own settings', () => {
+    const p = plan(['free', ['look', ['engraving', ['strokes', ['photo'], 0.05, 7], 0.04, 9]]]);
+    expect(p.passes).toEqual([
+      { kind: 'strokes', source: 0, size: 0.05, seed: 7 },
+      { kind: 'engraving', source: 1, size: 0.04, seed: 9 },
+    ]);
+  });
+
   test('a picture seen from another place is drawn from there', () => {
     const p = plan(['free', ['look', ['blur', ['at', ['photo'], ['turn', ['here'], 1]], 0.05]]]);
     expect(p.passes.map((x) => x.kind)).toEqual(['draw', 'blur']);
@@ -74,7 +82,7 @@ describe('planning', () => {
 
 test('every program sent to the graphics card reads the right values', () => {
   let sent = 0;
-  for (const { tree } of [...breed(1500, 21), ...breed(500, 22, ['--photo'])]) {
+  for (const { tree } of [...breed(1500, 21), ...breed(500, 22, ['--photos', '2'])]) {
     const p = plan(tree);
     for (const program of [p.main, ...p.passes.flatMap((x) => ('program' in x ? [x.program] : []))]) {
       if (program.ops.length < LONGEST && encode(program, 3)) {

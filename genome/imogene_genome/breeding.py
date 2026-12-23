@@ -13,6 +13,7 @@ from random import Random
 from .catalogue import ANY, COLOUR, COLOUR_NAMES, GENES, NUMBER, PICTURE, PLACE, SHADES, Gene, Setting, neighbours
 from .language import (
     PARTS,
+    PHOTOS,
     ExpressionError,
     Node,
     Path,
@@ -21,6 +22,7 @@ from .language import (
     get,
     image,
     number,
+    photos,
     put,
     slots,
     type_of,
@@ -56,7 +58,7 @@ class Birth:
 class Rules:
     """What a brood may contain."""
 
-    photo: bool = False  # every image must use the photo
+    photos: int = 0  # how many photos the images are made from, 0 to 2; every image uses one at least
     keep: frozenset[str] = frozenset()  # parts that stay as they are: form, light, colour
     genes: frozenset[str] | None = None  # the genes allowed; None for all
     boldness: float = 0.4  # from 0, stay close, to 1, surprise me
@@ -82,13 +84,13 @@ class _Grower:
                 continue
             if self.rules.genes is not None and g.name not in self.rules.genes and g.name not in ("here", "form"):
                 continue
-            if g.name == "photo" and not self.rules.photo:
+            if g.name in PHOTOS[self.rules.photos :]:
                 continue
             if g.name in SHAPES and not self.bare:
                 continue
-            if PICTURE in g.takes and not (self.rules.photo or self.can("draw") or any(map(self.can, GROWING))):
+            if PICTURE in g.takes and not (self.rules.photos or self.can("draw") or any(map(self.can, GROWING))):
                 continue  # no picture could be made for it
-            if depth >= max((_floor(t, want, self.rules.photo) for t in g.takes if isinstance(t, str)), default=-1) + 1:
+            if depth >= max((_floor(t, want, self.rules.photos > 0) for t in g.takes if isinstance(t, str)), default=-1) + 1:
                 found.append(g)
         return found
 
@@ -104,7 +106,7 @@ class _Grower:
             genes = leaves
         if not genes:  # the genes allowed give nothing of this type
             return colour(rng.choice(SHADES).rgb) if want == COLOUR else number(round(rng.random(), 3))
-        weights = [2.0 if g.part or g.name == "photo" else g.weight for g in genes]
+        weights = [2.0 if g.part or g.name in PHOTOS else g.weight for g in genes]
         return self.fill(rng.choices(genes, weights)[0], want, depth, parts)
 
     def fill(self, gene: Gene, want: str, depth: int, parts: bool) -> Node:
@@ -165,17 +167,25 @@ class _Grower:
 
     # a first generation follows a few plans, because a tree of pure chance is rarely worth looking at
     def image(self) -> Node:
-        rng, photo = self.rng, self.rules.photo
+        rng, photo = self.rng, self.rules.photos > 0
+        # with two photos, one gives the form and the other the colours
+        one, other = rng.sample(PHOTOS, 2) if self.rules.photos == 2 else (PHOTOS[0],) * 2
         self.bare = False
         growing = [GENES[g] for g in GROWING if self.can(g)]
         plan = rng.random()
         if photo and plan < 0.55 and self.can("tone"):
-            form = Node("tone", (self.photo(),))
+            form = Node("tone", (self.photo(one),))
             if plan < 0.3 and self.can("at"):
                 form = Node("at", (form, self.grow(PLACE, 2)))
-        elif plan > 0.76 and growing and self.can("tone"):
-            gene = rng.choices(growing, [g.weight for g in growing])[0]
-            form = Node("tone", (self.fill(gene, PICTURE, 3, False),))
+        elif plan > (0.7 if photo else 0.76) and growing and self.can("tone"):
+            # tissue can draw a photo, being fine or broad, full or bare, as it is dark or light; coral is too sparse
+            drawn = photo and [g for g in growing if g.name != "reef"] if self.can("gate") else []
+            gene = rng.choices(drawn or growing, [g.weight for g in drawn or growing])[0]
+            grown = self.fill(gene, PICTURE, 3, False)
+            if drawn:
+                tone = Node("gate", (Node("tone", (self.photo(one),)), number(round(rng.uniform(0.35, 0.55), 3))))
+                grown = put(grown, (0,), tone)
+            form = Node("tone", (grown,))
         elif plan > 0.4 and self.can("at"):
             form = Node("at", (self.grow(NUMBER, 3, constants=False), self.grow(PLACE, 3)))
         else:
@@ -215,9 +225,12 @@ class _Grower:
         col = Node("palette", (Node("form") if subject else guide, *map(colour, self.harmony(3, hue))))
         plan = rng.random()
         if photo and plan < 0.75 and self.can("look"):
-            seen = Node("look", (self.photo(),))
+            seen = Node("look", (self.photo(other),))
             seen = Node("at", (seen, self.grow(PLACE, 2, parts=True))) if plan < 0.5 and self.can("at") else seen
-            col = Node("dissolve", (seen, col, Node("form"))) if self.can("dissolve") and rng.random() < 0.4 else seen
+            # two photos may both be seen, one through the other
+            behind = Node("look", (self.photo(one),)) if one != other else col
+            mixed = self.can("dissolve") and rng.random() < (0.4 if one == other else 0.6)
+            col = Node("dissolve", (seen, behind, Node("form"))) if mixed else seen
         elif subject and self.can("dissolve") and plan < 0.8:
             around = Node("palette", (Node("form"), *map(colour, self.harmony(3, hue + rng.choice((0, 0, math.pi)), quiet=True))))
             col = Node("dissolve", (around, col, subject))
@@ -227,13 +240,13 @@ class _Grower:
             col = Node("dissolve", (col, colour(self.harmony(1)[0]), Node("inner")))
         return image(form, light, col)
 
-    def photo(self) -> Node:
-        """The photo, sometimes softened or reduced to its outlines."""
-        roll, photo = self.rng.random(), Node("photo")
-        if roll < 0.12 and self.can("edges"):
-            return Node("edges", (photo,))
-        if roll < 0.24 and self.can("blur"):
-            return Node("blur", (photo, self.setting(GENES["blur"].takes[1])))
+    def photo(self, which: str) -> Node:
+        """A photo, sometimes painted, engraved, softened or reduced to its outlines."""
+        roll, photo = self.rng.random(), Node(which)
+        for gene, share in (("strokes", 0.2), ("engraving", 0.16), ("edges", 0.08), ("blur", 0.1)):
+            if roll < share and self.can(gene):
+                return Node(gene, (photo, *map(self.setting, GENES[gene].takes[1:])))
+            roll -= share
         return photo
 
     def can(self, gene: str) -> bool:
@@ -242,7 +255,7 @@ class _Grower:
 
 def textured(n: Node) -> bool:
     """Whether an expression has detail of its own, rather than a gradient or one large shape."""
-    return any(uses(n, g) for g in ("noise", "ridged", "cells", "veins", "shell", "julia", "photo", *GROWING))
+    return any(uses(n, g) for g in ("noise", "ridged", "cells", "veins", "shell", "julia", *PHOTOS, *GROWING))
 
 
 def _floor(t: str, want: str, photo: bool) -> int:
@@ -255,7 +268,7 @@ def _acceptable(n: Node, rules: Rules) -> bool:
         check(n)
     except ExpressionError:
         return False
-    if rules.photo and not uses(n, "photo"):
+    if rules.photos and not photos(n):
         return False
     return sum(m.name in STRONG for _, m in walk(n)) <= MOST_STRONG
 
@@ -418,7 +431,10 @@ def first(count: int, rng: Random, rules: Rules = Rules()) -> list[Birth]:
     """A first generation, from chance."""
     grower, brood, seen = _Grower(rng, rules), [], set()
     while len(brood) < count:
-        b = _until(lambda: Birth(grower.image()), rules, seen)
+        for _ in range(TRIES):
+            b = _until(lambda: Birth(grower.image()), rules, seen)
+            if b is None or all(uses(b.expression, p) for p in PHOTOS[: rules.photos]):
+                break  # both photos are there from the start, unless the genes allowed cannot bring them together
         if b is None:
             raise ExpressionError("few_genes")
         seen.add(write(b.expression))

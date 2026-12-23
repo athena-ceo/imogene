@@ -6,7 +6,7 @@ import { Link, Picture, Trouble, Waiting, useMe, useSize, useWork } from '../pie
 import { go } from '../place';
 import { type Spot, plant } from '../plant';
 import { useWords } from '../words';
-import { photoOf } from './Pool';
+import { photosOf } from './Pool';
 import { SignIn } from './SignIn';
 import { CHANCE } from './Start';
 
@@ -44,18 +44,18 @@ export function Garden({ kept }: { kept: boolean }) {
 
 /** Whoever has no garden yet sees the last image they grew beside the way in. */
 function Outside() {
-  const [last, setLast] = useState<{ tree: Kept['tree']; formula: string; photo: string | null } | null>(null);
+  const [last, setLast] = useState<{ tree: Kept['tree']; formula: string; photos: string[] } | null>(null);
   useEffect(() => {
-    const chance = { tree: CHANCE, formula: '', photo: null };
+    const chance = { tree: CHANCE, formula: '', photos: [] };
     void api.garden().then(
       ([e]) => {
         const image = e?.stem.at(-1)?.images[0];
-        setLast(image ? { ...image, photo: photoOf(e!.photo, [image]) } : chance);
+        setLast(image ? { ...image, photos: photosOf(e!.photos, [image]) } : chance);
       },
       () => setLast(chance),
     );
   }, []);
-  return last ? <SignIn beside={last} photo={last.photo} /> : <main />;
+  return last ? <SignIn beside={last} photos={last.photos} /> : <main />;
 }
 
 function Plants() {
@@ -88,7 +88,7 @@ function Plant({ e, width, height }: { e: Glimpse; width: number; height: number
   const [name, setName] = useState(e.name);
   const [saved, setSaved] = useState(e.name);
   const { spots, paths } = plant(e.stem, e.id, width, height);
-  const photo = photoOf(e.photo, e.stem.flatMap((s) => s.images));
+  const photos = photosOf(e.photos, e.stem.flatMap((s) => s.images));
   // the last generation may not have been looked at yet: its flower is the nearest one that was
   const flower = e.stem.findLast((s) => s.images.length)?.images[0];
   const open = (s: Spot): void => go({ screen: 'pool', evolution: e.id, generation: s.last ? null : s.id, image: null });
@@ -115,7 +115,7 @@ function Plant({ e, width, height }: { e: Glimpse; width: number; height: number
             style={{ left: s.x - s.size / 2, top: s.y - s.size / 2, width: s.size, height: s.size, borderRadius: outline(membrane(s.id)), zIndex: s.last ? 3 : 2 }}
             onClick={() => open(s)}
           >
-            {image && <Picture tree={image.tree} width={s.size} height={s.size} photo={photo} />}
+            {image && <Picture tree={image.tree} width={s.size} height={s.size} photos={photos} />}
           </button>
         );
       })}
@@ -170,7 +170,7 @@ function Shelf() {
                   style={{ width: w, height: h, borderRadius: outline(membrane(k.id)) }}
                   onClick={() => go({ screen: 'keep', image: k.id })}
                 >
-                  <Picture tree={k.tree} width={w} height={h} photo={photoOf(k.photo, [k])} />
+                  <Picture tree={k.tree} width={w} height={h} photos={photosOf(k.photos, [k])} />
                 </button>
                 <figcaption>
                   <b>{k.name || t.untitled}</b>

@@ -5,7 +5,7 @@ import type { Tree } from '../drawing/plan';
 import { Picture, PhotoButton, Trouble, Waiting, useSize, useWork } from '../pieces';
 import { file, load } from '../studio';
 import { useWords } from '../words';
-import { photoOf } from './Pool';
+import { photosOf } from './Pool';
 import { SignIn } from './SignIn';
 
 type ShapeName = 'screen' | 'phone' | 'square' | 'a4' | 'a3' | 'photo';
@@ -17,7 +17,7 @@ const SHAPES: Record<Exclude<ShapeName, 'photo'>, [number, number]> = {
   a3: [4960, 3508],
 };
 
-type Subject = { image: Individual; photo: string | null };
+type Subject = { image: Individual; photos: string[] };
 
 export function Keep({ image }: { image: string }) {
   const t = useWords();
@@ -31,8 +31,8 @@ export function Keep({ image }: { image: string }) {
   const [asked, setAsked] = useState(false); // to sign in, before the image can be kept
 
   const show = async (s: Subject): Promise<void> => {
-    if (s.photo) {
-      const canvas = await load(s.photo);
+    if (s.photos[0]) {
+      const canvas = await load(s.photos[0]);
       setOwn([canvas.width, canvas.height]);
       setShape('photo');
     }
@@ -48,7 +48,7 @@ export function Keep({ image }: { image: string }) {
       setName(found?.name ?? '');
       setKept(!!found);
       const itself = family.images[0]!;
-      await show({ image: itself, photo: photoOf(family.photo, [itself]) });
+      await show({ image: itself, photos: photosOf(family.photos, [itself]) });
     });
     return () => void (gone = true);
     // eslint-disable-next-line
@@ -69,16 +69,16 @@ export function Keep({ image }: { image: string }) {
   const another = (f: File): void =>
     void work(async () => {
       const added = await api.addPhoto(f);
-      await show({ image: subject!.image, photo: photoUrl(added.id) });
+      await show({ image: subject!.image, photos: subject!.photos.with(0, photoUrl(added.id)) });
     });
 
-  const filter = !!subject?.photo;
+  const filter = !!subject?.photos.length;
   const [w, h] = shape === 'photo' ? own : SHAPES[shape];
   const names: ShapeName[] = filter ? ['photo'] : (Object.keys(SHAPES) as ShapeName[]);
 
   const download = (): void =>
     void work(async () => {
-      const blob = await file(subject!.image.tree as Tree, w, h, subject!.photo);
+      const blob = await file(subject!.image.tree as Tree, w, h, subject!.photos);
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = `${name || 'Imogene'}.png`;
@@ -86,7 +86,7 @@ export function Keep({ image }: { image: string }) {
       setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
     });
 
-  if (asked && subject) return <SignIn beside={subject.image} photo={subject.photo} onDone={save} />;
+  if (asked && subject) return <SignIn beside={subject.image} photos={subject.photos} onDone={save} />;
 
   const k = Math.min((stage.width - 20) / w, (stage.height - 20) / h);
   return (
@@ -94,7 +94,7 @@ export function Keep({ image }: { image: string }) {
       <div className="stage" ref={ref}>
         {subject && k > 0 && (
           <div className="frame" style={{ width: w * k, height: h * k }}>
-            <Picture tree={subject.image.tree} width={w * k} height={h * k} photo={subject.photo} />
+            <Picture tree={subject.image.tree} width={w * k} height={h * k} photos={subject.photos} />
           </div>
         )}
       </div>

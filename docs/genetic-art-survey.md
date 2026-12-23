@@ -105,7 +105,7 @@ still was the vote.
 | **The stranger** | One of the twelve is deliberately the most different candidate from the rest | Step 2 |
 | **Ancestors** | A new pool starts from chosen, already beautiful forebears | Step 2 |
 | **Growing before your eyes** | Opened growth images develop from a seed to their final state | Step 2 |
-| **A photo that steers growth** | Tissue is fine where the photo is detailed and broad where it is calm. *Not yet tried* | Step 3 |
+| **A photo that steers growth** | Tissue is fine where the photo is detailed and broad where it is calm. *Tried: it follows light and dark* | Step 3 |
 | **Branch first, vote second** | Every published image has « continue from here » | Step 6 |
 | **Exhibition mode** | A wall of images where lingering is the choice, in homage to 1993 | Step 7 |
 

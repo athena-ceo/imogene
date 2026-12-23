@@ -35,7 +35,7 @@ test.beforeEach(async ({ page }) => {
     g.fillStyle = '#123c50';
     for (let i = 0; i < 20; i++) g.fillRect(220 + i * 8, 120 + ((i * 37) % 60), 5, 180);
     window.engine = new window.bench.Engine();
-    window.engine.setPhoto(c);
+    window.engine.setPhotos([c]);
   });
 });
 
@@ -78,9 +78,9 @@ test('every gene and every conversion draws, in both ways alike', async ({ page 
   expect(samples.map((s, i) => [s[0], apart[i]!] as const).filter(([, d]) => d > 0.01)).toEqual([]);
 });
 
-for (const photo of [false, true])
-  test(`images from ${photo ? 'a photo' : 'chance'} draw in both ways alike`, async ({ page }) => {
-    const images = breed(software ? 30 : 100, 31, photo ? ['--photo'] : []);
+for (const photos of [0, 1, 2])
+  test(`images from ${['chance', 'a photo', 'two photos'][photos]} draw in both ways alike`, async ({ page }) => {
+    const images = breed(software ? 30 : 100, 31, ['--photos', String(photos)]);
     const { apart, problem } = await compare(page, images.map((i) => i.tree));
     expect(problem).toBe(0);
     expect(images.map((i, k) => [i.text, apart[k]!] as const).filter(([, d]) => d > 0.02)).toEqual([]);
@@ -96,7 +96,7 @@ test('a filter bred on one photo gives another image on another photo', async ({
     const other = document.createElement('canvas');
     [other.width, other.height] = [300, 300];
     other.getContext('2d')!.fillRect(0, 0, 150, 300);
-    engine.setPhoto(other);
+    engine.setPhotos([other]);
     return { again: one === again, other: one === draw() };
   }, JSON.stringify(tree));
   expect(same).toEqual({ again: true, other: false });
@@ -210,4 +210,58 @@ test('diffusion goes from spots to holes, and coral spreads from its points', as
   expect(holes).toBeGreaterThan(labyrinth! + 0.05);
   expect(one).toBeGreaterThan(0.03);
   expect(five).toBeGreaterThan(one!);
+});
+
+test('paint keeps the colours of a photo, a pen its darkness, and tissue draws it too', async ({ page }) => {
+  const trees = read([
+    '(free (look photo))',
+    '(free (strokes photo 0.06 7))',
+    '(free (engraving photo 0.05 7))',
+    '(free (tone (diffusion (gate (tone photo) 0.45) 0 3 7)))',
+  ]);
+  const seen = await page.evaluate((treesText) => {
+    const c = document.createElement('canvas');
+    [c.width, c.height] = [400, 300];
+    const g = c.getContext('2d')!;
+    g.fillStyle = '#1b2f6b';
+    g.fillRect(0, 0, 200, 300);
+    g.fillStyle = '#f0d8a0';
+    g.fillRect(200, 0, 200, 300);
+    window.engine.setPhotos([c]);
+    const [w, h] = [200, 150];
+    // the mean colour of the dark half and of the light one
+    return (JSON.parse(treesText) as Tree[]).map((t) => {
+      window.engine.large(t, w, h);
+      const p = window.engine.read(1, w, h, 1)[0]!;
+      return [0, 110].map((from) => {
+        const sum = [0, 0, 0];
+        for (let y = 0; y < h; y++) for (let x = from; x < from + 90; x++) sum.forEach((_, k) => (sum[k]! += p[(y * w + x) * 4 + k]! / (90 * h * 255)));
+        return sum;
+      });
+    });
+  }, JSON.stringify(trees));
+  const [photo, paint, pen, tissue] = seen as number[][][];
+  photo!.forEach((half, i) => half.forEach((v, k) => expect(Math.abs(v - paint![i]![k]!)).toBeLessThan(0.05)));
+  expect(pen![1]![0]! - pen![0]![0]!).toBeGreaterThan(0.4);
+  expect(tissue![1]![0]! - tissue![0]![0]!).toBeGreaterThan(0.1);
+});
+
+test('a second photo is seen beside the first, and the first stands in when it is gone', async ({ page }) => {
+  const trees = read(['(free (look photo))', '(free (look photo2))', '(free (look (strokes photo2 0.06 7)))']);
+  const seen = await page.evaluate((treesText) => {
+    const trees = JSON.parse(treesText) as Tree[];
+    const plain = (colour: string, w: number, h: number): HTMLCanvasElement => {
+      const c = Object.assign(document.createElement('canvas'), { width: w, height: h });
+      const g = c.getContext('2d')!;
+      g.fillStyle = colour;
+      g.fillRect(0, 0, w, h);
+      return c;
+    };
+    const middle = (): string[] => (window.engine.sheet(trees, 40, 30, 3), window.engine.read(3, 40, 30, 3).map((p) => (p[2420]! > 128 ? 'red' : 'blue')));
+    window.engine.setPhotos([plain('#f00', 400, 300), plain('#00f', 200, 500)]);
+    const two = middle();
+    window.engine.setPhotos([plain('#f00', 400, 300)]);
+    return [two, middle()];
+  }, JSON.stringify(trees));
+  expect(seen).toEqual([['red', 'blue', 'blue'], ['red', 'red', 'red']]);
 });

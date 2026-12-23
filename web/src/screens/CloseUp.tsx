@@ -5,7 +5,7 @@ import { pretty, words } from '../formula';
 import { type Arrival, Glide } from '../glide';
 import { Link, Trouble, useSize } from '../pieces';
 import { useWords } from '../words';
-import { photoOf } from './Pool';
+import { photosOf } from './Pool';
 
 type Props = {
   image: string;
@@ -31,7 +31,7 @@ export function CloseUp({ image, pool, chosen, onChoose, onMove, onClose }: Prop
     if (!dialog.current!.open) dialog.current!.showModal();
     const g = new Glide({
       field: field.current!,
-      photo: photoOf,
+      photos: photosOf,
       label: (i: Individual) => (i.shown === null ? t.lookCloser : t.look(i.shown + 1)),
       arrived: (a) => {
         setHere(a);
