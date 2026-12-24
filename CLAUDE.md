@@ -22,8 +22,12 @@ Specific to Imogene:
 - **The backlog and the issues are private** (Harley, 2026-12-22): they are the GitHub Issues of
   `athena-ceo/imogene-backlog`. Open none in this public repository, and do not copy theirs into it. A problem found
   and not fixed at once, an idea put off and a question for Harley each get one there; close it when it is done.
-- **Every feature comes with automated tests, and all of them run on GitHub at every push** (Harley, 2026-12-22), in
-  `.github/workflows/ci.yml`. A new suite is added there in the same change.
+- **Every feature comes with automated tests, and all of them run at every push** (Harley, 2026-12-22). What draws no
+  image runs on GitHub, in `.github/workflows/ci.yml`; **no image is ever drawn there** (Harley, 2026-12-24): its
+  machines have no graphics card, so the screens are tested with plain tiles in place of images (`IMAGES=off`,
+  `web/tests/tiles.ts`). What draws runs on the Mac before each push, in `scripts/gate.sh`, on the version being pushed;
+  the push stops if a test fails. `./imogene.sh start` and `setup` turn that gate on. A new suite is added to one of
+  the two in the same change. Never push around the gate (`--no-verify`).
 - **Run it**: `./imogene.sh start` (web 3070, server 8070, database 5470); `setup` once, then `test`, for every suite.
   Commands take `dev` (the default) or `prod`; a write to production needs Harley's go-ahead each time.
 - The server: `cd server && .venv/bin/pytest` (needs `./imogene.sh db`). A refusal is a code; its sentences, in English

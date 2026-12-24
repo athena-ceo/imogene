@@ -3,10 +3,8 @@
 import { defineConfig } from '@playwright/test';
 import base from './playwright.config';
 
-// without a graphics card the same screens are drawn with fewer pixels, and tissue grows in fewer steps: what the screens
-// do is tested here, and how images look in drawing.spec.ts
-const slow = !!process.env.CI;
-const scale = slow ? { deviceScaleFactor: 0.3 } : {};
+// GitHub's machines have no graphics card: the screens are tested there with plain tiles in place of images
+const tiles = process.env.IMAGES === 'off';
 
 /** A server and the pages in front of it: one open to everyone, and one where people come by invitation, as online. */
 const stack = (door: 'open' | 'closed', server: number, web: number) => [
@@ -14,7 +12,7 @@ const stack = (door: 'open' | 'closed', server: number, web: number) => [
   {
     command: `node node_modules/vite/bin/vite.js --mode steady --port ${web} --strictPort`,
     url: `http://localhost:${web}`,
-    env: { IMOGENE_SERVER: `http://localhost:${server}`, VITE_CACHE: `node_modules/.vite-${door}`, ...(slow && { VITE_SHARE_OF_STEPS: '0.05' }) },
+    env: { IMOGENE_SERVER: `http://localhost:${server}`, VITE_CACHE: `node_modules/.vite-${door}` },
     reuseExistingServer: false,
   },
 ];
@@ -22,11 +20,11 @@ const stack = (door: 'open' | 'closed', server: number, web: number) => [
 export default defineConfig({
   ...base,
   testMatch: ['app.spec.ts', 'people.spec.ts'],
-  expect: { timeout: slow ? 120_000 : 15_000 },
-  use: { ...base.use, actionTimeout: slow ? 120_000 : 15_000, baseURL: 'http://localhost:3073' },
+  expect: { timeout: 15_000 },
+  use: { ...base.use, ...(tiles && { launchOptions: {} }), actionTimeout: 15_000, baseURL: 'http://localhost:3073' },
   projects: [
-    { name: 'computer', use: { viewport: { width: 1440, height: 900 }, ...scale } },
-    { name: 'phone', use: { viewport: { width: 390, height: 844 }, hasTouch: true, ...scale } },
+    { name: 'computer', use: { viewport: { width: 1440, height: 900 } } },
+    { name: 'phone', use: { viewport: { width: 390, height: 844 }, hasTouch: true } },
   ],
   webServer: [...stack('open', 8072, 3073), ...stack('closed', 8074, 3075)],
 });

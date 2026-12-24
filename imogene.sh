@@ -32,6 +32,8 @@ urls() {
 
 health() { curl -fsS -o /dev/null "$WEB/" && curl -fsS "$API/health" && echo; }
 
+gate() { git config core.hooksPath .githooks; }  # git copies no hooks with a clone: this turns ours on
+
 only() { [ "$ENVIRON" = "$1" ] || { echo "$CMD is for $1: ./imogene.sh $CMD${2:-}"; exit 1; }; }
 
 backup() {
@@ -42,7 +44,7 @@ backup() {
 }
 
 case "$CMD" in
-  start)   $COMPOSE up -d --build --wait && urls ;;
+  start)   if [ "$ENVIRON" = dev ]; then gate; fi; $COMPOSE up -d --build --wait && urls ;;
   stop)    $COMPOSE down ;;
   restart) $COMPOSE down && $COMPOSE up -d --build --wait && urls ;;
   logs)    $COMPOSE logs -f "$@" ;;
@@ -60,6 +62,7 @@ case "$CMD" in
   db)      only dev; $COMPOSE up -d --wait db ;;
   setup)   # what the tests need, outside Docker
     only dev
+    gate
     for part in genome server; do [ -d "$part/.venv" ] || python3.12 -m venv "$part/.venv"; done
     genome/.venv/bin/pip install -q -e 'genome[test]'
     server/.venv/bin/pip install -q -r server/requirements-test.txt -e genome
@@ -70,6 +73,8 @@ case "$CMD" in
     (cd genome && .venv/bin/pytest -q)
     (cd server && .venv/bin/pytest -q)
     (cd web && npm run check && npm test && npm run test:drawing && npm run test:app) ;;
+
+  gate)    only dev; gate; scripts/gate.sh HEAD ;;
 
   deploy)  # on the server, from its checkout
     only prod " prod"
@@ -117,6 +122,7 @@ case "$CMD" in
   db                   only the database, for the tests
   setup                what the tests need, once
   test                 every suite
+  gate                 the tests that draw, on the last commit; every push runs them first
 
   deploy prod          on the server: pull, back up, rebuild, restart, check
   nginx prod           on the server: add /imogene/ to the site, once

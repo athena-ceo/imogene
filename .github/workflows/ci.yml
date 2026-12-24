@@ -28,8 +28,8 @@ jobs:
       - run: pytest
         working-directory: genome
 
-  drawing:
-    # GitHub's machines have no graphics card: Chrome draws in software there
+  web:
+    # nothing here draws an image: GitHub's machines have no graphics card, and scripts/gate.sh does it before each push
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -47,8 +47,6 @@ jobs:
       - run: npm run check
         working-directory: web
       - run: npm test
-        working-directory: web
-      - run: npm run test:drawing
         working-directory: web
 
   server:
@@ -74,7 +72,7 @@ jobs:
         working-directory: server
 
   application:
-    # the whole path, in a real browser, at the size of a computer and of a phone
+    # the whole path, in a real browser, at the size of a computer and of a phone, with plain tiles in place of images
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -98,6 +96,8 @@ jobs:
         working-directory: web
       - run: npm run test:app -- --project=${{ matrix.size }}
         working-directory: web
+        env:
+          IMAGES: "off"
 
   production:
     # the production build starts from nothing, and answers where the public site will look for it

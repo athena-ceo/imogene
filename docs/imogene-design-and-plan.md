@@ -348,8 +348,8 @@ Not built until step 6: the gallery, voting, the worker that breeds unattended, 
 **Checks throughout.** Random expressions by the thousand must parse, print and parse back unchanged, and every mutation and mating must give
 a correctly typed one; every gene must
 draw without error; a fixed set of expressions is compared with reference pictures within a small tolerance, because
-graphics cards differ slightly; the main journeys run in a real browser, on computer and phone sizes. All of it runs on
-GitHub at every push (Harley, 2026-12-22).
+graphics cards differ slightly; the main journeys run in a real browser, on computer and phone sizes. All of it runs
+at every push (Harley, 2026-12-22): what draws on the Mac, just before it, and the rest on GitHub (Harley, 2026-12-24).
 
 ## 9. Decisions for Harley
 

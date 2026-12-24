@@ -6,6 +6,10 @@
 
 ### 2026-12-24
 
+- **GitHub draws no images any more** (Harley): its machines have no graphics card, the browser tests took half an hour
+  there and failed for lack of time. It now tests the screens with plain tiles in place of images. The tests that draw,
+  and the whole path in a browser with real images, run on the Mac's graphics card before each push, on exactly the
+  version being pushed, and stop the push if one fails (`scripts/gate.sh`, turned on by `./imogene.sh start` or `setup`).
 - **New genes from nature**, after the literature on natural patterns: `seeds`, seed heads that open into the scales of a
   cone or the petals of a dahlia; `chevrons` and `tents`, the zigzags of volutes and the triangles of cone shells; and
   `stripes`, coats that flow around a value or a photo. First images, breeding and "Words" all use them.

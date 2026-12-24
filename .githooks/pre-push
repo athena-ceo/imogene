@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
+# Every test that draws an image, before anything is pushed. ./imogene.sh start and setup turn this on.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+while read -r _ new _ old; do
+  [[ "$new" =~ ^0+$ ]] && continue # a branch being removed
+  scripts/gate.sh "$new" "$old" </dev/null
+done
