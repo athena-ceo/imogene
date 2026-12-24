@@ -633,6 +633,7 @@ const sheet = (page: Page, refusals = 0) =>
     navigator.share = async (what) => {
       if (left-- > 0) throw new DOMException('too late', 'NotAllowedError');
       shared.push(...what!.files!.map((f) => `${f.name} ${f.type} ${f.size > 500}`));
+      Object.assign(window, { last: what!.files![0] });
     };
   }, refusals);
 const sharedFrom = (page: Page): Promise<string[]> => page.evaluate(() => (window as unknown as { shared: string[] }).shared);
@@ -690,4 +691,39 @@ test('an image made from a photo says that it shows it before it is shared', asy
   await expect(words(page, 'It shows your photo. Share it?')).toBeVisible();
   await page.getByRole('link', { name: 'Keep' }).click();
   await expect(page.getByText('It shows your photo to whoever you share it with.')).toBeVisible();
+  await expect(page.getByRole('switch', { name: 'Add Imogene’s address when shared' })).toHaveCount(0);
+});
+
+/** What was last shared, as the light of its points: those of the upper half, and those of the corner that is signed. */
+const lastShared = (page: Page): Promise<{ above: number[]; corner: number[] }> =>
+  page.evaluate(async () => {
+    const image = await createImageBitmap((window as unknown as { last: File }).last);
+    const { width, height } = image;
+    const g = new OffscreenCanvas(width, height).getContext('2d')!;
+    g.drawImage(image, 0, 0);
+    const light = (x: number, y: number, w: number, h: number): number[] => [...g.getImageData(x, y, w, h).data].filter((_, i) => i % 4 === 1);
+    return { above: light(0, 0, width, 40), corner: light(Math.round(width * 0.8), Math.round(height * 0.94), Math.round(width * 0.2), Math.round(height * 0.06)) };
+  });
+const apart = (a: number[], b: number[]): number => a.filter((v, i) => Math.abs(v - b[i]!) > 25).length;
+
+test('a shared image carries our address, unless one turns that off', async ({ page }) => {
+  await sheet(page);
+  await begin(page);
+  await words(page, 'Look closer at image 2').click();
+  await page.getByRole('link', { name: 'Keep' }).click();
+  const share = page.getByRole('button', { name: /^(Share|Save or share)$/ });
+  const signs = page.getByRole('switch', { name: 'Add Imogene’s address when shared' });
+  await expect(signs).toBeChecked();
+  await share.click();
+  await expect.poll(() => sharedFrom(page)).toHaveLength(1);
+  const signed = await lastShared(page);
+  await signs.click();
+  await share.click();
+  await expect.poll(() => sharedFrom(page)).toHaveLength(2);
+  const plain = await lastShared(page);
+  expect(apart(signed.above, plain.above)).toBe(0);
+  expect(apart(signed.corner, plain.corner)).toBeGreaterThan(300);
+  await page.reload();
+  await expect(signs).not.toBeChecked();
+  await noSideways(page);
 });

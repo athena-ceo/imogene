@@ -3,9 +3,9 @@ import { useEffect, useState } from 'react';
 import { type Individual, Refusal, api, photoUrl } from '../api';
 import type { Tree } from '../drawing/plan';
 import { type Tone, propose, tone } from '../naming';
-import { Link, Picture, PhotoButton, Trouble, Waiting, useMe, useSize, useWork } from '../pieces';
+import { Link, Picture, PhotoButton, Switch, Trouble, Waiting, useMe, useSize, useWork } from '../pieces';
 import { island } from '../place';
-import { ShareButton, canShare, onIphone } from '../sharing';
+import { ShareButton, canShare, onIphone, rememberSigns, signs } from '../sharing';
 import { file, load, picture, pixels } from '../studio';
 import { type Language, languageOf, useWords } from '../words';
 import { photosOf } from './Pool';
@@ -34,6 +34,7 @@ export function Keep({ image }: { image: string }) {
   const [own, setOwn] = useState<[number, number]>([3, 2]); // the size of the photo, which a filter keeps
   const [ref, stage] = useSize<HTMLDivElement>();
   const { busy, trouble, work } = useWork();
+  const [signed, setSigned] = useState(signs);
   const [asked, setAsked] = useState(false); // to sign in, before the image can be kept
 
   const show = async (s: Subject): Promise<void> => {
@@ -184,6 +185,16 @@ export function Keep({ image }: { image: string }) {
             )}
           </div>
           <p className="size">{t.size(w, h, !filter && (shape === 'a4' || shape === 'a3'))}</p>
+          {!filter && canShare() && (
+            <Switch
+              on={signed}
+              says={t.signs}
+              onTurn={() => {
+                rememberSigns(!signed);
+                setSigned(!signed);
+              }}
+            />
+          )}
           {filter && canShare() && <p className="size">{t.showsPhoto}</p>}
           {filter && (
             <>

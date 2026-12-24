@@ -93,12 +93,34 @@ async function work(): Promise<void> {
   busy = false;
 }
 
+const blobOf = (canvas: HTMLCanvasElement, type: string): Promise<Blob> =>
+  new Promise((done, failed) => canvas.toBlob((b) => (b ? done(b) : failed(new Error('no image'))), type, 0.95));
+
+const ADDRESS = 'imogene.athenadecisions.com';
+
+/** A copy of an image with our address, small, in its lower right corner. */
+async function sign(image: HTMLCanvasElement): Promise<HTMLCanvasElement> {
+  const { width, height } = image;
+  const canvas = Object.assign(document.createElement('canvas'), { width, height });
+  const g = canvas.getContext('2d')!;
+  g.drawImage(image, 0, 0); // before anything else is waited for: the engine's canvas is soon used again
+  const letter = Math.min(width, height) * 0.027;
+  const font = `${letter}px Federo, serif`;
+  await document.fonts.load(font, ADDRESS).catch(() => undefined);
+  Object.assign(g, { font, textAlign: 'right', fillStyle: '#f3d9c4', shadowColor: '#0a1a30' });
+  for (const shadowBlur of [letter * 0.4, letter * 0.12]) {
+    g.shadowBlur = shadowBlur;
+    g.fillText(ADDRESS, width - letter, height - letter);
+  }
+  return canvas;
+}
+
 /** One image at full size, as a file. */
-export async function file(tree: Tree, width: number, height: number, photos: string[], type = 'image/png'): Promise<Blob> {
+export async function file(tree: Tree, width: number, height: number, photos: string[], type = 'image/png', signed = false): Promise<Blob> {
   await Promise.all(photos.map(load));
   const e = drawing(photos);
   e.large(tree, even(width), even(height));
-  return new Promise((done, failed) => e.canvas.toBlob((b) => (b ? done(b) : failed(new Error('no image'))), type, 0.95));
+  return blobOf(signed ? await sign(e.canvas) : e.canvas, type);
 }
 
 /** Why an image is not shown: a check, nothing but the lack of room, or what it is instead of what is looked for. */

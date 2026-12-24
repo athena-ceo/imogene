@@ -14,6 +14,12 @@ export const canShare = (): boolean => !!navigator.canShare?.({ files: [new File
 /** On an iPhone or an iPad, a download goes to a folder, and only the sheet saves to the photos. An iPad says it is a Mac. */
 export const onIphone = (): boolean => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1);
 
+const UNSIGNED = 'imogene.unsigned';
+
+/** Whether what is shared from this device carries our address, as its language is remembered: on until turned off. */
+export const signs = (): boolean => localStorage.getItem(UNSIGNED) === null;
+export const rememberSigns = (on: boolean): void => (on ? localStorage.removeItem(UNSIGNED) : localStorage.setItem(UNSIGNED, 'yes'));
+
 type Props = {
   tree: Tree;
   photos: string[];
@@ -30,11 +36,12 @@ export function ShareButton({ tree, photos, size: [w, h], name, label, className
   const { busy, trouble, work } = useWork();
   const [ready, setReady] = useState(''); // drawn, but too late: the browser wants to be asked again
   const drawn = useRef<{ what: string; image: Promise<Blob>; done?: Blob }>(null);
-  const what = JSON.stringify([tree, photos, w, h]);
+  const signed = !photos.length && signs(); // never on what is made from someone's photo
+  const what = JSON.stringify([tree, photos, w, h, signed]);
 
   const draw = (): NonNullable<typeof drawn.current> => {
     if (drawn.current?.what === what) return drawn.current;
-    const mine: NonNullable<typeof drawn.current> = { what, image: file(tree, w, h, photos, TYPE) };
+    const mine: NonNullable<typeof drawn.current> = { what, image: file(tree, w, h, photos, TYPE, signed) };
     mine.image.then(
       (image) => void (mine.done = image),
       () => drawn.current === mine && (drawn.current = null),

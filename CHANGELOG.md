@@ -6,6 +6,8 @@
 
 ### 2026-12-24
 
+- **A shared image carries Imogene's address**, small, in its lower right corner (Harley). A switch on « Keep » turns it off,
+  and the device remembers that. An image made from a photo is never signed, nor is a download.
 - **An image about to be kept has a name already** (Harley), in English or French, which one keeps, changes or clears. The
   page makes one at once from the genes and the colour seen most, such as « Golden shell »; Claude then looks at the
   image for what it evokes, and its name takes the place of the first unless the person has touched it. Nothing waits
