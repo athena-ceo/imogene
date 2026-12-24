@@ -4,7 +4,7 @@
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Text, UniqueConstraint, func
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Identity, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -161,3 +161,16 @@ class Kept(Base):
     name: Mapped[str] = mapped_column(default="")
     created: Mapped[datetime] = _now()
     individual: Mapped[Individual] = relationship()
+
+
+class Draft(Base):
+    """A step of what someone writes in the playground. The latest is what it says now, readable or not."""
+
+    __tablename__ = "draft"
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    person_id: Mapped[UUID] = mapped_column(ForeignKey("person.id", ondelete="CASCADE"), index=True)
+    text: Mapped[str]
+    photo_id: Mapped[UUID | None] = mapped_column(ForeignKey("photo.id", ondelete="SET NULL"))
+    photo2_id: Mapped[UUID | None] = mapped_column(ForeignKey("photo.id", ondelete="SET NULL"))
+    image_id: Mapped[UUID | None] = mapped_column(ForeignKey("individual.id", ondelete="SET NULL"))  # what it came from
+    created: Mapped[datetime] = _now()

@@ -67,6 +67,31 @@ export async function paint(canvas: HTMLCanvasElement, tree: Tree, width: number
   g.drawImage(e.canvas, 0, 0, w, h);
 }
 
+let waiting: (() => Promise<void>)[] = [];
+let busy = false;
+
+/** Paint when nothing more pressing is being drawn, one image after another. What it gives back calls it off. */
+export function paintLater(...what: Parameters<typeof paint>): () => void {
+  const job = (): Promise<void> => paint(...what);
+  waiting.push(job);
+  if (!busy) void work();
+  return () => void (waiting = waiting.filter((w) => w !== job));
+}
+
+const FRAME = 12; // milliseconds of drawing before the page may answer again
+
+async function work(): Promise<void> {
+  busy = true;
+  let since = performance.now();
+  for (let job = waiting.shift(); job; job = waiting.shift()) {
+    await job().catch(() => undefined);
+    if (performance.now() - since < FRAME) continue;
+    await new Promise((done) => setTimeout(done));
+    since = performance.now();
+  }
+  busy = false;
+}
+
 /** One image at full size, as a file. */
 export async function file(tree: Tree, width: number, height: number, photos: string[]): Promise<Blob> {
   await Promise.all(photos.map(load));

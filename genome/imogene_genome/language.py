@@ -2,12 +2,14 @@
 """Expressions: reading, writing, checking and measuring them. They are data and are never run as code."""
 
 import re
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
+from difflib import get_close_matches
 
 from .catalogue import ANY, COLOUR, COLOUR_NAMES, COLOURS, GENES, LIMITS, NUMBER, PICTURE, Setting, tidy
 
 Path = tuple[int, ...]
+Span = tuple[int, int]  # from one character of a text to another, the last not included
 PHOTOS = ("photo", "photo2")  # the first, which gives an image its shape, and the second
 PARTS = {"form": NUMBER, "light": NUMBER, "colour": COLOUR}
 
@@ -42,11 +44,12 @@ MISTAKES = {
 class ExpressionError(ValueError):
     """The text or the tree is not a valid expression. The message is for the person who wrote it.
 
-    `code` and `about` say the same thing as data, for a program that speaks another language."""
+    `code` and `about` say the same thing as data, for a program that speaks another language. `at` is where in the
+    text the mistake is, and `nearest` a word that may have been meant."""
 
-    def __init__(self, code: str, **about: str | float) -> None:
+    def __init__(self, code: str, path: Path = (), at: Span | None = None, nearest: str | None = None, **about: str | float) -> None:
         super().__init__(MISTAKES[code].format(**about))
-        self.code, self.about = code, about
+        self.code, self.about, self.path, self.at, self.nearest = code, about, path, at, nearest
 
 
 @dataclass(frozen=True)
@@ -79,59 +82,93 @@ _TOKEN = re.compile(r"\s*(?:;[^\n]*\n\s*)*(#\(|\(|\)|[^\s();#]+|$)")
 _MAX_TEXT = 20_000
 
 
+@dataclass(frozen=True)
+class Reading:
+    """An expression, and where each of its parts stands in the text."""
+
+    node: Node
+    places: dict[Path, Span]
+
+
+@dataclass(frozen=True)
+class _Token:
+    text: str
+    at: Span
+
+
 def read(text: str) -> Node:
     """Parse and check an expression."""
+    return parse(text).node
+
+
+def parse(text: str) -> Reading:
+    """Parse and check an expression, keeping where its parts are. A mistake says where it is too."""
     if len(text) > _MAX_TEXT:
         raise ExpressionError("too_long")
     tokens, at = [], 0
     while at < len(text):
         m = _TOKEN.match(text, at)
         if not m:
-            raise ExpressionError("unreadable", text=text[at : at + 12].strip())
+            raise ExpressionError("unreadable", at=(at, len(text)), text=text[at : at + 12].strip())
         if m.group(1):
-            tokens.append(m.group(1))
+            tokens.append(_Token(m.group(1), m.span(1)))
         at = m.end() if m.end() > at else at + 1
     if not tokens:
         raise ExpressionError("empty")
-    node, rest = _read(tokens, 0, 0)
+    places: dict[Path, Span] = {}
+    node, rest = _read(tokens, 0, (), places)
     if rest != len(tokens):
-        raise ExpressionError("after_end", text=tokens[rest])
-    check(node)
-    return node
+        raise ExpressionError("after_end", at=(tokens[rest].at[0], len(text)), text=tokens[rest].text)
+    try:
+        check(node)
+    except ExpressionError as e:
+        start, end = places[e.path]
+        name = get(node, e.path).name
+        # what is wrong with a function is shown on its name, rather than on all it holds
+        named = text.find(name, start, end) if name and e.code in _ABOUT_A_NAME else -1
+        e.at = (start, end) if named < 0 else (named, named + len(name))
+        raise
+    return Reading(node, places)
+
+
+_ABOUT_A_NAME = ("no_function", "arguments", "not_inside", "wrong_part", "bad_start", "three_parts", "free_one")
 
 
 def _number(token: str) -> float | None:
     return float(token) if re.fullmatch(r"[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d{1,2})?", token) else None
 
 
-def _read(tokens: list[str], i: int, depth: int) -> tuple[Node, int]:
-    if depth > LIMITS["depth"] + 4:
-        raise ExpressionError("too_deep")
+def _read(tokens: list[_Token], i: int, path: Path, places: dict[Path, Span]) -> tuple[Node, int]:
     if i >= len(tokens):
-        raise ExpressionError("unclosed")
-    t = tokens[i]
+        raise ExpressionError("unclosed", at=tokens[-1].at)
+    t, at = tokens[i].text, tokens[i].at
+    if len(path) > LIMITS["depth"] + 4:
+        raise ExpressionError("too_deep", at=at)
+    places[path] = at
     if t == "#(":
-        values = [_number(v) for v in tokens[i + 1 : i + 4]]
-        if len(values) < 3 or None in values or tokens[i + 4 : i + 5] != [")"]:
-            raise ExpressionError("bad_colour")
+        values = [_number(v.text) for v in tokens[i + 1 : i + 4]]
+        if len(values) < 3 or None in values or [v.text for v in tokens[i + 4 : i + 5]] != [")"]:
+            raise ExpressionError("bad_colour", at=at)
+        places[path] = (at[0], tokens[i + 4].at[1])
         return colour(tuple(values)), i + 5
     if t == ")":
-        raise ExpressionError("extra_bracket")
+        raise ExpressionError("extra_bracket", at=at)
     if t != "(":
         if (v := _number(t)) is not None:
             return number(v), i + 1
         if t in COLOURS:
             return colour(COLOURS[t]), i + 1
         return Node(t), i + 1
-    if i + 1 >= len(tokens) or tokens[i + 1] in ("(", ")", "#("):
-        raise ExpressionError("no_name")
+    if i + 1 >= len(tokens) or tokens[i + 1].text in ("(", ")", "#("):
+        raise ExpressionError("no_name", at=at)
     name, args, i = tokens[i + 1], [], i + 2
-    while i < len(tokens) and tokens[i] != ")":
-        arg, i = _read(tokens, i, depth + 1)
+    while i < len(tokens) and tokens[i].text != ")":
+        arg, i = _read(tokens, i, (*path, len(args)), places)
         args.append(arg)
     if i >= len(tokens):
-        raise ExpressionError("unclosed_name", name=name)
-    return Node(name, tuple(args)), i + 1
+        raise ExpressionError("unclosed_name", at=name.at, name=name.text)
+    places[path] = (at[0], tokens[i].at[1])
+    return Node(name.text, tuple(args)), i + 1
 
 
 def write(n: Node) -> str:
@@ -183,47 +220,64 @@ def slots(n: Node) -> tuple[str | Setting, ...]:
 
 def check(root: Node) -> None:
     """Raise unless the expression is well formed, correctly typed and within the limits."""
+    if root.name in ("image", "free"):
+        _known(root)
     if root.name == "image":
         if [a.name for a in root.args] != list(PARTS) or any(len(a.args) != 1 for a in root.args):
             raise ExpressionError("three_parts")
-        for part in root.args:
-            _check(part.args[0], PARTS[part.name], strict=True, parts=part.name != "form")
+        for i, part in enumerate(root.args):
+            _check(part.args[0], PARTS[part.name], (i, 0), strict=True, parts=part.name != "form")
     elif root.name == "free":
         if len(root.args) != 1:
             raise ExpressionError("free_one")
-        _check(root.args[0], COLOUR, strict=False, parts=False)
+        _check(root.args[0], COLOUR, (0,), strict=False, parts=False)
     else:
-        raise ExpressionError("bad_start")
+        raise ExpressionError("bad_start", nearest=_nearest(root.name, ("image", "free")))
     m = measure(root)
     for what, limit in LIMITS.items():
         if m[what] > limit:
             raise ExpressionError("over_limit", what=what, value=m[what], limit=limit)
 
 
-def _check(n: Node, wanted: str, strict: bool, parts: bool) -> None:
+def _nearest(word: str, words: Iterable[str]) -> str | None:
+    return next(iter(get_close_matches(word, words, 1)), None)
+
+
+def _known(root: Node) -> None:
+    """Raise at the first name that is no function, with the one that may have been meant."""
+    for path, n in walk(root):
+        if path and n.value is None and n.name not in GENES and n.name not in (*PARTS, "image", "free"):
+            # a word on its own is a colour, or a function that takes nothing
+            words = (g.name for g in GENES.values() if g.takes) if n.args else (*(g.name for g in GENES.values() if not g.takes), *COLOURS)
+            if root.name == "image" and len(path) == 1:
+                words = PARTS
+            raise ExpressionError("no_function", path, nearest=_nearest(n.name, words), name=n.name)
+
+
+def _check(n: Node, wanted: str, path: Path, strict: bool, parts: bool) -> None:
     given = type_of(n)
     if strict and given != wanted:
-        raise ExpressionError("wrong_type", text=write(n)[:60], given=given, wanted=wanted)
+        raise ExpressionError("wrong_type", path, text=write(n)[:60], given=given, wanted=wanted)
     if n.value is not None:
         return
     if n.name in ("image", "free") or (n.name in PARTS and n.args):
-        raise ExpressionError("not_inside", name=n.name)
+        raise ExpressionError("not_inside", path, name=n.name)
     gene = GENES[n.name]
     if gene.part and not parts:
-        raise ExpressionError("wrong_part", name=n.name)
+        raise ExpressionError("wrong_part", path, name=n.name)
     if len(n.args) != len(gene.takes):
-        raise ExpressionError("arguments", name=n.name, takes=len(gene.takes), given=len(n.args))
-    for a, slot in zip(n.args, slots(n)):
+        raise ExpressionError("arguments", path, name=n.name, takes=len(gene.takes), given=len(n.args))
+    for i, (a, slot) in enumerate(zip(n.args, slots(n))):
         if isinstance(slot, Setting):
             if a.value is None or len(a.value) != 1:
-                raise ExpressionError("plain_number", name=n.name, text=write(a)[:60])
+                raise ExpressionError("plain_number", (*path, i), name=n.name, text=write(a)[:60])
             v = a.value[0]
             if not slot.min <= v <= slot.max or (slot.whole and v != int(v)):
                 code = "whole_range" if slot.whole else "range"
-                raise ExpressionError(code, name=n.name, least=slot.min, most=slot.max, value=v)
+                raise ExpressionError(code, (*path, i), name=n.name, least=slot.min, most=slot.max, value=v)
         else:
             # a drawn picture is an image of its own: the form around it means nothing inside
-            _check(a, slot, strict, parts and slot != PICTURE and gene.gives != PICTURE)
+            _check(a, slot, (*path, i), strict, parts and slot != PICTURE and gene.gives != PICTURE)
 
 
 # ---- walking and measuring

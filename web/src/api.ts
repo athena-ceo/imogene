@@ -27,6 +27,13 @@ export type Evolution = {
 };
 export type Kept = Individual & { kept: string; name: string; photos: Pair; filter: boolean };
 export type Family = { photos: Pair; images: Individual[]; children: Individual[]; siblings: Individual[] };
+/** What a text says, and where each part of it stands: the way to the part, as 0.0.1, and its first and last characters. */
+export type Places = Record<string, [number, number]>;
+export type Sample = Picture & { gene: string; path: string; places: Places };
+export type Mistake = { mistake: string; message: string; about: Record<string, string | number>; at: [number, number] | null; nearest: string | null };
+export type Draft = { text: string; photos: Pair; image: string | null; undo: boolean; reading: (Picture & { places: Places }) | null; mistake: Mistake | null };
+/** What is written in the playground. A step is what undoing comes back to. */
+export type Writing = { text: string; photos?: Pair; image?: string | null; step: boolean };
 export type Beginning = { origin: 'chance' | 'words' | 'photo' | 'kept' | 'formula'; character?: string; photos?: string[]; asking?: string; image?: string; formula?: string };
 export type Shown = { shown: number[]; aside: Record<number, string> };
 export type Part = 'form' | 'light' | 'colour';
@@ -34,7 +41,7 @@ export type Part = 'form' | 'light' | 'colour';
 export class Refusal extends Error {
   constructor(
     readonly code: string,
-    readonly detail: { message?: string; mistake?: string; about?: Record<string, string | number> } = {},
+    readonly detail: Partial<Mistake> = {},
   ) {
     super(code);
   }
@@ -77,6 +84,15 @@ export const api = {
   lookFor: (evolution: string, text: string) => ask<Pick<Evolution, 'look_for' | 'criteria'>>('PUT', `/evolutions/${evolution}/look-for`, { text }),
   marks: (generation: string, images: Record<number, string>) => ask<Marks>('POST', `/generations/${generation}/marks`, { images }),
   change: (evolution: string, c: Partial<Pick<Evolution, 'name' | 'checks_off' | 'criteria' | 'photo_seen'>>) => ask<void>('PATCH', `/evolutions/${evolution}`, c),
+  genes: () => ask<{ name: string; genes: Sample[] }[]>('GET', '/playground/genes'),
+  draft: () => ask<Draft>('GET', '/playground'),
+  write: (w: Writing) => ask<Draft>('PUT', '/playground', w),
+  undo: () => ask<Draft>('POST', '/playground/undo'),
+  /** Goes on in the playground from an image. */
+  take: (image: string) => ask<Draft>('POST', `/playground/images/${image}`),
+  offers: (text: string, path: string, around: boolean) => ask<(Picture & { gene: string })[]>('POST', '/playground/offers', { text, path, around }),
+  /** Makes an image of what is written, to be named and kept. */
+  plant: () => ask<{ image: string }>('POST', '/playground/keep'),
   garden: () => ask<Glimpse[]>('GET', '/evolutions'),
   kept: () => ask<Kept[]>('GET', '/kept'),
   keep: (image: string, name: string) => ask<Kept>('PUT', '/kept', { image, name }),

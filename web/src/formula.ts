@@ -38,6 +38,81 @@ export function words(text: string): Word[] {
   });
 }
 
+/** From one character to another, as words are counted: without the spaces. */
+export function within(text: string, [from, to]: [number, number]): [number, number] {
+  let [at, n, first, last] = [0, 0, 0, 0];
+  for (const w of words(text)) {
+    if (w.kind !== 'space') {
+      if (at < from) first = n + 1;
+      if (at < to) last = n + 1;
+      n++;
+    }
+    at += w.text.length;
+  }
+  return [first, last];
+}
+
+/** The same formula on one line, without its remarks. */
+export const flat = (text: string): string =>
+  words(text.replace(/;[^\n]*/g, ''))
+    .filter((w) => w.kind !== 'space')
+    .map((w) => w.text)
+    .join(' ')
+    .replace(/\( /g, '(')
+    .replace(/ \)/g, ')');
+
+/** What a text says, whatever its layout. */
+export const spoken = (text: string): string =>
+  words(text)
+    .filter((w) => w.kind !== 'space')
+    .map((w) => w.text)
+    .join(' ');
+
+const solid = (text: string): number => text.replace(/\s/g, '').length;
+
+/** Where the letters from one place to another went, in the same words laid out another way. */
+export function carry(from: string, to: string, [a, b]: [number, number]): [number, number] {
+  const stand = [...to.matchAll(/\S/g)].map((m) => m.index);
+  const [first, last] = [solid(from.slice(0, a)), solid(from.slice(0, b))];
+  return [stand[first] ?? to.length, last ? stand[last - 1]! + 1 : 0];
+}
+
+const HOLE = '\uE000'; // stands where the next word will be written
+
+/** A formula laid out while it is written, and where the caret goes. What cannot be laid out yet is left as it is. */
+export function laidOut(text: string, width: number, caret: number | null = null): { text: string; caret: number | null } {
+  const same = { text, caret };
+  if (!/^\s*\(/.test(text) || text.includes(';')) return same; // remarks end with their line
+  let [open, around] = [0, 0]; // brackets open at the end, and where the caret is
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === '(') open++;
+    if (text[i] === ')') open--;
+    if (i + 1 === caret) around = open;
+    if (open < 0 || (open === 0 && text[i] === ')' && text.slice(i + 1).trim())) return same;
+  }
+  // a bracket opened in the middle would pull in all that follows, until it is closed
+  if (open && caret !== null && text.slice(caret).trim()) return same;
+  const spaced = caret !== null && /\s$/.test(text.slice(0, caret));
+  const hole = spaced && around > 0 && /^(\s|\)|$)/.test(text.slice(caret));
+  const whole = (hole ? text.slice(0, caret) + HOLE + text.slice(caret) : text) + ')'.repeat(open);
+  const laid = pretty(flat(whole), width);
+  const out = laid.slice(0, laid.length - open);
+  if (caret === null) return { text: out, caret };
+  if (hole) return { text: out.replace(HOLE, ''), caret: out.indexOf(HOLE) };
+  const [start, end] = carry(text, out, [caret, caret]);
+  return { text: out, caret: spaced ? start : end };
+}
+
+/** What a key did to a formula, laid out. The space at the start of a line is the layout's, so it is erased as one. */
+export function typed(before: string, text: string, caret: number, key: string | undefined, width: number): { text: string; caret: number } {
+  let [left, right] = [text.slice(0, caret), text.slice(caret)];
+  if (before.length === text.length + 1 && /\s/.test(before[caret] ?? '')) {
+    if (key === 'deleteContentBackward') left = left.trimEnd();
+    if (key === 'deleteContentForward') right = right.trimStart();
+  }
+  return laidOut(left + right, width, left.length) as { text: string; caret: number };
+}
+
 /** Where one formula differs from another: the first word that does, and the one after the last. */
 export function changed(text: string, other: string): [number, number] {
   const [a, b] = [text, other].map((t) => words(t).filter((w) => w.kind !== 'space').map((w) => w.text)) as [string[], string[]];

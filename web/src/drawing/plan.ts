@@ -4,7 +4,7 @@ import { CONVERT, GENES, type Type } from './catalogue';
 
 /** An expression as the genetic engine sends it. */
 export type Tree = number | { rgb: [number, number, number] } | [string, ...Tree[]];
-type Call = [string, ...Tree[]];
+export type Call = [string, ...Tree[]];
 
 export type Vec4 = [number, number, number, number];
 /** One step. Its value is known by its position in the list; step 0 is the place being drawn. */
@@ -21,7 +21,7 @@ export type Pass =
 /** Pictures are numbered from 1 in the order of `passes`; picture 0 is the photo and -1 the second one. */
 export type Plan = { passes: Pass[]; main: Program };
 
-const isCall = (t: Tree): t is Call => Array.isArray(t);
+export const isCall = (t: Tree): t is Call => Array.isArray(t);
 const partOf = (image: Call, name: string): Tree => (image.slice(1) as Call[]).find((c) => c[0] === name)![1]!;
 
 export function typeOf(t: Tree): Type {

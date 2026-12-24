@@ -6,6 +6,15 @@
 
 ### 2026-12-24
 
+- **The gene library** ("Genes"): every gene with a live image, by family, in English and French. An open gene has its
+  settings as sliders, its formula, and a way into the playground.
+- **The playground**: one image with its formula and its tree, whose every part is an image. Changing one changes the
+  others: sliders, a colour chosen by eye, another gene instead of a part or around it (only those that fit are offered,
+  each shown as the image it would give), or the text itself, where a mistake is marked and the nearest name proposed.
+  Every change is saved on the server as it is made, also while the formula cannot be read, and can be undone, up to a
+  hundred steps back. One breeds from it or keeps it, and the close-up of any image opens there; the family tree
+  remembers where it came from. New table `draft` (migration 0009).
+- **Formulas are laid out as they are typed or pasted**, in the playground and in a new evolution.
 - **GitHub draws no images any more** (Harley): its machines have no graphics card, the browser tests took half an hour
   there and failed for lack of time. It now tests the screens with plain tiles in place of images. The tests that draw,
   and the whole path in a browser with real images, run on the Mac's graphics card before each push, on exactly the

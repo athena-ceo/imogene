@@ -1,8 +1,9 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 import { useEffect, useRef, useState } from 'react';
-import { type Individual, Refusal } from '../api';
+import { type Individual, Refusal, api } from '../api';
 import { type Arrival, Glide } from '../glide';
 import { Formula, Link, Trouble, useSize } from '../pieces';
+import { go } from '../place';
 import { useWords } from '../words';
 import { photosOf } from './Pool';
 
@@ -53,6 +54,14 @@ export function CloseUp({ image, pool, chosen, onChoose, onMove, onClose }: Prop
     glide.current!.end();
     onClose(i);
   };
+  const change = async (): Promise<void> => {
+    try {
+      await api.take(i!.id);
+      go({ screen: 'playground' });
+    } catch (e) {
+      setTrouble(e instanceof Refusal ? e : new Refusal('unexpected'));
+    }
+  };
   return (
     <dialog
       ref={dialog}
@@ -74,6 +83,7 @@ export function CloseUp({ image, pool, chosen, onChoose, onMove, onClose }: Prop
         <button aria-pressed={reading} onClick={() => setReading(!reading)}>
           {reading ? t.hideFormula : t.formula}
         </button>
+        {reading && i && <button onClick={() => void change()}>{t.genes.open}</button>}
         {!!here?.ancestors && <button onClick={() => glide.current!.tree(!here.tree)}>{here.tree ? t.closeUp : t.tree}</button>}
         {i?.generation === pool && (
           <button aria-pressed={chosen.includes(i.id)} onClick={() => onChoose(i.id)}>

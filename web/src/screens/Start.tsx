@@ -1,9 +1,8 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 import { useEffect, useRef, useState } from 'react';
-import { type Beginning, type Kept, type Pair, type Picture as Img, Refusal, api, photoUrl } from '../api';
-import { pretty } from '../formula';
+import { type Beginning, type Kept, type Mistake, type Pair, type Picture as Img, Refusal, api, photoUrl } from '../api';
 import { membrane, outline } from '../membrane';
-import { Picture, PhotoButton, SAMPLE, Saying, Trouble, Waiting, useMe, useSize, useWork } from '../pieces';
+import { FormulaField, Picture, PhotoButton, SAMPLE, Saying, Trouble, Waiting, useMe, useSize, useWork } from '../pieces';
 import { go } from '../place';
 import { photosOf } from './Pool';
 import { POOL, type Sorted, fill, ratio, sort } from '../studio';
@@ -18,6 +17,30 @@ const EXAMPLE =
 export const CHANCE = ['image', ['form', ['ridge', ['shell', 4.957, 10.686, 1]]], ['light', ['relief', ['form'], 0.35, 0.736]], ['colour', ['palette', ['form'], { rgb: [0.4, 0.2, 0.6] }, { rgb: [0, 0.5, 0.5] }, { rgb: [0.69, 0.77, 0.87] }]]] as Img['tree'];
 export const PHOTO: Img['tree'] = ['free', ['look', ['photo']]];
 
+/** The formula one writes, its mistake marked. */
+function Written({ text, wrong, onType }: { text: string; wrong?: Partial<Mistake>; onType: (text: string) => void }) {
+  const [ref, { width }] = useSize<HTMLDivElement>();
+  return (
+    <div ref={ref}>
+      <FormulaField text={text} width={width} mark={wrong?.at ?? undefined} wrong={!!wrong} onType={onType} onLay={onType} />
+    </div>
+  );
+}
+
+/** What would grow, sorted for showing. Nothing is saved yet. */
+export async function firstOf(asked: Beginning, pair: Pair): Promise<First> {
+  const answer = await api.first(asked);
+  const photos = photosOf(pair, answer.source ? [answer.source, ...answer.images] : answer.images);
+  const sorted = fill(await sort(answer.images.map((i) => i.tree), photos));
+  return { ...answer, sorted, asked, photos, ratio: await ratio(photos) };
+}
+
+/** Begin the evolution that was shown, and go to it. */
+export async function beginWith({ asked, seed, sorted }: First): Promise<void> {
+  const e = await api.begin(asked, seed, sorted);
+  go({ screen: 'pool', evolution: e.id, generation: null, image: null });
+}
+
 export function Start() {
   const t = useWords();
   const { me } = useMe();
@@ -28,7 +51,7 @@ export function Start() {
   const [asking, setAsking] = useState<string | null>(null); // what came of the words, on the server
   const [shelf, setShelf] = useState<Kept[]>([]);
   const [image, setImage] = useState<string | null>(null);
-  const [formula, setFormula] = useState(() => pretty(EXAMPLE, 32));
+  const [formula, setFormula] = useState(EXAMPLE);
   const [throws, setThrows] = useState(0);
   const [first, setFirst] = useState<First | null>(null);
   const { busy, trouble, work } = useWork();
@@ -57,10 +80,8 @@ export function Start() {
       const kept = shelf.find((k) => k.id === image);
       const pair: Pair = origin === 'photo' ? [own[0] ?? null, own[1] ?? null] : ((origin === 'kept' && kept?.photos) || [null, null]);
       try {
-        const answer = await api.first(asked);
-        const seen = photosOf(pair, answer.source ? [answer.source, ...answer.images] : answer.images);
-        const sorted = fill(await sort(answer.images.map((i) => i.tree), seen));
-        if (mine === latest.current) setFirst({ ...answer, sorted, asked, photos: seen, ratio: await ratio(seen) });
+        const found = await firstOf(asked, pair);
+        if (mine === latest.current) setFirst(found);
       } catch (e) {
         if (mine !== latest.current) return;
         if (!(e instanceof Refusal) || e.code !== 'formula') throw e;
@@ -83,12 +104,7 @@ export function Start() {
 
   const imagine = (): void => void work(async () => setAsking((await api.imagine(said)).id));
 
-  const begin = (): void =>
-    void work(async () => {
-      const { asked, seed, sorted } = first!;
-      const e = await api.begin(asked, seed, sorted);
-      go({ screen: 'pool', evolution: e.id, generation: null, image: null });
-    });
+  const begin = (): void => void work(() => beginWith(first!));
 
   const origins: [Origin, React.ReactNode][] = [
     ['chance', <Picture tree={CHANCE} width={70} height={70} photos={[]} />],
@@ -161,7 +177,7 @@ export function Start() {
                 )}
                 {o === 'formula' && (
                   <>
-                    <textarea aria-label={t.formula} spellCheck={false} value={formula} onChange={(e) => setFormula(e.target.value)} />
+                    <Written text={formula} wrong={wrong?.detail} onType={setFormula} />
                     <p className="trouble" role="status">
                       {wrong && explain(t, wrong)}
                     </p>

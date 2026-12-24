@@ -3,9 +3,11 @@
 
 from .breeding import Birth, Change, Rules, breed, first, mate, mutate
 from .catalogue import CHARACTERS, COLOURS, GENES, LIMITS, VERSION
-from .language import ExpressionError, Node, check, measure, photos, read, tree, type_of, write
+from .language import ExpressionError, Node, check, measure, parse, photos, read, tree, type_of, write
+from .library import FAMILIES, SAMPLES, offers, shown
 
 __all__ = [
-    "CHARACTERS", "COLOURS", "GENES", "LIMITS", "VERSION", "Birth", "Change", "ExpressionError", "Node", "Rules",
-    "breed", "check", "first", "mate", "measure", "mutate", "photos", "read", "tree", "type_of", "write",
+    "CHARACTERS", "COLOURS", "GENES", "LIMITS", "VERSION", "FAMILIES", "SAMPLES", "Birth", "Change",
+    "ExpressionError", "Node", "Rules", "breed", "check", "first", "mate", "measure", "mutate", "offers", "parse", "photos",
+    "read", "shown", "tree", "type_of", "write",
 ]

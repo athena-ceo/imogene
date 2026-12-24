@@ -19,7 +19,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .db import database
-from .models import Asking, Choice, Evolution, Invitation, Kept, Person, Photo, SignIn
+from .models import Asking, Choice, Draft, Evolution, Invitation, Kept, Person, Photo, SignIn
 from .refusals import refuse
 from .settings import settings
 
@@ -253,7 +253,7 @@ def sign_in(who: Credentials, db: Database, guest: Visitor, response: Response) 
 
 def _bring(db: Session, guest: UUID, person: UUID) -> None:
     """What someone made before signing in comes with them."""
-    for table in (Evolution, Photo, Asking, Choice, Kept, Invitation):
+    for table in (Evolution, Photo, Asking, Choice, Kept, Draft, Invitation):
         db.query(table).filter(table.person_id == guest).update({"person_id": person})
     db.execute(delete(Person).where(Person.id == guest))
 

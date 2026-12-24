@@ -124,7 +124,7 @@ test('one reads what Imogene is and how to use it, then begins', async ({ page }
   await noSideways(page);
   await page.getByRole('link', { name: 'Les idées derrière' }).click();
   await expect(page.locator('.idea .mark').first()).toBeVisible();
-  expect((await page.locator('.idea .mark').allTextContents()).join(' ')).toBe('( veins 3 7 )');
+  expect((await page.locator('.idea .mark').allTextContents()).join('')).toBe('(veins 3 7)');
   await noSideways(page);
   await page.getByRole('link', { name: 'Comment s’en servir' }).click();
   await page.getByRole('link', { name: 'Commencer' }).click();

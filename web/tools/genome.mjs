@@ -17,6 +17,16 @@ export const read = (texts) =>
     }),
   );
 
+/** Expressions as text, with where each part stands in it. */
+export const readings = (texts) =>
+  JSON.parse(
+    execFileSync(
+      python,
+      ['-c', 'import json,sys;from imogene_genome import parse,tree;print(json.dumps([{"text":t,"tree":tree(r.node),"places":{".".join(map(str,p)):at for p,at in r.places.items()}} for t in json.load(sys.stdin) for r in [parse(t)]]))'],
+      { input: JSON.stringify(texts), maxBuffer: 1e9 },
+    ),
+  );
+
 /** @returns {string[]} The code of everything that can be wrong with an expression. */
 export const mistakes = () =>
   JSON.parse(execFileSync(python, ['-c', 'import json;from imogene_genome.language import MISTAKES;print(json.dumps(list(MISTAKES)))']));

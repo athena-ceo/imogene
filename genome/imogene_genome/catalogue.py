@@ -24,6 +24,7 @@ class Setting:
     max: float
     whole: bool = False
     seed: bool = False
+    name: str = ""  # what it is, for the screens to say; a seed is only ever drawn again
 
 
 @dataclass(frozen=True)

@@ -1,19 +1,21 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // Pieces that several screens share.
-import { type CSSProperties, type MouseEvent, type ReactNode, createContext, useContext, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, type MouseEvent, type ReactNode, createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Tree } from './drawing/plan';
 import { type Me, Refusal } from './api';
-import { changed, pretty, words } from './formula';
+import { changed, laidOut, pretty, typed, within, words } from './formula';
 import { spin } from './helix';
 import { type Place, go, write } from './place';
-import { coloursOf, paint } from './studio';
+import { coloursOf, paint, paintLater } from './studio';
 import { explain, useWords } from './words';
 
-/** An image, drawn at the size it is given. */
-export function Picture({ tree, width, height, photos, className }: { tree: Tree; width: number; height: number; photos: string[]; className?: string }) {
+/** An image, drawn at the size it is given: at once, or `later`, when there are many. */
+export function Picture({ tree, width, height, photos, className, later }: { tree: Tree; width: number; height: number; photos: string[]; className?: string; later?: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    if (width > 0 && height > 0) void paint(canvas.current!, tree, width, height, photos).catch(() => undefined);
+    if (!(width > 0 && height > 0)) return;
+    if (later) return paintLater(canvas.current!, tree, width, height, photos);
+    void paint(canvas.current!, tree, width, height, photos).catch(() => undefined);
   }, [tree, width, height, photos.join()]);
   // a canvas has more pixels than its size on a fine screen, so its size is said; a style sheet may say another
   return <canvas ref={canvas} className={className} style={{ '--w': `${width}px`, '--h': `${height}px` } as CSSProperties} />;
@@ -159,31 +161,114 @@ export function PhotoButton({ label, onPhoto }: { label?: string; onPhoto: (file
 /** The person's photo, or the sample when there is none to show. */
 export const SAMPLE = `${import.meta.env.BASE_URL}sample.jpg`;
 
-/** A formula laid out in the width there is. What differs from another formula can be marked. */
-export function Formula({ text, unlike }: { text: string; unlike?: string }) {
-  const t = useWords();
-  const [ref, { width }] = useSize<HTMLPreElement>();
+/** How many letters fit on a line of an element. */
+export function useColumns<T extends HTMLElement>(ref: React.RefObject<T | null>, width: number): number {
   const [letter, setLetter] = useState(9);
   useEffect(() => {
+    if (!ref.current) return;
     const g = document.createElement('canvas').getContext('2d')!;
-    g.font = getComputedStyle(ref.current!).font;
+    g.font = getComputedStyle(ref.current).font;
     setLetter(g.measureText('0').width);
-  }, [ref]);
-  const laid = words(pretty(text, Math.max(20, Math.floor(width / letter))));
-  const [from, to] = unlike ? changed(text, unlike) : [0, 0];
-  let word = 0; // spaces are not counted: they depend on the width
+  }, [ref, width]);
+  return Math.max(20, Math.floor(width / letter));
+}
+
+/** The words of a formula in their tones, those from one to another marked. Spaces are not counted: they depend on the width. */
+export function Toned({ text, mark: [from, to], as = 'mark' }: { text: string; mark: [number, number]; as?: string }) {
+  let word = 0;
+  return words(text).map((w, n) => {
+    const space = w.kind === 'space';
+    const at = space ? word : word++;
+    // what is between two marked words is marked too, but not the start of a line
+    const marked = at < to && (space ? at > from && !w.text.includes('\n') : at >= from);
+    // a colour's name is underlined in that colour
+    return (
+      <span key={n} className={marked ? `${w.kind} ${as}` : w.kind} style={w.kind === 'value' && CSS.supports('color', w.text) ? { borderBottom: `3px solid ${w.text}` } : undefined}>
+        {w.text}
+      </span>
+    );
+  });
+}
+
+/** A formula laid out in the width there is. What differs from another formula can be marked, or one part of it. */
+export function Formula({ text, unlike, part }: { text: string; unlike?: string; part?: [number, number] }) {
+  const t = useWords();
+  const [ref, { width }] = useSize<HTMLPreElement>();
+  const columns = useColumns(ref, width);
   return (
     <pre className="formula" ref={ref} tabIndex={0} aria-label={t.formula}>
-      {laid.map((w, n) => {
-        const at = w.kind === 'space' ? -1 : word++;
-        const mark = at >= from && at < to;
-        // a colour's name is underlined in that colour
-        return (
-          <span key={n} className={mark ? `${w.kind} mark` : w.kind} style={w.kind === 'value' && CSS.supports('color', w.text) ? { borderBottom: `3px solid ${w.text}` } : undefined}>
-            {w.text}
-          </span>
-        );
-      })}
+      <Toned text={pretty(text, columns)} mark={unlike ? changed(text, unlike) : part ? within(text, part) : [0, 0]} />
     </pre>
+  );
+}
+
+const MARGINS = 46; // on both sides of what is written
+
+/** A field to write a formula in: laid out as it is typed, in the tones a formula has everywhere. */
+export function FormulaField({ text, width, mark, wrong, onType, onLay, onCaret, onUndo }: {
+  text: string;
+  width: number; // of what holds the field, which may itself be hidden
+  mark?: [number, number];
+  wrong?: boolean;
+  onType: (text: string) => void;
+  onLay: (text: string) => void; // the same words in another layout
+  onCaret?: (caret: number) => void;
+  onUndo?: () => void;
+}) {
+  const t = useWords();
+  const box = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const columns = useColumns(field, width - MARGINS);
+  const writing = (): boolean => document.activeElement === field.current;
+  /** Said to the field at once, or the caret would go to the end. */
+  const say = (next: { text: string; caret: number | null }): void => {
+    field.current!.value = next.text;
+    if (next.caret !== null) field.current!.setSelectionRange(next.caret, next.caret);
+  };
+  const lay = (caret: number | null): void => {
+    const next = laidOut(text, columns, caret);
+    if (next.text === text) return;
+    say(next);
+    onLay(next.text);
+  };
+  useLayoutEffect(() => {
+    if (width > 0) lay(writing() ? field.current!.selectionStart : null);
+  }, [text, columns, width > 0]);
+  // the marked part is brought into view, unless the person is writing
+  useEffect(() => {
+    if (!mark || writing()) return;
+    const seen = box.current!.querySelector<HTMLElement>('.mark,.wrong');
+    if (seen) box.current!.scrollTo({ top: seen.offsetTop - 60, behavior: 'smooth' });
+  }, [mark?.[0]]);
+  return (
+    <div className="editor" ref={box}>
+      <pre aria-hidden="true">
+        <Toned text={text} mark={mark ? within(text, mark) : [0, 0]} as={wrong ? 'wrong' : 'mark'} />
+        {'\n'}
+      </pre>
+      <textarea
+        ref={field}
+        aria-label={t.formula}
+        spellCheck={false}
+        autoCapitalize="off"
+        autoCorrect="off"
+        value={text}
+        onChange={(e) => {
+          const { inputType, isComposing } = e.nativeEvent as InputEvent;
+          const caret = e.target.selectionStart;
+          const next = isComposing ? { text: e.target.value, caret } : typed(text, e.target.value, caret, inputType, columns);
+          if (next.text !== e.target.value) say(next);
+          onType(next.text);
+        }}
+        onBlur={() => lay(null)}
+        onSelect={(e) => onCaret?.(e.currentTarget.selectionStart)}
+        onKeyDown={(e) => {
+          // the browser forgets what it could undo when a text is laid out
+          if (!onUndo || e.key !== 'z' || !(e.metaKey || e.ctrlKey) || e.shiftKey) return;
+          e.preventDefault();
+          onUndo();
+        }}
+      />
+    </div>
   );
 }

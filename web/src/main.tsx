@@ -6,8 +6,10 @@ import { Link, MeContext } from './pieces';
 import { go, invitation, usePlace } from './place';
 import { About, Guide, Ideas } from './screens/Guide';
 import { Garden } from './screens/Garden';
+import { Genes } from './screens/Genes';
 import { Keep } from './screens/Keep';
 import { People } from './screens/People';
+import { Playground } from './screens/Playground';
 import { Pool } from './screens/Pool';
 import { SignIn } from './screens/SignIn';
 import { CHANCE, Start } from './screens/Start';
@@ -62,6 +64,8 @@ function App() {
           {me?.admin && place.screen !== 'people' && <Link to={{ screen: 'people' }}>{t.people}</Link>}
           {me?.admitted && !['about', 'guide', 'ideas'].includes(place.screen) && <Link to={{ screen: 'about' }}>{t.guide.link}</Link>}
           {me?.admitted && place.screen !== 'garden' && <Link to={{ screen: 'garden', kept: false }}>{t.garden}</Link>}
+          {me?.admitted && <Link to={{ screen: 'genes', gene: null }}>{t.genes.title}</Link>}
+          {me?.admitted && <Link to={{ screen: 'playground' }}>{t.play.title}</Link>}
           {me?.admitted && place.screen !== 'start' && (
             <Link to={{ screen: 'start' }} aria-label={t.start}>
               <span className="wide">{t.start}</span>
@@ -84,6 +88,8 @@ function App() {
           {place.screen === 'pool' && <Pool key={place.evolution} {...place} />}
           {place.screen === 'garden' && <Garden kept={place.kept} />}
           {place.screen === 'keep' && <Keep key={place.image} image={place.image} />}
+          {place.screen === 'genes' && <Genes gene={place.gene} />}
+          {place.screen === 'playground' && <Playground />}
           {place.screen === 'people' && <People />}
           {place.screen === 'guide' && <Guide />}
         </>

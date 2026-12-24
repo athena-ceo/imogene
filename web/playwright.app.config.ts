@@ -19,7 +19,7 @@ const stack = (door: 'open' | 'closed', server: number, web: number) => [
 
 export default defineConfig({
   ...base,
-  testMatch: ['app.spec.ts', 'people.spec.ts'],
+  testMatch: ['app.spec.ts', 'people.spec.ts', 'play.spec.ts'],
   expect: { timeout: 15_000 },
   use: { ...base.use, ...(tiles && { launchOptions: {} }), actionTimeout: 15_000, baseURL: 'http://localhost:3073' },
   projects: [

@@ -7,6 +7,8 @@ export type Place =
   | { screen: 'pool'; evolution: string; generation: string | null; image: string | null; aside?: boolean }
   | { screen: 'garden'; kept: boolean }
   | { screen: 'keep'; image: string }
+  | { screen: 'genes'; gene: string | null }
+  | { screen: 'playground' }
   | { screen: 'people' }
   | { screen: 'about' }
   | { screen: 'guide' }
@@ -20,14 +22,16 @@ export function read(path: string, search = ''): Place {
   if (kind === 'evolution' && id)
     return { screen: 'pool', evolution: id, generation: query.get('generation'), image: query.get('image'), ...(query.has('aside') && { aside: true }) };
   if (kind === 'garden') return { screen: 'garden', kept: id === 'kept' };
-  if (kind === 'people' || kind === 'about' || kind === 'guide' || kind === 'ideas') return { screen: kind };
+  if (kind === 'genes') return { screen: 'genes', gene: id || null };
+  if (kind === 'playground' || kind === 'people' || kind === 'about' || kind === 'guide' || kind === 'ideas') return { screen: kind };
   if (kind === 'keep' && id) return { screen: 'keep', image: id };
   return { screen: 'start' };
 }
 
 export function write(p: Place): string {
   if (p.screen === 'start') return BASE;
-  if (p.screen === 'people' || p.screen === 'about' || p.screen === 'guide' || p.screen === 'ideas') return `${BASE}${p.screen}`;
+  if (p.screen === 'genes') return `${BASE}genes${p.gene ? `/${p.gene}` : ''}`;
+  if (p.screen === 'playground' || p.screen === 'people' || p.screen === 'about' || p.screen === 'guide' || p.screen === 'ideas') return `${BASE}${p.screen}`;
   if (p.screen === 'keep') return `${BASE}keep/${p.image}`;
   if (p.screen === 'garden') return `${BASE}garden${p.kept ? '/kept' : ''}`;
   const query = new URLSearchParams();

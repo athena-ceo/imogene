@@ -118,8 +118,12 @@ def _photos(e: Evolution) -> Photos:
     return e.photo_id, e.photo2_id
 
 
+def image_out(n: Node) -> ImageOut:
+    return ImageOut(formula=write(n), tree=tree(n))
+
+
 def _image(formula: str) -> ImageOut:
-    return ImageOut(formula=formula, tree=tree(read(formula)))
+    return image_out(read(formula))
 
 
 def _individual(i: Individual) -> IndividualOut:
@@ -201,7 +205,7 @@ def _my_generation(db: Session, person: Person, id: UUID, lock: bool = False) ->
     return g
 
 
-def _my_individual(db: Session, person: Person, id: UUID) -> Individual:
+def my_individual(db: Session, person: Person, id: UUID) -> Individual:
     """Any image of the person's own, also from an evolution they removed: a kept image may descend from it."""
     i = db.get(Individual, id)
     if i is None or i.generation.evolution.person_id != person.id:
@@ -219,7 +223,7 @@ class Beginning(BaseModel):
     character: str = "everything"
     photos: list[UUID] = Field([], max_length=2)
     asking: UUID | None = None  # what was described in words
-    image: UUID | None = None
+    image: UUID | None = None  # a kept image, or the one a formula came from
     formula: str = Field("", max_length=20_000)
     seed: Seed | None = None
 
@@ -237,6 +241,11 @@ class Shown(BaseModel):
 
 class BeginningShown(Beginning, Shown):
     seed: Seed
+
+
+def mistake(e: ExpressionError) -> dict:
+    """What is wrong with a formula, and where, for the screens to say."""
+    return {"message": str(e), "mistake": e.code, "about": e.about, "at": e.at, "nearest": e.nearest}
 
 
 def _size(photos: int) -> int:
@@ -264,12 +273,12 @@ def _first(db: Session, person: Person | None, b: Beginning, seed: int) -> tuple
     elif b.origin == "kept":
         if person is None or b.image is None:
             raise refuse(404, "image_missing")
-        source = read(_my_individual(db, person, b.image).formula)
+        source = read(my_individual(db, person, b.image).formula)
     else:
         try:
             source = read(b.formula)
         except ExpressionError as e:
-            raise refuse(422, "formula", message=str(e), mistake=e.code, about=e.about) from None
+            raise refuse(422, "formula", **mistake(e)) from None
     count = max(1, len(b.photos)) if b.origin == "photo" else used(source) if source else 0
     rules = Rules(photos=count, genes=genes, boldness=BOLDNESS)
     return source, breed([source] if source else [], _size(count), Random(seed), rules)
@@ -288,7 +297,7 @@ class WishOut(BaseModel):
 @router.post("/words", status_code=201)
 def imagine(w: Wish, db: Database, person: Welcome) -> WishOut:
     """Formulas written for some words, before anything grows from them."""
-    parents = [read(_my_individual(db, person, i).formula) for i in w.images]
+    parents = [read(my_individual(db, person, i).formula) for i in w.images]
     return WishOut(id=words.imagine(db, person, w.text, parents, w.keep if parents else ()))
 
 
@@ -299,8 +308,8 @@ def first_images(b: Beginning, db: Database, person: Visitor) -> FirstOut:
     source, brood = _first(db, person, b, seed)
     return FirstOut(
         seed=seed,
-        source=_image(write(source)) if source else None,
-        images=[_image(write(x.expression)) for x in brood],
+        source=image_out(source) if source else None,
+        images=[image_out(x.expression) for x in brood],
     )
 
 
@@ -309,13 +318,23 @@ def characters() -> list[str]:
     return list(CHARACTERS)
 
 
+def ancestor(db: Session, e: Evolution, source: Node, seed: int, came: Individual | None) -> Individual:
+    """A first generation of one image: a formula someone wrote, after another image if it came from one."""
+    g = Generation(evolution_id=e.id, place=0, seed=seed, keep=[], boldness=BOLDNESS, sorted=now())
+    db.add(g)
+    db.flush()
+    root = _add(db, g, [Birth(source, (0,) if came else ())], [came] if came else [])[0]
+    root.shown = 0
+    return root
+
+
 @router.post("/evolutions", status_code=201)
 def begin(b: BeginningShown, db: Database, person: Welcome) -> EvolutionOut:
     source, brood = _first(db, person, b, b.seed)
     chosen: list[UUID | None] = [*b.photos]
     root: Individual | None = None
     if b.origin == "kept" and b.image:
-        root = _my_individual(db, person, b.image)
+        root = my_individual(db, person, b.image)
         chosen = chosen or [*_photos(root.generation.evolution)]
     for photo in filter(None, chosen):
         photos.mine(db, person, photo)
@@ -325,11 +344,7 @@ def begin(b: BeginningShown, db: Database, person: Welcome) -> EvolutionOut:
     db.flush()
     if b.origin == "formula" and source:
         # what the person wrote is the first ancestor
-        g = Generation(evolution_id=e.id, place=0, seed=b.seed, keep=[], boldness=BOLDNESS, sorted=_now())
-        db.add(g)
-        db.flush()
-        root = _add(db, g, [Birth(source)], [])[0]
-        root.shown = 0
+        root = ancestor(db, e, source, b.seed, my_individual(db, person, b.image) if b.image else None)
         db.add(Choice(person_id=person.id, individual_id=root.id, kind="bred"))
     parent = root.generation_id if b.origin == "formula" and root else None
     g = Generation(evolution_id=e.id, parent_id=parent, place=1 if parent else 0, seed=b.seed, keep=[], boldness=BOLDNESS)
@@ -345,7 +360,7 @@ def begin(b: BeginningShown, db: Database, person: Welcome) -> EvolutionOut:
 # ---- breeding
 
 
-def _now() -> datetime:
+def now() -> datetime:
     return datetime.now(timezone.utc)
 
 
@@ -373,7 +388,7 @@ def _sort(g: Generation, s: Shown) -> None:
     for place, i in images.items():
         i.shown = s.shown.index(place) if place in s.shown else None
         i.fault = None if place in s.shown else s.aside.get(place)
-    g.sorted = _now()
+    g.sorted = now()
 
 
 def _brood(
@@ -488,7 +503,7 @@ def marks(id: UUID, s: Looking, db: Database, person: Known) -> dict[int, dict[s
 @router.post("/images/{id}/put-back")
 def put_back(id: UUID, db: Database, person: Known) -> GenerationOut:
     """Show an image that was set aside, after the others. That it was missed is worth remembering."""
-    g = _my_generation(db, person, _my_individual(db, person, id).generation_id, lock=True)
+    g = _my_generation(db, person, my_individual(db, person, id).generation_id, lock=True)
     i = next(i for i in g.individuals if i.id == id)
     if i.shown is None:
         i.shown = max((x.shown for x in g.individuals if x.shown is not None), default=-1) + 1
@@ -572,7 +587,7 @@ def look_for(id: UUID, w: LookFor, db: Database, person: Known) -> LookForOut:
 
 @router.delete("/evolutions/{id}", status_code=204)
 def remove(id: UUID, db: Database, person: Known) -> None:
-    _mine(db, person, id).removed = _now()
+    _mine(db, person, id).removed = now()
     db.commit()
 
 
@@ -582,7 +597,7 @@ def remove(id: UUID, db: Database, person: Known) -> None:
 @router.get("/images/{id}/family")
 def family(id: UUID, db: Database, person: Known) -> Family:
     """An image, all it descends from, what it gave, and what was shown beside it."""
-    root = _my_individual(db, person, id)
+    root = my_individual(db, person, id)
     images, layer = {root.id: root}, [root]
     while layer and len(images) < 500:
         ids = dict.fromkeys(p.parent_id for i in layer for p in i.parents if p.parent_id not in images)
@@ -619,7 +634,7 @@ def list_kept(db: Database, person: Visitor) -> list[KeptOut]:
 @router.put("/kept")
 def keep(k: Keeping, db: Database, person: Member) -> KeptOut:
     """Keep an image, or rename one already kept."""
-    i = _my_individual(db, person, k.image)
+    i = my_individual(db, person, k.image)
     found = db.scalar(select(Kept).where(Kept.person_id == person.id, Kept.individual_id == i.id))
     if found is None:
         found = Kept(person_id=person.id, individual_id=i.id)
