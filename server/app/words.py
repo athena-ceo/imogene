@@ -14,6 +14,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from imogene_genome import COLOURS, GENES, LIMITS, ExpressionError, Node, read, write
+from imogene_genome.breeding import GROWING
 from imogene_genome.catalogue import Setting
 from imogene_genome.language import PHOTOS, photos
 
@@ -34,6 +35,12 @@ EXAMPLES = {
     "a stormy sea": [
         "(image (form (blend (ridged 1.4 6) (noise 0.8 2) (gate (horizon 0 11) 0.5))) (light (relief form 0.6 1.2)) (colour (dissolve (palette form midnightblue teal lightcyan) seagreen (power y 2))))",
         "(image (form (bands (at y (warp here (noise 1.1 21) (noise 1.7 22))) 3)) (light (relief form 0.6 1.4)) (colour (dissolve (palette form navy teal honeydew) olivedrab (power y 1.5))))",
+    ],
+    "a zebra in the evening": [
+        "(image (form (tone (stripes (noise 0.9 4) 0 5 3))) (light (relief form 0.3 0.9)) (colour (dissolve (palette form midnightblue dimgray linen) coral (power y 2.5))))",
+    ],
+    "a dahlia": [
+        "(image (form (seeds 9 137.508 0.9)) (light (relief form 0.4 1)) (colour (dissolve (palette form maroon crimson lightpink) gold (gate 0.25 radius))))",
     ],
     "peonies drawn in ink": [
         "(image (form (at (cells 1.6 52) (petals (warp here (noise 2 8) (noise 2 9)) 7))) (light (ink form 5)) (colour (palette form crimson lightpink linen)))",
@@ -80,7 +87,7 @@ and a colour by its name:
 {", ".join(COLOURS)}
 
 At most {LIMITS["size"]} genes and constants in a formula, nested at most {LIMITS["depth"]} deep, and at most {LIMITS["growth"]} of \
-growth, diffusion and reef, which are slow.
+{", ".join(GROWING)}, which are slow.
 
 Examples:
 

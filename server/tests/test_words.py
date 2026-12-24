@@ -50,6 +50,14 @@ def refused(r):
     return r.status_code, r.json()["detail"]["code"]
 
 
+def test_claude_knows_every_gene_and_its_examples_can_be_read():
+    from app.words import EXAMPLES, _language
+    from imogene_genome import read
+
+    assert all(read(f) for formulas in EXAMPLES.values() for f in formulas)
+    assert "growth, diffusion, stripes, reef, which are slow" in _language() and "(seeds <" in _language()
+
+
 def test_a_description_becomes_first_images_and_an_evolution(visitor):
     first, e = begin(visitor, origin="words", asking=describe(visitor))
     formulas = [i["formula"] for i in first["images"]]

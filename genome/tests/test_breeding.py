@@ -26,7 +26,7 @@ def test_chance_is_always_valid(photo):
 
 
 def test_every_gene_turns_up():
-    seen = Counter(n.name for n, photos in ((4000, 1), (200, 2)) for b in first(n, Random(2), Rules(photos=photos)) for _, n in walk(b.expression))
+    seen = Counter(n.name for n, photos in ((3000, 0), (4000, 1), (200, 2)) for b in first(n, Random(2), Rules(photos=photos)) for _, n in walk(b.expression))
     assert not [g for g in GENES if not seen[g]]
 
 
@@ -139,7 +139,7 @@ def test_spirals_differ_in_arms_direction_and_centre():
 def test_first_images_grow_patterns_of_every_kind():
     images = [b.expression for b in first(400, Random(8))]
     grown = {g: sum(uses(i, g) for i in images) for g in GROWING}
-    assert set(GROWING) == {"growth", "diffusion", "reef"}
+    assert set(GROWING) == {"growth", "diffusion", "stripes", "reef"}
     assert all(n >= 10 for n in grown.values()), grown
 
 
@@ -148,8 +148,21 @@ def test_a_photo_is_painted_drawn_and_grown():
     for gene in ("strokes", "engraving"):
         assert sum(uses(i, gene) for i in images) > MANY * 0.08, gene
     # whatever grows from a photo in the form follows it
-    steered = [n for i in images for _, n in walk(i) if n.name in ("growth", "diffusion") and uses(n.args[0], "photo")]
+    steered = [n for i in images for _, n in walk(i) if n.name in ("growth", "diffusion", "stripes") and uses(n.args[0], "photo")]
     assert len(steered) > MANY * 0.08
+
+
+def test_the_patterns_of_shells_seeds_and_coats_have_their_share():
+    images = [b.expression for b in first(MANY, Random(14))]
+    for gene in ("seeds", "chevrons", "tents", "stripes"):
+        assert MANY * 0.02 < sum(uses(i, gene) for i in images) < MANY * 0.12, gene
+
+
+def test_stripes_flow_around_a_photo_and_not_around_its_grain():
+    images = [b.expression for b in first(MANY, Random(15), Rules(photos=1))]
+    ways = [n.args[0] for i in images for _, n in walk(i.args[0]) if n.name == "stripes" and uses(n.args[0], "photo")]
+    softened = [w for w in ways if w.name == "tone" and w.args[0].name == "blur"]
+    assert len(softened) > MANY * 0.02
 
 
 def test_two_photos_are_both_there_from_the_start_and_descendants_keep_one():

@@ -58,6 +58,27 @@ float ridged(vec2 p,float seed){p=away(p,seed);float s=0.,a=.55,w=1.;for(int i=0
 vec2 cells(vec2 p,float seed){p=away(p,seed);vec2 i=floor(p),d=vec2(9.);for(int x=-1;x<2;x++)for(int y=-1;y<2;y++){vec2 g=i+vec2(x,y);float e=length(g+.15+.7*vec2(hash(g),hash(g+91.))-p);if(e<d.x)d=vec2(e,d.x);else if(e<d.y)d.y=e;}return d;}
 float shell(vec2 p,float growth,float ribs,float arms){float r=length(p)+1e-4,a=atan(p.y,p.x),w=fract((log(r)*growth+a*floor(arms+.5))/6.2831853);
  return clamp(2.*sqrt(max(0.,w*(1.-w)))*(.75+.18*sin(a*floor(ribs)+3.*sin(w*6.))),0.,1.);}
+// Seeds set one after another at a constant angle, each a little farther out and larger than the last. Those near a place
+// are few among all that lie at its distance, so only the turns that bring one close are looked at.
+float seeds(vec2 p,float many,float turn,float open){const float E=.62;float r=length(p)*many;if(r>60.)return 0.;float a=atan(p.y,p.x)/6.2831853,at=pow(r+1e-4,1./E),v=0.;turn/=360.;
+ int reach=int(ceil(sqrt(6.2831853*max(at,1.)/E)*(.8+.55*open)))+1,from=int(at);
+ for(int j=-reach;j<=reach;j++){int n=from+j;if(n<0)continue;float k=float(n)+.5,out_=pow(k,E),size=sqrt(6.2831853*out_*out_*E/k)*.5,d=(a-fract(k*turn));d-=floor(d+.5);d*=6.2831853;
+  float side=2.*sin(.5*d)*sqrt(r*out_)/size,along=(r-out_)/size,l=length(vec2(side,(along-.45*open)/(1.+.5*open)));if(l>1.45)continue;
+  v=max(v,mix(sqrt(max(0.,1.15-l*l*.8))*.93,(.55+.24*along)*smoothstep(1.25,.95,l),open));}
+ return clamp(v,0.,1.);}
+// Pigment is laid only along the growing edge of a shell, so its pattern is a record of time. Waves start at points of the
+// edge, run both ways and end where they meet: each is seen as a zigzag, which here is the time of first arrival.
+float chevrons(vec2 p,float many,float steep,float seed){p=away(p*many,seed);p+=.35*(vec2(soft(p*.8),soft(p*.8+37.))-.5);float x=floor(p.x),y=floor(p.y),last=-1e9,next=1e9;
+ for(int k=-4;k<2;k++){float t=1e9;for(int i=-3;i<4;i++){vec2 g=vec2(x+float(i),y+float(k));t=min(t,g.y+.7*min(steep,1.)*hash(g)+abs(p.x-g.x-.1-.8*hash(g+91.))*steep*(.7+.6*hash(g+17.)));}
+  if(t<=p.y)last=max(last,t);else next=min(next,t);}
+ return clamp((p.y-last)/max(next-last,.02),0.,1.);}
+// Where the pigment stops for a while a triangle stays clear, wider as long as it lasts. The large lie over the small.
+float tents(vec2 p,float many,float seed){float v=.12;
+ for(int o=2;o>=0;o--){vec2 q=away(p*many*exp2(float(o)),seed+float(o)*7.);q.x+=.3*(soft(q*1.3)-.5);vec2 i=floor(q);float top=-1.;float laid=v;
+  for(int x=-2;x<3;x++)for(int y=0;y<3;y++){vec2 g=i+vec2(x,y);if(hash(g+5.)>.88)continue;float high=.7+hash(g+53.),d=g.y+hash(g)-q.y,wide=d*(.5+.35*hash(g+29.)),s=abs(q.x-g.x-.1-.8*hash(g+91.));
+   float in_=min((wide-s)*1.2,high*(1.-.18*s*s/max(wide*wide,1e-3))-d),rank=hash(g+71.);if(in_>0.&&rank>top){top=rank;laid=smoothstep(.0,.1,in_)*(.6+.4*hash(g+13.)-.25*d/high);}}
+  v=laid;}
+ return clamp(v,0.,1.);}
 float julia(vec2 z,float a,float ring){float t=mix(3.1,.35,(a+.82)/1.16);vec2 c=1.035*(vec2(cos(t),sin(t))*.5-vec2(cos(2.*t),sin(2.*t))*.25);float d=9.;
  z=clamp(z,-9.,9.)*1.15;for(int i=0;i<60;i++){z=vec2(z.x*z.x-z.y*z.y,2.*z.x*z.y)+c;d=min(d,abs(length(z)-ring));if(dot(z,z)>30.)break;}return pow(clamp(d*1.6,0.,1.),.4);}
 // the shape is off centre, and its outline wanders: lobes and bays rather than a disc
@@ -236,6 +257,14 @@ const TURING = STEP.replace('void main(){', DISC);
 const DIFFUSION_STEP = `${TURING} float d=disc(q,settings.y,.3)-disc(q,settings.y*2.1,.8),lean=settings.x*.75+(clamp(here.w,0.,1.)-.5)*1.6;
  v=mix(v,tanh(6.*d+lean),.45);result=vec4(v,here.y,v*v,here.w);}`;
 
+// As above, but what activates reaches farther one way, and what inhibits the other way: along the contours of the steering,
+// or turned from them. Where the steering is level there is no way to follow, and a labyrinth grows.
+const STRIPES_STEP = `${STEP.replace('void main(){', `float disc(vec2 q,mat2 lie,float r,float turn){float l=max(0.,log2(r)-1.7),s=textureLod(state,q,l).x;for(int i=0;i<18;i++){bool far=i>5;float a=(far?.5235988:1.0471976)*float(i)+turn;s+=textureLod(state,q+lie*vec2(cos(a),sin(a))*r*(far?.85:.45)/${GROWTH_SIZE}.,l).x;}return s/19.;}
+void main(){`)} float e=14./${GROWTH_SIZE}.;vec2 g=vec2(textureLod(state,q+vec2(e,0),3.5).w-textureLod(state,q-vec2(e,0),3.5).w,textureLod(state,q+vec2(0,e),3.5).w-textureLod(state,q-vec2(0,e),3.5).w);
+ float much=smoothstep(.01,.06,length(g)),c=cos(settings.x),s=sin(settings.x);vec2 d=normalize(mat2(c,s,-s,c)*vec2(-g.y,g.x)+1e-6);
+ mat2 turn=mat2(d,vec2(-d.y,d.x)),near=turn*mat2(1.+1.1*much,0.,0.,1.-.35*much),wide=turn*mat2(1.-.25*much,0.,0.,1.+.1*much);
+ float w=disc(q,near,settings.y,.3)-disc(q,wide,settings.y*2.1,.8);v=mix(v,tanh(6.*w),.45);result=vec4(v,here.y,v*v,here.w);}`;
+
 // The same two reaches, but nothing appears by itself: what is there spreads, and leaves room between its branches.
 const REEF_STEP = `${TURING} float near=disc(q,settings.y,.3),wide=disc(q,settings.y*2.3,.8);
  v=mix(v,tanh(6.*near-4.5*wide-.46+clamp(here.w,0.,1.)*.3),.9);result=vec4(v,here.y,v*v,here.w);}`;
@@ -245,6 +274,7 @@ const REEF_SEEDS = `float near=1e9;for(int i=0;i<int(settings.x);i++){vec2 c=vec
 export const LAWS: Record<Law, { start: string; step: string; steps: number }> = {
   growth: { start: start('max(int(settings.x),1)', ''), step: GROWTH_STEP, steps: 64 },
   diffusion: { start: start('1', 'v*=.4;'), step: DIFFUSION_STEP, steps: 56 },
+  stripes: { start: start('1', 'v*=.4;'), step: STRIPES_STEP, steps: 90 },
   reef: { start: start('1', REEF_SEEDS), step: REEF_STEP, steps: 200 },
 };
 

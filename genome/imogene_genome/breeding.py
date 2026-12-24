@@ -32,7 +32,7 @@ from .language import (
 )
 
 # Genes so recognisable that they take over a pool when there are several in one image.
-STRONG = frozenset({"petals", "tile", "spiral", "shell", "julia"})
+STRONG = frozenset({"petals", "tile", "spiral", "shell", "seeds", "chevrons", "tents", "julia"})
 MOST_STRONG = 2
 TRIES = 60
 
@@ -66,7 +66,8 @@ class Rules:
 
 SHAPES = ("island", "horizon")  # genes that draw one large shape
 GROWING = tuple(g.name for g in GENES.values() if g.grows)
-CENTRED = ("shell", "spiral", "swirl")  # genes that wind around a centre
+CENTRED = ("shell", "seeds", "spiral", "swirl")  # genes that wind around a centre
+TEXTURES = ("noise", "ridged", "cells", "veins", "chevrons", "tents")  # genes that cover the whole image evenly
 
 
 # ---- from chance
@@ -183,7 +184,10 @@ class _Grower:
             gene = rng.choices(drawn or growing, [g.weight for g in drawn or growing])[0]
             grown = self.fill(gene, PICTURE, 3, False)
             if drawn:
-                tone = Node("gate", (Node("tone", (self.photo(one),)), number(round(rng.uniform(0.35, 0.55), 3))))
+                if gene.name == "stripes" and self.can("blur"):  # they flow around what is seen, not around its grain
+                    tone = Node("tone", (Node("blur", (Node(one), number(round(rng.uniform(0.02, 0.06), 3)))),))
+                else:
+                    tone = Node("gate", (Node("tone", (self.photo(one),)), number(round(rng.uniform(0.35, 0.55), 3))))
                 grown = put(grown, (0,), tone)
             form = Node("tone", (grown,))
         elif plan > 0.4 and self.can("at"):
@@ -197,7 +201,7 @@ class _Grower:
         shapes = [g for g in SHAPES if self.can(g)]
         if shapes and all(map(self.can, ("blend", "noise", "relief"))) and rng.random() < (0.12 if photo else 0.33):
             if not textured(form):
-                texture = GENES[rng.choice([g for g in ("noise", "ridged", "cells", "veins") if self.can(g)])]
+                texture = GENES[rng.choice([g for g in TEXTURES if self.can(g)])]
                 place = self.grow(PLACE, 2) if self.can("at") else None
                 form = Node(texture.name, tuple(map(self.setting, texture.takes)))
                 form = Node("at", (form, place)) if place else form
@@ -255,7 +259,7 @@ class _Grower:
 
 def textured(n: Node) -> bool:
     """Whether an expression has detail of its own, rather than a gradient or one large shape."""
-    return any(uses(n, g) for g in ("noise", "ridged", "cells", "veins", "shell", "julia", *PHOTOS, *GROWING))
+    return any(uses(n, g) for g in (*TEXTURES, "shell", "seeds", "julia", *PHOTOS, *GROWING))
 
 
 def _floor(t: str, want: str, photo: bool) -> int:

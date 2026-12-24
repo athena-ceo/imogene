@@ -11,7 +11,7 @@ export type Vec4 = [number, number, number, number];
 export type Op = { code: string; place: number; args: number[]; constant?: Vec4; picture?: boolean };
 export type Program = { ops: Op[]; out: number };
 /** What a growing picture follows, named after its gene. */
-export type Law = 'growth' | 'diffusion' | 'reef';
+export type Law = 'growth' | 'diffusion' | 'stripes' | 'reef';
 export type Pass =
   | { kind: 'draw'; program: Program }
   | { kind: 'blur'; source: number; radius: number }

@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+### 2026-12-24
+
+- **New genes from nature**, after the literature on natural patterns: `seeds`, seed heads that open into the scales of a
+  cone or the petals of a dahlia; `chevrons` and `tents`, the zigzags of volutes and the triangles of cone shells; and
+  `stripes`, coats that flow around a value or a photo. First images, breeding and "Words" all use them.
+
 ### 2026-12-23
 
 - **A garden of one's own**: open an account or sign in beside the image being kept, which is then kept without asking

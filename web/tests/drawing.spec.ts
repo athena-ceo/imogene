@@ -232,6 +232,51 @@ test('diffusion goes from spots to holes, and coral spreads from its points', as
   expect(five).toBeGreaterThan(one!);
 });
 
+test('stripes follow the contours of a value, or cross them', async ({ page }) => {
+  // the contours of x run up and down
+  const trees = read(['(stripes x 0 4 3)', '(stripes x 1.57 4 3)', '(stripes y 0 4 3)'].map((g) => `(free (tone ${g}))`));
+  const upright = await page.evaluate((text) => {
+    const [w, h] = [160, 160];
+    window.engine.sheet(JSON.parse(text) as Tree[], w, h, 3);
+    // how much more the image changes from side to side than from top to bottom
+    return window.engine.read(3, w, h, 3).map((p) => {
+      let [across, up] = [0, 0];
+      for (let y = 0; y < h - 1; y++)
+        for (let x = 0; x < w - 1; x++) {
+          const v = p[(y * w + x) * 4]!;
+          across += Math.abs(p[(y * w + x + 1) * 4]! - v);
+          up += Math.abs(p[((y + 1) * w + x) * 4]! - v);
+        }
+      return across / up;
+    });
+  }, JSON.stringify(trees));
+  expect(upright[0]).toBeGreaterThan(2);
+  expect(upright[1]).toBeLessThan(0.5);
+  expect(upright[2]).toBeLessThan(0.5);
+});
+
+test('seed heads and shell pigment are whole at every setting and distance', async ({ page }) => {
+  const settings = [0, 0.5, 1];
+  const between = (low: number, high: number, at: number): number => low + (high - low) * at;
+  const genes = settings.flatMap((a) =>
+    settings.flatMap((b) => [
+      `(seeds ${between(5, 22, a)} ${between(136.5, 138.5, b)} ${between(0, 1, b)})`,
+      `(chevrons ${between(1, 6, a)} ${between(0.4, 2.5, b)} 5)`,
+      `(tents ${between(0.8, 4, a)} ${1 + 998 * b})`,
+    ]),
+  );
+  const far = ['(seeds 22 137.508 0)', '(chevrons 6 2.5 5)', '(tents 4 5)'].map((g) => `(at ${g} (zoom (zoom (zoom (zoom here 2.5) 2.5) 2.5) 2.5))`);
+  const seen = await page.evaluate((text) => {
+    const trees = JSON.parse(text) as Tree[];
+    const [w, h] = [96, 72];
+    window.engine.sheet(trees, w, h, 6);
+    const problem = window.engine.problem();
+    return { problem, contrasts: window.engine.read(trees.length, w, h, 6).map((p) => window.bench.checks.measure(p, w, h).contrast) };
+  }, JSON.stringify(read([...genes, ...far].map((g) => `(free (grey ${g}))`))));
+  expect(seen.problem).toBe(0);
+  seen.contrasts.slice(0, genes.length).forEach((c, i) => expect(c, genes[i]).toBeGreaterThan(0.08));
+});
+
 test('paint keeps the colours of a photo, a pen its darkness, and tissue draws it too', async ({ page }) => {
   const trees = read([
     '(free (look photo))',
