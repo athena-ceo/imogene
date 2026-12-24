@@ -14,9 +14,14 @@ export type Glimpse = { id: string; name: string; photos: Pair; stem: Stem[] };
 /** The photo an evolution grows from and the second one, where there are any. */
 export type Pair = [string | null, string | null];
 export type Photo = { id: string; width: number; height: number };
-export type Me = { email: string | null; name: string; admitted: boolean; admin: boolean; words: boolean };
+export type Me = { email: string | null; name: string; admitted: boolean; admin: boolean; words: boolean; door: Door; contact: string };
+/** Whether anyone may open an account: full when every place of the public beta is taken. */
+export type Door = 'open' | 'full' | 'closed';
+export type Belongings = { evolutions: number; kept: number; photos: number };
 export type Member = { id: string; name: string; email: string; joined: string; suspended: boolean; you: boolean };
 export type Invited = { id: string; name: string; created: string; came: boolean };
+/** The public beta, and what Claude has cost everyone together over the last day, in dollars. */
+export type People = { members: Member[]; invited: Invited[]; beta: { on: boolean; places: number; left: number }; spent: number; limit: number };
 export type Evolution = {
   id: string;
   name: string;
@@ -108,12 +113,19 @@ export const api = {
   photos: () => ask<Photo[]>('GET', '/photos'),
   removePhoto: (id: string) => ask<void>('DELETE', `/photos/${id}`),
   me: () => ask<Me>('GET', '/account'),
-  openAccount: (name: string, email: string, password: string) => ask<Me>('POST', '/account', { name, email, password }),
+  openAccount: (name: string, email: string, password: string, trap: string) => ask<Me>('POST', '/account', { name, email, password, trap }),
   rename: (name: string) => ask<Me>('PATCH', '/account', { name }),
   signIn: (email: string, password: string) => ask<Me>('POST', '/account/sign-in', { email, password }),
   signOut: () => ask<void>('POST', '/account/sign-out'),
   accept: (code: string) => ask<Me>('POST', '/account/invitation', { code }),
-  people: () => ask<{ members: Member[]; invited: Invited[] }>('GET', '/people'),
+  /** Whose password a link is for, and the new one they choose. */
+  whose: (code: string) => ask<{ email: string }>('POST', '/account/new-password/whose', { code }),
+  choosePassword: (code: string, password: string) => ask<Me>('POST', '/account/new-password', { code, password }),
+  belongings: () => ask<Belongings>('GET', '/account/leave'),
+  leave: (password: string) => ask<void>('POST', '/account/leave', { password }),
+  people: () => ask<People>('GET', '/people'),
+  changeBeta: (c: { on?: boolean; places?: number }) => ask<void>('PATCH', '/people/beta', c),
+  newPassword: (person: string) => ask<{ code: string }>('POST', `/people/${person}/new-password`),
   invite: (name: string) => ask<{ code: string }>('POST', '/people/invitations', { name }),
   withdraw: (invitation: string) => ask<void>('DELETE', `/people/invitations/${invitation}`),
   suspend: (person: string, suspended: boolean) => ask<void>('PATCH', `/people/${person}`, { suspended }),

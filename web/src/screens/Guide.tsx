@@ -84,8 +84,11 @@ export function About() {
         </div>
       </div>
       <Link className="go" to={{ screen: me?.admitted ? 'guide' : 'start' }}>
-        {me?.admitted ? t.guide.pages.guide : t.signIn}
+        {me?.admitted ? t.guide.pages.guide : me?.door === 'open' ? t.openGarden : t.signIn}
       </Link>
+      <p className="small">
+        <Link to={{ screen: 'data' }}>{t.data.title}</Link>
+      </p>
     </Page>
   );
 }

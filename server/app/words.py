@@ -147,7 +147,7 @@ def imagine(db: Session, person: Person, text: str, parents: Sequence[Node] = ()
     parents, keep = [still(p) for p in parents], [k for k in keep if k != MOTION]  # motion is inherited, not written
     asking = claude.count(db, person, "formulas", said)
     answer = claude.ask(settings.words_model, _request(said, parents, keep), Written, _language(), fallback=True)
-    claude.note(asking, answer)
+    claude.note(db, asking, answer)
     asking.formulas = _usable(answer.answer.formulas if answer.answer else [], parents, keep)
     db.commit()
     if not asking.formulas:

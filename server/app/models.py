@@ -32,6 +32,16 @@ class Person(Base):
     created: Mapped[datetime] = _now()
     admin: Mapped[bool] = mapped_column(default=False)  # may invite, suspend and remove people, and see nothing they made
     suspended: Mapped[datetime | None]  # shut out, with everything kept as it was
+    beta: Mapped[bool] = mapped_column(default=False)  # took one of the places of the public beta
+
+
+class Beta(Base):
+    """While it is on, so many people may open an account without an invitation. There is one row."""
+
+    __tablename__ = "beta"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    on: Mapped[bool]
+    places: Mapped[int]  # in all, those taken included
 
 
 class SignIn(Base):
@@ -51,6 +61,16 @@ class Invitation(Base):
     created: Mapped[datetime] = _now()
     person_id: Mapped[UUID | None] = mapped_column(ForeignKey("person.id", ondelete="SET NULL"))
     person: Mapped[Person | None] = relationship()
+
+
+class NewPassword(Base):
+    """A link to choose a new password, for a day. A person has one at most: the last."""
+
+    __tablename__ = "new_password"
+    code: Mapped[str] = mapped_column(primary_key=True)  # a digest: the link itself is not stored
+    person_id: Mapped[UUID] = mapped_column(ForeignKey("person.id", ondelete="CASCADE"), unique=True)
+    created: Mapped[datetime] = _now()
+    person: Mapped[Person] = relationship()
 
 
 class Photo(Base):
@@ -76,6 +96,15 @@ class Asking(Base):
     model: Mapped[str | None]  # none when no answer came
     tokens_in: Mapped[int | None]
     tokens_out: Mapped[int | None]
+    created: Mapped[datetime] = _now()
+
+
+class Spent(Base):
+    """What an answer from Claude cost. It names nobody, and so stays when the person who asked leaves."""
+
+    __tablename__ = "spent"
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    dollars: Mapped[float]
     created: Mapped[datetime] = _now()
 
 

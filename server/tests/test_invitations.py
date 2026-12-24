@@ -5,12 +5,23 @@ WHO = {"name": "Someone", "password": "correct horse"}
 CHANCE = {"origin": "chance", "seed": 7}
 
 
+def beta(on, places):
+    """The public beta, with nobody in it yet."""
+    from app.db import engine
+    from sqlalchemy import text
+
+    with engine.begin() as db:
+        db.execute(text("update person set beta = false"))
+        db.execute(text('update beta set "on" = :on, places = :places'), {"on": on, "places": places})
+
+
 @pytest.fixture
 def closed(app, monkeypatch, member):
-    """Invitations are asked for from now on; the member opened their account before."""
+    """Invitations are asked for from now on, with no public beta; the member opened their account before."""
     from app.settings import settings
 
     monkeypatch.setattr(settings, "invited_only", True)
+    beta(on=False, places=20)
 
 
 @pytest.fixture
@@ -31,7 +42,7 @@ def code(r):
 def test_every_door_is_closed_without_an_invitation(app, browser):
     """Every address of the server, so that a new one cannot be forgotten."""
     free = {("get", "/api/health"), ("get", "/api/account"), ("post", "/api/account/invitation"), ("post", "/api/account/sign-in"),
-            ("post", "/api/account/sign-out")}  # fmt: skip
+            ("post", "/api/account/sign-out"), ("post", "/api/account/new-password"), ("post", "/api/account/new-password/whose")}  # fmt: skip
     b, tried = browser(), 0
     for path, methods in app.openapi()["paths"].items():
         for method in methods.keys() - {m for m, p in free if p == path}:
@@ -40,13 +51,13 @@ def test_every_door_is_closed_without_an_invitation(app, browser):
             assert code(r) == (401, "invitation_needed"), (method, path)
             tried += 1
     assert tried > 15
-    assert b.get("/api/account").json() == {"email": None, "name": "", "admitted": False, "admin": False, "words": False}
+    assert b.get("/api/account").json() == {"email": None, "name": "", "admitted": False, "admin": False, "words": False, "door": "closed", "contact": ""}
 
 
 @pytest.mark.usefixtures("closed")
 def test_an_invitation_lets_one_person_in_until_they_have_an_account(browser, invitation):
     a = browser()
-    assert a.post("/api/account/invitation", json=invitation).json() == {"email": None, "name": "", "admitted": True, "admin": False, "words": False}
+    assert a.post("/api/account/invitation", json=invitation).json() == {"email": None, "name": "", "admitted": True, "admin": False, "words": False, "door": "closed", "contact": ""}
     e = a.post("/api/evolutions", json={**CHANCE, "shown": [0]}).json()
     # the same link on another device finds what was begun
     b = browser()
@@ -55,7 +66,7 @@ def test_an_invitation_lets_one_person_in_until_they_have_an_account(browser, in
     assert a.post("/api/account", json={"email": "ana@example.com", **WHO}).status_code == 201
     c = browser()
     assert code(c.post("/api/account/invitation", json=invitation)) == (409, "invitation_used")
-    assert c.post("/api/account/sign-in", json={"email": "ana@example.com", **WHO}).json() == {"email": "ana@example.com", "name": "Someone", "admitted": True, "admin": False, "words": False}
+    assert c.post("/api/account/sign-in", json={"email": "ana@example.com", **WHO}).json() == {"email": "ana@example.com", "name": "Someone", "admitted": True, "admin": False, "words": False, "door": "closed", "contact": ""}
     # and one invitation does not open a second account
     assert code(a.post("/api/account", json={"email": "friend@example.com", **WHO})) == (401, "invitation_needed")
 
@@ -103,7 +114,7 @@ def test_only_an_admin_looks_after_the_people(app, admin, browser, invitation):
         for method in methods if path.startswith("/api/people") else ():
             assert code(a.request(method, path.replace("{id}", "00000000-0000-0000-0000-000000000000"), json={})) == (403, "admin_only")
             tried += 1
-    assert tried == 5
+    assert tried == 7
 
 
 @pytest.mark.usefixtures("closed")

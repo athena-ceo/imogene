@@ -26,11 +26,14 @@ def fresh(name: str) -> None:
 if __name__ == "__main__":  # a server for the browser tests, with nothing in it: python tests/database.py 8072 open
     import tempfile
 
-    port, door = sys.argv[1:]  # open to everyone, or closed to whoever was not invited
+    port, door = sys.argv[1:]  # open to everyone, beta while there are places, or closed to whoever was not invited
     name = f"imogene_walk_{door}"
     fresh(name)
-    closed = str(door == "closed").lower()
-    settings = {"DATABASE_URL": url(name), "PHOTOS": tempfile.mkdtemp(), "SECURE_COOKIES": "false", "INVITED_ONLY": closed}
+    if door == "closed":
+        with psycopg.connect(f"{SERVER}/{name}") as db:
+            db.execute('update beta set "on" = false')
+    invited = str(door != "open").lower()
+    settings = {"DATABASE_URL": url(name), "PHOTOS": tempfile.mkdtemp(), "SECURE_COOKIES": "false", "INVITED_ONLY": invited, "CONTACT": "help@example.com"}
     settings |= {"ANTHROPIC_API_KEY": "test", "ANTHROPIC_BASE_URL": f"http://127.0.0.1:{port}/claude"}
     os.chdir(Path(__file__).parent.parent)
     os.execvpe(sys.executable, [sys.executable, "-m", "uvicorn", "tests.walk:app", "--port", port], {**os.environ, **settings})

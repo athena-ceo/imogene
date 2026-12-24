@@ -23,6 +23,7 @@ else
   API="http://localhost:${SERVER_PORT:-8070}/api"
   SITE="$WEB"
 fi
+mkdir -p backups  # ours before Docker would make it its own
 BUILT="imogene-server imogene-web"  # what a deploy replaces, and a rollback brings back
 
 urls() {
@@ -36,12 +37,7 @@ gate() { git config core.hooksPath .githooks; }  # git copies no hooks with a cl
 
 only() { [ "$ENVIRON" = "$1" ] || { echo "$CMD is for $1: ./imogene.sh $CMD${2:-}"; exit 1; }; }
 
-backup() {
-  mkdir -p backups
-  local to="backups/imogene-$ENVIRON-$(date +%Y-%m-%d-%H%M%S)"
-  $COMPOSE exec -T db pg_dump -U imogene imogene | gzip > "$to.sql.gz" && echo "$to.sql.gz"
-  $COMPOSE exec -T server tar -C /photos -cf - . > "$to.photos.tar" && echo "$to.photos.tar"
-}
+backup() { $COMPOSE run --rm -T --no-deps backup once; }  # the same as each day's: scripts/backup.sh
 
 case "$CMD" in
   start)   if [ "$ENVIRON" = dev ]; then gate; fi; $COMPOSE up -d --build --wait && urls ;;
@@ -58,6 +54,11 @@ case "$CMD" in
   admin)
     [ -n "${1:-}" ] || { echo 'Which account? ./imogene.sh admin [dev|prod] ana@example.com'; exit 1; }
     $COMPOSE exec -T server python -m app.command admin "$1" && echo "$1 now looks after the people" ;;
+
+  password)
+    [ -n "${1:-}" ] || { echo 'Which account? ./imogene.sh password [dev|prod] ana@example.com'; exit 1; }
+    code="$($COMPOSE exec -T server python -m app.command password "$1")"
+    echo "$SITE/?password=$code" ;;
 
   db)      only dev; $COMPOSE up -d --wait db ;;
   setup)   # what the tests need, outside Docker
@@ -88,7 +89,6 @@ case "$CMD" in
     only prod " prod"
     site="$(readlink -f "${NGINX_SITE:-/etc/nginx/sites-enabled/apps.athenadecisions.com}")"
     [ -f "$site" ] || { echo "No nginx file at $site: set NGINX_SITE to the site's file."; exit 1; }
-    mkdir -p backups
     old="backups/nginx-$(date +%Y-%m-%d-%H%M%S).conf"
     sudo cat "$site" > "$old"
     python3 scripts/nginx_install.py "$old" > "$old.new"
@@ -114,10 +114,11 @@ case "$CMD" in
 
   start | stop | restart | ps | health
   logs [dev|prod] [service]
-  backup [dev|prod]    the database and the photos, into backups/
+  backup [dev|prod]    the database and the photos, into backups/; prod makes one each day by itself
 
   invite [dev|prod] "Ana"   a link that lets one person in
   admin [dev|prod] ana@example.com   lets this account invite, suspend and remove people
+  password [dev|prod] ana@example.com   a link to choose a new password, for a day
 
   db                   only the database, for the tests
   setup                what the tests need, once

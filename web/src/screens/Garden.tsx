@@ -6,6 +6,7 @@ import { Link, Picture, Trouble, Waiting, useMe, useSize, useWork, SureButton } 
 import { go } from '../place';
 import { type Spot, plant } from '../plant';
 import { useWords } from '../words';
+import { Leave } from './Leave';
 import { photosOf } from './Pool';
 import { SignIn } from './SignIn';
 import { CHANCE } from './Start';
@@ -202,6 +203,7 @@ function Greeting() {
   const t = useWords();
   const { me, setMe } = useMe();
   const [name, setName] = useState<string | null>(null); // while it is being changed
+  const [leaving, setLeaving] = useState(false);
   const { busy, trouble, work } = useWork();
   const change = (e: FormEvent): void => {
     e.preventDefault();
@@ -229,6 +231,13 @@ function Greeting() {
       <button className="leave" onClick={() => setName(me!.name)}>
         {me!.name ? t.changeName : t.addName}
       </button>
+      {/* whoever looks after the people stays, or nobody could */}
+      {!me!.admin && (
+        <button className="leave" onClick={() => setLeaving(true)}>
+          {t.leaveForGood}
+        </button>
+      )}
+      {leaving && <Leave onStay={() => setLeaving(false)} />}
     </div>
   );
 }

@@ -6,8 +6,8 @@ import base from './playwright.config';
 // GitHub's machines have no graphics card: the screens are tested there with plain tiles in place of images
 const tiles = process.env.IMAGES === 'off';
 
-/** A server and the pages in front of it: one open to everyone, and one where people come by invitation, as online. */
-const stack = (door: 'open' | 'closed', server: number, web: number) => [
+/** A server and the pages in front of it: one open to everyone, and one where people come by invitation, as online, with the public beta or without. */
+const stack = (door: 'open' | 'closed' | 'beta', server: number, web: number) => [
   { command: `../server/.venv/bin/python ../server/tests/database.py ${server} ${door}`, url: `http://localhost:${server}/api/health`, reuseExistingServer: false },
   {
     command: `node node_modules/vite/bin/vite.js --mode steady --port ${web} --strictPort`,
@@ -19,12 +19,13 @@ const stack = (door: 'open' | 'closed', server: number, web: number) => [
 
 export default defineConfig({
   ...base,
-  testMatch: ['app.spec.ts', 'people.spec.ts', 'play.spec.ts', 'moving.spec.ts'],
+  testMatch: ['app.spec.ts', 'people.spec.ts', 'play.spec.ts', 'moving.spec.ts', 'beta.spec.ts'],
   expect: { timeout: 15_000 },
   use: { ...base.use, ...(tiles && { launchOptions: {} }), actionTimeout: 15_000, baseURL: 'http://localhost:3073' },
   projects: [
     { name: 'computer', use: { viewport: { width: 1440, height: 900 } } },
-    { name: 'phone', use: { viewport: { width: 390, height: 844 }, hasTouch: true } },
+    // the places of the beta are the same for everyone: one test at a time fills them, at both sizes
+    { name: 'phone', testIgnore: 'beta.spec.ts', use: { viewport: { width: 390, height: 844 }, hasTouch: true } },
   ],
-  webServer: [...stack('open', 8072, 3073), ...stack('closed', 8074, 3075)],
+  webServer: [...stack('open', 8072, 3073), ...stack('closed', 8074, 3075), ...stack('beta', 8078, 3079)],
 });

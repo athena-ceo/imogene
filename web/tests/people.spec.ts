@@ -1,18 +1,10 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // Coming in by invitation, and looking after the people, on a server closed to strangers.
-import { execFileSync } from 'node:child_process';
 import type { Browser, Page } from '@playwright/test';
-import { expect, noSideways, test, words } from './watched';
+import { command, expect, noSideways, test, words } from './watched';
 
 const PASSWORD = 'correct horse';
 test.use({ baseURL: 'http://localhost:3075', permissions: ['clipboard-read', 'clipboard-write'] });
-
-const command = (...args: string[]): string =>
-  execFileSync('.venv/bin/python', ['-m', 'app.command', ...args], {
-    cwd: '../server',
-    env: { ...process.env, DATABASE_URL: `${(process.env.TEST_DATABASE ?? 'postgresql://imogene:imogene@localhost:5470').replace('postgresql:', 'postgresql+psycopg:')}/imogene_walk_closed` },
-    encoding: 'utf8',
-  }).trim();
 
 let people = 0;
 const address = (): string => `${test.info().project.name}-${test.info().workerIndex}-${++people}@example.com`;
@@ -29,10 +21,10 @@ async function openGarden(page: Page, email: string): Promise<void> {
 
 async function admin(page: Page): Promise<void> {
   const email = address();
-  await page.goto(`/?invite=${command('invite', `Admin ${email}`)}`);
+  await page.goto(`/?invite=${command('closed', 'invite', `Admin ${email}`)}`);
   await openGarden(page, email);
   await expect(page.getByRole('link', { name: 'People' })).toHaveCount(0);
-  command('admin', email);
+  command('closed', 'admin', email);
   await page.reload();
   await page.getByRole('link', { name: 'People' }).click();
   await expect(page.getByText('you', { exact: true })).toBeVisible();
@@ -155,4 +147,61 @@ test('a withdrawn invitation is gone, and signing out closes the door again', as
   await expect(page.getByText('Nothing grows here yet.')).toBeVisible(); // or its list would be asked for by nobody
   await words(page, 'Sign out').click();
   await expect(page.getByRole('heading', { name: 'Imogene is open by invitation for now' })).toBeVisible();
+});
+
+test('a lost password is replaced by a link, and one leaves with everything', async ({ page, browser }) => {
+  await admin(page);
+  const [email, fresh] = [address(), 'battery staple'];
+  const ada = await stranger(browser);
+  await ada.goto(`/?invite=${command('closed', 'invite', email)}`);
+  await openGarden(ada, email);
+  await page.reload();
+  const row = page.getByRole('listitem').filter({ hasText: email });
+  await row.getByRole('button', { name: 'New password' }).click();
+  await expect(page.getByText('Send it to Ada. It works once, for a day.')).toBeVisible();
+  await words(page, 'Français').click();
+  await expect(page.getByText('Envoyez-le à Ada. Il sert une seule fois, pendant un jour.')).toBeVisible();
+  await words(page, 'English').click();
+  const link = await page.locator('.link output').innerText();
+  await noSideways(page);
+
+  await ada.goto('/garden');
+  await words(ada, 'Sign out').click();
+  await expect(ada.getByRole('link', { name: 'help@example.com' })).toHaveAttribute('href', 'mailto:help@example.com');
+  await ada.goto(link);
+  await expect(ada.getByText(`For ${email}`)).toBeVisible();
+  await noSideways(ada);
+  await ada.getByLabel('New password').fill('7 chars');
+  await words(ada, 'Open my garden').click();
+  await expect(ada.getByRole('alert')).toHaveText('The password needs at least 8 characters.');
+  await ada.getByLabel('New password').fill(fresh);
+  await words(ada, 'Open my garden').click();
+  await expect(ada.getByRole('heading', { name: 'Welcome back Ada' })).toBeVisible();
+  expect(new URL(ada.url()).search).toBe('');
+  await ada.goto(link);
+  await expect(ada.getByRole('alert')).toHaveText('This link no longer works. Ask for a new one.');
+
+  await ada.goto('/garden');
+  await words(ada, 'Delete my account').click();
+  const dialog = ada.getByRole('dialog', { name: 'Delete your account?' });
+  await expect(dialog).toContainText('Your 0 evolutions, 0 kept images and 0 photos go with it.');
+  await dialog.getByRole('button', { name: 'Stay' }).click();
+  await expect(dialog).toHaveCount(0);
+  await words(ada, 'Delete my account').click();
+  await dialog.getByLabel('Password').fill(PASSWORD);
+  await words(dialog, 'Delete it all').click();
+  await expect(dialog.getByRole('alert')).toHaveText('This isn’t your password.');
+  await noSideways(ada);
+  // the field is as wide as what holds it, eye included
+  expect(await dialog.evaluate((d) => d.querySelector('.secret')!.clientWidth - d.querySelector('.secret label')!.clientWidth)).toBeLessThanOrEqual(1);
+  await dialog.getByLabel('Password').fill(fresh);
+  await words(dialog, 'Delete it all').click();
+  await expect(ada.getByRole('heading', { name: 'Imogene is open by invitation for now' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('you', { exact: true })).toBeVisible();
+  await expect(row).toHaveCount(0);
+  // whoever looks after the people is not offered to leave
+  await page.getByRole('link', { name: 'My garden' }).click();
+  await expect(words(page, 'Sign out')).toBeVisible();
+  await expect(words(page, 'Delete my account')).toHaveCount(0);
 });

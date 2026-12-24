@@ -15,6 +15,9 @@ class Settings(BaseSettings):
     words_a_day: int = 30  # for each person
     eye_model: str = "claude-haiku-5-5"  # reads what someone looks for, and judges what cannot be measured
     looks_a_day: int = 200  # for each person: one for each generation it judges
+    claude_a_day: float = 5  # dollars, for everyone together
+
+    contact: str = ""  # where people write about a lost password or their data; shown to everyone
 
 
 settings = Settings()

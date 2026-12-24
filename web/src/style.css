@@ -101,7 +101,7 @@ textarea.words{height:auto;resize:none;font:20px/1.4 'Alegreya Sans',sans-serif;
 /* the garden */
 .narrow,.wide{display:contents}.narrow{display:none}
 .tabs{padding:16px 40px 0;gap:30px;align-items:baseline}.tabs a{font:400 26px/1.2 Federo,serif;min-height:44px;color:var(--mist);border-bottom:2px solid transparent}.tabs a[aria-current]{color:var(--shell);border-color:var(--coral)}
-.greeting{display:flex;flex-wrap:wrap;align-items:center;gap:4px 28px;padding:18px 40px 0}.greeting h2{margin:0;overflow-wrap:anywhere}.greeting label{width:min(300px,100%)}.greeting .leave{margin:0}
+.greeting{display:flex;flex-wrap:wrap;align-items:center;gap:4px 28px;padding:18px 40px 0}.greeting h2{margin:0;overflow-wrap:anywhere}.greeting>label{width:min(300px,100%)}.greeting .leave{margin:0}
 .leave{margin-left:auto;white-space:nowrap;min-height:44px;color:var(--mist)}.leave:hover{color:var(--shell)}
 .garden{display:flex;flex-direction:column}.plants{flex:1;overflow-x:auto;overflow-y:hidden;min-height:560px;position:relative}.plots{display:flex;width:max-content;min-width:100%;justify-content:safe center;position:absolute;inset:0 auto 0 0}
 .plant{position:relative;flex:none}.plant svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.plant path{fill:none;stroke:var(--kelp);stroke-width:5;stroke-linecap:round}
@@ -125,11 +125,16 @@ form{display:grid;gap:22px;justify-items:start}form :is(h2,p){margin:0}form labe
 .people{padding:22px 40px 60px;max-width:1080px;width:100%;margin:0 auto}.people ul{list-style:none;margin:0;padding:0}
 .invite{display:flex;align-items:end;gap:20px 34px;flex-wrap:wrap;margin-bottom:14px}.invite label{flex:1 1 300px;max-width:460px}
 .link{display:flex;align-items:center;gap:12px 28px;flex-wrap:wrap;margin:0 0 10px}.link output{overflow-wrap:anywhere;font-size:20px;user-select:all}.link p{margin:0;color:var(--mist);flex-basis:100%}
-.person{display:grid;grid-template-columns:34px minmax(0,1fr) minmax(0,1.6fr) 350px;gap:4px 22px;align-items:center;padding:16px 0;border-bottom:1px solid var(--resting)}
+.person{display:grid;grid-template-columns:34px minmax(0,1fr) minmax(0,1.4fr) 390px;gap:4px 22px;align-items:center;padding:16px 0;border-bottom:1px solid var(--resting)}
 .person>i{width:26px;height:26px;border-radius:var(--bud);box-shadow:0 0 0 2px var(--kelp)}.person.in>i{background:var(--kelp)}.person.out>i{box-shadow:0 0 0 2px var(--mist);opacity:.5}
 .person b{overflow-wrap:anywhere;font:400 24px/1.2 Federo,serif}.person p{margin:0;color:var(--mist);overflow-wrap:anywhere}.person.out :is(b,p){opacity:.65}.person div{display:flex;gap:22px;justify-content:end}
 .sure{color:var(--warn);border-color:var(--warn)}
-@media(max-width:860px){.people{padding:22px 20px 40px}.person{grid-template-columns:34px 1fr}.person>:nth-child(n+3){grid-column:2}.person div{justify-content:start;flex-wrap:wrap}}
+.beta{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 34px;align-items:center;padding:0 0 24px;margin-bottom:26px;border-bottom:1px solid var(--resting)}.beta p{margin:0}.beta b{font:400 24px/1.2 Federo,serif}.beta .spent{grid-column:1/-1;color:var(--mist)}.beta [role=switch]{color:var(--shell)}
+.small{margin:0;font-size:16px;line-height:1.4;color:var(--mist)}.small a{color:var(--shell);border-bottom:1px solid var(--kelp)}.about .small{margin-top:40px}
+.trap{position:absolute;left:-9999px;width:1px;height:1px}
+.terms{max-width:720px;padding:26px 40px 70px;margin:0 auto;width:100%}.terms h3{margin:30px 0 6px}.terms p{margin:0}.terms a{border-bottom:1px solid var(--kelp)}
+.goodbye{border:0;padding:34px 38px;max-width:520px;width:calc(100vw - 40px);background:var(--deeper);color:var(--shell);border-radius:34px 40px 30px 42px;box-shadow:var(--rim),0 30px 60px rgb(0 0 0/.6)}.goodbye::backdrop{background:var(--veil)}.goodbye p{margin:0}.both{display:flex;gap:16px 30px;align-items:center;flex-wrap:wrap}
+@media(max-width:860px){.beta{grid-template-columns:1fr;gap:10px}.beta>button{justify-self:start}.terms{padding:20px 20px 50px}.goodbye{padding:28px 24px}.people{padding:22px 20px 40px}.person{grid-template-columns:34px 1fr}.person>:nth-child(n+3){grid-column:2}.person div{justify-content:start;flex-wrap:wrap}}
 
 /* set aside */
 .aside{padding:22px 40px 40px}.title{display:flex;align-items:baseline;gap:30px}.title h2{margin:0}

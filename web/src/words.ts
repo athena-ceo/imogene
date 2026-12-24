@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // Every word on the screens, in each language. A new language is one more entry here.
 import { createContext, useContext } from 'react';
-import type { Refusal } from './api';
+import type { Belongings, Refusal } from './api';
 import { GENES } from './drawing/catalogue';
 
 /** A day as it is said, with the year when it is another one. */
@@ -10,6 +10,9 @@ const day = (language: string, when: string): string => {
   const year = d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' as const };
   return new Intl.DateTimeFormat(language === 'en' ? 'en-GB' : language, { day: 'numeric', month: 'long', ...year }).format(d);
 };
+
+const dollars = (language: string, sum: number): string =>
+  new Intl.NumberFormat(language, { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol', minimumFractionDigits: Number.isInteger(sum) ? 0 : 2, maximumFractionDigits: 2 }).format(sum);
 
 /** What each gene does. The catalogue says it in English itself. */
 const ABOUT: Record<string, string> = Object.fromEntries(Object.entries(GENES).map(([name, g]) => [name, g.about]));
@@ -64,6 +67,39 @@ const en = {
   removePersonSure: 'Remove, with everything they made?',
   closedTitle: 'Imogene is open by invitation for now',
   closed: 'Open the link you were sent, or sign in.',
+  fullTitle: 'The beta is full for now',
+  full: 'If you have a garden, sign in. If you were sent an invitation, open its link.',
+  openYours: 'Open your garden',
+  dataShort: 'What you describe in words goes to Claude, from Anthropic. Your photos stay in Imogene, and images made from them are shown to Claude only if you say so.',
+  lostPassword: 'Forgotten your password? Write to',
+  writeTo: 'Write to',
+  newPassword: 'New password',
+  newPasswordTitle: 'Choose a new password',
+  newPasswordFor: (email: string) => `For ${email}`,
+  newPasswordOnce: (name: string) => `Send it to ${name}. It works once, for a day.`,
+  beta: 'Public beta',
+  placesLeft: (n: number) => (n === 1 ? '1 place left' : `${n} places left`),
+  placesOf: (n: number) => `of ${n}`,
+  morePlaces: (n: number) => `${n} more places`,
+  invitedOnly: 'By invitation only',
+  spent: (sum: number, limit: number) => `Claude, last 24 hours: ${dollars('en', sum)} of ${dollars('en', limit)}, for everyone together.`,
+  leaveForGood: 'Delete my account',
+  leaveTitle: 'Delete your account?',
+  leaveWith: (a: Belongings) =>
+    `Your ${a.evolutions} ${a.evolutions === 1 ? 'evolution' : 'evolutions'}, ${a.kept} kept ${a.kept === 1 ? 'image' : 'images'} and ${a.photos} ${a.photos === 1 ? 'photo' : 'photos'} go with it. This cannot be undone.`,
+  leaveNow: 'Delete it all',
+  stay: 'Stay',
+  data: {
+    title: 'Your data',
+    who: 'Imogene is run by Athena Decision Systems SAS, in France.',
+    parts: [
+      ['What is kept', 'Your name, your e-mail address, what you wrote, your images and your photos. Your password is kept in a form that nobody can read. The place and date hidden in a photo are erased when it arrives.'],
+      ['Who sees it', 'Nobody else sees your images or photos in Imogene. The people who run it see your name and address. Nothing is sold, and nobody follows what you do.'],
+      ['What goes to Claude', 'What you describe in words, and what you say you look for, go to Claude, made by Anthropic in the United States. So do images it has to judge by eye. Images made from your photos go only if you say so, for each evolution. Your name and address never go.'],
+      ['How to leave', '“Delete my account”, in your garden, erases everything at once. Backups keep a copy for 30 days, then it is gone there too.'],
+    ] as [string, string][],
+    question: 'A question?',
+  },
   yourName: 'Your name',
   welcome: (name: string) => `Welcome back ${name}`,
   changeName: 'Change my name',
@@ -74,7 +110,7 @@ const en = {
   password: 'Password',
   showTyped: 'Show what I type',
   hideTyped: 'Hide what I type',
-  least: 'At least 10 characters',
+  least: 'At least 8 characters',
   openGarden: 'Open my garden',
   signIn: 'Sign in',
   signOut: 'Sign out',
@@ -275,7 +311,7 @@ const en = {
     name_missing: 'Tell Imogene your name.',
     email_wrong: 'This e-mail address doesn’t look right.',
     email_taken: 'A garden already exists for this address. Sign in instead.',
-    password_short: 'The password needs at least 10 characters.',
+    password_short: 'The password needs at least 8 characters.',
     wrong_password: 'The address or the password is wrong.',
     too_many_tries: 'Too many tries. Wait ten minutes and try again.',
     unknown: 'This belongs to someone who is signed in. Sign in to see it.',
@@ -283,11 +319,16 @@ const en = {
     words_missing: 'Describe what you would like to see.',
     words_empty: 'Nothing grew from these words. Try to say it differently.',
     words_limit: 'You have used all your requests in words for today. They come back tomorrow.',
+    claude_limit: 'Claude has written all it can for everyone today. Come back tomorrow, or grow images from chance, a photo or a formula.',
     criteria_empty: 'I found nothing to look for in these words. Try to say it differently.',
     eye_limit: 'Claude has judged all it can for you today. These images were sorted without it.',
     eye_unavailable: 'Claude couldn’t look at these images. They were sorted without it.',
     words_unavailable: 'Words aren’t working at the moment. Try again a little later.',
     invitation_needed: 'Imogene is open by invitation. Open the link you were sent, or sign in.',
+    beta_full: 'The last place has just been taken.',
+    link_unknown: 'This link no longer works. Ask for a new one.',
+    password_wrong: 'This isn’t your password.',
+    admin_stays: 'Whoever looks after Imogene can’t leave this way.',
     invitation_unknown: 'This invitation no longer works. Ask for a new one.',
     invitation_used: 'This invitation already has its garden. Sign in to it.',
     suspended: 'This garden is closed for now.',
@@ -354,6 +395,39 @@ const fr: typeof en = {
   removePersonSure: 'Supprimer, avec ses créations ?',
   closedTitle: 'Imogene est ouvert sur invitation pour le moment',
   closed: 'Ouvrez le lien reçu, ou connectez-vous.',
+  fullTitle: 'La bêta est complète pour le moment',
+  full: 'Si vous avez un jardin, connectez-vous. Si vous avez reçu une invitation, ouvrez son lien.',
+  openYours: 'Ouvrez votre jardin',
+  dataShort: 'Ce que vous décrivez en mots est envoyé à Claude, d’Anthropic. Vos photos restent dans Imogene, et les images faites à partir d’elles ne sont montrées à Claude que si vous le dites.',
+  lostPassword: 'Mot de passe oublié ? Écrivez à',
+  writeTo: 'Écrivez à',
+  newPassword: 'Nouveau mot de passe',
+  newPasswordTitle: 'Choisissez un nouveau mot de passe',
+  newPasswordFor: (email) => `Pour ${email}`,
+  newPasswordOnce: (name) => `Envoyez-le à ${name}. Il sert une seule fois, pendant un jour.`,
+  beta: 'Bêta publique',
+  placesLeft: (n) => (n < 2 ? `${n} place libre` : `${n} places libres`),
+  placesOf: (n) => `sur ${n}`,
+  morePlaces: (n) => `${n} places de plus`,
+  invitedOnly: 'Sur invitation seulement',
+  spent: (sum, limit) => `Claude, dernières 24 heures : ${dollars('fr', sum)} sur ${dollars('fr', limit)}, pour tout le monde.`,
+  leaveForGood: 'Supprimer mon compte',
+  leaveTitle: 'Supprimer votre compte ?',
+  leaveWith: (a) =>
+    `Tout disparaît avec lui : ${a.evolutions} ${a.evolutions < 2 ? 'évolution' : 'évolutions'}, ${a.kept} ${a.kept < 2 ? 'image gardée' : 'images gardées'} et ${a.photos} ${a.photos < 2 ? 'photo' : 'photos'}. C’est définitif.`,
+  leaveNow: 'Tout supprimer',
+  stay: 'Rester',
+  data: {
+    title: 'Vos données',
+    who: 'Imogene est géré par Athena Decision Systems SAS, en France.',
+    parts: [
+      ['Ce qui est conservé', 'Votre nom, votre adresse e-mail, ce que vous avez écrit, vos images et vos photos. Votre mot de passe est conservé sous une forme que personne ne peut lire. Le lieu et la date cachés dans une photo sont effacés à son arrivée.'],
+      ['Qui les voit', 'Personne d’autre ne voit vos images ni vos photos dans Imogene. Les personnes qui le gèrent voient votre nom et votre adresse. Rien n’est vendu, et personne ne suit ce que vous faites.'],
+      ['Ce qui est envoyé à Claude', 'Ce que vous décrivez en mots et ce que vous dites chercher sont envoyés à Claude, créé par Anthropic aux États-Unis. Les images qu’il doit juger à l’œil aussi. Celles faites à partir de vos photos ne le sont que si vous le dites, pour chaque évolution. Votre nom et votre adresse ne le sont jamais.'],
+      ['Comment partir', '« Supprimer mon compte », dans votre jardin, efface tout immédiatement. Les sauvegardes en gardent une copie pendant 30 jours, puis elle disparaît aussi.'],
+    ],
+    question: 'Une question ?',
+  },
   yourName: 'Votre nom',
   welcome: (name) => `Bon retour ${name}`,
   changeName: 'Changer mon nom',
@@ -364,7 +438,7 @@ const fr: typeof en = {
   password: 'Mot de passe',
   showTyped: 'Voir ce que je tape',
   hideTyped: 'Cacher ce que je tape',
-  least: 'Au moins 10 caractères',
+  least: 'Au moins 8 caractères',
   openGarden: 'Ouvrir mon jardin',
   signIn: 'Se connecter',
   signOut: 'Se déconnecter',
@@ -648,7 +722,7 @@ const fr: typeof en = {
     name_missing: 'Dites votre nom à Imogene.',
     email_wrong: 'Cette adresse e-mail semble incorrecte.',
     email_taken: 'Un jardin existe déjà pour cette adresse. Connectez-vous.',
-    password_short: 'Le mot de passe doit avoir au moins 10 caractères.',
+    password_short: 'Le mot de passe doit avoir au moins 8 caractères.',
     wrong_password: 'L’adresse ou le mot de passe est incorrect.',
     too_many_tries: 'Trop d’essais. Attendez dix minutes et réessayez.',
     unknown: 'Ceci appartient à une personne connectée. Connectez-vous pour le voir.',
@@ -656,11 +730,16 @@ const fr: typeof en = {
     words_missing: 'Décrivez ce que vous aimeriez voir.',
     words_empty: 'Rien n’a poussé de ces mots. Essayez de le dire autrement.',
     words_limit: 'Vous avez utilisé toutes vos demandes en mots pour aujourd’hui. Elles reviennent demain.',
+    claude_limit: 'Claude a écrit tout ce qu’il pouvait pour tout le monde aujourd’hui. Revenez demain, ou partez du hasard, d’une photo ou d’une formule.',
     criteria_empty: 'Je n’ai rien trouvé à chercher dans ces mots. Essayez de le dire autrement.',
     eye_limit: 'Claude a jugé tout ce qu’il pouvait pour vous aujourd’hui. Ces images ont été triées sans lui.',
     eye_unavailable: 'Claude n’a pas pu regarder ces images. Elles ont été triées sans lui.',
     words_unavailable: 'Les mots ne marchent pas pour le moment. Réessayez un peu plus tard.',
     invitation_needed: 'Imogene est ouvert sur invitation. Ouvrez le lien reçu, ou connectez-vous.',
+    beta_full: 'La dernière place vient d’être prise.',
+    link_unknown: 'Ce lien ne marche plus. Demandez-en un autre.',
+    password_wrong: 'Ce n’est pas votre mot de passe.',
+    admin_stays: 'Qui s’occupe d’Imogene ne peut pas partir ainsi.',
     invitation_unknown: 'Cette invitation ne marche plus. Demandez-en une autre.',
     invitation_used: 'Cette invitation a déjà son jardin. Connectez-vous.',
     suspended: 'Ce jardin est fermé pour le moment.',

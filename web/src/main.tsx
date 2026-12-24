@@ -1,4 +1,9 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
+// the letters come from Imogene itself, so that nobody else learns who opens it
+import '@fontsource/alegreya-sans/400.css';
+import '@fontsource/alegreya-sans/500.css';
+import '@fontsource/alegreya-sans/700.css';
+import '@fontsource/federo/400.css';
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { type Me, Refusal, api } from './api';
@@ -8,16 +13,20 @@ import { About, Guide, Ideas } from './screens/Guide';
 import { Garden } from './screens/Garden';
 import { Genes } from './screens/Genes';
 import { Keep } from './screens/Keep';
+import { NewPassword } from './screens/NewPassword';
 import { People } from './screens/People';
 import { Playground } from './screens/Playground';
 import { Pool } from './screens/Pool';
 import { SignIn } from './screens/SignIn';
 import { CHANCE, Start } from './screens/Start';
+import { YourData } from './screens/YourData';
 import { ground } from './studio';
 import './style.css';
 import { LANGUAGES, WordsContext, firstLanguage, rememberLanguage } from './words';
 
-const STRANGER: Me = { email: null, name: '', admitted: true, admin: false, words: false };
+const STRANGER: Me = { email: null, name: '', admitted: true, admin: false, words: false, door: 'closed', contact: '' };
+/** What everyone may read, and the way back in after losing a password. */
+const FREE = ['about', 'ideas', 'data', 'password'];
 
 /** Open the invitation in the address, if there is one. */
 async function arrive(): Promise<{ me: Me; refused: Refusal | null }> {
@@ -78,10 +87,12 @@ function App() {
         </nav>
       </header>
       {!me && <main />}
-      {/* what Imogene is, and the ideas behind it, are for everyone to read */}
+      {/* what Imogene is, the ideas behind it and what it keeps are for everyone to read */}
       {me && place.screen === 'about' && <About />}
       {me && place.screen === 'ideas' && <Ideas />}
-      {me && !me.admitted && place.screen !== 'about' && place.screen !== 'ideas' && <SignIn beside={{ tree: CHANCE, formula: '' }} photos={[]} closed refused={refused} onDone={() => go({ screen: 'garden', kept: false })} />}
+      {me && place.screen === 'data' && <YourData />}
+      {me && place.screen === 'password' && <NewPassword key={place.code} code={place.code} />}
+      {me && !me.admitted && !FREE.includes(place.screen) && <SignIn beside={{ tree: CHANCE, formula: '' }} photos={[]} door={me.door} refused={refused} onDone={() => go({ screen: 'garden', kept: false })} />}
       {me?.admitted && (
         <>
           {place.screen === 'start' && <Start />}

@@ -231,18 +231,19 @@ export function FormulaField({ text, width, mark, wrong, onType, onLay, onCaret,
   const columns = useColumns(field, width - MARGINS);
   const writing = (): boolean => document.activeElement === field.current;
   /** Said to the field at once, or the caret would go to the end. */
-  const say = (next: { text: string; caret: number | null }): void => {
+  const say = (next: { text: string; caret: number | null }, end = next.caret): void => {
     field.current!.value = next.text;
-    if (next.caret !== null) field.current!.setSelectionRange(next.caret, next.caret);
+    if (next.caret !== null) field.current!.setSelectionRange(next.caret, end);
   };
-  const lay = (caret: number | null): void => {
+  /** What is selected stays so: the caret alone, or all that is about to be written over. */
+  const lay = (caret: number | null, end = caret): void => {
     const next = laidOut(text, columns, caret);
     if (next.text === text) return;
-    say(next);
+    say(next, end === caret ? next.caret : laidOut(text, columns, end).caret);
     onLay(next.text);
   };
   useLayoutEffect(() => {
-    if (width > 0) lay(writing() ? field.current!.selectionStart : null);
+    if (width > 0) writing() ? lay(field.current!.selectionStart, field.current!.selectionEnd) : lay(null);
   }, [text, columns, width > 0]);
   // the marked part is brought into view, unless the person is writing
   useEffect(() => {

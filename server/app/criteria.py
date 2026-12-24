@@ -67,7 +67,7 @@ class Marks(BaseModel):
 def read(db: Session, person: Person, said: str) -> list[Criterion]:
     asking = claude.count(db, person, "criteria", said)
     answer = claude.ask(settings.eye_model, f"<looks_for>\n{said}\n</looks_for>", Reading, READING, effort="low")
-    claude.note(asking, answer)
+    claude.note(db, asking, answer)
     db.commit()
     found: dict[str, Criterion] = {}
     for u in answer.answer.criteria if answer.answer else []:
@@ -96,7 +96,7 @@ def mark(db: Session, person: Person, names: Sequence[str], images: dict[int, st
         }
     )
     answer = claude.ask(settings.eye_model, content, Marks, effort="low")
-    claude.note(asking, answer)
+    claude.note(db, asking, answer)
     db.commit()
     return {
         m.image: {name: min(10, max(0, v)) / 10 for name, v in zip(names, m.marks, strict=True)}

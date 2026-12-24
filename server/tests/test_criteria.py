@@ -112,3 +112,19 @@ def test_nobody_reads_or_changes_what_someone_else_looks_for(visitor, member, e)
     look_for(visitor, e, "cold")
     assert refused(look_for(member, e, "calm")) == (404, "evolution_missing")
     assert refused(look(member, e, _0=small("navy"))) == (404, "evolution_missing")
+
+
+def test_everyone_together_has_a_limit_too(visitor, member, e, words, monkeypatch):  # noqa: F811
+    from app.db import engine
+    from sqlalchemy import text
+
+    with engine.begin() as db:
+        db.execute(text("delete from spent"))
+    look_for(visitor, e, "cold")
+    with engine.connect() as db:
+        spent = db.scalar(text("select sum(dollars) from spent"))
+    assert spent == pytest.approx((20 * 0.1 + 3000 * 0.01 + 900 * 0.5) / 1_000_000)
+    monkeypatch.setattr(words, "claude_a_day", spent)
+    assert refused(member.post("/api/words", json={"text": "coral"})) == (429, "claude_limit")
+    assert refused(look_for(visitor, e, "calm")) == (429, "claude_limit")
+    assert refused(look(visitor, e, _0=small("navy"))) == (429, "eye_limit")

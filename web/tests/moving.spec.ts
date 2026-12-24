@@ -19,12 +19,16 @@ async function begin(page: Page, moves: boolean): Promise<void> {
   await expect(page.getByRole('region', { name: 'Generation 1' }).locator('.cell')).toHaveCount(12);
 }
 
-/** Two pictures of what moves, a moment apart. */
+/** Whether what moves is drawn differently after a while. */
 const changes = (page: Page): Promise<boolean> =>
   moving(page).evaluate(async (c: HTMLCanvasElement) => {
     const before = c.toDataURL();
-    await new Promise((r) => setTimeout(r, 700));
-    return c.toDataURL() !== before;
+    // a busy computer may take its time to draw the next one
+    for (let n = 0; n < 10; n++) {
+      await new Promise((r) => setTimeout(r, 700));
+      if (c.toDataURL() !== before) return true;
+    }
+    return false;
   });
 
 test('the first images show how they would move, and the evolution begins as it was seen', async ({ page }) => {

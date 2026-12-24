@@ -422,6 +422,21 @@ test('a close-up that changes size stays where it is, and stays closed once clos
   await expect(closeUp).toHaveCount(0);
 });
 
+test('what is selected in a formula stays selected when it is laid out again', async ({ page }) => {
+  await page.goto('/');
+  await words(page, 'A formula').click();
+  const field = page.getByRole('textbox', { name: 'Formula' });
+  const long = '(free (dissolve (warp (noise 2.4 31) (veins 2.4 88) 0.3) (shell 3.2 24 3) 0.4))';
+  await field.fill(long);
+  await field.press('ControlOrMeta+a');
+  const chosen = () => field.evaluate((f: HTMLTextAreaElement) => ({ lines: f.value.split('\n').length, all: f.selectionStart === 0 && f.selectionEnd === f.value.length }));
+  const before = await chosen();
+  expect(before.all).toBe(true);
+  await page.setViewportSize({ width: 800, height: 900 }); // one column, and wider than either
+  await expect.poll(async () => (await chosen()).lines).not.toBe(before.lines);
+  expect((await chosen()).all).toBe(true);
+});
+
 test('images are imagined from words, and an evolution begins with them', async ({ page, refusals }) => {
   refusals.push('/api/words');
   await page.goto('/');

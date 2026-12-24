@@ -27,6 +27,8 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       SECURE_COOKIES: "false"
       INVITED_ONLY: ${INVITED_ONLY:-false}
+      CLAUDE_A_DAY: ${CLAUDE_A_DAY:-5}
+      CONTACT: ${CONTACT:-contact@athenadecisions.com}
     volumes:
       - ./server/app:/imogene/server/app
       - ./server/alembic:/imogene/server/alembic
@@ -63,6 +65,21 @@ services:
       interval: 3s
       timeout: 5s
       retries: 60
+
+  backup:  # only when asked: ./imogene.sh backup
+    profiles: ["asked"]
+    image: postgres:17-alpine
+    entrypoint: ["sh", "/backup.sh"]
+    environment:
+      ENVIRON: dev
+      PGPASSWORD: imogene
+    volumes:
+      - ./scripts/backup.sh:/backup.sh:ro
+      - ./backups:/backups
+      - photos:/photos:ro
+    depends_on:
+      db:
+        condition: service_healthy
 
 volumes:
   db: {}

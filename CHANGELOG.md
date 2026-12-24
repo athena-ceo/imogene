@@ -26,6 +26,19 @@
   hundred steps back. One breeds from it or keeps it, and the close-up of any image opens there; the family tree
   remembers where it came from. New table `draft` (migration 0009).
 - **Formulas are laid out as they are typed or pasted**, in the playground and in a new evolution.
+- **A public beta** (Harley): the next 20 people open an account without an invitation; then Imogene is by invitation
+  again. Invitations take no place. The People screen shows the places left, adds ten, or ends it. A field nobody sees
+  and a limit for each place on the network keep programs out (`X-Real-IP`: run `./imogene.sh nginx prod` once more).
+- **A lost password**: the People screen, or `./imogene.sh password`, makes a link that works once, for a day. The new
+  password signs the person out everywhere else. The address to write to is
+  contact@athenadecisions.com (Harley), or `CONTACT` in `.env`.
+- **People can delete their own account**, with everything they made. A page, "Your data", says what is kept, who sees it
+  and what goes to Claude, with a short note where an account is opened.
+- **Production backs itself up every day** (`scripts/backup.sh`), from the first deploy on. A backup is erased after 30
+  days, and only once a newer one is whole: when backups fail, none is erased. A photo is stored once for all of them.
+- **Claude has a daily limit for everyone together**: `CLAUDE_A_DAY`, 5 dollars, beside the limits for each person.
+- The letters come from Imogene itself, no longer from Google. Migration 0011.
+- **A password needs 8 characters**, no longer 10 (Harley).
 - **GitHub draws no images any more** (Harley): its machines have no graphics card, the browser tests took half an hour
   there and failed for lack of time. It now tests the screens with plain tiles in place of images. The tests that draw,
   and the whole path in a browser with real images, run on the Mac's graphics card before each push, on exactly the

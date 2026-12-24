@@ -48,6 +48,11 @@ sudo nginx -t && sudo systemctl reload nginx
 sudo certbot --nginx -d imogene.athenadecisions.com
 ```
 
+In the public beta, the first 20 people open an account without an invitation; the People screen shows how many places
+are left, adds some, or ends it. In `.env`, `CLAUDE_A_DAY` is the most to spend on Claude in a day, in dollars, and
+`CONTACT` the address people write to, contact@athenadecisions.com if it is not set. The server makes a backup each day
+by itself, in `backups/`, and erases one after 30 days, once a newer one is whole.
+
 After that, `./imogene.sh deploy prod` brings a new version, with a backup first, and `./imogene.sh rollback prod` goes
 back to the one before.
 

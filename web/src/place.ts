@@ -12,13 +12,17 @@ export type Place =
   | { screen: 'people' }
   | { screen: 'about' }
   | { screen: 'guide' }
-  | { screen: 'ideas' };
+  | { screen: 'ideas' }
+  | { screen: 'data' }
+  | { screen: 'password'; code: string };
 
 const BASE = import.meta.env.BASE_URL;
 
 export function read(path: string, search = ''): Place {
   const [kind, id] = path.slice(BASE.length).split('/');
   const query = new URLSearchParams(search);
+  if (!kind && query.get('password')) return { screen: 'password', code: query.get('password')! };
+  if (kind === 'your-data') return { screen: 'data' };
   if (kind === 'evolution' && id)
     return { screen: 'pool', evolution: id, generation: query.get('generation'), image: query.get('image'), ...(query.has('aside') && { aside: true }) };
   if (kind === 'garden') return { screen: 'garden', kept: id === 'kept' };
@@ -30,6 +34,8 @@ export function read(path: string, search = ''): Place {
 
 export function write(p: Place): string {
   if (p.screen === 'start') return BASE;
+  if (p.screen === 'password') return `${BASE}?password=${p.code}`;
+  if (p.screen === 'data') return `${BASE}your-data`;
   if (p.screen === 'genes') return `${BASE}genes${p.gene ? `/${p.gene}` : ''}`;
   if (p.screen === 'playground' || p.screen === 'people' || p.screen === 'about' || p.screen === 'guide' || p.screen === 'ideas') return `${BASE}${p.screen}`;
   if (p.screen === 'keep') return `${BASE}keep/${p.image}`;
@@ -44,6 +50,7 @@ export function write(p: Place): string {
 /** The invitation in an address, which is opened once and then leaves it. */
 export const invitation = (search: string): string | null => new URLSearchParams(search).get('invite');
 export const invitationLink = (code: string): string => `${location.origin}${BASE}?invite=${code}`;
+export const newPasswordLink = (code: string): string => location.origin + write({ screen: 'password', code });
 
 const listeners = new Set<() => void>();
 
