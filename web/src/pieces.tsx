@@ -40,11 +40,12 @@ export function useSize<T extends HTMLElement>(): [React.RefObject<T | null>, { 
   return [ref, size];
 }
 
-export function Link({ to, children, ...more }: { to: Place; children: ReactNode; className?: string; 'aria-current'?: 'page'; 'aria-label'?: string }) {
+export function Link({ to, back, children, ...more }: { to: Place; back?: boolean; children: ReactNode; className?: string; 'aria-current'?: 'page'; 'aria-label'?: string }) {
   const follow = (e: MouseEvent): void => {
     if (e.metaKey || e.ctrlKey || e.shiftKey) return;
     e.preventDefault();
-    go(to);
+    if (back) history.back(); // to the very page it was opened from
+    else go(to);
   };
   return (
     <a href={write(to)} onClick={follow} {...more}>

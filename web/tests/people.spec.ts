@@ -11,7 +11,7 @@ const address = (): string => `${test.info().project.name}-${test.info().workerI
 
 /** Open the garden of whoever has just come in. */
 async function openGarden(page: Page, email: string): Promise<void> {
-  await page.getByRole('link', { name: 'My garden' }).click();
+  await page.getByRole('link', { name: 'My garden', exact: true }).click();
   await page.getByRole('textbox', { name: 'Your name' }).fill('Ada');
   await page.getByRole('textbox', { name: 'E-mail' }).fill(email);
   await page.getByLabel('Password').fill(PASSWORD);
@@ -38,7 +38,7 @@ test('a stranger finds the door closed, whatever the address', async ({ page, re
   for (const path of ['/', '/garden', '/people', '/evolution/00000000-0000-0000-0000-000000000000']) {
     await page.goto(path);
     await expect(page.getByRole('heading', { name: 'Imogene is open by invitation for now' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'My garden' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'My garden', exact: true })).toHaveCount(0);
   }
   await noSideways(page);
   // what Imogene is, is for everyone to read; how to use it is for those who can
@@ -143,7 +143,7 @@ test('a withdrawn invitation is gone, and signing out closes the door again', as
   await words(page, 'Make a link').click();
   await row.getByRole('button', { name: 'Withdraw' }).click();
   await expect(row).toHaveCount(0);
-  await page.getByRole('link', { name: 'My garden' }).click();
+  await page.getByRole('link', { name: 'My garden', exact: true }).click();
   await expect(page.getByText('Nothing grows here yet.')).toBeVisible(); // or its list would be asked for by nobody
   await words(page, 'Sign out').click();
   await expect(page.getByRole('heading', { name: 'Imogene is open by invitation for now' })).toBeVisible();
@@ -201,7 +201,7 @@ test('a lost password is replaced by a link, and one leaves with everything', as
   await expect(page.getByText('you', { exact: true })).toBeVisible();
   await expect(row).toHaveCount(0);
   // whoever looks after the people is not offered to leave
-  await page.getByRole('link', { name: 'My garden' }).click();
+  await page.getByRole('link', { name: 'My garden', exact: true }).click();
   await expect(words(page, 'Sign out')).toBeVisible();
   await expect(words(page, 'Delete my account')).toHaveCount(0);
 });

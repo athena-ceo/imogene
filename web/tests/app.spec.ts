@@ -337,7 +337,7 @@ test('an image is kept by opening a garden, and a new evolution grows from it', 
   await words(page, 'An image I kept').click();
   await expect(words(page, 'Tide')).toHaveAttribute('aria-pressed', 'true');
   // and it hangs in the garden
-  await page.getByRole('link', { name: 'My garden' }).click();
+  await page.getByRole('link', { name: 'My garden', exact: true }).click();
   await page.getByRole('link', { name: 'Kept' }).click();
   await noSideways(page);
   await words(page, 'Tide').click();
@@ -348,7 +348,7 @@ test('evolutions grow in the garden, are named there, and are continued', async 
   await begin(page);
   await breed(page, 2, 5);
   await expect(page.getByRole('region', { name: 'Generation 2' }).locator('.cell')).toHaveCount(12);
-  await page.getByRole('link', { name: 'My garden' }).click();
+  await page.getByRole('link', { name: 'My garden', exact: true }).click();
   await openGarden(page);
   const plant = page.getByRole('region', { name: 'Untitled' });
   await expect(plant).toContainText('2 generations');
@@ -379,7 +379,7 @@ test('one leaves the garden and comes back to it', async ({ page, refusals }) =>
   await expect(page.getByText('Nothing grows here yet.')).toBeVisible();
   await words(page, 'Sign out').click();
   await expect(page.locator('.pool .cell')).toHaveCount(12);
-  await page.getByRole('link', { name: 'My garden' }).click();
+  await page.getByRole('link', { name: 'My garden', exact: true }).click();
   await words(page, 'I already have one').click();
   await mail.fill(email);
   const typed = page.getByLabel('Password');
@@ -749,5 +749,43 @@ test('a shared image carries our address, unless one turns that off', async ({ p
   expect(apart(signed.corner, plain.corner)).toBeGreaterThan(300);
   await page.reload();
   await expect(signs).not.toBeChecked();
+  await noSideways(page);
+});
+
+test('one goes back from an image that is kept to where it was opened', async ({ page }) => {
+  await begin(page);
+  await words(page, 'Look closer at image 2').click();
+  const closeUp = page.getByRole('dialog', { name: 'Look closer' });
+  await expect(closeUp.getByRole('button', { name: 'Choose image 2' })).toBeVisible();
+  await expect(page).toHaveURL(/image=/);
+  const opened = page.url();
+  await page.getByRole('link', { name: 'Keep' }).click();
+  const back = page.getByRole('link', { name: 'Back to the evolution' });
+  await page.reload(); // which changes nothing to that
+  await back.click();
+  await expect(page).toHaveURL(opened);
+  await expect(closeUp.getByRole('button', { name: 'Choose image 2' })).toBeVisible();
+  // it went back, and did not add a page: the one after is still there
+  await page.goForward();
+  await expect(back).toBeVisible();
+  await noSideways(page);
+  // from its address alone, to the evolution all the same
+  const alone = page.url();
+  await page.goto('about:blank');
+  await page.goto(alone);
+  await back.click();
+  await expect(closeUp.getByRole('button', { name: 'Choose image 2' })).toBeVisible();
+  await page.goto('/playground');
+  await words(page, 'Keep').click();
+  await page.getByRole('link', { name: 'Back to the playground' }).click();
+  await expect(page).toHaveURL(/playground$/);
+});
+
+test('the island is in the menu, and asks a visitor for an account', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('banner').getByRole('link', { name: 'Island', exact: true }).click();
+  await expect(page).toHaveURL(/garden\/island$/);
+  await expect(page.getByLabel('Password')).toBeVisible();
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Island', exact: true })).toHaveCount(0);
   await noSideways(page);
 });

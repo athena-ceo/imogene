@@ -8,7 +8,7 @@ import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { type Me, Refusal, api } from './api';
 import { Link, MeContext } from './pieces';
-import { go, invitation, usePlace } from './place';
+import { go, invitation, island, usePlace } from './place';
 import { About, Guide, Ideas } from './screens/Guide';
 import { Garden } from './screens/Garden';
 import { Genes } from './screens/Genes';
@@ -74,6 +74,7 @@ function App() {
           {me?.admin && place.screen !== 'people' && <Link to={{ screen: 'people' }}>{t.people}</Link>}
           {me?.admitted && !['about', 'guide', 'ideas'].includes(place.screen) && <Link to={{ screen: 'about' }}>{t.guide.link}</Link>}
           {me?.admitted && place.screen !== 'garden' && place.screen !== 'island' && <Link to={{ screen: 'garden', kept: false }}>{t.garden}</Link>}
+          {me?.admitted && place.screen !== 'island' && <Link to={island()}>{t.island.title}</Link>}
           {me?.admitted && <Link to={{ screen: 'genes', gene: null }}>{t.genes.title}</Link>}
           {me?.admitted && <Link to={{ screen: 'playground' }}>{t.play.title}</Link>}
           {me?.admitted && place.screen !== 'start' && (

@@ -91,7 +91,7 @@ function Grown({ ashore, image, place }: At) {
       <div className="sea" ref={stage} />
       {ashore ? (
         <Link className="back" to={island()}>
-          {t.island.back}
+          {t.backTo.garden}
         </Link>
       ) : (
         <nav className="tabs">

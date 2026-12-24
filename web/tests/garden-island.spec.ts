@@ -25,7 +25,7 @@ const open = async (page: Page, path = '/garden/island'): Promise<void> => {
 test('the island is a side of the garden, and wild until an image is kept', async ({ page }) => {
   await keeper(page);
   await page.goto('/garden');
-  await page.getByRole('link', { name: 'Island', exact: true }).click();
+  await page.getByRole('banner').getByRole('link', { name: 'Island', exact: true }).click();
   await expect(page.getByText('This island still grows wild')).toBeVisible({ timeout: 45_000 });
   await noSideways(page);
   await ashore(page).click();

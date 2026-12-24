@@ -65,12 +65,22 @@ export const island = (open: { image?: string; place?: string } = {}, ashore = f
 const listeners = new Set<() => void>();
 
 export function go(p: Place, replace = false): void {
-  history[replace ? 'replaceState' : 'pushState'](null, '', write(p));
+  // the browser keeps with each page the one it was opened from, also when it is loaded again
+  if (replace) history.replaceState(history.state, '', write(p));
+  else history.pushState({ from: location.pathname + location.search }, '', write(p));
   listeners.forEach((l) => l());
 }
 
+const readAt = (at: string): Place => {
+  const [path, search] = at.split('?');
+  return read(path!, search);
+};
+
+/** The page of Imogene that this one was opened from, to go back to. */
+export const cameFrom = (): Place | null => (history.state?.from ? readAt(history.state.from as string) : null);
+
 export function usePlace(): Place {
-  const at = useSyncExternalStore(
+  return readAt(useSyncExternalStore(
     (l) => {
       listeners.add(l);
       addEventListener('popstate', l);
@@ -80,7 +90,5 @@ export function usePlace(): Place {
       };
     },
     () => location.pathname + location.search,
-  );
-  const [path, search] = at.split('?');
-  return read(path!, search);
+  ));
 }

@@ -6,6 +6,9 @@
 
 ### 2026-12-24
 
+- **« Keep » has a way back** (Harley) that says where it leads: the evolution, with the same image open, the garden or the
+  playground. Opened from its address alone, it leads to the evolution the image grew in.
+- **The island is in the menu** of every page (Harley).
 - In the close-up, an arrow key pressed while an image springs back from a drag no longer goes one image too far. This
   also made a test fail now and then on GitHub.
 - **A shared image carries Imogene's address**, small, in its lower right corner (Harley). A switch on « Keep » turns it off,

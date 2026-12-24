@@ -4,7 +4,7 @@ import { type Individual, Refusal, api, photoUrl } from '../api';
 import type { Tree } from '../drawing/plan';
 import { type Tone, propose, tone } from '../naming';
 import { Link, Picture, PhotoButton, Switch, Trouble, Waiting, useMe, useSize, useWork } from '../pieces';
-import { island } from '../place';
+import { type Place, cameFrom, island } from '../place';
 import { ShareButton, canShare, onIphone, rememberSigns, signs } from '../sharing';
 import { file, load, picture, pixels } from '../studio';
 import { type Language, languageOf, useWords } from '../words';
@@ -35,6 +35,7 @@ export function Keep({ image }: { image: string }) {
   const [ref, stage] = useSize<HTMLDivElement>();
   const { busy, trouble, work } = useWork();
   const [signed, setSigned] = useState(signs);
+  const [from] = useState(cameFrom);
   const [asked, setAsked] = useState(false); // to sign in, before the image can be kept
 
   const show = async (s: Subject): Promise<void> => {
@@ -119,6 +120,7 @@ export function Keep({ image }: { image: string }) {
   const k = Math.min((stage.width - 20) / w, (stage.height - 20) / h);
   return (
     <main className="keep">
+      {subject && <Back from={from} image={subject.image} />}
       <div className="stage" ref={ref}>
         {subject && k > 0 && (
           <div className="frame" style={{ width: w * k, height: h * k }}>
@@ -207,5 +209,17 @@ export function Keep({ image }: { image: string }) {
       {!subject && <Trouble with={trouble} />}
       <Waiting when={busy} />
     </main>
+  );
+}
+
+/** The way back to where the image was opened, or else to the evolution it grew in. */
+function Back({ from, image }: { from: Place | null; image: Individual }) {
+  const t = useWords();
+  const names: Partial<Record<Place['screen'], string>> = { pool: t.backTo.evolution, garden: t.backTo.garden, playground: t.backTo.playground };
+  const name = from && names[from.screen];
+  return (
+    <Link className="return" back={!!name} to={name ? from : { screen: 'pool', evolution: image.evolution, generation: image.generation, image: image.id }}>
+      {name ?? t.backTo.evolution}
+    </Link>
   );
 }
