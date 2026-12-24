@@ -90,7 +90,7 @@ class Asking(Base):
     __tablename__ = "asking"
     id: Mapped[UUID] = _id()
     person_id: Mapped[UUID] = mapped_column(ForeignKey("person.id", ondelete="CASCADE"), index=True)
-    kind: Mapped[str] = mapped_column(default="formulas")  # formulas, criteria: what someone looks for, eye: images to judge
+    kind: Mapped[str] = mapped_column(default="formulas")  # formulas, criteria: what someone looks for, eye: images to judge, name: one to name
     said: Mapped[str]
     formulas: Mapped[list]
     model: Mapped[str | None]  # none when no answer came

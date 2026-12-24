@@ -266,6 +266,7 @@ function Tray({ reading, chosen, pair, inert, onSlide, onBecome }: { reading: Re
   const part = partAt(reading.tree, chosen);
   if (part === undefined) return null;
   const inside = core(reading.tree, chosen);
+  const less = inside ? without(reading, chosen, inside) : null; // nothing until the server has read the last change
   const colour = typeof part === 'object' && !isCall(part) ? part : null;
   return (
     <section className="tray" inert={inert}>
@@ -293,13 +294,7 @@ function Tray({ reading, chosen, pair, inert, onSlide, onBecome }: { reading: Re
           />
         )}
         {inside && (
-          <button
-            className="quiet"
-            onClick={() => {
-              const next = without(reading, chosen, inside);
-              if (next) onBecome(next);
-            }}
-          >
+          <button className="quiet" disabled={!less} onClick={() => onBecome(less!)}>
             {t.play.takeAway}
           </button>
         )}

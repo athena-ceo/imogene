@@ -135,10 +135,21 @@ export function Saying({ label, example, value, onChange }: { label: string; exa
 }
 
 /** What cannot be undone is asked twice, on the same button. */
-export function SureButton({ label, sure, disabled, onSure }: { label: string; sure: string; disabled?: boolean; onSure: () => void }) {
+type Sure = { label: string; sure: string; className?: string; disabled?: boolean; onAsk?: () => void; onSure: () => void };
+export function SureButton({ label, sure, className = 'quiet', disabled, onAsk, onSure }: Sure) {
   const [asked, setAsked] = useState(false);
   return (
-    <button className={asked ? 'quiet sure' : 'quiet'} disabled={disabled} onClick={() => (asked ? onSure() : setAsked(true))} onBlur={() => setAsked(false)}>
+    <button
+      className={asked ? `${className} sure` : className}
+      disabled={disabled}
+      onClick={() => {
+        setAsked(!asked);
+        if (asked) onSure();
+        else onAsk?.();
+      }}
+      // not at once: the row would move under the finger that has just pressed something else in it
+      onBlur={() => setTimeout(() => setAsked(false), 300)}
+    >
       {asked ? sure : label}
     </button>
   );

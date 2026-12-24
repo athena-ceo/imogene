@@ -2,31 +2,36 @@
 import { useEffect, useState } from 'react';
 import { type Individual, Refusal, api, photoUrl } from '../api';
 import type { Tree } from '../drawing/plan';
-import { Link, Picture, PhotoButton, Trouble, Waiting, useSize, useWork } from '../pieces';
+import { type Tone, propose, tone } from '../naming';
+import { Link, Picture, PhotoButton, Trouble, Waiting, useMe, useSize, useWork } from '../pieces';
 import { island } from '../place';
-import { file, load } from '../studio';
-import { useWords } from '../words';
+import { ShareButton, canShare, onIphone } from '../sharing';
+import { file, load, picture, pixels } from '../studio';
+import { type Language, languageOf, useWords } from '../words';
 import { photosOf } from './Pool';
 import { SignIn } from './SignIn';
 
-type ShapeName = 'screen' | 'phone' | 'square' | 'a4' | 'a3' | 'photo';
-const SHAPES: Record<Exclude<ShapeName, 'photo'>, [number, number]> = {
+const SHAPES = {
   screen: [2560, 1600],
   phone: [1290, 2796],
   square: [2400, 2400],
   a4: [3508, 2480],
   a3: [4960, 3508],
-};
+} satisfies Record<string, [number, number]>;
+type Shape = keyof typeof SHAPES;
 
 type Subject = { image: Individual; photos: string[] };
 
 export function Keep({ image }: { image: string }) {
   const t = useWords();
   const [subject, setSubject] = useState<Subject | null>(null);
-  const [name, setName] = useState('');
+  const { me } = useMe();
+  const [typed, setTyped] = useState<string | null>(null); // the name, once it is the person's own
+  const [seen, setSeen] = useState<{ tone: Tone; taken: string[] } | null>(null);
+  const [evoked, setEvoked] = useState<Partial<Record<Language, string>>>({});
   const [kept, setKept] = useState(false);
-  const [shape, setShape] = useState<ShapeName>('screen');
-  const [own, setOwn] = useState<[number, number]>([3, 2]);
+  const [shape, setShape] = useState<Shape>('screen');
+  const [own, setOwn] = useState<[number, number]>([3, 2]); // the size of the photo, which a filter keeps
   const [ref, stage] = useSize<HTMLDivElement>();
   const { busy, trouble, work } = useWork();
   const [asked, setAsked] = useState(false); // to sign in, before the image can be kept
@@ -35,7 +40,6 @@ export function Keep({ image }: { image: string }) {
     if (s.photos[0]) {
       const canvas = await load(s.photos[0]);
       setOwn([canvas.width, canvas.height]);
-      setShape('photo');
     }
     setSubject(s);
   };
@@ -46,17 +50,41 @@ export function Keep({ image }: { image: string }) {
       const [family, shelf] = await Promise.all([api.family(image), api.kept().catch(() => [])]);
       if (gone) return;
       const found = shelf.find((k) => k.id === image);
-      setName(found?.name ?? '');
+      setTyped(found?.name ?? null);
       setKept(!!found);
       const itself = family.images[0]!;
-      await show({ image: itself, photos: photosOf(family.photos, [itself]) });
+      const photos = photosOf(family.photos, [itself]);
+      if (!found) setSeen({ tone: tone(await pixels(itself.tree, photos)), taken: shelf.map((k) => k.name) });
+      if (gone) return;
+      await show({ image: itself, photos });
     });
     return () => void (gone = true);
     // eslint-disable-next-line
   }, [image]);
 
+  const touch = matchMedia('(pointer: coarse)').matches;
+  const filter = !!subject?.photos.length;
+  const language = languageOf(t);
+  const evokes = evoked[language];
+  const proposed = !seen || !subject ? '' : evokes && !seen.taken.includes(evokes) ? evokes : propose(t.naming, subject.image.tree, seen.tone, image, seen.taken);
+  const name = typed ?? proposed;
+
+  // Claude looks at it for a better name. Nothing waits for that, and an image made from a photo is not shown
+  const wanted = !!subject && !!seen && !filter && !!me?.words && typed === null && evokes === undefined;
+  useEffect(() => {
+    if (!wanted) return;
+    let gone = false;
+    api.evoke(image, language, picture(subject!.image.tree)).then(
+      (found) => gone || setEvoked((e) => ({ ...e, [language]: found.name })),
+      () => gone || setEvoked((e) => ({ ...e, [language]: '' })),
+    );
+    return () => void (gone = true);
+    // eslint-disable-next-line
+  }, [wanted, language]);
+
   const save = (): void =>
     void work(async () => {
+      setTyped(name);
       try {
         await api.keep(image, name);
       } catch (e) {
@@ -73,9 +101,7 @@ export function Keep({ image }: { image: string }) {
       await show({ image: subject!.image, photos: subject!.photos.with(0, photoUrl(added.id)) });
     });
 
-  const filter = !!subject?.photos.length;
-  const [w, h] = shape === 'photo' ? own : SHAPES[shape];
-  const names: ShapeName[] = filter ? ['photo'] : (Object.keys(SHAPES) as ShapeName[]);
+  const [w, h] = filter ? own : SHAPES[shape];
 
   const download = (): void =>
     void work(async () => {
@@ -107,8 +133,9 @@ export function Keep({ image }: { image: string }) {
             placeholder={t.untitled}
             maxLength={60}
             value={name}
+            onFocus={() => setTyped(name)} // it changes no more under the person's hands
             onChange={(e) => {
-              setName(e.target.value);
+              setTyped(e.target.value);
               setKept(false);
             }}
           />
@@ -121,29 +148,49 @@ export function Keep({ image }: { image: string }) {
             </Link>
           )}
           <Trouble with={trouble} />
+          {!filter && (
+            <>
+              <h3>{t.format}</h3>
+              <div className="shapes" role="group" aria-label={t.format}>
+                {(Object.keys(SHAPES) as Shape[]).map((n) => {
+                  const [a, b] = SHAPES[n];
+                  const s = 34 / Math.sqrt(a * b);
+                  return (
+                    <button key={n} aria-pressed={n === shape} onClick={() => setShape(n)}>
+                      <span style={{ width: a * s, height: b * s }} />
+                      {t.shapes[n]}
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
+          <div className="taking">
+            {canShare() && (
+              <ShareButton
+                className="go second"
+                label={touch ? t.saveOrShare : t.share}
+                tree={subject.image.tree}
+                photos={subject.photos}
+                size={[w, h]}
+                name={name}
+                early={touch}
+              />
+            )}
+            {!(canShare() && onIphone()) && (
+              <button className="go second" disabled={busy} onClick={download}>
+                {t.download}
+              </button>
+            )}
+          </div>
+          <p className="size">{t.size(w, h, !filter && (shape === 'a4' || shape === 'a3'))}</p>
+          {filter && canShare() && <p className="size">{t.showsPhoto}</p>}
           {filter && (
             <>
               <h3>{t.another}</h3>
               <PhotoButton onPhoto={another} />
             </>
           )}
-          <h3>{t.take}</h3>
-          <div className="shapes" role="group">
-            {names.map((n) => {
-              const [a, b] = n === 'photo' ? own : SHAPES[n];
-              const s = 40 / Math.sqrt(a * b);
-              return (
-                <button key={n} aria-pressed={n === shape} onClick={() => setShape(n)}>
-                  <span style={{ width: a * s, height: b * s }} />
-                  {t.shapes[n]}
-                </button>
-              );
-            })}
-          </div>
-          <p className="size">{t.size(w, h, shape === 'a4' || shape === 'a3')}</p>
-          <button className="quiet" disabled={busy} onClick={download}>
-            {t.download}
-          </button>
         </section>
       )}
       {!subject && <Trouble with={trouble} />}

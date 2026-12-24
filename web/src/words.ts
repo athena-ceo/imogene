@@ -3,6 +3,7 @@
 import { createContext, useContext } from 'react';
 import type { Belongings, Refusal } from './api';
 import { GENES } from './drawing/catalogue';
+import type { Naming } from './naming';
 import type { Role } from './world/places';
 
 /** A day as it is said, with the year when it is another one. */
@@ -106,7 +107,7 @@ const en = {
   fullTitle: 'The beta is full for now',
   full: 'If you have a garden, sign in. If you were sent an invitation, open its link.',
   openYours: 'Open your garden',
-  dataShort: 'What you describe in words goes to Claude, from Anthropic. Your photos stay in Imogene, and images made from them are shown to Claude only if you say so.',
+  dataShort: 'What you describe in words and the images you keep go to Claude, from Anthropic. Your photos stay in Imogene, and images made from them are shown to Claude only if you say so.',
   lostPassword: 'Forgotten your password? Write to',
   writeTo: 'Write to',
   newPassword: 'New password',
@@ -131,7 +132,7 @@ const en = {
     parts: [
       ['What is kept', 'Your name, your e-mail address, what you wrote, your images, your island and your photos. Your password is kept in a form that nobody can read. The place and date hidden in a photo are erased when it arrives.'],
       ['Who sees it', 'Nobody else sees your images or photos in Imogene. The people who run it see your name and address. Nothing is sold, and nobody follows what you do.'],
-      ['What goes to Claude', 'What you describe in words, and what you say you look for, go to Claude, made by Anthropic in the United States. So do images it has to judge by eye. Images made from your photos go only if you say so, for each evolution. Your name and address never go.'],
+      ['What goes to Claude', 'What you describe in words, and what you say you look for, go to Claude, made by Anthropic in the United States. So do images it has to judge by eye, and each one you are about to keep, for a name. Images made from your photos go only to be judged, and only if you say so, for each evolution. Your name and address never go.'],
       ['How to leave', '“Delete my account”, in your garden, erases everything at once. Backups keep a copy for 30 days, then it is gone there too.'],
     ] as [string, string][],
     question: 'A question?',
@@ -183,7 +184,7 @@ const en = {
   look: (n: number) => `Look closer at image ${n}`,
   choose: (n: number) => `Choose image ${n}`,
   chooseThis: 'Choose this one',
-  chosen: 'Chosen. Undo',
+  unchoose: 'Unchoose',
   tree: 'Family tree',
   closeUp: 'Close-up',
   pool: 'Pool',
@@ -191,15 +192,38 @@ const en = {
   lookCloser: 'Look closer',
   name: 'Name',
   untitled: 'Untitled',
+  naming: {
+    things: {
+      engraving: ['engraving', 'etching'], strokes: ['painting', 'brushwork'], solarize: ['darkroom', 'negative'], posterize: ['poster', 'screen print'],
+      duotone: ['duotone', 'two inks'], splittone: ['light and shade', 'old print'], mono: ['silver print', 'black and white'], glow: ['halo', 'glow'],
+      grain: ['film', 'grain'], fade: ['old print', 'souvenir'], focus: ['soft focus', 'reverie'], vignette: ['medallion', 'vignette'], edges: ['outline', 'tracing'],
+      reef: ['reef', 'corals'], stripes: ['zebra', 'angelfish'], growth: ['lichen', 'sponge'], diffusion: ['coat', 'labyrinth'], shell: ['shell', 'nautilus'],
+      seeds: ['sunflower', 'seed head'], chevrons: ['volute', 'zigzag'], tents: ['cone shell', 'peaks'], julia: ['filigree', 'lace'], petals: ['flower', 'corolla'],
+      horizon: ['horizon', 'shore'], ripple: ['ripples', 'pond'], spiral: ['spiral', 'fern'], swirl: ['whirlpool', 'eddy'], tile: ['mosaic', 'kaleidoscope'],
+      scatter: ['archipelago', 'constellation'], veins: ['veins', 'leaf'], cells: ['cells', 'honeycomb'], ridged: ['crests', 'mountains'], island: ['island', 'pebble'],
+      ink: ['ink', 'contours'], bands: ['waves', 'strata'], ridge: ['folds', 'strata'], photo: ['photograph', 'view'], photo2: ['photograph', 'view'],
+      noise: ['clouds', 'mist'], x: ['drift', 'glimmer'],
+    },
+    tones: {
+      red: ['Scarlet', 'Ruby'], orange: ['Amber', 'Copper'], brown: ['Bronze', 'Sienna'], yellow: ['Golden', 'Honey'], green: ['Emerald', 'Moss'], teal: ['Jade', 'Lagoon'],
+      blue: ['Sapphire', 'Azure'], violet: ['Violet', 'Amethyst'], pink: ['Rose', 'Dawn'], dark: ['Midnight', 'Obsidian'], grey: ['Silver', 'Ash'], pale: ['Pearl', 'Ivory'],
+    },
+    together: (thing, tone) => `${tone} ${thing}`,
+  } as Naming,
   keep: 'Keep',
   keepIt: 'Keep it',
   keepFilter: 'Keep the filter',
   kept: 'Kept',
   another: 'Try it on another photo',
-  take: 'Take it with you',
-  shapes: { screen: 'Screen', phone: 'Phone', square: 'Square', a4: 'A4', a3: 'A3', photo: 'As the photo' },
+  format: 'Choose a format',
+  shapes: { screen: 'Screen', phone: 'Phone', square: 'Square', a4: 'A4', a3: 'A3' },
   size: (w: number, h: number, print: boolean) => `${w} × ${h} pixels${print ? ', prints at 300 dots per inch' : ''}`,
   download: 'Download',
+  share: 'Share',
+  saveOrShare: 'Save or share',
+  shareReady: 'Ready. Share it',
+  shareShows: 'It shows your photo. Share it?',
+  showsPhoto: 'It shows your photo to whoever you share it with.',
   working: 'Working',
   other: 'Français',
   genes: { title: 'Genes', open: 'Open in the playground', about: ABOUT },
@@ -285,8 +309,8 @@ const en = {
       begin: ['Begin', 'Start from chance, a photo or a formula. From a photo, every image is a filter of it. Your photos stay private.', 'Start from chance, from words, a photo or a formula. Describe what you would like to see, and Claude writes the first formulas. From a photo, every image is a filter of it. Your photos stay private.'],
       pick: ['Pick your favourites', 'Touch the bud beside each image you like, then breed them. One alone gives close relatives; several mix. *Stay close* and *Surprise me* set how different the children are.'],
       none: ['None of them?', '*Other images* grows another set from the same parents. *Set aside* shows the ones Imogene held back, and why; put back any you like.', '*Other images* grows another set from the same parents. In *What I look for*, say what you like in your own words. The images Imogene held back are there too, each with the reason; put back any you like.'],
-      closer: ['Look closer', 'Touch an image to see it large. Swipe, or use the arrow keys, to go to its neighbours, its parents and its children. Its *Family tree* goes back to the first generation.'],
-      keep: ['Keep it', 'Give it a name and a shape, and download it for a screen, a phone or a print. A filter can be tried on another photo.'],
+      closer: ['Look closer', 'Touch an image to see it large, and again to choose it. Swipe, or use the arrow keys, to go to its neighbours, its parents and its children. Its *Family tree* goes back to the first generation.'],
+      keep: ['Keep it', 'Give it a name and a format, for a screen, a phone or a print, and download it or share it. On an iPhone, sharing also saves it to your photos. A filter can be tried on another photo.'],
       back: ['Come back to your garden', 'Your garden holds every lineage you have guided. Touch any of its generations to go on from there.'],
     },
     ideas: {
@@ -357,6 +381,7 @@ const en = {
     words_limit: 'You have used all your requests in words for today. They come back tomorrow.',
     claude_limit: 'Claude has written all it can for everyone today. Come back tomorrow, or grow images from chance, a photo or a formula.',
     criteria_empty: 'I found nothing to look for in these words. Try to say it differently.',
+    name_limit: 'Claude has named all it can for you today.',
     eye_limit: 'Claude has judged all it can for you today. These images were sorted without it.',
     eye_unavailable: 'Claude couldn’t look at these images. They were sorted without it.',
     words_unavailable: 'Words aren’t working at the moment. Try again a little later.',
@@ -469,7 +494,7 @@ const fr: typeof en = {
   fullTitle: 'La bêta est complète pour le moment',
   full: 'Si vous avez un jardin, connectez-vous. Si vous avez reçu une invitation, ouvrez son lien.',
   openYours: 'Ouvrez votre jardin',
-  dataShort: 'Ce que vous décrivez en mots est envoyé à Claude, d’Anthropic. Vos photos restent dans Imogene, et les images faites à partir d’elles ne sont montrées à Claude que si vous le dites.',
+  dataShort: 'Ce que vous décrivez en mots et les images que vous gardez sont envoyés à Claude, d’Anthropic. Vos photos restent dans Imogene, et les images faites à partir d’elles ne sont montrées à Claude que si vous le dites.',
   lostPassword: 'Mot de passe oublié ? Écrivez à',
   writeTo: 'Écrivez à',
   newPassword: 'Nouveau mot de passe',
@@ -494,7 +519,7 @@ const fr: typeof en = {
     parts: [
       ['Ce qui est conservé', 'Votre nom, votre adresse e-mail, ce que vous avez écrit, vos images, votre île et vos photos. Votre mot de passe est conservé sous une forme que personne ne peut lire. Le lieu et la date cachés dans une photo sont effacés à son arrivée.'],
       ['Qui les voit', 'Personne d’autre ne voit vos images ni vos photos dans Imogene. Les personnes qui le gèrent voient votre nom et votre adresse. Rien n’est vendu, et personne ne suit ce que vous faites.'],
-      ['Ce qui est envoyé à Claude', 'Ce que vous décrivez en mots et ce que vous dites chercher sont envoyés à Claude, créé par Anthropic aux États-Unis. Les images qu’il doit juger à l’œil aussi. Celles faites à partir de vos photos ne le sont que si vous le dites, pour chaque évolution. Votre nom et votre adresse ne le sont jamais.'],
+      ['Ce qui est envoyé à Claude', 'Ce que vous décrivez en mots et ce que vous dites chercher sont envoyés à Claude, créé par Anthropic aux États-Unis. Les images qu’il doit juger à l’œil aussi, et chacune de celles que vous allez garder, pour lui trouver un nom. Celles faites à partir de vos photos ne le sont que pour être jugées, et seulement si vous le dites, pour chaque évolution. Votre nom et votre adresse ne le sont jamais.'],
       ['Comment partir', '« Supprimer mon compte », dans votre jardin, efface tout immédiatement. Les sauvegardes en gardent une copie pendant 30 jours, puis elle disparaît aussi.'],
     ],
     question: 'Une question ?',
@@ -546,7 +571,7 @@ const fr: typeof en = {
   look: (n) => `Regarder l’image ${n} de près`,
   choose: (n) => `Choisir l’image ${n}`,
   chooseThis: 'Choisir celle-ci',
-  chosen: 'Choisie. Annuler',
+  unchoose: 'Ne plus choisir',
   tree: 'Arbre généalogique',
   closeUp: 'De près',
   pool: 'Bassin',
@@ -554,15 +579,38 @@ const fr: typeof en = {
   lookCloser: 'Regarder de près',
   name: 'Nom',
   untitled: 'Sans titre',
+  naming: {
+    things: {
+      engraving: ['Gravure', 'Eau-forte'], strokes: ['Peinture', 'Coups de pinceau'], solarize: ['Chambre noire', 'Négatif'], posterize: ['Affiche', 'Sérigraphie'],
+      duotone: ['Bichromie', 'Deux encres'], splittone: ['Clair-obscur', 'Tirage ancien'], mono: ['Tirage', 'Noir et blanc'], glow: ['Halo', 'Lueur'],
+      grain: ['Pellicule', 'Grain'], fade: ['Vieux tirage', 'Souvenir'], focus: ['Flou', 'Rêverie'], vignette: ['Médaillon', 'Vignette'], edges: ['Contours', 'Calque'],
+      reef: ['Récif', 'Coraux'], stripes: ['Zèbre', 'Poisson-ange'], growth: ['Lichen', 'Éponge'], diffusion: ['Pelage', 'Labyrinthe'], shell: ['Coquillage', 'Nautile'],
+      seeds: ['Tournesol', 'Graines'], chevrons: ['Volute', 'Zigzag'], tents: ['Cône', 'Pics'], julia: ['Filigrane', 'Dentelle'], petals: ['Fleur', 'Corolle'],
+      horizon: ['Horizon', 'Rivage'], ripple: ['Ondes', 'Étang'], spiral: ['Spirale', 'Fougère'], swirl: ['Tourbillon', 'Remous'], tile: ['Mosaïque', 'Kaléidoscope'],
+      scatter: ['Archipel', 'Constellation'], veins: ['Nervures', 'Feuille'], cells: ['Cellules', 'Alvéoles'], ridged: ['Crêtes', 'Montagnes'], island: ['Île', 'Galet'],
+      ink: ['Encre', 'Tracé'], bands: ['Vagues', 'Strates'], ridge: ['Plis', 'Strates'], photo: ['Photographie', 'Vue'], photo2: ['Photographie', 'Vue'],
+      noise: ['Nuages', 'Brume'], x: ['Dérive', 'Reflet'],
+    },
+    tones: {
+      red: ['de rubis', 'de braise'], orange: ['d’ambre', 'de cuivre'], brown: ['de bronze', 'de sienne'], yellow: ['d’or', 'de miel'], green: ['d’émeraude', 'de mousse'], teal: ['de jade', 'de lagon'],
+      blue: ['de saphir', 'd’azur'], violet: ['d’améthyste', 'd’iris'], pink: ['de rose', 'd’aurore'], dark: ['de nuit', 'd’obsidienne'], grey: ['d’argent', 'de cendre'], pale: ['de nacre', 'd’ivoire'],
+    },
+    together: (thing, tone) => `${thing} ${tone}`,
+  } as Naming,
   keep: 'Garder',
   keepIt: 'La garder',
   keepFilter: 'Garder le filtre',
   kept: 'Gardée',
   another: 'L’essayer sur une autre photo',
-  take: 'L’emporter',
-  shapes: { screen: 'Écran', phone: 'Téléphone', square: 'Carré', a4: 'A4', a3: 'A3', photo: 'Comme la photo' },
+  format: 'Choisissez un format',
+  shapes: { screen: 'Écran', phone: 'Téléphone', square: 'Carré', a4: 'A4', a3: 'A3' },
   size: (w, h, print) => `${w} × ${h} pixels${print ? ', s’imprime à 300 points par pouce' : ''}`,
   download: 'Télécharger',
+  share: 'Partager',
+  saveOrShare: 'Enregistrer ou partager',
+  shareReady: 'Prête. La partager',
+  shareShows: 'On y voit votre photo. La partager ?',
+  showsPhoto: 'Votre photo est visible par ceux avec qui vous la partagez.',
   working: 'En cours',
   other: 'English',
   genes: {
@@ -731,8 +779,8 @@ const fr: typeof en = {
       begin: ['Commencer', 'Partez du hasard, d’une photo ou d’une formule. À partir d’une photo, chaque image en est un filtre. Vos photos restent privées.', 'Partez du hasard, de mots, d’une photo ou d’une formule. Décrivez ce que vous aimeriez voir, et Claude écrit les premières formules. À partir d’une photo, chaque image en est un filtre. Vos photos restent privées.'],
       pick: ['Choisissez vos préférées', 'Touchez le bourgeon à côté de chaque image qui vous plaît, puis croisez-les. Une seule donne des proches parentes ; plusieurs se mélangent. *Rester proche* et *Me surprendre* règlent l’écart entre parents et enfants.'],
       none: ['Aucune ne vous plaît ?', '*D’autres images* en fait pousser de nouvelles, des mêmes parents. *Mises de côté* montre celles qu’Imogene a retenues, et pourquoi ; remettez celles que vous voulez.', '*D’autres images* en fait pousser de nouvelles, des mêmes parents. Dans *Ce que je cherche*, dites ce que vous aimez avec vos mots. Les images qu’Imogene a retenues y sont aussi, chacune avec la raison ; remettez celles que vous voulez.'],
-      closer: ['Regarder de près', 'Touchez une image pour la voir en grand. Balayez, ou utilisez les flèches du clavier, pour aller à ses voisines, à ses parents et à ses enfants. Son *Arbre généalogique* remonte à la première génération.'],
-      keep: ['La garder', 'Donnez-lui un nom et un format, et téléchargez-la pour un écran, un téléphone ou une impression. Un filtre peut s’essayer sur une autre photo.'],
+      closer: ['Regarder de près', 'Touchez une image pour la voir en grand, et encore une fois pour la choisir. Balayez, ou utilisez les flèches du clavier, pour aller à ses voisines, à ses parents et à ses enfants. Son *Arbre généalogique* remonte à la première génération.'],
+      keep: ['La garder', 'Donnez-lui un nom et un format, pour un écran, un téléphone ou une impression, puis téléchargez-la ou partagez-la. Sur un iPhone, le partage l’enregistre aussi dans vos photos. Un filtre peut s’essayer sur une autre photo.'],
       back: ['Retrouver votre jardin', 'Votre jardin réunit toutes les lignées que vous avez guidées. Touchez l’une de leurs générations pour repartir de là.'],
     },
     ideas: {
@@ -803,6 +851,7 @@ const fr: typeof en = {
     words_limit: 'Vous avez utilisé toutes vos demandes en mots pour aujourd’hui. Elles reviennent demain.',
     claude_limit: 'Claude a écrit tout ce qu’il pouvait pour tout le monde aujourd’hui. Revenez demain, ou partez du hasard, d’une photo ou d’une formule.',
     criteria_empty: 'Je n’ai rien trouvé à chercher dans ces mots. Essayez de le dire autrement.',
+    name_limit: 'Claude a donné tous les noms qu’il pouvait pour vous aujourd’hui.',
     eye_limit: 'Claude a jugé tout ce qu’il pouvait pour vous aujourd’hui. Ces images ont été triées sans lui.',
     eye_unavailable: 'Claude n’a pas pu regarder ces images. Elles ont été triées sans lui.',
     words_unavailable: 'Les mots ne marchent pas pour le moment. Réessayez un peu plus tard.',
@@ -853,6 +902,7 @@ const fr: typeof en = {
 export const LANGUAGES = { en, fr };
 export type Language = keyof typeof LANGUAGES;
 export type Words = typeof en;
+export const languageOf = (t: Words): Language => (Object.keys(LANGUAGES) as Language[]).find((l) => LANGUAGES[l] === t)!;
 
 const STORE = 'imogene.language';
 export const firstLanguage = (): Language => {

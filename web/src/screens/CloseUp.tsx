@@ -3,10 +3,13 @@ import { useEffect, useRef, useState } from 'react';
 import { type Individual, Refusal, api } from '../api';
 import { type Arrival, Glide } from '../glide';
 import { calm } from '../mover';
+import { ShareButton, canShare } from '../sharing';
 import { Formula, Link, Trouble, useSize } from '../pieces';
 import { go } from '../place';
 import { useWords } from '../words';
 import { photosOf } from './Pool';
+
+const LARGE = 2560; // the longer side of an image that is shared from here
 
 type Props = {
   image: string;
@@ -27,8 +30,8 @@ export function CloseUp({ image, pool, chosen, moving, onChoose, onMove, onClose
   const [lively, setLively] = useState(() => !calm()); // whether the image in the middle may move
   const [reading, setReading] = useState(false);
   const [trouble, setTrouble] = useState<Refusal | null>(null);
-  const move = useRef(onMove);
-  move.current = onMove;
+  const latest = useRef({ pool, onChoose, onMove });
+  latest.current = { pool, onChoose, onMove };
 
   useEffect(() => {
     if (!dialog.current!.open) dialog.current!.showModal();
@@ -36,9 +39,11 @@ export function CloseUp({ image, pool, chosen, moving, onChoose, onMove, onClose
       field: field.current!,
       photos: photosOf,
       label: (i: Individual) => (i.shown === null ? t.lookCloser : t.look(i.shown + 1)),
+      choice: (i) => (i.generation !== latest.current.pool ? null : i.shown === null ? t.chooseThis : t.choose(i.shown + 1)),
+      choose: (id) => latest.current.onChoose(id),
       arrived: (a) => {
         setHere(a);
-        move.current(a.image.id);
+        latest.current.onMove(a.image.id);
       },
       failed: (e) => setTrouble(e instanceof Refusal ? e : new Refusal('unexpected')),
     });
@@ -53,6 +58,8 @@ export function CloseUp({ image, pool, chosen, moving, onChoose, onMove, onClose
   useEffect(() => glide.current?.resize(), [size.width, size.height]);
 
   const i = here?.image;
+  const own = i ? photosOf(here!.photos, [i]) : [];
+  const across = Math.min(LARGE, LARGE * (here?.shape ?? 1));
   const close = (): void => {
     if (!i) return;
     glide.current!.end();
@@ -91,11 +98,12 @@ export function CloseUp({ image, pool, chosen, moving, onChoose, onMove, onClose
         {reading && i && <button onClick={() => void change()}>{t.genes.open}</button>}
         {!!here?.ancestors && <button onClick={() => glide.current!.tree(!here.tree)}>{here.tree ? t.closeUp : t.tree}</button>}
         {i?.generation === pool && (
-          <button aria-pressed={chosen.includes(i.id)} onClick={() => onChoose(i.id)}>
-            {chosen.includes(i.id) ? t.chosen : t.chooseThis}
-          </button>
+          <button onClick={() => onChoose(i.id)}>{chosen.includes(i.id) ? t.unchoose : t.chooseThis}</button>
         )}
         {i && <Link to={{ screen: 'keep', image: i.id }}>{t.keep}</Link>}
+        {i && !here!.tree && canShare() && (
+          <ShareButton key={i.id} className="" label={t.share} tree={i.tree} photos={own} size={[across, across / here!.shape]} name="Imogene" asks={own.length > 0} />
+        )}
         <button onClick={close}>{t.pool}</button>
       </div>
     </dialog>

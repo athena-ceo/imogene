@@ -16,7 +16,7 @@ from .refusals import refuse
 from .settings import settings
 
 log = logging.getLogger("uvicorn.error")
-Kind = Literal["formulas", "criteria", "eye"]
+Kind = Literal["formulas", "criteria", "eye", "name"]
 
 
 @dataclass
@@ -77,16 +77,20 @@ def spent(db: Session) -> float:
 
 
 def count(db: Session, person: Person, kind: Kind, said: str) -> Asking:
-    """Every request counts, also one that fails: it is the asking that costs. Looking at images has a limit of its own."""
+    """Every request counts, also one that fails: it is the asking that costs. Judging images has a limit
+    of its own, and naming them too."""
     if not settings.anthropic_api_key:
         raise refuse(503, "words_unavailable")
+    alike, most, over = {
+        "eye": (["eye"], settings.looks_a_day, "eye_limit"),
+        "name": (["name"], settings.names_a_day, "name_limit"),
+    }.get(kind, (["formulas", "criteria"], settings.words_a_day, "words_limit"))
     if spent(db) >= settings.claude_a_day:
-        raise refuse(429, "eye_limit" if kind == "eye" else "claude_limit")
+        raise refuse(429, "claude_limit" if over == "words_limit" else over)
     db.get(Person, person.id, with_for_update=True)  # one at a time, so that nobody asks twice at the limit
-    alike = Asking.kind == "eye" if kind == "eye" else Asking.kind != "eye"
-    asked = db.scalar(select(func.count()).select_from(Asking).where(Asking.person_id == person.id, Asking.created > _day(), alike))
-    if (asked or 0) >= (settings.looks_a_day if kind == "eye" else settings.words_a_day):
-        raise refuse(429, "eye_limit" if kind == "eye" else "words_limit")
+    mine = select(func.count()).select_from(Asking).where(Asking.person_id == person.id, Asking.created > _day())
+    if (db.scalar(mine.where(Asking.kind.in_(alike))) or 0) >= most:
+        raise refuse(429, over)
     asking = Asking(person_id=person.id, kind=kind, said=said, formulas=[])
     db.add(asking)
     db.commit()  # nothing is held while Claude writes

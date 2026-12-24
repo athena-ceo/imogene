@@ -148,6 +148,49 @@ test('a close-up is dragged to its neighbour', async ({ page, viewport }) => {
   }).toPass();
 });
 
+test('touching the opened image chooses it, and touching it again takes that back', async ({ page, viewport }) => {
+  await begin(page);
+  await words(page, 'Look closer at image 5').dblclick(); // the second click must not choose what the first one opened
+  const closeUp = page.getByRole('dialog', { name: 'Look closer' });
+  const middle = closeUp.getByRole('button', { name: 'Choose image 5' });
+  await expect(middle).toHaveAttribute('aria-pressed', 'false');
+  await expect(closeUp.locator('.tile[aria-pressed]')).toHaveCount(1); // the others come closer first
+  const touch = (): Promise<void> => (test.info().project.name === 'phone' ? middle.tap() : middle.click());
+  await touch();
+  await expect(middle).toHaveAttribute('aria-pressed', 'true');
+  await expect(middle).toHaveClass(/chosen/);
+  await expect(words(closeUp, 'Unchoose')).toBeVisible();
+  await noSideways(page);
+  await page.waitForTimeout(600); // two quick ones would be a double click
+  await touch();
+  await expect(middle).toHaveAttribute('aria-pressed', 'false');
+  await expect(words(closeUp, 'Choose this one')).toBeVisible();
+  // a drag that comes back is no touch
+  const [x, y] = [viewport!.width / 2, viewport!.height * 0.4];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 40, y, { steps: 4 });
+  await page.mouse.move(x, y, { steps: 4 });
+  await page.mouse.up();
+  await expect(middle).toHaveAttribute('aria-pressed', 'false');
+  // a neighbour comes to the middle, and is chosen there, also by the keyboard
+  await page.keyboard.press('ArrowRight');
+  const next = closeUp.getByRole('button', { name: 'Choose image 6' });
+  await expect(next).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(next).toHaveAttribute('aria-pressed', 'true');
+  await words(closeUp, 'Pool').click();
+  await expect(page.locator('.cell.chosen')).toHaveCount(1);
+  // one that is not of this generation cannot be chosen
+  await words(page, /^Breed th/).click();
+  await expect(page.getByRole('region', { name: 'Generation 2' }).locator('.cell')).toHaveCount(12);
+  await words(page, 'Look closer at image 1').click();
+  await expect(closeUp.locator('.tile[aria-pressed]')).toHaveCount(1);
+  await page.keyboard.press('ArrowDown');
+  await expect(words(closeUp, 'Choose this one')).toHaveCount(0);
+  await expect(closeUp.locator('.tile[aria-pressed]')).toHaveCount(0);
+});
+
 test('two photos grow into one image', async ({ page }) => {
   await page.goto('/');
   await words(page, 'A photo').click();
@@ -190,6 +233,8 @@ test('a second photo can be taken away', async ({ page }) => {
 test('a photo grows into filters, and one is taken away', async ({ page }) => {
   await page.goto('/');
   await words(page, 'A photo').click();
+  const asked: string[] = []; // of Claude, for a name: never for an image made from a photo
+  page.on('request', (r) => void (r.url().endsWith('/name') && asked.push(r.url())));
   const [sent] = await Promise.all([page.waitForResponse('**/api/photos'), page.locator('input[type=file]').setInputFiles(PHOTO)]);
   expect(sent.status()).toBe(201);
   await page.waitForResponse('**/api/first');
@@ -198,8 +243,43 @@ test('a photo grows into filters, and one is taken away', async ({ page }) => {
   await words(page, 'Look closer at image 1').click();
   await page.getByRole('link', { name: 'Keep' }).click();
   await expect(page.locator('.frame canvas')).toBeVisible();
+  const name = await page.getByRole('textbox', { name: 'Name' }).inputValue();
+  expect(name).not.toBe('');
+  await expect(page.getByRole('group', { name: 'Choose a format' })).toHaveCount(0); // it is as large as the photo
   const [file] = await Promise.all([page.waitForEvent('download'), words(page, 'Download').click()]);
-  expect(file.suggestedFilename()).toBe('Imogene.png');
+  expect(file.suggestedFilename()).toBe(`${name}.png`);
+  expect(asked).toEqual([]);
+});
+
+test('an image about to be kept has a name already, which is one’s own to change', async ({ page }) => {
+  // Claude takes its time, and nothing waits for it
+  let answer = (): void => undefined;
+  const waits = new Promise<void>((done) => (answer = done));
+  await page.route(/\/name$/, async (route) => {
+    await waits;
+    await route.continue();
+  });
+  await begin(page);
+  await words(page, 'Look closer at image 2').click();
+  await page.getByRole('link', { name: 'Keep' }).click();
+  const name = page.getByRole('textbox', { name: 'Name' });
+  await expect(name).toHaveValue(/^[A-Z][a-z]+( [a-z]+)+$/);
+  await expect(words(page, 'Keep it')).toBeEnabled();
+  const formats = page.getByRole('group', { name: 'Choose a format' });
+  await expect(formats.getByRole('button')).toHaveCount(5);
+  await words(formats, 'Phone').click();
+  await expect(words(formats, 'Phone')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('1290 × 2796 pixels')).toBeVisible();
+  answer();
+  await expect(name).toHaveValue(/^(Low tide|Embers)$/);
+  await words(page, 'Français').click();
+  const nom = page.getByRole('textbox', { name: 'Nom' });
+  await expect(nom).toHaveValue(/^(Marée basse|Braises)$/);
+  await noSideways(page);
+  // what one writes stays, also nothing at all
+  await nom.fill('');
+  await words(page, 'English').click();
+  await expect(name).toHaveValue('');
 });
 
 const PASSWORD = 'correct horse';
@@ -541,4 +621,73 @@ test('images made from a photo are judged by Claude only once one agrees', async
   await breed(page, 1);
   await expect(page.getByRole('region', { name: 'Generation 3' }).locator('.cell')).not.toHaveCount(0);
   expect(judged).toBeGreaterThan(0);
+});
+
+/** A device whose sheet takes files, which are noted. The first of `refusals` calls come too late after the touch. */
+const sheet = (page: Page, refusals = 0) =>
+  page.addInitScript((late) => {
+    const shared: string[] = [];
+    let left = late;
+    Object.assign(window, { shared });
+    navigator.canShare = (what) => !!what?.files?.length;
+    navigator.share = async (what) => {
+      if (left-- > 0) throw new DOMException('too late', 'NotAllowedError');
+      shared.push(...what!.files!.map((f) => `${f.name} ${f.type} ${f.size > 500}`));
+    };
+  }, refusals);
+const sharedFrom = (page: Page): Promise<string[]> => page.evaluate(() => (window as unknown as { shared: string[] }).shared);
+
+test('an image is handed to the device to be shared, from close up and when it is kept', async ({ page }) => {
+  await sheet(page);
+  await begin(page);
+  await words(page, 'Look closer at image 2').click();
+  await words(page, 'Share').click();
+  await expect.poll(() => sharedFrom(page)).toEqual(['Imogene.jpg image/jpeg true']);
+  await noSideways(page);
+  await page.getByRole('link', { name: 'Keep' }).click();
+  await page.getByRole('textbox', { name: 'Name' }).fill('Tide pool');
+  await page.getByRole('button', { name: /^(Share|Save or share)$/ }).click();
+  await expect.poll(async () => (await sharedFrom(page)).at(-1)).toBe('Tide pool.jpg image/jpeg true');
+  await noSideways(page);
+});
+
+test('when the image was not ready in time, one more touch shares it', async ({ page }) => {
+  await sheet(page, 1);
+  await begin(page);
+  await words(page, 'Look closer at image 2').click();
+  await words(page, 'Share').click();
+  await words(page, 'Ready. Share it').click();
+  await expect.poll(() => sharedFrom(page)).toHaveLength(1);
+  await expect(words(page, 'Share')).toBeVisible();
+});
+
+test('a browser that cannot share offers the download alone', async ({ page }) => {
+  await page.addInitScript(() => Object.assign(navigator, { canShare: undefined }));
+  await begin(page);
+  await words(page, 'Look closer at image 2').click();
+  await expect(words(page, 'Share')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Keep' }).click();
+  await expect(words(page, 'Download')).toBeVisible();
+  await expect(page.getByRole('button', { name: /share/i })).toHaveCount(0);
+});
+
+test('an image made from a photo says that it shows it before it is shared', async ({ page }) => {
+  await sheet(page);
+  await page.goto('/');
+  await words(page, 'A photo').click();
+  await Promise.all([page.waitForResponse('**/api/photos'), page.locator('input[type=file]').setInputFiles(PHOTO)]);
+  await page.waitForResponse('**/api/first');
+  await words(page, 'Begin').click();
+  await expect(page.getByRole('region', { name: 'Generation 1' }).locator('.cell')).toHaveCount(12);
+  await words(page, 'Look closer at image 1').click();
+  await words(page, 'Share').click();
+  await expect(words(page, 'It shows your photo. Share it?')).toBeVisible();
+  expect(await sharedFrom(page)).toEqual([]);
+  await words(page, 'It shows your photo. Share it?').click();
+  await expect.poll(() => sharedFrom(page)).toHaveLength(1);
+  // it asks again each time, and what is pressed beside it is not lost
+  await words(page, 'Share').click();
+  await expect(words(page, 'It shows your photo. Share it?')).toBeVisible();
+  await page.getByRole('link', { name: 'Keep' }).click();
+  await expect(page.getByText('It shows your photo to whoever you share it with.')).toBeVisible();
 });

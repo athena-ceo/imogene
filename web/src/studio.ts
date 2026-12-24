@@ -8,6 +8,7 @@ import { type Criterion, type Marks, answers } from './drawing/wishes';
 
 export const POOL = 12;
 const LONGEST = 4096;
+const SHAPE = 1.3; // of an image without a photo, in the pool
 const sharp = (): number => Math.min(2, devicePixelRatio);
 export const even = (v: number): number => Math.max(2, 2 * Math.round(v / 2));
 
@@ -49,7 +50,7 @@ function drawing(photos: string[]): Engine {
 
 /** Width over height: that of the photo, the first if there are two, or that of the pool. */
 export async function ratio([photo]: string[]): Promise<number> {
-  if (!photo) return 1.3;
+  if (!photo) return SHAPE;
   const canvas = await load(photo);
   return canvas.width / canvas.height;
 }
@@ -93,11 +94,11 @@ async function work(): Promise<void> {
 }
 
 /** One image at full size, as a file. */
-export async function file(tree: Tree, width: number, height: number, photos: string[]): Promise<Blob> {
+export async function file(tree: Tree, width: number, height: number, photos: string[], type = 'image/png'): Promise<Blob> {
   await Promise.all(photos.map(load));
   const e = drawing(photos);
   e.large(tree, even(width), even(height));
-  return new Promise((done, failed) => e.canvas.toBlob((b) => (b ? done(b) : failed(new Error('no image'))), 'image/png'));
+  return new Promise((done, failed) => e.canvas.toBlob((b) => (b ? done(b) : failed(new Error('no image'))), type, 0.95));
 }
 
 /** Why an image is not shown: a check, nothing but the lack of room, or what it is instead of what is looked for. */
@@ -205,6 +206,17 @@ function pictures(trees: Tree[], places: number[], photos: string[], ratio: numb
       return [place, one.toDataURL('image/jpeg', 0.85).split(',')[1]!];
     }),
   );
+}
+
+/** One image as Claude is shown it, to find it a name. */
+export const picture = (tree: Tree): string => pictures([tree], [0], [], SHAPE)[0]!;
+
+/** One image very small, as RGBA rows. */
+export async function pixels(tree: Tree, photos: string[]): Promise<Uint8Array> {
+  await Promise.all(photos.map(load));
+  const e = drawing(photos);
+  e.sheet([tree], 48, 36, 1);
+  return e.read(1, 48, 36, 1)[0]!;
 }
 
 /** A few colours from each image, for the rungs of the helix. */

@@ -108,6 +108,8 @@ export const api = {
   garden: () => ask<Glimpse[]>('GET', '/evolutions'),
   kept: () => ask<Kept[]>('GET', '/kept'),
   keep: (image: string, name: string) => ask<Kept>('PUT', '/kept', { image, name }),
+  /** What an image evokes, to propose as its name. */
+  evoke: (image: string, language: string, picture: string) => ask<{ name: string }>('POST', `/images/${image}/name`, { language, picture }),
   /** The image chosen for each place of the island where one was. */
   island: () => ask<Record<string, Wearing>>('GET', '/island'),
   wear: (place: string, image: Wearing) => ask<void>('PUT', `/island/${place}`, image),

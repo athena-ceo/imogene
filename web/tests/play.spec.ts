@@ -63,7 +63,7 @@ test('an image is changed piece by piece, undone, and still there on return', as
   await expect(page.locator('.picked-part h2')).toHaveText('ridge');
   await noSideways(page);
   const before = await written(page);
-  await words(page, 'Take it away').click();
+  await words(page, 'Take it away').click(); // which waits until the server has read the last change
   await expect.poll(() => written(page)).not.toContain('ridge');
   await words(page, 'Undo').click();
   await expect.poll(() => written(page)).toBe(before);

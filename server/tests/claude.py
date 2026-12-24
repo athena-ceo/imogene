@@ -33,6 +33,13 @@ def _marks(content: list[dict]) -> dict:
     return {"images": [*images, {"image": 999, "marks": [5]}]}
 
 
+def _name(content: list[dict]) -> dict:
+    """What a blue image evokes, and what the others do."""
+    red, _, blue = ImageStat.Stat(Image.open(BytesIO(b64decode(content[0]["source"]["data"]))).convert("RGB")).mean
+    names = ("Low tide", "Embers") if "in English" in content[-1]["text"] else ("Marée basse", "Braises")
+    return {"name": f" « {names[0] if blue > red else names[1]} ». "}
+
+
 def _wishes(said: str) -> dict:
     return {"criteria": [w for word, w in WISHES.items() if word in said]}
 
@@ -49,7 +56,8 @@ async def answer(request: Request) -> Response:
         first = said.split("<images>\n")[1].split("\n")[0]
         blue = "(colour (palette form midnightblue steelblue azure)))"
         formulas = [first, CORAL, first[: first.index("(colour ")] + blue] if "(colour " in first else [CORAL, f"(free (dissolve {first[6:-1]} teal 0.3))"]
-    written = _marks(said) if isinstance(said, list) else _wishes(said) if "<looks_for>" in said else {"formulas": formulas}
+    naming = isinstance(said, list) and "Name it" in said[-1]["text"]
+    written = _name(said) if naming else _marks(said) if isinstance(said, list) else _wishes(said) if "<looks_for>" in said else {"formulas": formulas}
     message = {
         "id": "msg_1", "type": "message", "role": "assistant", "model": body["model"], "stop_sequence": None,
         "stop_reason": "refusal" if "forbidden" in said else "end_turn",

@@ -6,6 +6,21 @@
 
 ### 2026-12-24
 
+- **An image about to be kept has a name already** (Harley), in English or French, which one keeps, changes or clears. The
+  page makes one at once from the genes and the colour seen most, such as « Golden shell »; Claude then looks at the
+  image for what it evokes, and its name takes the place of the first unless the person has touched it. Nothing waits
+  for Claude. An image made from a photo is never shown to it for this. Each image is named once in each language;
+  naming has a limit of its own (`NAMES_A_DAY`, 100) within that for everyone together. "Your data" says so.
+- **An image can be shared** (Harley), from close up and from « Keep », through the device's own sheet: messages, social
+  networks, and on an iPhone the photo gallery, where « Save or share » takes the place of « Download ». The image is
+  drawn ahead on a touch screen, since a browser opens the sheet only just after a touch; if it was not ready, the button
+  asks for one more. An image made from a photo says that it shows it first. A browser that cannot share has « Download ».
+- **Taking an image away is clearer** (Harley): « Choose a format » shows its choices as such, and « Download » is a button. A
+  filter, which is always as large as its photo, has nothing to choose, and no longer shows a lone orange shape.
+- **Touching the opened image chooses it**, and touching it again takes that back (Harley); so do Enter and Space. The
+  button that said « Chosen. Undo » says « Unchoose ».
+- In the playground, « Take it away » did nothing when pressed before the server had read the last change: it now waits. A
+  button that asks « sure? » no longer moves the others under the finger, which could lose what was pressed beside it.
 - **The island is turned in the hand, seen from the air** (Harley): dragging turns and tilts it, scrolling or two fingers come
   closer to what is pointed at, down among the plants, and the arrows do the same. It turns by itself until someone takes
   hold of it, then stays as they leave it. Before, a hand showed there and could do nothing.

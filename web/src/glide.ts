@@ -10,11 +10,13 @@ import { paint, ratio } from './studio';
 const SVG = 'http://www.w3.org/2000/svg';
 const same = (a: View | null, b: View | null): boolean => a?.image === b?.image && a?.tree === b?.tree;
 
-export type Arrival = { image: Individual; tree: boolean; ancestors: number; generations: number };
+export type Arrival = { image: Individual; tree: boolean; ancestors: number; generations: number; photos: Pair; shape: number };
 type Options = {
   field: HTMLElement;
   photos: (photos: Pair, images: Individual[]) => string[];
   label: (i: Individual) => string;
+  choice: (i: Individual) => string | null; // what touching the image in the middle does, if it can be chosen
+  choose: (id: string) => void;
   arrived: (a: Arrival) => void;
   failed: (e: unknown) => void;
 };
@@ -33,6 +35,7 @@ export class Glide {
   private frameId = 0;
   private photos: string[] = [];
   private shape = 1.6;
+  private pair!: Pair;
   private chosen: string[] = [];
   private axis: { along: 'x' | 'y'; sign: number } | null = null;
   private reach = 1;
@@ -72,6 +75,7 @@ export class Glide {
         const brood = [...f.siblings, itself].filter((i) => i.shown !== null || i === itself);
         this.broods.set(itself.generation, brood.sort((a, b) => (a.shown ?? 99) - (b.shown ?? 99)).map((i) => i.id));
         this.young.set(id, f.children.map((i) => i.id));
+        this.pair = f.photos;
         if (!this.photos.length) this.photos = this.o.photos(f.photos, f.images);
       });
       found.catch(() => this.asked.delete(id));
@@ -95,7 +99,19 @@ export class Glide {
 
   mark(chosen: string[]): void {
     this.chosen = chosen;
-    for (const [id, tile] of this.tiles) tile.classList.toggle('chosen', chosen.includes(id));
+    this.name();
+  }
+
+  /** Any image comes to the middle when touched; there, touching it again chooses it. */
+  private name(): void {
+    for (const [id, tile] of this.tiles) {
+      const image = this.images.get(id)!;
+      const choice = this.at?.image === id && !this.at.tree ? this.o.choice(image) : null;
+      tile.setAttribute('aria-label', choice ?? this.o.label(image));
+      if (choice) tile.setAttribute('aria-pressed', String(this.chosen.includes(id)));
+      else tile.removeAttribute('aria-pressed');
+      tile.classList.toggle('chosen', this.chosen.includes(id));
+    }
   }
 
   tree(on: boolean): void {
@@ -129,8 +145,11 @@ export class Glide {
       tile.classList.toggle('chosen', this.chosen.includes(id));
       tile.setAttribute('aria-label', this.o.label(image));
       tile.append(document.createElement('canvas'));
-      tile.onclick = () => {
-        if (!this.dragged) void this.go({ image: id, tree: false });
+      tile.onclick = (e) => {
+        if (this.dragged && e.detail) return; // without a detail, it comes from the keyboard
+        if (this.to || this.at!.tree || this.at!.image !== id) return void this.go({ image: id, tree: false });
+        // the second click of a double one may be left over from opening it
+        if (e.detail < 2 && this.o.choice(this.images.get(id)!)) this.o.choose(id);
       };
       this.draw(tile, id, 256);
       this.tiles.set(id, tile);
@@ -195,9 +214,10 @@ export class Glide {
     if (this.stop.signal.aborted) return;
     const { image, tree } = this.at!;
     this.redraw();
+    this.name();
     this.stir();
     const rows = ancestry(image, this.kin);
-    this.o.arrived({ image: this.images.get(image)!, tree, ancestors: rows.flat().length - 1, generations: rows.length - 1 });
+    this.o.arrived({ image: this.images.get(image)!, tree, ancestors: rows.flat().length - 1, generations: rows.length - 1, photos: this.pair, shape: this.field().shape });
     // the next step is probably to a neighbour: know it already
     if (!tree) for (const n of [this.next(-1, 0), this.next(1, 0), this.next(0, -1), this.next(0, 1)]) if (n) void this.know(n).catch(() => undefined);
   }

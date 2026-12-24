@@ -38,7 +38,7 @@ from imogene_genome import (
 from imogene_genome.language import PARTS, motion, moving
 from imogene_genome.language import photos as used
 
-from . import criteria, photos, words
+from . import criteria, naming, photos, words
 from .account import Admitted, Database, Known, Member, Visitor, Welcome
 from .criteria import Criterion
 from .models import Asking, Choice, Evolution, Generation, Individual, Kept, Parentage, Person
@@ -666,6 +666,24 @@ def family(id: UUID, db: Database, person: Known) -> Family:
         children=[_individual(i) for i in children.unique()][:24],
         siblings=[_individual(i) for i in _shown(root.generation.individuals) if i.id != id],
     )
+
+
+class Naming(BaseModel):
+    language: naming.Language
+    picture: Jpeg
+
+
+class Named(BaseModel):
+    name: str  # empty when there is none
+
+
+@router.post("/images/{id}/name")
+def name(id: UUID, n: Naming, db: Database, person: Known) -> Named:
+    """A name to propose, from what the image evokes. One made from a photo is never shown to Claude for this."""
+    i = my_individual(db, person, id)
+    if used(read(i.formula)):
+        raise refuse(409, "photo_unseen")
+    return Named(name=naming.evoke(db, person, i.id, n.language, n.picture))
 
 
 class Keeping(BaseModel):

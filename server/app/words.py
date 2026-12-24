@@ -158,6 +158,6 @@ def imagine(db: Session, person: Person, text: str, parents: Sequence[Node] = ()
 def imagined(db: Session, person: Person | None, id: UUID | None) -> list[Node]:
     """The formulas that came of a description of one's own."""
     found = db.get(Asking, id) if id else None
-    if person is None or found is None or found.person_id != person.id or not found.formulas:
+    if person is None or found is None or found.person_id != person.id or found.kind != "formulas" or not found.formulas:
         raise refuse(404, "words_missing")
     return [read(f) for f in found.formulas]
