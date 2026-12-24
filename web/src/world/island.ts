@@ -4,7 +4,9 @@ import * as THREE from 'three';
 import { chance, HALF, Land, type Obstacle, settle, SITES, type Spot, type Wish } from './land';
 import { ground, hazy, HAZE, sea, sky, SUN } from './looks';
 import * as grow from './plants';
-import type { Role, Skins } from './skins';
+import type { Role } from './places';
+import type { Image, Skins } from './skins';
+import { WILD } from './wild';
 
 const TURN = Math.PI * 2;
 type Swaying = { value: number };
@@ -39,20 +41,21 @@ export class Island {
   private sun = new THREE.DirectionalLight('#ffd3a1', 4);
   private bodies = new Map<string, THREE.Material>();
   private motes: THREE.Points;
+  private tint = (): void => {};
 
   constructor(private skins: Skins) {
     const random = chance(1994);
-    this.land = new Land(skins.field('cliff'));
+    this.land = new Land(skins.field(WILD.cliff)); // the same for everyone, whatever they put on it
     const { scene, land } = this;
     scene.background = HAZE;
 
     const floor = ground(land, { sand: skins.skin('sand'), moss: skins.skin('moss'), cliff: skins.skin('cliff') });
     hazy(floor.material as THREE.Material);
     this.wear(floor, 'moss');
-    const water = skins.moving('sea', { rhythm: 'wander', pace: 0.35, reach: 0.25 }, { ticks: 7, stir: 0 }, 512);
+    const water = skins.moving('sea', { ticks: 7, stir: 0 }, 512, { rhythm: 'wander', pace: 0.35, reach: 0.25 });
     this.moving.push({ every: 1 / 24, last: 0, draw: water.draw });
     const ocean = sea(land, water.map);
-    const heaven = sky(skins.skin('sky', 2048).map);
+    const heaven = sky(skins.skin('sky', 2 * skins.size).map);
     scene.add(heaven.mesh, ocean.mesh);
     this.wear(ocean.mesh, 'sea');
     this.times = [ocean.time, heaven.time, this.wind];
@@ -128,7 +131,7 @@ export class Island {
     taken.push({ ...gate, r: 6 });
 
     // canopies: the images are seen whole on them, and one of them never stops growing
-    const alive = skins.moving('canopy', { rhythm: 'breathe', pace: 0.3, reach: 0.7 }, { ticks: 12, stir: 0.004 }, 384);
+    const alive = skins.moving('canopy', { ticks: 12, stir: 0.004 }, 384);
     this.moving.push({ every: 1 / 15, last: 0, draw: alive.draw });
     const living = hazy(new THREE.MeshStandardMaterial({ map: alive.map, bumpMap: alive.map, bumpScale: 5, roughness: 0.6, side: THREE.DoubleSide }));
     const trees = (spots: Spot[], tall: [number, number], wide: [number, number]): void =>
@@ -157,8 +160,8 @@ export class Island {
     reefs(place({ many: 15, low: -1.2, high: 1.5, steep: 0.5, apart: 2.4, near: { x: 0, z: 0, r: 76 }, from: 48 }), 1, 2.4);
 
     // cushions, folded by the form of their own image
-    const folds = skins.field('whelk');
-    const bubbles = skins.field('cushion');
+    const folds = skins.field(skins.wearing('whelk'));
+    const bubbles = skins.field(skins.wearing('cushion'));
     place({ many: 18, low: 0.7, high: 16, steep: 0.6, apart: 2.1 }).forEach((s, i) => {
       const [role, form, much]: [Role, typeof folds, number] = i % 2 ? ['whelk', folds, 0.24] : ['cushion', bubbles, 0.4];
       const size = between(0.7, 2);
@@ -190,25 +193,29 @@ export class Island {
   /** Every blade takes its colour from one image laid over the island, which is seen whole only from above. */
   private grass(random: () => number): void {
     const { land } = this;
-    const colour = this.skins.colours('underside');
     const material = hazy(windy(new THREE.MeshStandardMaterial({ roughness: 0.8, side: THREE.DoubleSide }), this.wind, 0.16));
     const many = 26000;
     const mesh = new THREE.InstancedMesh(grow.blade(), material, many);
     const at = new THREE.Matrix4();
     const [p, q, s, up] = [new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3(), new THREE.Vector3(0, 1, 0)];
-    let n = 0;
-    for (let tries = 0; tries < many * 12 && n < many; tries++) {
+    const blades: { x: number; z: number; shade: number }[] = [];
+    for (let tries = 0; tries < many * 12 && blades.length < many; tries++) {
       const [x, z] = [(random() * 2 - 1) * 62, (random() * 2 - 1) * 62];
       const h = land.height(x, z);
       const lush = 0.5 + 0.5 * Math.sin(x * 0.19 + 2 * Math.sin(z * 0.08)) * Math.cos(z * 0.16);
       if (h < 2 || random() > lush ** 2 || land.slope(x, z) > 0.62) continue;
       const tall = 0.35 + 0.75 * lush * (0.4 + random());
       at.compose(p.set(x, h - 0.04, z), q.setFromAxisAngle(up, random() * TURN), s.set(0.8 + tall * 0.5, tall, 0.8 + tall * 0.5));
-      mesh.setMatrixAt(n, at);
-      mesh.setColorAt(n, colour(x / 26 - Math.round(x / 52) * 2, z / 26 - Math.round(z / 52) * 2).multiplyScalar(0.85 + 0.3 * random()));
-      n++;
+      mesh.setMatrixAt(blades.length, at);
+      blades.push({ x: x / 26 - Math.round(x / 52) * 2, z: z / 26 - Math.round(z / 52) * 2, shade: 0.85 + 0.3 * random() });
     }
-    mesh.count = n;
+    mesh.count = blades.length;
+    this.tint = () => {
+      const colour = this.skins.colours('underside');
+      blades.forEach(({ x, z, shade }, i) => mesh.setColorAt(i, colour(x, z).multiplyScalar(shade)));
+      mesh.instanceColor!.needsUpdate = true;
+    };
+    this.tint();
     mesh.receiveShadow = true;
     this.wear(mesh, 'underside');
   }
@@ -233,6 +240,33 @@ export class Island {
 
   ratio(r: number): void {
     (this.motes.material as THREE.ShaderMaterial).uniforms.ratio!.value = r;
+  }
+
+  /** Another image for everything of one kind. The land and the plants keep their shape. */
+  dress(role: Role, image: Image): void {
+    if (image === this.skins.wearing(role)) return;
+    this.skins.wear(role, image);
+    if (role === 'underside') this.tint();
+    for (const m of this.moving) m.last = -1; // what moves is drawn again at once
+  }
+
+  /** A place to stand in the air, and one to look at, to see something of a kind. */
+  sight(role: Role): [eye: THREE.Vector3, at: THREE.Vector3] {
+    const { land } = this;
+    const { landing, meadow, summit } = SITES;
+    const spots: Partial<Record<Role, [Spot, number]>> = { moss: [meadow, 24], sand: [landing, 20], cliff: [summit, 40], underside: [meadow, 13] };
+    if (role === 'sky' || role === 'sea') return [new THREE.Vector3(landing.x, 9, landing.z), new THREE.Vector3(landing.x - 60, role === 'sky' ? 45 : -6, landing.z + 60)];
+    const one = this.wearing.filter((o) => o.userData.role === role && (o as THREE.Mesh).isMesh).map((o) => new THREE.Box3().setFromObject(o));
+    const size = (b: THREE.Box3): number => b.getSize(new THREE.Vector3()).length();
+    const [spot, far] = spots[role] ?? [];
+    const best = one.sort((a, b) => size(b) - size(a))[0]!;
+    const at = spot ? new THREE.Vector3(spot.x, land.height(spot.x, spot.z), spot.z) : best.getCenter(new THREE.Vector3());
+    const away = far ?? Math.max(4, size(best) * 1.15);
+    // from the side of the sea, where nothing higher stands in the way
+    const out = new THREE.Vector3(at.x, 0, at.z + 12).normalize();
+    const eye = at.clone().addScaledVector(out, away);
+    eye.y = Math.max(at.y + away * 0.34, land.height(eye.x, eye.z) + 2.5);
+    return [eye, at];
   }
 
   /** The image worn at a place on something: the ground has three. */

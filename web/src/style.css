@@ -208,3 +208,24 @@ form{display:grid;gap:22px;justify-items:start}form :is(h2,p){margin:0}form labe
  .playground{grid-template:none/minmax(0,1fr);grid-template-areas:"whole" "see" "limbs" "written" "does" "tray";gap:10px;padding:12px 20px 0;height:auto;flex:1 0 auto;align-content:start}.whole{width:min(330px,88vw);margin:4px auto}.see.tabs{display:flex;grid-area:see}
  .limbs{max-height:310px;margin:0 -20px;padding-left:20px}.twig button{font-size:14px}[data-see=tree] .written .editor{display:none}[data-see=formula] .limbs{display:none}.editor{max-height:300px}.editor :is(pre,textarea){font-size:16px;padding:12px 14px}
  .does{grid-area:does;justify-self:start;flex-wrap:wrap;gap:8px 22px}.does .go{font-size:18px;padding:13px 22px}.tray{margin:8px -20px 0;padding:14px 20px 24px;grid-template-columns:minmax(0,1fr);gap:14px}}
+
+/* the island: it fills the window, behind the rest of the page */
+.isle{min-height:0;display:flex;flex-direction:column;position:relative}.sea{position:fixed;inset:0;z-index:-1}.sea canvas{width:100%;height:100%;touch-action:none;cursor:grab}.sea canvas:active{cursor:grabbing}
+/* the page is empty over the island, so that the mouse and fingers reach it */
+body:has(.isle){overflow:hidden;overscroll-behavior:none}#root:has(.isle){position:relative;z-index:0;pointer-events:none}#root:has(.isle) :is(a,button,.card,.sea){pointer-events:auto}
+.isle:not(.ashore)::after{content:'';position:fixed;inset:0 0 auto;height:230px;z-index:-1;background:linear-gradient(#0a1a30d0,#0a1a3000)}#root:has(.ashore) header{display:none}
+.shore{margin:auto auto max(48px,env(safe-area-inset-bottom));display:grid;justify-items:center;gap:20px;text-align:center}.shore p,.hint{margin:0;padding:10px 24px;background:#0a1a30d0;border-radius:26px 32px 24px 30px/30px 24px 32px 26px;max-width:calc(100vw - 32px);text-wrap:balance}
+.hint{position:fixed;left:50%;bottom:max(26px,env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;text-align:center;transition:opacity .8s}.hint.gone{opacity:0}
+.touch{display:none}@media(pointer:coarse){.touch{display:inline}.keys{display:none}}
+.thumb{position:fixed;left:-46px;top:-46px;width:92px;height:92px;border:2px solid #f3d9c4a0;border-radius:50%;pointer-events:none}.thumb[hidden]{display:none}
+.back{position:fixed;left:26px;top:22px;line-height:44px;padding:0 20px;background:#0a1a30d0;border-radius:22px 26px 20px 24px}.isle>.trouble{padding:20px 40px}
+.card{position:fixed;right:26px;top:26px;z-index:2;width:min(390px,calc(100vw - 32px));max-height:calc(100dvh - 52px);overflow:auto;padding:18px 20px 20px;background:#0a1a30f2;border-radius:40px 32px 44px 34px/34px 44px 32px 40px;box-shadow:0 18px 40px -8px #0008;scrollbar-color:var(--resting) transparent}
+.portrait{width:100%;height:auto;border-radius:30px 24px 34px 26px/26px 34px 24px 30px;box-shadow:var(--rim)}
+.card h2{font-size:27px;line-height:1.2;margin:14px 4px 0;overflow-wrap:anywhere}.card p{margin:2px 4px 0;color:var(--mist)}.card h3{font-size:21px;margin:20px 4px 4px}.card>.quiet{margin:4px 4px 0}
+.wardrobe{display:flex;gap:18px;overflow-x:auto;margin:0 -20px;padding:10px 26px 14px;scrollbar-color:var(--resting) transparent}.wardrobe button{flex:0 0 96px;display:grid;gap:8px;align-content:start;font-size:16px;line-height:1.2;overflow-wrap:anywhere}
+.wardrobe span{overflow:hidden;box-shadow:var(--rim)}.wardrobe [aria-pressed=true] span{box-shadow:0 0 0 3px var(--deeper),0 0 0 7px var(--coral)}
+.homes{display:flex;flex-wrap:wrap;gap:2px 20px;margin:0 4px}.homes h4{flex:0 0 100%;font:inherit;color:var(--mist);margin:10px 0 0}.homes button{min-height:44px;border-bottom:2px solid var(--kelp)}.homes [aria-pressed=true]{border-color:var(--coral)}
+.card summary{line-height:44px;margin:6px 4px 0;color:var(--mist);cursor:pointer}.card .formula{width:auto;padding:0 4px;font-size:13px}
+.shut{position:absolute;right:26px;top:26px;width:44px;height:44px;border-radius:var(--bud);font-size:24px;line-height:1;text-align:center;background:#0a1a30d0}
+.onward{display:block;width:max-content;margin-top:14px;line-height:28px}
+@media(max-width:860px){.card{right:16px;left:16px;top:auto;bottom:16px;width:auto;max-height:56dvh}.portrait{aspect-ratio:5/2;object-fit:cover}.back{left:16px;top:16px}.isle{flex:1}}

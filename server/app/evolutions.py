@@ -673,6 +673,13 @@ class Keeping(BaseModel):
     name: str = Field("", max_length=60)
 
 
+def my_kept(db: Session, person: Person, id: UUID) -> Kept:
+    found = db.get(Kept, id)
+    if found is None or found.person_id != person.id:
+        raise refuse(404, "image_missing")
+    return found
+
+
 def _kept(k: Kept) -> KeptOut:
     i = _individual(k.individual)
     mine = _photos(k.individual.generation.evolution)
@@ -701,8 +708,5 @@ def keep(k: Keeping, db: Database, person: Member) -> KeptOut:
 
 @router.delete("/kept/{id}", status_code=204)
 def let_go(id: UUID, db: Database, person: Member) -> None:
-    found = db.get(Kept, id)
-    if found is None or found.person_id != person.id:
-        raise refuse(404, "image_missing")
-    db.delete(found)
+    db.delete(my_kept(db, person, id))
     db.commit()

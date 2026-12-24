@@ -3,6 +3,7 @@
 import { createContext, useContext } from 'react';
 import type { Belongings, Refusal } from './api';
 import { GENES } from './drawing/catalogue';
+import type { Role } from './world/places';
 
 /** A day as it is said, with the year when it is another one. */
 const day = (language: string, when: string): string => {
@@ -40,6 +41,29 @@ const en = {
   garden: 'My garden',
   evolutions: 'Evolutions',
   keptOnes: 'Kept',
+  island: {
+    title: 'Island',
+    put: 'Put it on the island',
+    ashore: 'Go ashore',
+    back: 'Back to my garden',
+    wild: 'This island still grows wild. The images you keep will grow on it.',
+    unnamed: 'Imogene’s own image',
+    wearAnother: 'Wear another image',
+    proposed: 'As Imogene proposed',
+    on: (places: string) => `On the island: ${places}`,
+    notOn: 'Not on the island yet',
+    best: 'Suits it best',
+    elsewhere: 'Elsewhere',
+    shut: 'Close',
+    keys: 'W A S D or the arrows to walk, Shift to run, drag to look. Click anything to change the image it wears.',
+    touch: 'Left thumb to walk, right thumb to look. Tap anything to change the image it wears.',
+    places: {
+      sky: 'The sky', sea: 'The sea', moss: 'The hills', sand: 'The beach', cliff: 'The cliffs', shell: 'The great shell',
+      canopy: 'Living canopies', cap: 'Canopies', underside: 'Grass, and under the canopies', stem: 'Trunks and the gateway',
+      coral: 'Corals', branch: 'Rarer corals', whelk: 'Folded cushions', cushion: 'Round cushions',
+      petal: 'Petals', head: 'Flower hearts', blade: 'Flower stems',
+    } as Record<Role, string>,
+  },
   nothingGrows: 'Nothing grows here yet.',
   nothingKept: 'You haven’t kept an image yet.',
   generations: (n: number) => `${n} ${n === 1 ? 'generation' : 'generations'}`,
@@ -93,7 +117,7 @@ const en = {
     title: 'Your data',
     who: 'Imogene is run by Athena Decision Systems SAS, in France.',
     parts: [
-      ['What is kept', 'Your name, your e-mail address, what you wrote, your images and your photos. Your password is kept in a form that nobody can read. The place and date hidden in a photo are erased when it arrives.'],
+      ['What is kept', 'Your name, your e-mail address, what you wrote, your images, your island and your photos. Your password is kept in a form that nobody can read. The place and date hidden in a photo are erased when it arrives.'],
       ['Who sees it', 'Nobody else sees your images or photos in Imogene. The people who run it see your name and address. Nothing is sold, and nobody follows what you do.'],
       ['What goes to Claude', 'What you describe in words, and what you say you look for, go to Claude, made by Anthropic in the United States. So do images it has to judge by eye. Images made from your photos go only if you say so, for each evolution. Your name and address never go.'],
       ['How to leave', '“Delete my account”, in your garden, erases everything at once. Backups keep a copy for 30 days, then it is gone there too.'],
@@ -337,6 +361,7 @@ const en = {
     yourself: 'You can’t do this to your own account.',
     character_unknown: 'This starting point no longer exists. Choose another.',
     enough: 'This generation can’t grow any further.',
+    island_undrawn: 'This browser can’t draw the island. It needs a graphics card.',
     unexpected: 'Something went wrong. Try again.',
   } as Record<string, string>,
   /** What is wrong with a formula. The genetic engine says it in English itself. */
@@ -368,6 +393,29 @@ const fr: typeof en = {
   garden: 'Mon jardin',
   evolutions: 'Évolutions',
   keptOnes: 'Gardées',
+  island: {
+    title: 'Île',
+    put: 'La mettre sur l’île',
+    ashore: 'Débarquer',
+    back: 'Retour à mon jardin',
+    wild: 'Cette île est encore sauvage. Les images que vous garderez y pousseront.',
+    unnamed: 'Une image d’Imogene',
+    wearAnother: 'Porter une autre image',
+    proposed: 'Comme Imogene le proposait',
+    on: (places) => `Sur l’île : ${places}`,
+    notOn: 'Pas encore sur l’île',
+    best: 'Ce qui lui va le mieux',
+    elsewhere: 'Ailleurs',
+    shut: 'Fermer',
+    keys: 'ZQSD ou les flèches pour marcher, Maj pour courir, glisser pour regarder. Cliquez sur une chose pour changer l’image qu’elle porte.',
+    touch: 'Le pouce gauche pour marcher, le droit pour regarder. Touchez une chose pour changer l’image qu’elle porte.',
+    places: {
+      sky: 'Le ciel', sea: 'La mer', moss: 'Les collines', sand: 'La plage', cliff: 'Les falaises', shell: 'Le grand coquillage',
+      canopy: 'Les cimes vivantes', cap: 'Les cimes', underside: 'L’herbe et le dessous des cimes', stem: 'Les troncs et le portique',
+      coral: 'Les coraux', branch: 'Les coraux plus rares', whelk: 'Les coussins plissés', cushion: 'Les coussins ronds',
+      petal: 'Les pétales', head: 'Le cœur des fleurs', blade: 'Les tiges des fleurs',
+    },
+  },
   nothingGrows: 'Rien ne pousse encore ici.',
   nothingKept: 'Vous n’avez pas encore gardé d’image.',
   generations: (n) => `${n} ${n === 1 ? 'génération' : 'générations'}`,
@@ -421,7 +469,7 @@ const fr: typeof en = {
     title: 'Vos données',
     who: 'Imogene est géré par Athena Decision Systems SAS, en France.',
     parts: [
-      ['Ce qui est conservé', 'Votre nom, votre adresse e-mail, ce que vous avez écrit, vos images et vos photos. Votre mot de passe est conservé sous une forme que personne ne peut lire. Le lieu et la date cachés dans une photo sont effacés à son arrivée.'],
+      ['Ce qui est conservé', 'Votre nom, votre adresse e-mail, ce que vous avez écrit, vos images, votre île et vos photos. Votre mot de passe est conservé sous une forme que personne ne peut lire. Le lieu et la date cachés dans une photo sont effacés à son arrivée.'],
       ['Qui les voit', 'Personne d’autre ne voit vos images ni vos photos dans Imogene. Les personnes qui le gèrent voient votre nom et votre adresse. Rien n’est vendu, et personne ne suit ce que vous faites.'],
       ['Ce qui est envoyé à Claude', 'Ce que vous décrivez en mots et ce que vous dites chercher sont envoyés à Claude, créé par Anthropic aux États-Unis. Les images qu’il doit juger à l’œil aussi. Celles faites à partir de vos photos ne le sont que si vous le dites, pour chaque évolution. Votre nom et votre adresse ne le sont jamais.'],
       ['Comment partir', '« Supprimer mon compte », dans votre jardin, efface tout immédiatement. Les sauvegardes en gardent une copie pendant 30 jours, puis elle disparaît aussi.'],
@@ -748,6 +796,7 @@ const fr: typeof en = {
     yourself: 'Vous ne pouvez pas faire cela à votre propre compte.',
     character_unknown: 'Ce point de départ n’existe plus. Choisissez-en un autre.',
     enough: 'Cette génération ne peut plus grandir.',
+    island_undrawn: 'Ce navigateur ne peut pas dessiner l’île. Il lui faut une carte graphique.',
     unexpected: 'Quelque chose s’est mal passé. Réessayez.',
   },
   mistakes: {

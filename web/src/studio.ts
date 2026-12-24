@@ -152,6 +152,25 @@ export function fill({ shown, aside }: Sorted): Sorted {
   return { shown: all, aside: Object.fromEntries(Object.entries(aside).filter(([i]) => !all.includes(Number(i)))) };
 }
 
+const TOGETHER = 24; // images measured at once
+
+/** How images look, each with its own photos. */
+export async function looks(images: { tree: Tree; photos: string[] }[]): Promise<Look[]> {
+  const found: Look[] = [];
+  const sets = new Map<string, number[]>();
+  images.forEach(({ photos }, i) => sets.set(photos.join(), [...(sets.get(photos.join()) ?? []), i]));
+  for (const all of sets.values()) {
+    const { photos } = images[all[0]!]!;
+    await Promise.all(photos.map(load));
+    for (let n = 0; n < all.length; n += TOGETHER) {
+      const some = all.slice(n, n + TOGETHER);
+      survey(drawing(photos), some.map((i) => images[i]!.tree), 0, 0.75).looks.forEach((look, k) => (found[some[k]!] = look));
+      await new Promise((done) => setTimeout(done)); // the page goes on
+    }
+  }
+  return found;
+}
+
 /** What someone looks for, and who judges what cannot be measured, from small pictures of the images. */
 export type Wishes = { criteria: Criterion[]; eye?: (pictures: Record<number, string>) => Promise<Marks> };
 

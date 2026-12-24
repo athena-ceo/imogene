@@ -2,7 +2,8 @@
 import { useEffect, useState } from 'react';
 import { type Individual, Refusal, api, photoUrl } from '../api';
 import type { Tree } from '../drawing/plan';
-import { Picture, PhotoButton, Trouble, Waiting, useSize, useWork } from '../pieces';
+import { Link, Picture, PhotoButton, Trouble, Waiting, useSize, useWork } from '../pieces';
+import { island } from '../place';
 import { file, load } from '../studio';
 import { useWords } from '../words';
 import { photosOf } from './Pool';
@@ -114,6 +115,11 @@ export function Keep({ image }: { image: string }) {
           <button className="go" disabled={kept || busy} onClick={save}>
             {kept ? t.kept : filter ? t.keepFilter : t.keepIt}
           </button>
+          {kept && (
+            <Link className="quiet onward" to={island({ image })}>
+              {t.island.put}
+            </Link>
+          )}
           <Trouble with={trouble} />
           {filter && (
             <>

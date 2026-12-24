@@ -105,6 +105,10 @@ export const api = {
   garden: () => ask<Glimpse[]>('GET', '/evolutions'),
   kept: () => ask<Kept[]>('GET', '/kept'),
   keep: (image: string, name: string) => ask<Kept>('PUT', '/kept', { image, name }),
+  /** The kept image chosen for each place of the island where one was. */
+  island: () => ask<Record<string, string>>('GET', '/island'),
+  wear: (place: string, kept: string) => ask<void>('PUT', `/island/${place}`, { kept }),
+  asProposed: (place: string) => ask<void>('DELETE', `/island/${place}`),
   addPhoto: (file: File) => {
     const form = new FormData();
     form.append('file', file);

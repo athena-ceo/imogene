@@ -6,6 +6,11 @@
 
 ### 2026-12-24
 
+- **The island is in the garden**, for anyone with an account, in English and French. It turns slowly, seen from above, and
+  one goes ashore to walk on it. What is kept grows there by itself: Imogene proposes what each image becomes, by how fine
+  its detail is and whether it is a tissue. Touching a thing shows its image and the others it could wear; « Put it on the
+  island », on a kept image, shows the places it suits. Choices are saved on the account as they are made (table `worn`,
+  migration 0012). Places that no image suits wear Imogene's own, as the whole island does before anything is kept.
 - **An evolution is still or moving** (Harley). « Moving images » is chosen when it begins and can be changed at any time in
   the pool; still is the default, and every existing evolution stays still. Where images move, the one pointed at moves,
   then comes back to rest; the opened image moves until it is held still. Where the device asks for less motion, nothing

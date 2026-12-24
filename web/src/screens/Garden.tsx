@@ -3,7 +3,7 @@ import { type FormEvent, useEffect, useState } from 'react';
 import { type Glimpse, type Kept, type Photo, api, photoUrl } from '../api';
 import { membrane, outline } from '../membrane';
 import { Link, Picture, Trouble, Waiting, useMe, useSize, useWork, SureButton } from '../pieces';
-import { go } from '../place';
+import { type Place, go, island } from '../place';
 import { type Spot, plant } from '../plant';
 import { useWords } from '../words';
 import { Leave } from './Leave';
@@ -29,12 +29,7 @@ export function Garden({ kept }: { kept: boolean }) {
     <main className="garden">
       <Greeting />
       <nav className="tabs">
-        <Link to={{ screen: 'garden', kept: false }} aria-current={kept ? undefined : 'page'}>
-          {t.evolutions}
-        </Link>
-        <Link to={{ screen: 'garden', kept: true }} aria-current={kept ? 'page' : undefined}>
-          {t.keptOnes}
-        </Link>
+        <Sides at={kept ? 'kept' : 'evolutions'} />
         <button className="leave" onClick={leave}>
           {t.signOut}
         </button>
@@ -45,8 +40,19 @@ export function Garden({ kept }: { kept: boolean }) {
   );
 }
 
+/** The three sides of a garden. */
+export function Sides({ at }: { at: 'evolutions' | 'kept' | 'island' }) {
+  const t = useWords();
+  const sides = { evolutions: [{ screen: 'garden', kept: false }, t.evolutions], kept: [{ screen: 'garden', kept: true }, t.keptOnes], island: [island(), t.island.title] } satisfies Record<typeof at, [Place, string]>;
+  return Object.entries(sides).map(([side, [to, name]]) => (
+    <Link key={side} to={to} aria-current={side === at ? 'page' : undefined}>
+      {name}
+    </Link>
+  ));
+}
+
 /** Whoever has no garden yet sees the last image they grew beside the way in. */
-function Outside() {
+export function Outside() {
   const [last, setLast] = useState<{ tree: Kept['tree']; formula: string; photos: string[] } | null>(null);
   useEffect(() => {
     const chance = { tree: CHANCE, formula: '', photos: [] };

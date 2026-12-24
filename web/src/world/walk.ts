@@ -22,25 +22,29 @@ export class Walker {
   private touches = new Map<number, Touch>();
   private speed = { forward: 0, side: 0, turn: 0 };
   private eye = 0;
+  private gone = new AbortController();
+  /** Whether keys and fingers walk: not while the island is only looked at from above. */
+  awake = false;
 
   constructor(view: HTMLElement, private land: Land, private obstacles: readonly Obstacle[], private onPick: (x: number, y: number) => void, onStir: () => void) {
     this.eye = land.eye(this.at);
+    const { signal } = this.gone;
     addEventListener('keydown', (e) => {
-      if (!KEYS[e.code] || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (!this.awake || !KEYS[e.code] || e.metaKey || e.ctrlKey || e.altKey) return;
       e.preventDefault();
       this.down.add(e.code);
       if (e.shiftKey) this.down.add('run');
       onStir();
-    });
+    }, { signal });
     addEventListener('keyup', (e) => {
       this.down.delete(e.code);
       if (e.key === 'Shift') this.down.delete('run');
-    });
-    addEventListener('blur', () => this.down.clear());
+    }, { signal });
+    addEventListener('blur', () => this.down.clear(), { signal });
     view.addEventListener('pointerdown', (e) => {
       view.setPointerCapture(e.pointerId);
       const at: [number, number] = [e.clientX, e.clientY];
-      const walks = e.pointerType === 'touch' && e.clientX < innerWidth * 0.45 && ![...this.touches.values()].some((t) => t.walks);
+      const walks = this.awake && e.pointerType === 'touch' && e.clientX < innerWidth * 0.45 && ![...this.touches.values()].some((t) => t.walks);
       this.touches.set(e.pointerId, { id: e.pointerId, from: at, at, moved: 0, walks });
     });
     view.addEventListener('pointermove', (e) => {
@@ -50,7 +54,7 @@ export class Walker {
       t.moved += Math.hypot(dx, dy);
       t.at = [e.clientX, e.clientY];
       if (t.moved > 6) onStir();
-      if (t.walks) return;
+      if (t.walks || !this.awake) return;
       const much = LOOK * (e.pointerType === 'touch' ? 1.5 : 1);
       this.turn += dx * much;
       this.tilt = Math.min(1.25, Math.max(-1.1, this.tilt + dy * much));
@@ -62,6 +66,11 @@ export class Walker {
     };
     view.addEventListener('pointerup', up);
     view.addEventListener('pointercancel', up);
+  }
+
+  /** Hear nothing any more. */
+  leave(): void {
+    this.gone.abort();
   }
 
   /** Where the thumb that walks is, for showing it. */

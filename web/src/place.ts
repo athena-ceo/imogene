@@ -6,6 +6,7 @@ export type Place =
   | { screen: 'start' }
   | { screen: 'pool'; evolution: string; generation: string | null; image: string | null; aside?: boolean }
   | { screen: 'garden'; kept: boolean }
+  | { screen: 'island'; ashore: boolean; image: string | null; place: string | null } // the image or the place that is open
   | { screen: 'keep'; image: string }
   | { screen: 'genes'; gene: string | null }
   | { screen: 'playground' }
@@ -19,12 +20,13 @@ export type Place =
 const BASE = import.meta.env.BASE_URL;
 
 export function read(path: string, search = ''): Place {
-  const [kind, id] = path.slice(BASE.length).split('/');
+  const [kind, id, more] = path.slice(BASE.length).split('/');
   const query = new URLSearchParams(search);
   if (!kind && query.get('password')) return { screen: 'password', code: query.get('password')! };
   if (kind === 'your-data') return { screen: 'data' };
   if (kind === 'evolution' && id)
     return { screen: 'pool', evolution: id, generation: query.get('generation'), image: query.get('image'), ...(query.has('aside') && { aside: true }) };
+  if (kind === 'garden' && id === 'island') return { screen: 'island', ashore: more === 'ashore', image: query.get('image'), place: query.get('place') };
   if (kind === 'garden') return { screen: 'garden', kept: id === 'kept' };
   if (kind === 'genes') return { screen: 'genes', gene: id || null };
   if (kind === 'playground' || kind === 'people' || kind === 'about' || kind === 'guide' || kind === 'ideas') return { screen: kind };
@@ -41,6 +43,11 @@ export function write(p: Place): string {
   if (p.screen === 'keep') return `${BASE}keep/${p.image}`;
   if (p.screen === 'garden') return `${BASE}garden${p.kept ? '/kept' : ''}`;
   const query = new URLSearchParams();
+  if (p.screen === 'island') {
+    if (p.image) query.set('image', p.image);
+    if (p.place) query.set('place', p.place);
+    return `${BASE}garden/island${p.ashore ? '/ashore' : ''}${query.size ? `?${query}` : ''}`;
+  }
   if (p.generation) query.set('generation', p.generation);
   if (p.image) query.set('image', p.image);
   if (p.aside) query.set('aside', '');
@@ -51,6 +58,9 @@ export function write(p: Place): string {
 export const invitation = (search: string): string | null => new URLSearchParams(search).get('invite');
 export const invitationLink = (code: string): string => `${location.origin}${BASE}?invite=${code}`;
 export const newPasswordLink = (code: string): string => location.origin + write({ screen: 'password', code });
+
+/** The island from above, with an image or a place open if one is said. */
+export const island = (open: { image?: string; place?: string } = {}, ashore = false): Place & { screen: 'island' } => ({ screen: 'island', ashore, image: open.image ?? null, place: open.place ?? null });
 
 const listeners = new Set<() => void>();
 

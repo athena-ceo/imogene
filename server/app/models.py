@@ -193,6 +193,15 @@ class Kept(Base):
     individual: Mapped[Individual] = relationship()
 
 
+class Worn(Base):
+    """The kept image that someone chose for a place on their island. The other places wear what Imogene proposes."""
+
+    __tablename__ = "worn"
+    person_id: Mapped[UUID] = mapped_column(ForeignKey("person.id", ondelete="CASCADE"), primary_key=True)
+    place: Mapped[str] = mapped_column(primary_key=True)
+    kept_id: Mapped[UUID] = mapped_column(ForeignKey("kept.id", ondelete="CASCADE"), index=True)
+
+
 class Draft(Base):
     """A step of what someone writes in the playground. The latest is what it says now, readable or not."""
 

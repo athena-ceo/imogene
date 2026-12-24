@@ -39,6 +39,3 @@ data/
 ~$*
 .claude/settings.local.json
 .claude/worktrees/
-
-# The island as one page, built by web/tools/world/build.mjs
-/imogene-island.*

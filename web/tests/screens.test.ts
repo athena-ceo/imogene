@@ -6,6 +6,7 @@ import { type Look, measure } from '../src/drawing/checks';
 import { type Criterion, MEASURES, colours } from '../src/drawing/wishes';
 import { branches, changed, pretty, words } from '../src/formula';
 import { membrane, outline } from '../src/membrane';
+import { type Place, island, read as readPlace, write } from '../src/place';
 import { POOL, choose, fill } from '../src/studio';
 import { LANGUAGES } from '../src/words';
 import examples from '../src/screens/family.json';
@@ -213,4 +214,11 @@ test('both languages have a sentence for the same refusals', () => {
   expect(Object.keys(LANGUAGES.fr.errors)).toEqual(Object.keys(LANGUAGES.en.errors));
   expect(Object.keys(LANGUAGES.fr.mistakes).sort()).toEqual(mistakes().sort());
   expect(Object.keys(LANGUAGES.fr.characters)).toEqual(Object.keys(LANGUAGES.en.characters));
+});
+
+describe('the address of the island', () => {
+  test.each<Place>([island(), island({}, true), island({ image: 'a1' }), island({ place: 'sky' }, true), { screen: 'garden', kept: false }, { screen: 'garden', kept: true }])('leads back to %o', (p) => {
+    const [path, search] = write(p).split('?');
+    expect(readPlace(path!, search)).toEqual(p);
+  });
 });

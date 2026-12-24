@@ -122,6 +122,11 @@ export class Engine {
     }
   }
 
+  /** Give the graphics card back. Nothing can be drawn after that. */
+  release(): void {
+    this.gl.getExtension('WEBGL_lose_context')?.loseContext();
+  }
+
   // ---- pictures, drawn before the image that looks at them
 
   private drawPictures(plans: Plan[], first: number[], layers: number, size: Frame, own = false): void {

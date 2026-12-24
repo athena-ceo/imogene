@@ -1,0 +1,48 @@
+// Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
+// Stands in for the island where there is no graphics card: flat bands in place of a landscape, one for each place, drawn
+// with the tiles that stand in for images.
+import { ROLES, type Role } from '../src/world/places';
+import type { Image } from '../src/world/skins';
+import type { Heard, World as Real } from '../src/world/world';
+import { Engine } from './tiles';
+
+export class World implements Pick<Real, 'close' | 'dress' | 'show' | 'land' | 'aside'> {
+  aside = false;
+  private engine = new Engine();
+  private canvas = document.createElement('canvas');
+  private worn: Record<Role, Image>;
+
+  static async open(stage: HTMLElement, worn: Readonly<Record<Role, Image>>, heard: Heard): Promise<World> {
+    return new World(stage, worn, heard);
+  }
+
+  private constructor(stage: HTMLElement, worn: Readonly<Record<Role, Image>>, private heard: Heard) {
+    this.worn = { ...worn };
+    Object.assign(this.canvas, { width: 200, height: ROLES.length * 10 });
+    this.canvas.onclick = (e) => heard.onPick(ROLES[Math.floor((e.clientY / innerHeight) * ROLES.length)]!);
+    ROLES.forEach((r) => this.band(r));
+    stage.append(this.canvas);
+  }
+
+  close(): void {
+    this.canvas.remove();
+  }
+
+  dress(role: Role, image: Image): void {
+    if (image === this.worn[role]) return;
+    this.worn[role] = image;
+    this.band(role);
+  }
+
+  show(): void {}
+
+  land(ashore: boolean): void {
+    this.heard.onHint(ashore);
+  }
+
+  private band(role: Role): void {
+    this.engine.setPhotos([...this.worn[role].photos]);
+    this.engine.large(this.worn[role].tree, 200, 10);
+    this.canvas.getContext('2d')!.drawImage(this.engine.canvas, 0, ROLES.indexOf(role) * 10);
+  }
+}
