@@ -6,17 +6,37 @@ import { Link, Picture, SAMPLE, Trouble, Waiting, useMe, useSize, useWork } from
 import { go } from '../place';
 import { POOL, fill, ratio, sort } from '../studio';
 import { useWords } from '../words';
-import { Aside, setAside } from './Aside';
+import type { Marks } from '../drawing/wishes';
+import { Aside, needsEye, setAside } from './Aside';
 import { CloseUp } from './CloseUp';
 import { scatter } from './Start';
 
 const ROUNDS = 3; // how many times more candidates are asked for before the pool is filled with the nearest
 
+/** What a sorting could not do: Claude's eye was missing, or too few images were all that was asked for. */
+type Short = { unseen?: Refusal; few?: boolean };
+
 /** Sort a generation the server has bred but nobody has seen yet. */
-async function settle(e: Evolution, photos: string[]): Promise<Evolution> {
+async function settle(e: Evolution, photos: string[]): Promise<[Evolution, Short]> {
   let g = e.generation;
-  if (g.sorted) return e;
-  let sorted = await sort(g.images.map((i) => i.tree), photos, e.checks_off);
+  if (g.sorted) return [e, {}];
+  const short: Short = {};
+  const marks: Marks = {};
+  const judged = needsEye(e) && (!photos.length || e.photo_seen);
+  /** Each image is looked at once, and the images are sorted without the eye when it is missing. */
+  const eye = async (pictures: Record<number, string>): Promise<Marks> => {
+    const fresh = Object.entries(pictures).filter(([place]) => !marks[Number(place)]);
+    if (!fresh.length || short.unseen) return marks;
+    try {
+      Object.assign(marks, await api.marks(g.id, Object.fromEntries(fresh)));
+    } catch (wrong) {
+      if (!(wrong instanceof Refusal)) throw wrong;
+      short.unseen = wrong.code === 'words_unavailable' ? new Refusal('eye_unavailable') : wrong;
+    }
+    return marks;
+  };
+  const again = () => sort(g.images.map((i) => i.tree), photos, e.checks_off, { criteria: e.criteria, eye: judged ? eye : undefined });
+  let sorted = await again();
   for (let i = 0; i < ROUNDS && sorted.shown.length < POOL; i++) {
     try {
       g = await api.more(g.id);
@@ -24,9 +44,10 @@ async function settle(e: Evolution, photos: string[]): Promise<Evolution> {
       if (wrong instanceof Refusal && wrong.code === 'enough') break;
       throw wrong;
     }
-    sorted = await sort(g.images.map((x) => x.tree), photos, e.checks_off);
+    sorted = await again();
   }
-  return { ...e, generation: await api.show(g.id, fill(sorted)) };
+  short.few = sorted.shown.length < POOL && e.criteria.some((c) => c.always);
+  return [{ ...e, generation: await api.show(g.id, fill(sorted)) }, short];
 }
 
 /** The photos to draw some images with: none if they use none, and the sample where the first is missing. */
@@ -40,6 +61,7 @@ export function Pool({ evolution, generation, image, aside }: { evolution: strin
   const [chosen, setChosen] = useState<string[]>([]);
   const [keep, setKeep] = useState<Part[]>([]);
   const [change, setChange] = useState('');
+  const [short, setShort] = useState<Short>({});
   const { me } = useMe();
   const [boldness, setBoldness] = useState(0.4);
   const { busy, trouble, work } = useWork();
@@ -53,11 +75,12 @@ export function Pool({ evolution, generation, image, aside }: { evolution: strin
     const next = await asked;
     if (mine !== latest.current) return false;
     const photos = photosOf(next.photos, next.generation.images);
-    const settled = await settle(next, photos);
+    const [settled, short] = await settle(next, photos);
     const shape = await ratio(photos);
     if (mine !== latest.current) return false;
     setShape(shape);
     setE(settled);
+    setShort(short);
     setChosen([]);
     setChange('');
     return true;
@@ -95,8 +118,9 @@ export function Pool({ evolution, generation, image, aside }: { evolution: strin
         e={e}
         photos={photosOf(e.photos, e.generation.images)}
         ratio={shape}
+        words={!!me?.words}
         onPutBack={update}
-        onChecks={(checks_off) => setE((now) => now && { ...now, checks_off })}
+        onChange={(c) => setE((now) => now && { ...now, ...c })}
         back={{ screen: 'pool', evolution, generation, image: null }}
       />
     );
@@ -129,12 +153,13 @@ export function Pool({ evolution, generation, image, aside }: { evolution: strin
           if (chosen.length && !busy) breed();
         }}
       >
-        {away.length > 0 && (
+        {e && (me?.words || away.length > 0) && (
           <Link className="quiet" to={{ screen: 'pool', evolution, generation, image: null, aside: true }}>
-            {t.setAsideCount(away.length)}
+            {me?.words ? t.lookFor : t.setAsideCount(away.length)}
           </Link>
         )}
-        <Trouble with={trouble} />
+        <Trouble with={trouble ?? short.unseen ?? null} />
+        {!trouble && !short.unseen && short.few && !chosen.length && <p className="few">{t.few}</p>}
         {chosen.length > 0 && (
           <div className="how">
             {(['form', 'colour'] as const).map((p) => (

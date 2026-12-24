@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // What a small image is like, and whether it is worth showing.
+import { colours, symmetry } from './wishes';
 
-export type Look = { light: number; contrast: number; busy: number; detail: number; print: Float32Array; photo?: number };
+export type Look = { light: number; contrast: number; busy: number; detail: number; colours: number; symmetry: number; print: Float32Array; photo?: number };
 export type Fault = 'flat' | 'plain' | 'dark' | 'pale' | 'noisy' | 'lost' | 'twin';
 
 const PRINT = 8;
@@ -27,7 +28,7 @@ export function measure(pixels: Uint8Array, width: number, height: number): Look
     [r, g, b].forEach((c, k) => (print[at + k]! += (c * PRINT * PRINT) / n));
   }
   const mean = sum / n;
-  return { light: mean, contrast: Math.sqrt(Math.max(0, squares / n - mean * mean)), busy: change / (2 * n), detail: bends / (2 * n), print };
+  return { light: mean, contrast: Math.sqrt(Math.max(0, squares / n - mean * mean)), busy: change / (2 * n), detail: bends / (2 * n), colours: colours(pixels), symmetry: symmetry(l, width, height), print };
 }
 
 /** How different two images are, from 0. */

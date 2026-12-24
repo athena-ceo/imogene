@@ -6,7 +6,7 @@
 body{margin:0;color:var(--shell);font:18px/1.45 'Alegreya Sans',sans-serif;background:var(--deeper) var(--ground,none) center/cover fixed}
 #root{display:flex;flex-direction:column}
 button,input,textarea,a{font:inherit;color:inherit;background:none;border:0;padding:0;text-decoration:none}button{cursor:pointer;text-align:left}button:disabled{cursor:default}
-:focus-visible{outline:3px solid var(--shell);outline-offset:5px}canvas{display:block}
+:focus-visible{outline:3px solid var(--shell);outline-offset:5px}canvas{display:block;width:var(--w);height:var(--h)}
 header{display:flex;align-items:baseline;gap:28px;padding:18px 40px 0}
 h1,h2,h3,.go,.origin b,.name{font-family:Federo,serif;font-weight:400}
 h1{font-size:38px;line-height:1;margin:0}h2{font-size:34px;line-height:1.15;margin:0 0 22px;text-wrap:balance}h3{font-size:23px;line-height:1.2;margin:34px 0 10px}
@@ -135,12 +135,15 @@ form{display:grid;gap:22px;justify-items:start}form :is(h2,p){margin:0}form labe
 .aside section{display:grid;grid-template-columns:200px 1fr;gap:20px;padding:18px 0;align-items:center}.aside h3{margin:0 0 4px;font-size:26px}.row{display:flex;flex-wrap:wrap;gap:14px}
 .row button{position:relative;overflow:hidden;box-shadow:var(--rim);filter:saturate(.7) brightness(.75);transition:filter .2s}.row span{position:absolute;inset:0;display:grid;place-items:center;background:var(--veil);opacity:0;transition:opacity .2s}
 .row button:is(:hover,:focus-visible),.off .row button{filter:none}.row button:is(:hover,:focus-visible) span{opacity:1}
+.wish{max-width:720px;margin:20px 0 34px}.wish p{margin:14px 0 0;color:var(--mist)}.wish .trouble{color:var(--warn)}.seen [role=switch]{margin-top:4px}.few{margin:0;color:var(--mist)}
+.wishes{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:2px}.wishes li{display:flex;align-items:center;gap:26px;min-height:48px}.wishes b{flex:1;font:400 21px/1.2 Federo,serif;overflow-wrap:anywhere}
+.wishes button{min-height:44px;color:var(--mist);border-bottom:2px solid transparent}.wishes [aria-pressed=true]{color:var(--shell);border-color:var(--coral)}
 [role=switch]{display:flex;align-items:center;gap:12px;min-height:44px;color:var(--mist)}[role=switch] i{width:46px;height:26px;border-radius:14px;background:var(--resting);position:relative;transition:background .2s}[role=switch] i::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:var(--bud);background:var(--shell);transition:transform .2s}
 [aria-checked=true] i{background:var(--coral)}[aria-checked=true] i::after{transform:translateX(20px)}
 
 @media(max-width:860px){
  .tabs{gap:18px}.tabs a{font-size:22px}.wide{display:none}.narrow{display:contents}.greeting,.tabs,.shelfful,.aside{padding-left:20px;padding-right:20px}
- .sign{display:block;padding:24px 20px}.shot{width:62%;margin:0 auto 30px}.aside section{grid-template-columns:1fr;gap:10px}
+ .sign{display:block;padding:24px 20px}.shot{width:62%;margin:0 auto 30px}.aside section{grid-template-columns:1fr;gap:10px}.wishes li{flex-wrap:wrap;gap:0 22px;padding-bottom:10px}.wishes b{flex:1 0 100%}
 }
 /* a finger cannot hover: what a tap will do is written on the image */
 @media(hover:none){.row span{opacity:1;inset:auto 0 0;padding:4px 0 8px;font-size:15px}.row button{filter:none}}

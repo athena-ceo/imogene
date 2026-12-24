@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     anthropic_api_key: str = ""  # without one, nothing can be described in words
     words_model: str = "claude-opus-5-6"
     words_a_day: int = 30  # for each person
+    eye_model: str = "claude-haiku-5-5"  # reads what someone looks for, and judges what cannot be measured
+    looks_a_day: int = 200  # for each person: one for each generation it judges
 
 
 settings = Settings()

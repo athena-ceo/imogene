@@ -321,7 +321,7 @@ test('what was set aside is shown with its reason, and can be put back', async (
   });
   expect(shown.status()).toBe(200);
   await page.reload();
-  await page.getByRole('link', { name: 'Set aside: 3' }).click();
+  await page.getByRole('link', { name: 'What I look for' }).click();
   const flat = page.getByRole('region', { name: 'Too flat' });
   await expect(flat.getByRole('button', { name: /^Put back/ })).toHaveCount(2);
   await noSideways(page);
@@ -334,10 +334,25 @@ test('what was set aside is shown with its reason, and can be put back', async (
   await expect(check).not.toBeChecked();
   await page.getByRole('link', { name: 'Back to the pool' }).click();
   await expect(page.locator('.pool .cell')).toHaveCount(13);
-  await expect(page.getByRole('link', { name: 'Set aside: 2' })).toBeVisible();
   await noSideways(page);
   await breed(page, 13, 1);
   await expect(page.getByRole('region', { name: 'Generation 2' })).toBeVisible();
+});
+
+test.describe('on a screen with fine pixels', () => {
+  test.use({ deviceScaleFactor: 2 });
+  test('images set aside are seen whole', async ({ page }) => {
+    await begin(page);
+    const [evolution] = await (await page.request.get('/api/evolutions')).json();
+    await page.request.put(`/api/generations/${evolution.stem[0].id}/shown`, { data: { shown: [...Array(12).keys()], aside: { 12: 'flat' } } });
+    await page.reload();
+    await page.getByRole('link', { name: 'What I look for' }).click();
+    const image = page.getByRole('button', { name: 'Put back image 1' });
+    await expect.poll(() => image.locator('canvas').evaluate((c: HTMLCanvasElement) => c.width)).toBeGreaterThan(200); // it is drawn
+    const [frame, drawn] = [await image.boundingBox(), await image.locator('canvas').boundingBox()];
+    expect(Math.abs(drawn!.width - frame!.width)).toBeLessThan(2);
+    expect(Math.abs(drawn!.height - frame!.height)).toBeLessThan(2);
+  });
 });
 
 test('a formula is drawn as it is typed, and a mistake is explained', async ({ page, refusals }) => {
@@ -438,4 +453,77 @@ test('images are imagined from words, and an evolution begins with them', async 
   await expect(page.getByRole('region', { name: 'Generation 2' }).locator('.cell')).toHaveCount(12);
   await words(page, 'Choose image 1').click();
   await expect(change).toHaveValue('');
+});
+
+test('what one looks for is said in words, corrected, and sorts the next generation', async ({ page, refusals }) => {
+  refusals.push('/look-for');
+  await page.goto('/');
+  await words(page, 'Words').click();
+  await page.getByLabel('Describe what you would like to see').fill('bronze coral at dusk');
+  await words(page, 'Imagine it').click();
+  await expect(page.locator('.pool .cell')).toHaveCount(12);
+  await words(page, 'Begin').click();
+  await page.getByRole('link', { name: 'What I look for' }).click();
+  const said = page.getByLabel('What I look for');
+  await expect(words(page, 'Look for this')).toHaveCount(0);
+  await said.fill('hello');
+  await said.press('Enter');
+  await expect(page.getByRole('alert')).toContainText('I found nothing to look for');
+  await said.fill('cold, calm, nothing symmetrical');
+  await words(page, 'Look for this').click();
+  await expect(page.locator('.wishes b')).toHaveText(['Cold', 'Calm', 'Not symmetrical']);
+  await words(page, 'Remove: Calm').click();
+  const cold = page.getByRole('listitem', { name: 'Cold' });
+  await words(cold, 'Always').click();
+  await expect(words(cold, 'Always')).toHaveAttribute('aria-pressed', 'true');
+  await noSideways(page);
+  await page.reload();
+  await expect(page.locator('.wishes b')).toHaveText(['Cold', 'Not symmetrical']);
+  await expect(words(cold, 'Always')).toHaveAttribute('aria-pressed', 'true');
+  await expect(said).toHaveValue('cold, calm, nothing symmetrical');
+  await page.getByRole('link', { name: 'Back to the pool' }).click();
+  const looked = page.waitForResponse('**/marks');
+  await breed(page, 1, 2);
+  expect(Object.keys((await looked).request().postDataJSON().images).length).toBeGreaterThan(5);
+  await expect(page.getByRole('region', { name: 'Generation 2' }).locator('.cell')).toHaveCount(12);
+  await page.getByRole('link', { name: 'What I look for' }).click();
+  // each is there for what it is: the picture that was judged is the one of this image
+  const warm = page.getByRole('region', { name: 'Warm' }).locator('canvas');
+  await expect(warm.first()).toBeVisible();
+  const redder = (c: HTMLCanvasElement): number => {
+    const p = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+    let sum = 0;
+    for (let i = 0; i < p.length; i += 4) sum += p[i]! - p[i + 2]!;
+    return (sum / p.length) * 4;
+  };
+  for (const c of await warm.all()) await expect.poll(() => c.evaluate(redder)).toBeGreaterThan(-6);
+  await noSideways(page);
+});
+
+test('images made from a photo are judged by Claude only once one agrees', async ({ page }) => {
+  await page.goto('/');
+  await words(page, 'A photo').click();
+  await Promise.all([page.waitForResponse('**/api/photos'), page.locator('input[type=file]').setInputFiles(PHOTO)]);
+  await expect(words(page, 'Begin')).toBeEnabled();
+  await words(page, 'Begin').click();
+  const look = page.getByRole('link', { name: 'What I look for' });
+  await look.click();
+  await page.getByLabel('What I look for').fill('cold');
+  await page.getByLabel('What I look for').press('Enter');
+  const allowed = page.getByRole('switch', { name: 'Let Claude see them' });
+  await expect(allowed).not.toBeChecked();
+  let judged = 0;
+  page.on('request', (r) => void (r.url().endsWith('/marks') && judged++));
+  await page.getByRole('link', { name: 'Back to the pool' }).click();
+  await breed(page, 1);
+  await expect(page.getByRole('region', { name: 'Generation 2' }).locator('.cell')).not.toHaveCount(0);
+  expect(judged).toBe(0);
+  await look.click();
+  await allowed.click();
+  await expect(allowed).toBeChecked();
+  await noSideways(page);
+  await page.getByRole('link', { name: 'Back to the pool' }).click();
+  await breed(page, 1);
+  await expect(page.getByRole('region', { name: 'Generation 3' }).locator('.cell')).not.toHaveCount(0);
+  expect(judged).toBeGreaterThan(0);
 });

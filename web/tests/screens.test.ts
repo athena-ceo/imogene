@@ -1,7 +1,9 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
+import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { type Kin, type Spot, ancestry, around, between, descent } from '../src/arrange';
-import type { Look } from '../src/drawing/checks';
+import { type Look, measure } from '../src/drawing/checks';
+import { type Criterion, MEASURES, colours } from '../src/drawing/wishes';
 import { branches, changed, pretty, words } from '../src/formula';
 import { membrane, outline } from '../src/membrane';
 import { POOL, choose, fill } from '../src/studio';
@@ -108,8 +110,8 @@ test('the images of the guide are those the genetic engine reads in their formul
 test.each(['en', 'fr'] as const)('the guide in %s names buttons as they are written', (language) => {
   const { guide, ...rest } = LANGUAGES[language];
   const written = JSON.stringify(rest);
-  const named = Object.values(guide.steps).flatMap(([, text]) => text!.split('*').filter((_, i) => i % 2));
-  expect(named).toHaveLength(5);
+  const named = Object.values(guide.steps).flatMap(([, ...texts]) => texts.flatMap((text) => text.split('*').filter((_, i) => i % 2)));
+  expect(named).toHaveLength(7);
   for (const name of named) expect(written).toContain(`"${name}"`);
 });
 
@@ -121,7 +123,7 @@ test('membranes are the same for one name, differ between names, and flatten int
 
 describe('choosing what is shown', () => {
   const look = (seed: number, more: Partial<Look> = {}): Look => ({
-    contrast: 0.3, busy: 0.05, detail: 0.05, light: 0.5,
+    contrast: 0.3, busy: 0.05, detail: 0.05, light: 0.5, colours: 2, symmetry: 0.1,
     ...more,
     print: Float32Array.from({ length: 192 }, (_, i) => (Math.sin(seed * 12.9 + i * 78.2) + 1) / 2),
   });
@@ -144,11 +146,66 @@ describe('choosing what is shown', () => {
     expect(choose(looks(12).map((l) => ({ ...l, photo: 0.3 }))).shown).toHaveLength(12);
   });
 
+  const calm: Criterion = { name: 'Calm', lacking: 'Not calm', measure: 'calm', always: false };
+  const cold: Criterion = { name: 'Cold', lacking: 'Warm', measure: null, always: false };
+  // of twenty, those with an even place are calm; a few are nearly alike, and that is another matter
+  const mixed = looks(20).map((l, i) => ({ ...l, busy: i % 2 ? 0.1 : 0.02 }));
+
+  test('what is preferred comes first, but for the stranger, and what gave way says why', () => {
+    const { shown, aside } = choose(mixed, ['twin'], [], [calm]);
+    expect(shown).toHaveLength(POOL);
+    expect(shown.filter((i) => i % 2 === 0)).toHaveLength(10);
+    expect(Object.values(aside)).toEqual(Array(8).fill('not:Not calm'));
+  });
+
+  test('what is always wanted sets everything else aside', () => {
+    const { shown, aside } = choose(mixed, ['twin'], [], [{ ...calm, always: true }]);
+    expect(shown).toEqual([0, 2, 4, 6, 8, 10, 12, 14, 16, 18]);
+    expect(new Set(Object.values(aside))).toEqual(new Set(['not:Not calm']));
+    // and a pool too small is filled with these before anything dull
+    const filled = fill(choose([look(99, { light: 0.01 }), ...mixed], [], [], [{ ...calm, always: true }]));
+    expect(filled.shown).toHaveLength(POOL);
+    expect(filled.aside[0]).toBe('dark');
+  });
+
+  test('marks count as measures do, and an image without any is not held against', () => {
+    const marks = Object.fromEntries(Array.from({ length: 19 }, (_, i) => [i, { Cold: i < 5 ? 0.2 : 0.9 }]));
+    const { shown, aside } = choose(looks(20), [], [], [{ ...cold, always: true }], marks);
+    expect(Object.entries(aside).filter(([, why]) => why === 'not:Warm').map(([i]) => Number(i))).toEqual([0, 1, 2, 3, 4]);
+    expect([...shown, ...Object.keys(aside).map(Number)]).toContain(19);
+    expect(choose(looks(20), [], [], [{ ...cold, always: true }]).shown).toHaveLength(POOL);
+  });
+
   test('a pool too small is filled with the nearest, each once', () => {
     const { shown, aside } = fill(choose([...looks(5), ...Array.from({ length: 10 }, (_, i) => look(50 + i, { light: 0.01 }))]));
     expect(shown).toHaveLength(POOL);
     expect(new Set(shown).size).toBe(POOL);
     expect(Object.keys(aside)).toHaveLength(3);
+  });
+});
+
+describe('measuring what is looked for', () => {
+  const [W, H] = [48, 36];
+  const image = (paint: (x: number, y: number) => [number, number, number]): Look =>
+    measure(Uint8Array.from({ length: W * H * 4 }, (_, i) => (i % 4 === 3 ? 255 : paint((i >> 2) % W, Math.floor((i >> 2) / W))[i % 4]!)), W, H);
+  const met = (l: Look): string[] => Object.entries(MEASURES).filter(([, m]) => m(l) >= 0.5).map(([name]) => name);
+
+  test('one dark colour, a loud patchwork, and a mirror', () => {
+    expect(met(image((x) => [20, 40 + x, 90 + x]))).toEqual(expect.arrayContaining(['calm', 'few colours', 'dark']));
+    const rainbow: [number, number, number][] = [[255, 0, 0], [0, 200, 0], [0, 0, 255], [255, 230, 0], [240, 240, 240], [255, 0, 255]];
+    const loud = met(image((x, y) => rainbow[(x * 7 + y * 11 + ((x * y) % 5)) % 6]!));
+    expect(loud).toEqual(expect.arrayContaining(['lively', 'many colours', 'not symmetrical']));
+    expect(met(image((x, y) => (Math.abs(x - 23.5) + y < 26 ? [250, 240, 220] : [200, 210, 220])))).toEqual(expect.arrayContaining(['symmetrical', 'light']));
+  });
+
+  test('shades of one colour are one, and two colours are few', () => {
+    expect(colours(new Uint8Array(400).map((_, i) => [i / 2, i / 5, 0, 255][i % 4]!))).toBeLessThan(1.5);
+    expect(met(image((x) => (x < 24 ? [120, 60, 20] : [20, 40, 160])))).toContain('few colours');
+  });
+
+  test('the server knows the same measures', () => {
+    const server = readFileSync('../server/app/criteria.py', 'utf8').match(/^Measure = Literal\[(.*)\]$/m)![1]!;
+    expect(server.split(', ').map((m) => m.slice(1, -1))).toEqual(Object.keys(MEASURES));
   });
 });
 

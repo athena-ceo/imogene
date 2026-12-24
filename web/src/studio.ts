@@ -4,6 +4,7 @@ import { CHECKS, type Fault, type Look, difference, fault } from './drawing/chec
 import { Engine } from './drawing/engine';
 import type { Tree } from './drawing/plan';
 import { survey } from './drawing/survey';
+import { type Criterion, type Marks, answers } from './drawing/wishes';
 
 export const POOL = 12;
 const LONGEST = 4096;
@@ -74,51 +75,92 @@ export async function file(tree: Tree, width: number, height: number, photos: st
   return new Promise((done, failed) => e.canvas.toBlob((b) => (b ? done(b) : failed(new Error('no image'))), 'image/png'));
 }
 
-export type Sorted = { shown: number[]; aside: Record<number, Fault | 'spare'> };
+/** Why an image is not shown: a check, nothing but the lack of room, or what it is instead of what is looked for. */
+export type Reason = Fault | 'spare' | `not:${string}`;
+export type Sorted = { shown: number[]; aside: Record<number, Reason> };
 
 const LEFT_BEHIND = 0.85;
+const SO = 0.5; // from here up, an image is what was looked for
 
-/** Choose what is worth showing. The last of the twelve is the stranger, the candidate least like the others. */
-export function choose(looks: Look[], off: string[] = [], known: Look[] = []): Sorted {
+/** Choose what is worth showing: first what is always wanted, then what is preferred. The last of the twelve is the
+ * stranger, the candidate least like the others, whatever is preferred. */
+export function choose(looks: Look[], off: string[] = [], known: Look[] = [], criteria: Criterion[] = [], marks: Marks = {}): Sorted {
   const aside: Sorted['aside'] = {};
   const good: number[] = [];
   // where hardly any image shows the photo, the person has bred away from it, and that is no fault
   if (looks.filter((l) => CHECKS.lost(l, [])).length > LEFT_BEHIND * looks.length) off = [...off, 'lost'];
+  // what no eye has judged is neither so nor not so
+  const is = (c: Criterion, i: number): number => answers(c, looks[i]!, marks[i]) ?? SO;
+  const lacks = (always: boolean, i: number): Reason | undefined => {
+    const [worst] = criteria.filter((c) => c.always === always && is(c, i) < SO).sort((a, b) => is(a, i) - is(b, i));
+    return worst && `not:${worst.lacking}`;
+  };
   const kept = [...known];
   looks.forEach((look, i) => {
-    const wrong = fault(look, kept, off);
+    const wrong = fault(look, kept, off) ?? lacks(true, i);
     if (wrong) aside[i] = wrong;
     else {
       good.push(i);
       kept.push(look);
     }
   });
-  const shown = good.slice(0, POOL);
+  const preferred = criteria.filter((c) => !c.always);
+  const liked = (i: number): number => preferred.reduce((sum, c) => sum + is(c, i), 0);
+  let shown = good;
   if (good.length > POOL) {
-    const company = good.slice(0, POOL - 1);
+    const order = [...good].sort((a, b) => liked(b) - liked(a) || a - b);
+    const [company, rest] = [order.slice(0, POOL - 1).sort((a, b) => a - b), order.slice(POOL - 1).sort((a, b) => a - b)];
     const apart = (i: number): number => Math.min(...company.map((j) => difference(looks[i]!, looks[j]!)));
-    shown[POOL - 1] = good.slice(POOL - 1).reduce((a, b) => (apart(b) > apart(a) ? b : a));
+    shown = [...company, rest.reduce((a, b) => (apart(b) > apart(a) ? b : a))];
   }
-  for (const i of good) if (!shown.includes(i)) aside[i] = 'spare';
+  for (const i of good) if (!shown.includes(i)) aside[i] = lacks(false, i) ?? 'spare';
   return { shown, aside };
 }
 
-const LEAST_BAD: Fault[] = ['plain', 'twin', 'pale', 'dark', 'noisy', 'lost', 'flat'];
+const LEAST_BAD: Reason[] = ['plain', 'twin', 'pale', 'dark', 'noisy', 'lost', 'flat']; // what is only not looked for comes before them all
 
 /** Fill a pool that stayed too small with the nearest candidates. */
 export function fill({ shown, aside }: Sorted): Sorted {
   const rest = Object.keys(aside).map(Number);
-  rest.sort((a, b) => LEAST_BAD.indexOf(aside[a] as Fault) - LEAST_BAD.indexOf(aside[b] as Fault) || a - b);
+  rest.sort((a, b) => LEAST_BAD.indexOf(aside[a]!) - LEAST_BAD.indexOf(aside[b]!) || a - b);
   const all = [...shown, ...rest].slice(0, POOL);
   return { shown: all, aside: Object.fromEntries(Object.entries(aside).filter(([i]) => !all.includes(Number(i)))) };
 }
 
+/** What someone looks for, and who judges what cannot be measured, from small pictures of the images. */
+export type Wishes = { criteria: Criterion[]; eye?: (pictures: Record<number, string>) => Promise<Marks> };
+
 /** Draw the candidates very small and sort them. */
-export async function sort(trees: Tree[], photos: string[], off: string[] = []): Promise<Sorted> {
+export async function sort(trees: Tree[], photos: string[], off: string[] = [], { criteria, eye }: Wishes = { criteria: [] }): Promise<Sorted> {
   await Promise.all(photos.map(load));
   const shape = 1 / (await ratio(photos));
   const { looks, known } = survey(drawing(photos), trees, photos.length, shape);
-  return choose(looks, off, known); // an image that is only a photo again is a twin of it
+  const first = choose(looks, off, known, criteria); // an image that is only a photo again is a twin of it
+  if (!eye) return first;
+  // the eye is shown only what the checks and the measures let through
+  const places = looks.map((_, i) => i).filter((i) => first.shown.includes(i) || first.aside[i] === 'spare' || criteria.some((c) => !c.always && first.aside[i] === `not:${c.lacking}`));
+  return places.length ? choose(looks, off, known, criteria, await eye(pictures(trees, places, photos, 1 / shape))) : first;
+}
+
+const AREA = 224 * 172; // of a picture the eye is shown
+const ACROSS = 8;
+
+/** Small pictures of some of the images, as JPEG files in base 64. */
+function pictures(trees: Tree[], places: number[], photos: string[], ratio: number): Record<number, string> {
+  const width = even(Math.sqrt(AREA * ratio));
+  const height = even(width / ratio);
+  const e = drawing(photos);
+  e.sheet(places.map((i) => trees[i]!), width, height, ACROSS);
+  const one = document.createElement('canvas');
+  Object.assign(one, { width, height });
+  const g = one.getContext('2d')!;
+  return Object.fromEntries(
+    places.map((place, n) => {
+      // a sheet begins at its bottom row
+      g.drawImage(e.canvas, (n % ACROSS) * width, e.canvas.height - (Math.floor(n / ACROSS) + 1) * height, width, height, 0, 0, width, height);
+      return [place, one.toDataURL('image/jpeg', 0.85).split(',')[1]!];
+    }),
+  );
 }
 
 /** A few colours from each image, for the rungs of the helix. */

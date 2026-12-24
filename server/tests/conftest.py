@@ -8,7 +8,7 @@ import psycopg
 import pytest
 from database import fresh, url
 
-NAME = "imogene_test"
+NAME = "imogene_test" + os.environ.get("TEST_PART", "")  # parts of the tests can run side by side
 os.environ["DATABASE_URL"] = url(NAME)
 os.environ["INVITED_ONLY"] = "false"
 os.environ["ANTHROPIC_API_KEY"] = ""  # nothing here may reach the real Claude

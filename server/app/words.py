@@ -7,19 +7,17 @@ is left out. What came of a description is kept, so that the same answer is neve
 
 import logging
 from collections.abc import Collection, Sequence
-from datetime import datetime, timedelta, timezone
 from functools import cache
 from uuid import UUID
 
-import anthropic
-from pydantic import BaseModel, ValidationError
-from sqlalchemy import func, select
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from imogene_genome import COLOURS, GENES, LIMITS, ExpressionError, Node, read, write
 from imogene_genome.catalogue import Setting
 from imogene_genome.language import PHOTOS, photos
 
+from . import claude
 from .models import Asking, Person
 from .refusals import refuse
 from .settings import settings
@@ -99,13 +97,6 @@ class Written(BaseModel):
     formulas: list[str]
 
 
-class Answer(BaseModel):
-    formulas: list[str]
-    model: str
-    tokens_in: int
-    tokens_out: int
-
-
 def _request(said: str, parents: Sequence[Node], keep: Collection[str]) -> str:
     if not parents:
         return f"<description>\n{said}\n</description>"
@@ -118,36 +109,6 @@ def _request(said: str, parents: Sequence[Node], keep: Collection[str]) -> str:
         + ("They are filters, made from the person's own photo. Keep using it, through these genes too:\n" if used else "")
         + "".join(used)
         + f"<images>\n{chr(10).join(map(write, parents))}\n</images>\n<change>\n{said}\n</change>"
-    )
-
-
-def ask(said: str, parents: Sequence[Node] = (), keep: Collection[str] = ()) -> Answer:
-    """What Claude writes for a description, or for a change to some images: only the formulas that can be used, each once."""
-    claude = anthropic.Anthropic(api_key=settings.anthropic_api_key, timeout=90, max_retries=1)
-    try:
-        r = claude.beta.messages.parse(
-            model=settings.words_model,
-            max_tokens=16_000,
-            system=[{"type": "text", "text": _language(), "cache_control": {"type": "ephemeral"}}],
-            messages=[{"role": "user", "content": _request(said, parents, keep)}],
-            output_format=Written,
-            output_config={"effort": "medium"},
-            # a description refused by mistake is tried once more, by the model Anthropic advises
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
-        )
-    except (anthropic.APIError, ValidationError) as e:
-        log.error("Claude did not answer: %s", e)
-        raise refuse(503, "words_unavailable") from None
-    written = r.parsed_output if r.stop_reason == "end_turn" else None
-    if written is None:
-        log.warning("Claude wrote nothing: %s", r.stop_reason)
-    u = r.usage
-    return Answer(
-        formulas=_usable(written.formulas if written else [], parents, keep),
-        model=r.model,
-        tokens_in=u.input_tokens + (u.cache_read_input_tokens or 0) + (u.cache_creation_input_tokens or 0),
-        tokens_out=u.output_tokens,
     )
 
 
@@ -171,31 +132,17 @@ def _usable(formulas: list[str], parents: Sequence[Node], keep: Collection[str])
     return list(good)
 
 
-def _count(db: Session, person: Person) -> None:
-    """Every request counts, also one that fails: it is the asking that costs."""
-    db.get(Person, person.id, with_for_update=True)  # one at a time, so that nobody asks twice at the limit
-    day = datetime.now(timezone.utc) - timedelta(days=1)
-    asked = db.scalar(select(func.count()).select_from(Asking).where(Asking.person_id == person.id, Asking.created > day))
-    if (asked or 0) >= settings.words_a_day:
-        raise refuse(429, "words_limit")
-
-
 def imagine(db: Session, person: Person, text: str, parents: Sequence[Node] = (), keep: Collection[str] = ()) -> UUID:
     """Formulas for a description, or for a change to some images, kept for the generation that will grow from them."""
     said = text.strip()
     if not said:
         raise refuse(422, "words_missing")
-    if not settings.anthropic_api_key:
-        raise refuse(503, "words_unavailable")
-    _count(db, person)
-    asking = Asking(person_id=person.id, said=said, formulas=[])
-    db.add(asking)
-    db.commit()  # nothing is held while Claude writes
-    answer = ask(said, parents, keep)
-    for k, v in answer.model_dump().items():
-        setattr(asking, k, v)
+    asking = claude.count(db, person, "formulas", said)
+    answer = claude.ask(settings.words_model, _request(said, parents, keep), Written, _language(), fallback=True)
+    claude.note(asking, answer)
+    asking.formulas = _usable(answer.answer.formulas if answer.answer else [], parents, keep)
     db.commit()
-    if not answer.formulas:
+    if not asking.formulas:
         raise refuse(422, "words_empty")
     return asking.id
 

@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // Pieces that several screens share.
-import { type MouseEvent, type ReactNode, createContext, useContext, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, type MouseEvent, type ReactNode, createContext, useContext, useEffect, useRef, useState } from 'react';
 import type { Tree } from './drawing/plan';
 import { type Me, Refusal } from './api';
 import { changed, pretty, words } from './formula';
@@ -15,7 +15,8 @@ export function Picture({ tree, width, height, photos, className }: { tree: Tree
   useEffect(() => {
     if (width > 0 && height > 0) void paint(canvas.current!, tree, width, height, photos).catch(() => undefined);
   }, [tree, width, height, photos.join()]);
-  return <canvas ref={canvas} className={className} />;
+  // a canvas has more pixels than its size on a fine screen, so its size is said; a style sheet may say another
+  return <canvas ref={canvas} className={className} style={{ '--w': `${width}px`, '--h': `${height}px` } as CSSProperties} />;
 }
 
 /** Who is here: null while the server has not said. Only it knows; this is its last answer. */
@@ -99,6 +100,26 @@ export function Trouble({ with: trouble }: { with: Refusal | null }) {
       {explain(t, trouble)}
     </p>
   ) : null;
+}
+
+/** A field to say something in words. Enter sends it. */
+export function Saying({ label, example, value, onChange }: { label: string; example: string; value: string; onChange: (said: string) => void }) {
+  return (
+    <textarea
+      className="words"
+      rows={2}
+      maxLength={300}
+      aria-label={label}
+      placeholder={example}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' || e.shiftKey) return;
+        e.preventDefault();
+        e.currentTarget.form!.requestSubmit();
+      }}
+    />
+  );
 }
 
 /** What cannot be undone is asked twice, on the same button. */

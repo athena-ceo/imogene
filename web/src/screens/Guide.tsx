@@ -92,6 +92,7 @@ export function About() {
 
 export function Guide() {
   const t = useWords();
+  const { me } = useMe();
   const figures: Record<keyof typeof t.guide.steps, ReactNode> = {
     begin: (
       <>
@@ -142,12 +143,12 @@ export function Guide() {
   };
   return (
     <Page at="guide">
-      {Object.entries(t.guide.steps).map(([key, [title, text]]) => (
+      {Object.entries(t.guide.steps).map(([key, [title, text, withWords]]) => (
         <section className="step" key={key}>
           <div>
             <h2>{title}</h2>
             {/* between asterisks: what is written on a button */}
-            <p>{text!.split('*').map((part, i) => (i % 2 ? <b key={i}>{part}</b> : part))}</p>
+            <p>{((me?.words && withWords) || text!).split('*').map((part, i) => (i % 2 ? <b key={i}>{part}</b> : part))}</p>
           </div>
           <figure aria-hidden="true">{figures[key as keyof typeof figures]}</figure>
         </section>

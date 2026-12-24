@@ -5,6 +5,7 @@ A generation is about 30 candidates. The browser draws them all very small, sets
 shows. Until it has, the generation is unsorted, and whoever opens it sorts it.
 """
 
+from base64 import b64decode
 from collections.abc import Collection, Sequence
 from datetime import datetime, timezone
 from random import Random, SystemRandom
@@ -12,15 +13,16 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Query
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from imogene_genome import CHARACTERS, VERSION, Birth, ExpressionError, Node, Rules, breed, read, tree, write
 from imogene_genome.language import photos as used
 
-from . import photos, words
+from . import criteria, photos, words
 from .account import Admitted, Database, Known, Member, Visitor, Welcome
+from .criteria import Criterion
 from .models import Asking, Choice, Evolution, Generation, Individual, Kept, Parentage, Person
 from .refusals import refuse
 
@@ -32,6 +34,7 @@ BOLDNESS = 0.4
 
 Part = Literal["form", "light", "colour"]
 Fault = Literal["flat", "plain", "dark", "pale", "noisy", "lost", "twin", "spare"]
+Lacking = Annotated[str, StringConstraints(pattern=r"^not:.{1,40}$")]  # not what the person looks for, and what it is instead
 Seed = Annotated[int, Field(ge=0, lt=2**53)]  # what a browser can hold exactly
 
 
@@ -81,6 +84,9 @@ class EvolutionOut(BaseModel):
     origin: str
     photos: Photos
     checks_off: list[Fault]
+    look_for: str
+    criteria: list[Criterion]
+    photo_seen: bool
     stem: list[Stem]
     generation: GenerationOut
 
@@ -169,6 +175,9 @@ def _evolution(db: Session, e: Evolution, g: Generation) -> EvolutionOut:
         origin=e.origin,
         photos=_photos(e),
         checks_off=e.checks_off,
+        look_for=e.look_for,
+        criteria=e.criteria,
+        photo_seen=e.photo_seen,
         stem=_stems(db, [e])[e.id],
         generation=_generation(g),
     )
@@ -223,7 +232,7 @@ class FirstOut(BaseModel):
 
 class Shown(BaseModel):
     shown: list[int] = Field(max_length=MOST)  # places of the images in the pool, in order
-    aside: dict[int, Fault] = {}
+    aside: dict[int, Fault | Lacking] = {}
 
 
 class BeginningShown(Beginning, Shown):
@@ -449,6 +458,33 @@ def sort(id: UUID, s: Shown, db: Database, person: Known) -> GenerationOut:
     return _generation(g)
 
 
+def _jpeg(data: str) -> str:
+    if not b64decode(data, validate=True).startswith(b"\xff\xd8\xff"):
+        raise ValueError("not a JPEG image")
+    return data
+
+
+Jpeg = Annotated[str, Field(max_length=200_000), AfterValidator(_jpeg)]
+
+
+class Looking(BaseModel):
+    images: dict[int, Jpeg] = Field(min_length=1, max_length=FROM_PHOTO)  # small pictures of candidates, by their place
+
+
+@router.post("/generations/{id}/marks")
+def marks(id: UUID, s: Looking, db: Database, person: Known) -> dict[int, dict[str, float]]:
+    """How far candidates are what the person looks for, where that needs an eye. The browser sorts with it."""
+    g = _my_generation(db, person, id)
+    e = g.evolution
+    formulas = {i.place: i.formula for i in g.individuals}
+    if not s.images.keys() <= formulas.keys():
+        raise refuse(422, "image_missing")
+    if not e.photo_seen and any(used(read(formulas[place])) for place in s.images):
+        raise refuse(409, "photo_unseen")
+    names = [c.name for c in map(Criterion.model_validate, e.criteria) if c.measure is None]
+    return criteria.mark(db, person, names, s.images) if names else {}
+
+
 @router.post("/images/{id}/put-back")
 def put_back(id: UUID, db: Database, person: Known) -> GenerationOut:
     """Show an image that was set aside, after the others. That it was missed is worth remembering."""
@@ -493,6 +529,8 @@ def open_evolution(id: UUID, db: Database, person: Known, generation: Annotated[
 class EvolutionChange(BaseModel):
     name: str | None = Field(None, max_length=60)
     checks_off: list[Fault] | None = None
+    criteria: list[Criterion] | None = Field(None, max_length=criteria.MOST)  # corrected by the person
+    photo_seen: bool | None = None
 
 
 @router.patch("/evolutions/{id}", status_code=204)
@@ -502,7 +540,34 @@ def change(id: UUID, c: EvolutionChange, db: Database, person: Known) -> None:
         e.name = c.name.strip()
     if c.checks_off is not None:
         e.checks_off = c.checks_off
+    if c.criteria is not None:
+        e.criteria = [x.model_dump() for x in c.criteria]
+    if c.photo_seen is not None:
+        e.photo_seen = c.photo_seen
     db.commit()
+
+
+class LookFor(BaseModel):
+    text: str = Field(max_length=300)
+
+
+class LookForOut(BaseModel):
+    look_for: str
+    criteria: list[Criterion]
+
+
+@router.put("/evolutions/{id}/look-for")
+def look_for(id: UUID, w: LookFor, db: Database, person: Known) -> LookForOut:
+    """What the person looks for, in words, and how it is understood. It holds from the next generation on."""
+    e = _mine(db, person, id)
+    said = w.text.strip()
+    if said != e.look_for or not e.criteria:
+        found = criteria.read(db, person, said) if said else []
+        always = {c["name"].lower() for c in e.criteria if c["always"]}
+        e.criteria = [c.model_copy(update={"always": c.name.lower() in always}).model_dump() for c in found]
+        e.look_for = said
+        db.commit()
+    return LookForOut(look_for=e.look_for, criteria=e.criteria)
 
 
 @router.delete("/evolutions/{id}", status_code=204)

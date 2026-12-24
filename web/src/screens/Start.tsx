@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { type Beginning, type Kept, type Pair, type Picture as Img, Refusal, api, photoUrl } from '../api';
 import { pretty } from '../formula';
 import { membrane, outline } from '../membrane';
-import { Picture, PhotoButton, SAMPLE, Trouble, Waiting, useMe, useSize, useWork } from '../pieces';
+import { Picture, PhotoButton, SAMPLE, Saying, Trouble, Waiting, useMe, useSize, useWork } from '../pieces';
 import { go } from '../place';
 import { photosOf } from './Pool';
 import { POOL, type Sorted, fill, ratio, sort } from '../studio';
@@ -129,20 +129,7 @@ export function Start() {
                       imagine();
                     }}
                   >
-                    <textarea
-                      className="words"
-                      rows={2}
-                      maxLength={300}
-                      aria-label={t.describe}
-                      placeholder={t.forInstance}
-                      value={said}
-                      onChange={(e) => setSaid(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key !== 'Enter' || e.shiftKey) return;
-                        e.preventDefault();
-                        e.currentTarget.form!.requestSubmit();
-                      }}
-                    />
+                    <Saying label={t.describe} example={t.forInstance} value={said} onChange={setSaid} />
                     <button className="quiet" disabled={busy || !said.trim()}>
                       {t.imagine}
                     </button>

@@ -25,6 +25,14 @@
   admin; both take `dev` or `prod`. Migrations 0004 and 0005.
 - **`./imogene.sh nginx prod`** adds Imogene to the site's nginx file on the server, which other applications share: it
   shows the change, keeps the old file, and puts it back if nginx refuses the new one. `imogene.athenadecisions.com` leads to the same place. The README says how to go online.
+- **What I look for**: say it in your own words, in English or French, and Imogene shows what it understood, to be
+  preferred, always wanted or removed. It sorts every generation from the next one on; one of the twelve is still chosen
+  for being different. Calm or lively, few or many colours, dark or light, symmetrical or not are measured in the
+  browser at no cost; Claude marks the rest on small pictures of the candidates, those made from a photo only once the
+  person agrees. What was set aside for it is shown with the reason, as for the checks. When Claude can't look, the
+  images are sorted without it, and Imogene says so. `EYE_MODEL` and `LOOKS_A_DAY` (200 generations for each person)
+  set it. Migration 0008.
+- **Images set aside** are seen whole on a high-density screen, where only a corner of each showed.
 - **The guide on an iPhone**: its pages no longer grow without end in Safari, which froze them.
 - **GitHub's tests**: taking away a second photo has a test of its own, which waits for the drawing to end; it ran out of
   time where there is no graphics card.

@@ -21,7 +21,7 @@ export const test = plain.extend<{ refusals: string[]; watch: void }>({
 
 export { expect };
 
-export const words = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
+export const words = (page: Pick<Page, 'getByRole'>, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
 
 export const noSideways = async (page: Page): Promise<void> =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);

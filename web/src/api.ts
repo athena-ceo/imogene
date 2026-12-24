@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // What the server offers. Every refusal carries a code, which the screens turn into a sentence.
 import type { Tree } from './drawing/plan';
+import type { Criterion, Marks } from './drawing/wishes';
 
 export type Picture = { formula: string; tree: Tree };
 export type Individual = Picture & { id: string; generation: string; evolution: string; parents: string[]; shown: number | null; fault: string | null };
@@ -18,6 +19,9 @@ export type Evolution = {
   name: string;
   photos: Pair;
   checks_off: string[];
+  look_for: string;
+  criteria: Criterion[];
+  photo_seen: boolean;
   stem: Stem[];
   generation: Generation;
 };
@@ -69,7 +73,10 @@ export const api = {
   show: (generation: string, s: Shown) => ask<Generation>('PUT', `/generations/${generation}/shown`, s),
   family: (image: string) => ask<Family>('GET', `/images/${image}/family`),
   putBack: (image: string) => ask<Generation>('POST', `/images/${image}/put-back`),
-  change: (evolution: string, c: { name?: string; checks_off?: string[] }) => ask<void>('PATCH', `/evolutions/${evolution}`, c),
+  /** Has what the person looks for read, and says how it is understood. */
+  lookFor: (evolution: string, text: string) => ask<Pick<Evolution, 'look_for' | 'criteria'>>('PUT', `/evolutions/${evolution}/look-for`, { text }),
+  marks: (generation: string, images: Record<number, string>) => ask<Marks>('POST', `/generations/${generation}/marks`, { images }),
+  change: (evolution: string, c: Partial<Pick<Evolution, 'name' | 'checks_off' | 'criteria' | 'photo_seen'>>) => ask<void>('PATCH', `/evolutions/${evolution}`, c),
   garden: () => ask<Glimpse[]>('GET', '/evolutions'),
   kept: () => ask<Kept[]>('GET', '/kept'),
   keep: (image: string, name: string) => ask<Kept>('PUT', '/kept', { image, name }),

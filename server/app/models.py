@@ -65,11 +65,12 @@ class Photo(Base):
 
 
 class Asking(Base):
-    """What someone asked for in words and what Claude wrote. It also counts what each person asks in a day, and its cost."""
+    """What someone asked Claude and the formulas it wrote. It also counts what each person asks in a day, and its cost."""
 
     __tablename__ = "asking"
     id: Mapped[UUID] = _id()
     person_id: Mapped[UUID] = mapped_column(ForeignKey("person.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(default="formulas")  # formulas, criteria: what someone looks for, eye: images to judge
     said: Mapped[str]
     formulas: Mapped[list]
     model: Mapped[str | None]  # none when no answer came
@@ -89,6 +90,9 @@ class Evolution(Base):
     photo_id: Mapped[UUID | None] = mapped_column(ForeignKey("photo.id", ondelete="SET NULL"))
     photo2_id: Mapped[UUID | None] = mapped_column(ForeignKey("photo.id", ondelete="SET NULL"))
     checks_off: Mapped[list] = mapped_column(default=list)
+    look_for: Mapped[str] = mapped_column(default="")  # what the person looks for, as they wrote it
+    criteria: Mapped[list] = mapped_column(default=list)  # and as it was understood
+    photo_seen: Mapped[bool] = mapped_column(default=False)  # whether Claude may see images made from the person's photo
     created: Mapped[datetime] = _now()
     removed: Mapped[datetime | None]  # leaves the garden; its images stay, since kept images may descend from them
 
