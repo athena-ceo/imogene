@@ -113,7 +113,7 @@ def _request(said: str, parents: Sequence[Node], keep: Collection[str]) -> str:
         "The person already has these images and wants them changed. Write formulas that are still recognisably of this "
         "family, with the change plain to see.\n"
         + "".join(kept)
-        + ("They are filters, made from the person's own photo. Keep using it, through these genes too:\n" if used else "")
+        + ("They are filters, made from the person's own photo. Keep it easy to recognise, and prefer what a photographer would do to it over patterns laid on it, unless the words ask for them. Keep using it, through these genes too:\n" if used else "")
         + "".join(used)
         + f"<images>\n{chr(10).join(map(write, parents))}\n</images>\n<change>\n{said}\n</change>"
     )

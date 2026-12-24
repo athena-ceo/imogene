@@ -79,6 +79,12 @@ float tents(vec2 p,float many,float seed){float v=.12;
    float in_=min((wide-s)*1.2,high*(1.-.18*s*s/max(wide*wide,1e-3))-d),rank=hash(g+71.);if(in_>0.&&rank>top){top=rank;laid=smoothstep(.0,.1,in_)*(.6+.4*hash(g+13.)-.25*d/high);}}
   v=laid;}
  return clamp(v,0.,1.);}
+float luma(vec3 c){return dot(c,vec3(.299,.587,.114));}
+vec3 expose(vec3 c,float stops){vec3 v=c*c*exp2(stops);return sqrt(v/(1.+v*max(0.,1.-exp2(-stops))));}
+vec3 contrast(vec3 c,float k){c=clamp(c,0.,1.);return mix(.5*pow(2.*c+1e-5,vec3(k)),1.-.5*pow(max(2.-2.*c,0.)+1e-5,vec3(k)),step(.5,c));}
+vec3 warmth(vec3 c,float w){vec3 v=c*vec3(1.+.32*w,1.+.02*w,1.-.36*w);return clamp(v*luma(c)/max(luma(v),1e-4),0.,1.);}
+vec3 splittone(vec3 c,vec3 shadows,vec3 lights,float much){float l=luma(c);return clamp(c+much*((shadows-luma(shadows))*(1.-l)+(lights-luma(lights))*l),0.,1.);}
+vec3 solarize(vec3 c,float at){return mix(c/at,(1.-c)/(1.-at),step(at,c));}
 float julia(vec2 z,float a,float ring){float t=mix(3.1,.35,(a+.82)/1.16);vec2 c=1.035*(vec2(cos(t),sin(t))*.5-vec2(cos(2.*t),sin(2.*t))*.25);float d=9.;
  z=clamp(z,-9.,9.)*1.15;for(int i=0;i<60;i++){z=vec2(z.x*z.x-z.y*z.y,2.*z.x*z.y)+c;d=min(d,abs(length(z)-ring));if(dot(z,z)>30.)break;}return pow(clamp(d*1.6,0.,1.),.4);}
 // the shape is off centre, and its outline wanders: lobes and bays rather than a disc

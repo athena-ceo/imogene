@@ -138,8 +138,9 @@ export function plan(expression: Tree): Plan {
       if (name === 'form') return this.as(form!, place, 'number');
       if (name === 'inner') return this.inner(form!, place, toInner);
       if (name === 'at') return this.value(args[0]!, this.as(args[1]!, place, 'place'));
-      const { takes } = GENES[name]!;
+      const { takes, softens } = GENES[name]!;
       const ids = args.map((a, i) => {
+        if (i === softens) return this.as(['blur', args[0]!, a], place, 'colour');
         const want = takes[i]!;
         return this.as(a, place, typeof want === 'object' ? 'number' : want === 'T' ? typeOf(a) : want);
       });

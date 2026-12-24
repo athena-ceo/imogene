@@ -55,6 +55,10 @@ test('a stranger finds the door closed, whatever the address', async ({ page, re
   await expect(page.getByRole('link', { name: 'How to use it' })).toHaveCount(0);
   await noSideways(page);
   await page.getByRole('link', { name: 'Ideas behind it' }).click();
+  await expect(page.getByRole('heading', { name: 'The principles of evolution' })).toBeVisible();
+  await expect(page.locator('.principles dt')).toHaveText(['Variation', 'Reproduction with changes', 'Fitness', 'A target that moves']);
+  await expect(page.locator('.principles dd')).toHaveCount(8);
+  await expect(page.getByRole('link', { name: /^Genetic Programming/ })).toHaveAttribute('href', /mitpress/);
   await expect(page.getByRole('heading', { name: 'You are the environment' })).toBeVisible();
   await expect(page.getByRole('img', { name: 'The same formula, drawn as a tree' })).toBeVisible();
   await noSideways(page);

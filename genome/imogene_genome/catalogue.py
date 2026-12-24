@@ -36,6 +36,8 @@ class Gene:
     part: bool = False  # only meaningful in the light and colour parts of an image
     harmony: bool = False  # its colours are chosen together
     grows: bool = False  # a pattern that develops over many small steps
+    effect: bool = False  # what a photographer does to a photo
+    softens: bool = False  # draws its picture once more, softened
     about: str = ""
 
 
@@ -54,6 +56,8 @@ GENES: dict[str, Gene] = {
         g.get("part", False),
         g.get("harmony", False),
         g.get("pass") == "growth",
+        g.get("effect", False),
+        "softens" in g,
         g["about"],
     )
     for name, g in _data["genes"].items()

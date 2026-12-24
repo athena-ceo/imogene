@@ -151,9 +151,18 @@ const en = {
         'The formula is the genotype, the DNA. The image is the phenotype, the body that grows from it. You choose among bodies, but it is the DNA that is passed on, mixed and changed: the genotype evolves by the fitness of its phenotype in its environment.',
         'Here, that environment is your eye. It is closer to breeding pigeons than to natural selection, and breeders are where Darwin began too: _On the Origin of Species_ opens with them.',
       ],
+      principles: ['The principles of evolution', 'Anything evolves if it varies, if it reproduces with changes, and if some do better than others. That is enough, in a pond as in a computer. And in both, what counts as better changes along the way.'],
+      sides: ['In nature', 'In Imogene'],
+      contrast: [
+        ['Variation', 'No two individuals are quite alike. Mutations happen by chance, without regard to what would be useful.', 'The first formulas are drawn by chance, and chance changes them too. It knows nothing of what you like.'],
+        ['Reproduction with changes', 'Offspring inherit their parents’ DNA, shuffled between the two, with a few errors in copying. Most changes are tiny, and a species takes thousands of generations to change.', 'A child inherits its parents’ formulas, with a gene changed or a branch exchanged. The changes are large, and a generation takes seconds.'],
+        ['Fitness', 'Those that suit their surroundings live longer and leave more descendants. The others die out.', 'The images that please you have children. The others stay behind, though you can always go back and breed one again.'],
+        ['A target that moves', 'Living things are part of each other’s surroundings. Prey grow harder to see, so predators grow better at seeing, and what was good camouflage no longer is. Nobody can say in advance where this race leads.', 'Your eye evolves too. What surprised you ten generations ago is ordinary now, and an image you would never have asked for gives you a taste for others. The images change what you look for, and what you look for changes the images.'],
+      ],
       programs: [
         'Programs that evolve',
         'Most genetic algorithms tune a list of values, fixed in advance: the settings of a design that someone has already made. Genetic programming evolves the program itself. A formula can grow a branch, lose one, or take one from another formula, so its size and shape change as well as its numbers.',
+        'John Koza made it a field of its own with his book of 1992, *Genetic Programming*. His programs, like the formulas here, were written in Lisp.',
       ],
       models: [
         'In an age of language models',
@@ -361,9 +370,18 @@ const fr: typeof en = {
         'La formule est le génotype, l’ADN. L’image est le phénotype, le corps qui en pousse. Vous choisissez parmi les corps, mais c’est l’ADN qui se transmet, se mélange et change : le génotype évolue selon l’adaptation de son phénotype à son environnement.',
         'Ici, cet environnement est votre œil. On est plus près de l’élevage des pigeons que de la sélection naturelle, et c’est aussi par les éleveurs que Darwin a commencé : _L’Origine des espèces_ s’ouvre sur eux.',
       ],
+      principles: ['Les principes de l’évolution', 'Tout évolue, à condition de varier, de se reproduire avec des changements, et que certains réussissent mieux que d’autres. Cela suffit, dans une mare comme dans un ordinateur. Et dans les deux, ce qui réussit change en chemin.'],
+      sides: ['Dans la nature', 'Dans Imogene'],
+      contrast: [
+        ['La variation', 'Deux individus ne sont jamais tout à fait pareils. Les mutations arrivent par hasard, sans égard à ce qui serait utile.', 'Les premières formules sont tirées au hasard, et c’est aussi le hasard qui les change. Il ignore tout de vos goûts.'],
+        ['La reproduction avec changements', 'Les petits héritent de l’ADN de leurs parents, mêlé entre les deux, avec quelques erreurs de copie. La plupart des changements sont infimes, et il faut des milliers de générations pour qu’une espèce change.', 'Un enfant hérite des formules de ses parents, avec un gène changé ou une branche échangée. Les changements sont grands, et une génération prend quelques secondes.'],
+        ['L’adaptation', 'Ceux qui conviennent à leur milieu vivent plus longtemps et laissent plus de descendants. Les autres disparaissent.', 'Les images qui vous plaisent ont des enfants. Les autres restent en arrière, mais vous pouvez toujours y revenir et les croiser.'],
+        ['Une cible qui bouge', 'Les êtres vivants font partie du milieu les uns des autres. Les proies deviennent plus difficiles à voir, alors les prédateurs apprennent à mieux voir, et le bon camouflage d’hier ne l’est plus. Personne ne peut dire d’avance où mène cette course.', 'Votre œil évolue aussi. Ce qui vous surprenait il y a dix générations est devenu banal, et une image que vous n’auriez jamais demandée vous donne le goût d’autres. Les images changent ce que vous cherchez, et ce que vous cherchez change les images.'],
+      ],
       programs: [
         'Des programmes qui évoluent',
         'La plupart des algorithmes génétiques règlent une liste de valeurs, fixée d’avance : les paramètres d’un modèle que quelqu’un a déjà conçu. La programmation génétique fait évoluer le programme lui-même. Une formule peut gagner une branche, en perdre une ou en prendre une à une autre formule : sa taille et sa structure changent autant que ses nombres.',
+        'John Koza en a fait un domaine à part entière avec son livre de 1992, *Genetic Programming*. Ses programmes étaient écrits en Lisp, comme les formules d’ici.',
       ],
       models: [
         'À l’ère des modèles de langage',

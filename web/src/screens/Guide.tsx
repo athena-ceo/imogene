@@ -213,6 +213,7 @@ const READING = [
   ['Alan Turing', 'The Chemical Basis of Morphogenesis', 1952, 'https://doi.org/10.1098/rstb.1952.0012'],
   ['Alfred Gierer, Hans Meinhardt', 'A Theory of Biological Pattern Formation', 1972, 'https://doi.org/10.1007/BF00289234'],
   ['James D. Murray', 'How the Leopard Gets Its Spots', 1988, 'https://doi.org/10.1038/scientificamerican0388-80'],
+  ['John R. Koza', 'Genetic Programming: On the Programming of Computers by Means of Natural Selection', 1992, 'https://mitpress.mit.edu/9780262527910/genetic-programming/'],
   ['Hans Meinhardt', 'The Algorithmic Beauty of Sea Shells', 1995, 'https://doi.org/10.1007/978-3-662-13135-0'],
   ['Shigeru Kondo, Rihito Asai', 'A Reaction–Diffusion Wave on the Skin of the Marine Angelfish Pomacanthus', 1995, 'https://doi.org/10.1038/376765a0'],
 ] as const;
@@ -240,6 +241,23 @@ export function Ideas() {
           </figure>
         </div>
       </div>
+      <section className="principles">
+        <h2>{ideas.principles[0]}</h2>
+        <Said text={ideas.principles.slice(1)} />
+        <dl>
+          {ideas.contrast.map(([principle, ...sides]) => (
+            <div key={principle}>
+              <dt>{principle}</dt>
+              {sides.map((side, i) => (
+                <dd key={side}>
+                  <span>{ideas.sides[i]}</span>
+                  {side}
+                </dd>
+              ))}
+            </div>
+          ))}
+        </dl>
+      </section>
       <div className="ideas">
         {[ideas.programs, ideas.models].map(([title, ...text]) => (
           <section key={title}>

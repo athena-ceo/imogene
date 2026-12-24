@@ -238,6 +238,38 @@ test('diffusion goes from spots to holes, and coral spreads from its points', as
   expect(five).toBeGreaterThan(one!);
 });
 
+test('effects do to a photo what a photographer expects', async ({ page }) => {
+  const formulas = ['(look photo)', '(exposure (look photo) 0)', '(contrast (look photo) 1)', '(saturate (look photo) 1)', '(warmth (look photo) 0)', '(exposure (look photo) 1)', '(contrast (look photo) 2)', '(saturate (look photo) 0)', '(warmth (look photo) 1)', '(warmth (look photo) -1)', '(sharpen photo 0.01 2)', '(focus photo 1 0.05)', '(focus photo 0 0.05)'];
+  // the light of a photo with nothing but effects leaves it as it is
+  const trees = read([...formulas.map((f) => `(free ${f})`), '(image (form (tone photo)) (light 0.9) (colour (look photo)))']);
+  const seen = await page.evaluate((text) => {
+    const trees = JSON.parse(text) as Tree[];
+    const [w, h] = [200, 150];
+    window.engine.sheet(trees, w, h, 5);
+    const all = window.engine.read(trees.length, w, h, 5);
+    return all.map((p) => {
+      let [apart, warm, colour, change] = [0, 0, 0, 0];
+      for (let i = 0; i < p.length; i += 4) {
+        const [r, g, b] = [p[i]!, p[i + 1]!, p[i + 2]!];
+        apart += (Math.abs(r - all[0]![i]!) + Math.abs(g - all[0]![i + 1]!) + Math.abs(b - all[0]![i + 2]!)) / 3;
+        warm += r - b;
+        colour += Math.max(r, g, b) - Math.min(r, g, b);
+        if (i >= 4) change += Math.abs(g - p[i - 3]!);
+      }
+      return Object.fromEntries(Object.entries({ apart, warm, colour, change, ...window.bench.checks.measure(p, w, h) }).filter(([, v]) => typeof v === 'number').map(([k, v]) => [k, ['light', 'contrast'].includes(k) ? v : (v as number) / (w * h)]));
+    }) as Record<string, number>[];
+  }, JSON.stringify(trees));
+  const [plain, noStops, noContrast, noColour, noWarmth, lighter, stronger, grey, warm, cool, sharp, focused, soft, unlit] = seen as [Record<string, number>, ...Record<string, number>[]];
+  for (const same of [noStops, noContrast, noColour, noWarmth, focused, unlit]) expect(same!.apart).toBeLessThan(1.5);
+  expect(lighter!.light).toBeGreaterThan(plain.light! + 0.05);
+  expect(stronger!.contrast).toBeGreaterThan(plain.contrast! * 1.1);
+  expect(grey!.colour).toBeLessThan(1);
+  expect(warm!.warm).toBeGreaterThan(plain.warm! + 10);
+  expect(cool!.warm).toBeLessThan(plain.warm! - 10);
+  expect(sharp!.change).toBeGreaterThan(plain.change! * 1.15);
+  expect(soft!.change).toBeLessThan(plain.change! * 0.8);
+});
+
 test('stripes follow the contours of a value, or cross them', async ({ page }) => {
   // the contours of x run up and down
   const trees = read(['(stripes x 0 4 3)', '(stripes x 1.57 4 3)', '(stripes y 0 4 3)'].map((g) => `(free (tone ${g}))`));

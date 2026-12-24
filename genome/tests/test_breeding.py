@@ -5,10 +5,15 @@ from random import Random
 import pytest
 
 from imogene_genome import CHARACTERS, GENES, Rules, breed, check, first, mate, mutate, photos, read, write
-from imogene_genome.breeding import GROWING, SHAPES, textured
+from imogene_genome.breeding import EFFECTS, GROWING, SHAPES, UNLIT, textured
 from imogene_genome.language import PHOTOS, uses, walk
 
 MANY = 1500
+
+
+def _photograph(n):
+    """Whether an image is a photo with effects, and nothing else."""
+    return n.args[1].args[0].value == (UNLIT,)
 
 
 def _sound(n):
@@ -33,8 +38,8 @@ def test_every_gene_turns_up():
 @pytest.mark.parametrize("photo", [0, 1, 2])
 @pytest.mark.parametrize("shape", SHAPES)
 def test_a_large_shape_is_never_a_flat_cut_out(shape, photo):
-    images = [b.expression for b in first(MANY, Random(10), Rules(photos=photo)) if uses(b.expression, shape)]
-    assert len(images) > 20
+    images = [b.expression for b in first(MANY, Random(10), Rules(photos=photo)) if uses(b.expression, shape) and not _photograph(b.expression)]
+    assert len(images) > (5 if photo else 20)
     for form, light, _ in (e.args for e in images):
         around, inside, where = form.args[0].args
         assert where.name == shape and not uses(inside, shape)
@@ -133,7 +138,8 @@ def test_spirals_differ_in_arms_direction_and_centre():
     winding = [i for i in images if any(uses(i, g) for g in ("shell", "spiral", "swirl"))]
     moved = sum(uses(i, "shift") for i in winding) / len(winding)
     many = sum(uses(i, "scatter") for i in winding) / len(winding)
-    assert moved > 0.25 and many > 0.15 and moved + many < 0.95
+    left = sum(not uses(i, "shift") and not uses(i, "scatter") for i in winding) / len(winding)
+    assert moved > 0.25 and many > 0.15 and left > 0.05
 
 
 def test_first_images_grow_patterns_of_every_kind():
@@ -146,10 +152,10 @@ def test_first_images_grow_patterns_of_every_kind():
 def test_a_photo_is_painted_drawn_and_grown():
     images = [b.expression for b in first(MANY, Random(12), Rules(photos=1))]
     for gene in ("strokes", "engraving"):
-        assert sum(uses(i, gene) for i in images) > MANY * 0.08, gene
+        assert sum(uses(i, gene) for i in images) > MANY * 0.02, gene
     # whatever grows from a photo in the form follows it
     steered = [n for i in images for _, n in walk(i) if n.name in ("growth", "diffusion", "stripes") and uses(n.args[0], "photo")]
-    assert len(steered) > MANY * 0.08
+    assert len(steered) > MANY * 0.02
 
 
 def test_the_patterns_of_shells_seeds_and_coats_have_their_share():
@@ -162,7 +168,37 @@ def test_stripes_flow_around_a_photo_and_not_around_its_grain():
     images = [b.expression for b in first(MANY, Random(15), Rules(photos=1))]
     ways = [n.args[0] for i in images for _, n in walk(i.args[0]) if n.name == "stripes" and uses(n.args[0], "photo")]
     softened = [w for w in ways if w.name == "tone" and w.args[0].name == "blur"]
-    assert len(softened) > MANY * 0.02
+    assert len(softened) > MANY * 0.003
+
+
+@pytest.mark.parametrize("photo", [1, 2])
+def test_most_images_from_a_photo_are_the_photo_with_effects(photo):
+    """Harley, 2026-12-24: merging patterns with a photo is not the best; the usual effects come first."""
+    images = [b.expression for b in first(MANY, Random(16), Rules(photos=photo))]
+    plain = [i for i in images if _photograph(i)]
+    assert len(plain) > MANY * 0.7
+    assert all(any(uses(i, e) for e in (*EFFECTS, "huewheel")) for i in plain)
+    # those that soften need one photo of their own, which a double exposure is not
+    assert not [e for e in EFFECTS if not (photo == 2 and GENES[e].softens) and sum(uses(i, e) for i in plain) < 5]
+    # what is printed in two inks never comes out as a negative
+    inks = [n.args[1:3] for i in plain for _, n in walk(i) if n.name in ("duotone", "splittone")]
+    assert all(sum(light.value) - sum(dark.value) > 1 for dark, light in inks)
+
+
+def test_without_a_photo_effects_are_rare():
+    images = [b.expression for b in first(MANY, Random(17))]
+    assert sum(any(uses(i, e) for e in EFFECTS) for i in images) < MANY * 0.15
+
+
+def test_children_of_a_photo_change_where_it_shows():
+    rng, rules = Random(18), Rules(photos=1)
+    parents = [b.expression for b in first(60, rng, rules) if _photograph(b.expression)]
+    for p in parents:
+        for _ in range(10):
+            child = mutate(p, rng, rules).expression
+            _sound(child)
+            looked = any(uses(part, g) for part in child.args[1:] for g in ("form", "inner"))
+            assert looked or (child.args[1:] != p.args[1:] and any(photos(part) for part in child.args[1:]))
 
 
 def test_two_photos_are_both_there_from_the_start_and_descendants_keep_one():

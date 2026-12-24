@@ -12,6 +12,14 @@
   version being pushed, and stop the push if one fails (`scripts/gate.sh`, turned on by `./imogene.sh start` or `setup`).
 - **The drawing tests no longer fail at random**: Chrome rounds a little differently in the shaders it saved from an
   earlier page, which moved a few dots in photos bent by `julia`. Whole images are now compared by small blocks.
+- **Photos are treated as a photographer would**: sixteen new genes (`exposure`, `contrast`, `saturate`, `warmth`, `fade`,
+  `mono`, `splittone`, `duotone`, `solarize`, `posterize`, `vignette`, `grain`, `sharpen`, `clarity`, `glow`, `focus`).
+  Four first images in five are now the photo with such effects and nothing laid over it; in a quarter of those a pattern
+  says where an effect applies, without being seen. A change that nobody would see, in a form that neither the light nor
+  the colours look at, is no longer made, and the photo must be in a part that shows.
+- **"Ideas behind it" explains the principles of evolution**, in nature and in Imogene: variation, reproduction with
+  changes, fitness, and a target that moves as evolution goes on. It names John Koza's work on genetic programming.
+- A live mock-up of the gene library and the playground, agreed by Harley: `docs/mockups/genes.html`.
 - **New genes from nature**, after the literature on natural patterns: `seeds`, seed heads that open into the scales of a
   cone or the petals of a dahlia; `chevrons` and `tents`, the zigzags of volutes and the triangles of cone shells; and
   `stripes`, coats that flow around a value or a photo. First images, breeding and "Words" all use them.

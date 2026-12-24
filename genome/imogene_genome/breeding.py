@@ -67,7 +67,21 @@ class Rules:
 SHAPES = ("island", "horizon")  # genes that draw one large shape
 GROWING = tuple(g.name for g in GENES.values() if g.grows)
 CENTRED = ("shell", "seeds", "spiral", "swirl")  # genes that wind around a centre
+EFFECTS = tuple(g.name for g in GENES.values() if g.effect)
 TEXTURES = ("noise", "ridged", "cells", "veins", "chevrons", "tents")  # genes that cover the whole image evenly
+
+PATTERNS = frozenset((*SHAPES, *GROWING, *TEXTURES, *STRONG))
+
+# How a photo is treated. Harley finds effects better than patterns merged with it (2026-12-24).
+PHOTOGRAPHS = 0.8  # share of first images that are the photo with effects, and nothing else
+GUIDED = 0.25  # among them, share where a pattern says where the effects apply
+FURTHER = 0.3  # share of the changes to an image from a photo that are one more effect over the whole of it
+UNLIT = 0.9  # the light that leaves a photo as bright as it is
+DETAIL = {"sharpen": 1.0, "clarity": 1.2, "glow": 1.0}
+TONES = {"exposure": 0.7, "contrast": 1.2, "saturate": 1.3, "warmth": 1.2, "fade": 0.7, "splittone": 1.0, "mono": 0.9, "duotone": 0.7, "huewheel": 0.4, "solarize": 0.3, "posterize": 0.3}
+FLAT = {"mono", "duotone", "saturate"}
+PRINT = {"vignette": 0.3, "grain": 0.15}
+GUIDES = {"radius": 1.5, "y": 0.7, "noise": 1.0, "island": 0.5, "horizon": 0.4, "growth": 0.8, "diffusion": 0.7, "stripes": 0.7}
 
 
 # ---- from chance
@@ -107,8 +121,14 @@ class _Grower:
             genes = leaves
         if not genes:  # the genes allowed give nothing of this type
             return colour(rng.choice(SHADES).rgb) if want == COLOUR else number(round(rng.random(), 3))
-        weights = [2.0 if g.part or g.name in PHOTOS else g.weight for g in genes]
+        weights = [2.0 if g.part or g.name in PHOTOS else self.weight(g) for g in genes]
         return self.fill(rng.choices(genes, weights)[0], want, depth, parts)
+
+    def weight(self, gene: Gene) -> float:
+        """How likely a gene is. A photo calls for what photographers do rather than for patterns (Harley, 2026-12-24)."""
+        if not self.rules.photos:
+            return gene.weight
+        return gene.weight * (12 if gene.effect else 0.3 if gene.name in PATTERNS or gene.gives == PLACE else 1)
 
     def fill(self, gene: Gene, want: str, depth: int, parts: bool) -> Node:
         parts = parts and gene.gives != PICTURE
@@ -119,6 +139,10 @@ class _Grower:
                 args.append(self.setting(t))
                 continue
             t = want if t == ANY else t
+            if t == COLOUR and gene.effect and not args and self.rules.photos and self.can("look"):
+                # an effect is for the photo, not for a plain colour
+                args.append(self.effect(depth - 1) if depth > 1 and self.rng.random() < 0.4 else self.seen())
+                continue
             if t == COLOUR and shades and (depth < 3 or self.rng.random() < 0.85):
                 args.append(colour(next(shades)))
             else:
@@ -166,9 +190,82 @@ class _Grower:
             chosen.reverse()
         return [s.rgb for s in chosen]
 
+    # ---- photos
+
+    def seen(self, which: str = "") -> Node:
+        return Node("look", (Node(which or self.rng.choice(PHOTOS[: self.rules.photos])),))
+
+    def one_of(self, shares: dict[str, float], but: Collection[str] = ()) -> str | None:
+        names = [g for g in shares if self.can(g) and g not in but and (g not in GROWING or self.can("noise"))]
+        return self.rng.choices(names, [shares[g] for g in names])[0] if names else None
+
+    def effect(self, depth: int) -> Node:
+        genes = [GENES[g] for g in EFFECTS if self.can(g)]
+        return self.fill(self.rng.choice(genes), COLOUR, depth, False)
+
+    def over(self, name: str, seen: Node) -> Node:
+        """An effect over what is seen so far."""
+        gene = GENES[name]
+        shades = sorted(self.harmony(5), key=sum)
+        while sum(shades[-1]) - sum(shades[0]) < 1.2:  # inks too much alike would hide the photo
+            shades = sorted(self.harmony(5), key=sum)
+        shades = iter((shades[0], shades[-1]))  # the dark one first: the other way round is a negative
+        rest = (self.setting(t) if isinstance(t, Setting) else colour(next(shades)) for t in gene.takes[1:])
+        return Node(name, (seen, *rest))
+
+    def developed(self, seen: Node | None = None, most: int = 3) -> Node:
+        """A photo as a photographer would finish it: its detail, then its tones and colours, then the print."""
+        rng, used = self.rng, set()
+        if seen is None:
+            detail = self.one_of(DETAIL) if rng.random() < 0.5 else None
+            photo = Node(rng.choice(PHOTOS[: self.rules.photos]))
+            seen = Node(detail, (photo, *map(self.setting, GENES[detail].takes[1:]))) if detail else Node("look", (photo,))
+        for _ in range(min(most, rng.choice((1, 2, 2, 3)))):
+            if name := self.one_of(TONES, used):
+                seen = self.over(name, seen)
+                # two ways to give up the colours of the photo are one too many
+                used |= FLAT if name in FLAT else {name}
+        for name, share in PRINT.items():
+            if rng.random() < share and self.can(name):
+                seen = self.over(name, seen)
+        return seen
+
+    def guide(self) -> Node:
+        """A pattern that says where an effect applies, without being seen itself."""
+        rng = self.rng
+        name = self.one_of(GUIDES)
+        if name is None:
+            return number(0.5)
+        gene = GENES[name]
+        if gene.grows:
+            steer = Node("noise", (number(round(rng.uniform(0.6, 1.2), 3)), self.setting(GENES["noise"].takes[1])))
+            return Node("tone", (Node(name, (steer, *map(self.setting, gene.takes[1:]))),))
+        if name == "noise":  # broad clouds: fine ones would hide the photo
+            return Node(name, (number(round(rng.uniform(0.6, 1.6), 3)), self.setting(gene.takes[1])))
+        return self.elsewhere(Node(name, tuple(map(self.setting, gene.takes))))
+
+    def photograph(self) -> Node:
+        """The photo itself with effects: over all of it, or here and there."""
+        rng = self.rng
+        if self.rules.photos == 2:  # a double exposure
+            where = rng.choice((self.guide(), self.guide(), number(0.5), Node("tone", (self.photo(rng.choice(PHOTOS)),))))
+            col = self.developed(Node("dissolve", (self.seen(PHOTOS[0]), self.seen(PHOTOS[1]), where)))
+        elif rng.random() < GUIDED and self.can("dissolve"):
+            if rng.random() < 0.35 and self.can("focus"):
+                col = self.developed(Node("focus", (Node("photo"), self.guide(), self.setting(GENES["focus"].takes[2]))))
+            else:
+                col = self.developed(most=1)
+                more = self.one_of(TONES, {n.name for _, n in walk(col)})
+                col = Node("dissolve", (col, self.over(more, col), self.guide())) if more else col
+        else:
+            col = self.developed()
+        return image(Node("tone", (Node("photo"),)), number(UNLIT), col)
+
     # a first generation follows a few plans, because a tree of pure chance is rarely worth looking at
     def image(self) -> Node:
         rng, photo = self.rng, self.rules.photos > 0
+        if photo and all(map(self.can, ("look", "tone", "dissolve", "contrast"))) and rng.random() < PHOTOGRAPHS:
+            return self.photograph()
         # with two photos, one gives the form and the other the colours
         one, other = rng.sample(PHOTOS, 2) if self.rules.photos == 2 else (PHOTOS[0],) * 2
         self.bare = False
@@ -267,12 +364,19 @@ def _floor(t: str, want: str, photo: bool) -> int:
     return {PICTURE: 0 if photo else 1}.get(want if t == ANY else t, 0)
 
 
+def _seen(root: Node) -> tuple[Node, ...]:
+    """The parts that show. A form that neither the light nor the colours look at is never seen."""
+    if root.name == "image" and not any(uses(part, g) for part in root.args[1:] for g in ("form", "inner")):
+        return root.args[1:]
+    return root.args
+
+
 def _acceptable(n: Node, rules: Rules) -> bool:
     try:
         check(n)
     except ExpressionError:
         return False
-    if rules.photos and not photos(n):
+    if rules.photos and not any(map(photos, _seen(n))):
         return False
     return sum(m.name in STRONG for _, m in walk(n)) <= MOST_STRONG
 
@@ -291,12 +395,13 @@ def _until(make: Callable[[], Birth], rules: Rules, seen: Collection[str] = ()) 
 def _places(root: Node, rules: Rules) -> list[tuple[Path, str | Setting, Node]]:
     """Every position that may change, with what it must hold."""
     found = []
+    seen = _seen(root)
 
     def visit(n: Node, path: Path) -> None:
         for i, (a, slot) in enumerate(zip(n.args, slots(n))):
             here = (*path, i)
             if root.name == "image" and len(path) == 0:
-                if a.name not in rules.keep:
+                if a.name not in rules.keep and a in seen:  # nobody would see the change
                     visit(a, here)
                 continue
             found.append((here, slot, a))
@@ -330,6 +435,11 @@ def _mutate_once(root: Node, rng: Random, rules: Rules) -> tuple[Node, Change] |
     if not places:
         return None
     grower = _Grower(rng, rules)
+    if root.name == "image" and rules.photos and "colour" not in rules.keep and rng.random() < FURTHER:
+        before = root.args[2].args[0]
+        if name := grower.one_of(TONES, {before.name}):
+            after = grower.over(name, before)
+            return put(root, (2, 0), after), Change("wrapped", write(before), write(after))
     path, slot, n = rng.choice(places)
     if n.value is not None and (isinstance(slot, Setting) or rng.random() < 0.8):
         what, new = "nudged", _nudge(n, slot, rng, rules.boldness)
@@ -344,14 +454,14 @@ def _mutate_once(root: Node, rng: Random, rules: Rules) -> tuple[Node, Change] |
             alike = [g for g in GENES.values() if g.name != n.name and n.name in GENES and _alike(g, GENES[n.name]) and grower.can(g.name)]
             if not alike:
                 return None
-            gene = rng.choices(alike, [g.weight + 0.1 for g in alike])[0]
+            gene = rng.choices(alike, [grower.weight(g) + 0.1 for g in alike])[0]
             args = tuple(grower.setting(t) if isinstance(t, Setting) and t != u else a for a, t, u in zip(n.args, gene.takes, GENES[n.name].takes))
             what, new = "exchanged", Node(gene.name, args)
         elif roll < 0.66:
             wrapping = [g for g in grower.allowed(slot, 2, parts) if slot in g.takes or g.gives == ANY]
             if not wrapping:
                 return None
-            shell = grower.fill(rng.choices(wrapping, [g.weight for g in wrapping])[0], slot, 2, parts)
+            shell = grower.fill(rng.choices(wrapping, [grower.weight(g) for g in wrapping])[0], slot, 2, parts)
             holes = [i for i, s in enumerate(slots(shell)) if s == slot]
             what, new = "wrapped", put(shell, (rng.choice(holes),), n)
         elif roll < 0.86 and same:
