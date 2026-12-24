@@ -1,0 +1,24 @@
+<!doctype html>
+<!-- Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Imogene: an island grown from a garden</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans&family=Federo&display=swap">
+<style>
+*{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{color:#f3d9c4;font:18px/1.4 'Alegreya Sans',system-ui,sans-serif;background:#0a1a30 linear-gradient(#176170,#0f3b50 45%,#0a1a30);-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}#view:active{cursor:grabbing}
+#wait{position:fixed;inset:0;display:grid;place-items:center;padding:30px;text-align:center;font:34px/1.2 Federo,Georgia,serif;background:inherit;transition:opacity 1.4s}#wait.gone{opacity:0;pointer-events:none}
+#hint{position:fixed;left:50%;bottom:max(26px,env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);margin:0;padding:10px 24px;text-align:center;background:#0a1a30c4;border-radius:26px 32px 24px 30px/30px 24px 32px 26px;transition:opacity .8s;pointer-events:none}#hint.gone,#card[open]~#hint{opacity:0}
+.touch{display:none}@media(pointer:coarse){.touch{display:inline}.keys{display:none}}
+#thumb{position:fixed;left:-46px;top:-46px;width:92px;height:92px;border:2px solid #f3d9c4a0;border-radius:50%;pointer-events:none}
+#card{position:fixed;inset:auto;right:26px;top:26px;left:auto;margin:0;width:min(400px,calc(100vw - 32px));max-height:calc(100vh - 52px);overflow:auto;border:0;padding:18px 20px 20px;color:inherit;background:#0a1a30ee;border-radius:40px 32px 44px 34px/34px 44px 32px 40px;box-shadow:0 18px 40px -8px #0008}
+#card canvas{display:block;width:100%;border-radius:30px 24px 34px 26px/26px 34px 24px 30px;box-shadow:0 0 0 2px #0a1a30,0 0 0 4px rgb(243 217 196/.45)}
+#card h2{font:400 27px/1.2 Federo,Georgia,serif;margin:16px 4px 8px}#card pre{margin:0 4px;font:13px/1.5 ui-monospace,Menlo,monospace;color:#b9cfc4;white-space:pre-wrap;-webkit-user-select:text;user-select:text}
+#card button{position:absolute;right:26px;top:26px;width:44px;height:44px;border:0;border-radius:62% 38% 46% 54%/60% 52% 48% 40%;font:24px/1 'Alegreya Sans',sans-serif;color:#f3d9c4;background:#0a1a30d0;cursor:pointer}
+@media(max-width:600px){#card{right:16px;left:16px;top:auto;bottom:16px;width:auto;max-height:62vh}}
+:focus-visible{outline:3px solid #f3d9c4;outline-offset:3px}
+</style></head>
+<body><canvas id="view" aria-label="An island to walk around"></canvas><div id="thumb" hidden></div>
+<dialog id="card"><canvas width="800" height="600"></canvas><h2></h2><pre></pre><button aria-label="Close">×</button></dialog>
+<p id="hint"><span class="keys">W A S D or the arrows to walk, Shift to run, drag to look. Click anything to see the image it wears.</span><span class="touch">Left thumb to walk, right thumb to look. Tap anything to see the image it wears.</span></p>
+<div id="wait">The island is growing…</div>
+<script type="module" src="/src/world/page.ts"></script></body></html>

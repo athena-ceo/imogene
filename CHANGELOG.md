@@ -43,6 +43,10 @@
 - **New genes from nature**, after the literature on natural patterns: `seeds`, seed heads that open into the scales of a
   cone or the petals of a dahlia; `chevrons` and `tents`, the zigzags of volutes and the triangles of cone shells; and
   `stripes`, coats that flow around a value or a photo. First images, breeding and "Words" all use them.
+- **A first island grown from images**, to walk around in the browser (`web/world.html`, a sketch outside the application):
+  17 images are its ground, sea, sky, trees, corals and shells. An image's form becomes relief and its colour the colour,
+  under the island's own sun; the sea and one canopy move. Clicking an object shows its image and formula. Drawn with
+  three.js, a new development dependency. Its design and the steps that follow are in `docs/imogene-world.md`.
 
 ### 2026-12-23
 
