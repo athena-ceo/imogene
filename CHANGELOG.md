@@ -10,6 +10,8 @@
   there and failed for lack of time. It now tests the screens with plain tiles in place of images. The tests that draw,
   and the whole path in a browser with real images, run on the Mac's graphics card before each push, on exactly the
   version being pushed, and stop the push if one fails (`scripts/gate.sh`, turned on by `./imogene.sh start` or `setup`).
+- **The drawing tests no longer fail at random**: Chrome rounds a little differently in the shaders it saved from an
+  earlier page, which moved a few dots in photos bent by `julia`. Whole images are now compared by small blocks.
 - **New genes from nature**, after the literature on natural patterns: `seeds`, seed heads that open into the scales of a
   cone or the petals of a dahlia; `chevrons` and `tents`, the zigzags of volutes and the triangles of cone shells; and
   `stripes`, coats that flow around a value or a photo. First images, breeding and "Words" all use them.
