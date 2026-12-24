@@ -30,6 +30,9 @@ test('the island is a side of the garden, and wild until an image is kept', asyn
   await noSideways(page);
   await ashore(page).click();
   await expect(page).toHaveURL(/garden\/island\/ashore$/);
+  // how to move is shown for the hand that holds it: keys, or fingers
+  for (const move of [/to walk/, /look around/]) await expect(page.getByText(move).filter({ visible: true })).toHaveCount(1);
+  await noSideways(page);
   await page.getByRole('link', { name: 'Back to my garden' }).click();
   await expect(ashore(page)).toBeVisible();
   await page.getByRole('link', { name: 'Kept', exact: true }).click();
@@ -53,13 +56,32 @@ test('a kept image is put on the island, and is still there on return', async ({
   await expect(home).toHaveAttribute('aria-pressed', 'true', { timeout: 45_000 });
 });
 
+test('before anything is kept, a thing that is touched wears another of Imogene’s own', async ({ page }) => {
+  await keeper(page);
+  await open(page, '/garden/island?place=sky');
+  const title = card(page).getByRole('heading', { level: 2 });
+  await expect(title).toHaveText('Fair weather');
+  await expect(card(page).locator('.wardrobe button')).toHaveCount(17);
+  await card(page).getByRole('button', { name: 'Violet marble' }).click();
+  await expect(title).toHaveText('Violet marble');
+  await noSideways(page);
+  await page.reload();
+  await expect(title).toHaveText('Violet marble', { timeout: 45_000 });
+  await expect(card(page).getByRole('button', { name: 'Violet marble' })).toHaveAttribute('aria-pressed', 'true');
+  await words(page, 'As Imogene proposed').click();
+  await expect(title).toHaveText('Fair weather');
+  await card(page).getByRole('link', { name: 'New evolution' }).click();
+  await expect(page.getByRole('heading', { name: 'What will it grow from?' })).toBeVisible();
+});
+
 test('a thing that is touched wears another image, and goes back to what was proposed', async ({ page }) => {
   await keeper(page, 'Low tide', 'Old moss', 'Red maze');
   await open(page);
   const { width, height } = page.viewportSize()!;
   await page.mouse.click(width / 2, height * 0.45);
   const title = card(page).getByRole('heading', { level: 2 });
-  await expect(title).toBeVisible();
+  await expect(title).toBeInViewport();
+  await expect(words(page, 'Close')).toBeInViewport();
   await expect(page).toHaveURL(/place=[a-z]+$/);
   const before = (await title.textContent())!;
   const other = card(page).locator('.wardrobe [aria-pressed=false]').first();

@@ -75,6 +75,9 @@ async function ask<T>(method: string, path: string, body?: unknown): Promise<T> 
 
 export const photoUrl = (id: string): string => `${import.meta.env.BASE_URL}api/photos/${id}`;
 
+/** What a place of the island wears: a kept image, or one of Imogene's own, by its name. */
+export type Wearing = { kept: string } | { own: string };
+
 export const api = {
   /** Has formulas written for some words: to begin, or to change some images. */
   imagine: (text: string, images: string[] = [], keep: Part[] = []) => ask<{ id: string }>('POST', '/words', { text, images, keep }),
@@ -105,9 +108,9 @@ export const api = {
   garden: () => ask<Glimpse[]>('GET', '/evolutions'),
   kept: () => ask<Kept[]>('GET', '/kept'),
   keep: (image: string, name: string) => ask<Kept>('PUT', '/kept', { image, name }),
-  /** The kept image chosen for each place of the island where one was. */
-  island: () => ask<Record<string, string>>('GET', '/island'),
-  wear: (place: string, kept: string) => ask<void>('PUT', `/island/${place}`, { kept }),
+  /** The image chosen for each place of the island where one was. */
+  island: () => ask<Record<string, Wearing>>('GET', '/island'),
+  wear: (place: string, image: Wearing) => ask<void>('PUT', `/island/${place}`, image),
   asProposed: (place: string) => ask<void>('DELETE', `/island/${place}`),
   addPhoto: (file: File) => {
     const form = new FormData();

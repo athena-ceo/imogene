@@ -33,7 +33,7 @@ Growth and diffusion need many passes, so they cannot be computed point by point
 
 It is the third side of the garden, at `/garden/island`, and `/garden/island/ashore` once ashore. It needs an account.
 
-- **What is stored** is only what the person chose themselves: table `worn`, one kept image for a place. The rest is worked
+- **What is stored** is only what the person chose themselves: table `worn`, one image for a place, kept or Imogene's own. The rest is worked
   out by the browser at each visit, from the images in the order they were kept (`propose` in `web/src/world/places.ts`): an
   image takes one to four places, those its detail and its tissue suit, and one more image changes at most four of them.
 - **What nothing suits stays wild**: it wears one of the 17 images of `web/tools/world/garden.txt`, as the whole island does
@@ -43,6 +43,9 @@ It is the third side of the garden, at `/garden/island`, and `/garden/island/ash
   and gives the graphics card back when it closes. On a small screen the images are drawn at half the size.
 - `/world.html`, with `npm run dev`, is the island without a screen or an account: the tests of what is drawn use it. On
   GitHub, `web/tests/flat.ts` stands in for it.
+
+- Keys, mouse and fingers are heard in one place (`hands.ts`; the walking stick of a phone is `stick.ts`), and move whoever walks (`walk.ts`) or looks from the air
+  (`flight.ts`). A hand is only shown where dragging does something.
 
 The rules of the land, of walking and of what suits what (`land.ts`, `places.ts`) know nothing of three.js. Not yet tried: a
 real phone, Safari.

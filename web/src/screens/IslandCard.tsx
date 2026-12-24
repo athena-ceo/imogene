@@ -3,15 +3,13 @@
 import { type ReactNode, useEffect, useRef } from 'react';
 import type { Picture as Pictured } from '../api';
 import { membrane, outline } from '../membrane';
-import { Formula, Picture } from '../pieces';
+import { Formula, Link, Picture } from '../pieces';
 import { useWords } from '../words';
 import { type Role, imagesFor, placesFor } from '../world/places';
-import type { Image } from '../world/skins';
-import type { Keepsake } from './Island';
+import { type Keepsake, type Own, type Wearable, isOwn } from './Island';
 
 const PORTRAIT = { width: 350, height: 234 };
 const SMALL = { width: 96, height: 72 };
-const NONE: string[] = [];
 const BEST = 3; // places proposed first
 
 function Card({ picture, photos, name, about, onShut, children }: { picture: Pictured; photos: string[]; name: string; about: string; onShut: () => void; children: ReactNode }) {
@@ -33,32 +31,48 @@ function Card({ picture, photos, name, about, onShut, children }: { picture: Pic
   );
 }
 
-/** What a place wears, and what else it could. */
-export function PlaceCard({ role, on, wild, images, chosen, onChoose, onShut }: { role: Role; on: Keepsake | undefined; wild: Image; images: Keepsake[]; chosen: boolean; onChoose: (kept: string | null) => void; onShut: () => void }) {
+/** What a place wears, and what else it could: what the person kept, then Imogene's own. */
+export function PlaceCard({ role, on, images, own, chosen, onChoose, onShut }: { role: Role; on: Wearable; images: Keepsake[]; own: Own[]; chosen: boolean; onChoose: (image: Wearable | null) => void; onShut: () => void }) {
   const t = useWords();
-  const row = useRef<HTMLDivElement>(null);
-  useEffect(() => void row.current?.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' }), []);
+  const rows = useRef<HTMLDivElement>(null);
+  // what is worn is brought into view along its row; the card itself stays at its top
+  useEffect(() => {
+    const worn = rows.current!.querySelector<HTMLElement>('[aria-pressed=true]');
+    const row = worn?.parentElement;
+    if (row) row.scrollLeft += worn.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - worn.clientWidth) / 2;
+  }, []);
+  const called = (image: Wearable): string => (isOwn(image) ? t.island.names[image.own] : image.name || t.untitled);
+  const row = (title: string, all: Wearable[]): ReactNode => (
+    <div role="group" aria-label={title}>
+      <h4>{title}</h4>
+      <div className="wardrobe">
+        {imagesFor(role, all).map((image) => (
+          <button key={image.id} aria-pressed={image === on} onClick={() => onChoose(image)}>
+            <span style={{ borderRadius: outline(membrane(image.id)) }}>
+              <Picture tree={image.tree} {...SMALL} photos={image.urls} later />
+            </span>
+            {called(image)}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
   return (
-    <Card picture={on ?? wild} photos={on?.urls ?? NONE} name={on ? on.name || t.untitled : t.island.unnamed} about={t.island.places[role]} onShut={onShut}>
-      {images.length > 0 && (
-        <>
-          <h3>{t.island.wearAnother}</h3>
-          <div className="wardrobe" ref={row}>
-            {imagesFor(role, images).map((k) => (
-              <button key={k.id} aria-pressed={k === on} onClick={() => onChoose(k.kept)}>
-                <span style={{ borderRadius: outline(membrane(k.id)) }}>
-                  <Picture tree={k.tree} {...SMALL} photos={k.urls} later />
-                </span>
-                {k.name || t.untitled}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
+    <Card picture={on} photos={on.urls} name={called(on)} about={t.island.places[role]} onShut={onShut}>
+      <h3>{t.island.wearAnother}</h3>
+      <div ref={rows}>
+        {images.length > 0 && row(t.island.yours, images)}
+        {row(t.island.imogenes, own)}
+      </div>
       {chosen && (
         <button className="quiet" onClick={() => onChoose(null)}>
           {t.island.proposed}
         </button>
+      )}
+      {!images.length && (
+        <p>
+          {t.island.keepSome} <Link to={{ screen: 'start' }}>{t.start}</Link>
+        </p>
       )}
     </Card>
   );

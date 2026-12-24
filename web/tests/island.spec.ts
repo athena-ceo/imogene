@@ -42,6 +42,75 @@ test('it is seen whole from above, and is alive while nobody moves', async ({ pa
   expect(await picture(page)).not.toBe(before);
 });
 
+/** Where the eye is once it has come to rest: round the island, above it, and how far from what it looks at. */
+const eye = (page: Page): Promise<{ round: number; up: number; far: number; middle: number }> =>
+  page.evaluate(() => {
+    const { world } = bench;
+    world.stop();
+    for (let i = 0; i < 60; i++) world.moment(0.05);
+    const { x, y, z } = world.camera.position;
+    return { round: Math.atan2(x, z), up: y, far: world.camera.position.distanceTo(world.flight.at), middle: Math.hypot(world.flight.at.x, world.flight.at.z) };
+  });
+
+test('from above, a hand turns it and tilts it, and it stays as it was left', async ({ page }) => {
+  await page.mouse.move(400, 300);
+  await page.mouse.down();
+  await page.mouse.move(600, 400, { steps: 5 });
+  const before = { round: 0.62, up: 37 };
+  const held = await eye(page);
+  await page.mouse.up();
+  expect(held.round).toBeLessThan(before.round - 0.7);
+  expect(held.up).toBeGreaterThan(before.up + 20);
+  const later = await eye(page);
+  expect(Math.abs(later.round - held.round)).toBeLessThan(0.01);
+  expect(await page.evaluate(() => bench.picked)).toEqual([]); // dragging touches nothing
+});
+
+test('from above, scrolling comes closer to what is pointed at, and back to the whole island', async ({ page }) => {
+  const { width, height } = page.viewportSize()!;
+  await page.mouse.move(width * 0.3, height * 0.55);
+  const whole = await eye(page);
+  for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -200);
+  const near = await eye(page);
+  expect(near.far).toBeLessThan(whole.far / 3);
+  expect(near.middle).toBeGreaterThan(5);
+  await page.mouse.wheel(0, -20_000);
+  for (let i = 0; i < 40; i++) await page.mouse.wheel(0, -200);
+  expect(await page.evaluate(() => { const { camera, island } = bench.world; return camera.position.y - island.land.height(camera.position.x, camera.position.z); })).toBeGreaterThan(1);
+  for (let i = 0; i < 40; i++) await page.mouse.wheel(0, 200);
+  const back = await eye(page);
+  expect(back.middle).toBeLessThan(0.1);
+  expect(back.far).toBeGreaterThan(whole.far);
+});
+
+test('from above, two fingers come closer, and touch nothing', async ({ page }) => {
+  const whole = await eye(page);
+  await page.evaluate(() => {
+    const canvas = bench.world.renderer.domElement;
+    canvas.setPointerCapture = () => undefined; // these fingers are not real
+    const finger = (type: string, pointerId: number, clientX: number): boolean => canvas.dispatchEvent(new PointerEvent(type, { pointerId, clientX, clientY: 300, pointerType: 'touch' }));
+    finger('pointerdown', 1, 300);
+    finger('pointerdown', 2, 400);
+    for (let i = 1; i <= 10; i++) (finger('pointermove', 1, 300 - i * 5), finger('pointermove', 2, 400 + i * 5));
+    finger('pointerup', 1, 250);
+    finger('pointerup', 2, 450);
+  });
+  expect((await eye(page)).far).toBeCloseTo(whole.far / 2, 0);
+  expect(await page.evaluate(() => bench.picked)).toEqual([]);
+});
+
+test('from above, the arrows turn it and come closer', async ({ page }) => {
+  const before = await eye(page);
+  await page.keyboard.down('ArrowLeft');
+  const left = await eye(page);
+  await page.keyboard.up('ArrowLeft');
+  expect(left.round).not.toBeCloseTo(before.round, 1);
+  await page.keyboard.down('ArrowUp');
+  const near = await eye(page);
+  await page.keyboard.up('ArrowUp');
+  expect(near.far).toBeLessThan(before.far / 2);
+});
+
 test('one walks with the keyboard once ashore, and only there', async ({ page }) => {
   const from = await place(page);
   await page.keyboard.down('w');
@@ -49,10 +118,50 @@ test('one walks with the keyboard once ashore, and only there', async ({ page })
   expect(await place(page)).toEqual(from);
   await page.keyboard.up('w');
   await page.evaluate(() => bench.world.land(true, true));
-  await expect.poll(() => page.evaluate(() => bench.hints.at(-1))).toBe(true);
+  await expect.poll(() => page.evaluate(() => bench.hints.at(-1))).toBe('walk');
   await page.keyboard.down('w');
   await expect.poll(async () => far(from, await place(page)), { timeout: 20_000 }).toBeGreaterThan(3);
   await page.keyboard.up('w');
+});
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('the stick can be seen ashore, and walks the way it is dragged', async ({ page }) => {
+    const stick = page.locator('.stick');
+    await expect(stick).toBeHidden();
+    await page.evaluate(() => bench.world.land(true, true));
+    await expect(stick).toBeVisible();
+    const from = await place(page);
+    const { x, y, width, height } = (await stick.boundingBox())!;
+    const turn = (): Promise<number> => page.evaluate(() => bench.world.walker.turn);
+    const facing = await turn();
+    await page.mouse.move(x + width / 2, y + height / 2);
+    await page.mouse.down();
+    await page.mouse.move(x + width / 2, y - 60, { steps: 4 });
+    await expect.poll(async () => (await place(page)).z, { timeout: 20_000 }).toBeLessThan(from.z - 3); // north, away from the sea
+    await page.mouse.up();
+    expect(await turn()).toBe(facing);
+    expect(await page.evaluate(() => [bench.world.walker.walked > 3, bench.picked])).toEqual([true, []]);
+    await page.mouse.move(300, 300);
+    await page.mouse.down();
+    await page.mouse.move(200, 300, { steps: 4 });
+    await page.mouse.up();
+    expect(await turn()).not.toBe(facing);
+  });
+
+  test('once someone has walked, they are told that things can be touched, for a while', async ({ page }) => {
+    const told = await page.evaluate(() => {
+      const { world, hints } = bench;
+      world.stop();
+      world.land(true, true);
+      world.moment(0.05);
+      world.walker.walked = 20;
+      for (let i = 0; i < 300; i++) world.moment(0.05);
+      return hints;
+    });
+    expect(told).toEqual(['fly', 'walk', 'touch', null]);
+  });
 });
 
 test('arriving by sea ends on the beach, and a key hurries it', async ({ page }) => {

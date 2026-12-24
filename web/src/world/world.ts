@@ -1,25 +1,33 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
-// An island on the screen: seen from above, turning slowly, or walked on. The screen around it says which.
+// An island on the screen: seen from above, turned in the hand, or walked on. The screen around it says which.
 import * as THREE from 'three';
+import { Flight } from './flight';
+import { Hands } from './hands';
 import { Island } from './island';
 import { smooth } from './land';
 import { Ink } from './looks';
 import type { Role } from './places';
 import { type Image, Skins } from './skins';
+import { Stick } from './stick';
 import { Walker } from './walk';
 
 const [NEAR, FAR] = [0.12, 900];
 const LANDING = 9; // seconds from the sea to the beach
 const KNOWS = 14; // metres walked by someone who has understood how
+const UPRIGHT = 0.8; // a screen narrower than this for its height is held upright
+const TOLD = 12; // seconds in which something is read
 const HANDHELD = 600; // the narrow side of a screen held in the hand
 const calm = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const pause = (): Promise<unknown> => new Promise((done) => setTimeout(done));
 
+/** What a person may not know yet: how to turn the island, how to walk, that things can be touched. */
+export type Hint = 'fly' | 'walk' | 'touch' | null;
+
 export type Heard = {
   /** Something was touched, wearing the image of this place. */
   onPick: (role: Role) => void;
-  /** Whether the person has to be told how to walk. */
-  onHint: (shown: boolean) => void;
+  /** What the person has to be told now. */
+  onHint: (hint: Hint) => void;
   /** The graphics card was taken back: the island has to be opened again. */
   onLost: () => void;
 };
@@ -28,15 +36,17 @@ export class World {
   readonly renderer: THREE.WebGLRenderer;
   readonly island: Island;
   readonly walker: Walker;
+  readonly flight: Flight;
+  private hands: Hands;
   readonly camera = new THREE.PerspectiveCamera(62, 1, NEAR, FAR);
   private ink = new Ink(NEAR, FAR);
   private looking = new THREE.PerspectiveCamera();
   private path: THREE.CatmullRomCurve3;
-  private sight: ReturnType<Island['sight']> | null = null;
   private gone = new AbortController();
-  private thumb = Object.assign(document.createElement('i'), { className: 'thumb', hidden: true });
+  private stick = new Stick(() => this.stir());
   private ashore = false;
-  private hinted = false;
+  private hinted: Hint = null;
+  private untold = TOLD;
   private arriving = LANDING;
   private ratio = Math.min(devicePixelRatio, 2);
   private clock = { now: 0, time: 0, frames: 0, slow: 0 };
@@ -64,14 +74,20 @@ export class World {
     addEventListener('resize', this.resize, { signal });
     // a phone takes the graphics card back from a page left for long
     canvas.addEventListener('webglcontextlost', () => heard.onLost(), { signal });
-    this.walker = new Walker(canvas, this.island.land, this.island.obstacles, this.pick, () => {
-      this.arriving = Math.max(this.arriving, LANDING);
+    const { land, obstacles } = this.island;
+    this.hands = new Hands(canvas, {
+      onPick: this.pick,
+      onDrag: (dx, dy, finger) => (this.ashore ? this.walker.look(dx, dy, finger) : this.flight.drag(dx, dy)),
+      onZoom: (times, x, y) => void (this.ashore || this.flight.zoom(times, this.ground(x, y))),
+      onStir: this.stir,
     });
+    this.walker = new Walker(this.hands, this.stick, land, obstacles);
+    this.flight = new Flight(land, calm());
     const { at } = this.walker;
-    this.path = new THREE.CatmullRomCurve3([new THREE.Vector3(-88, 30, 118), new THREE.Vector3(-34, 19, 104), new THREE.Vector3(2, 7, 82), new THREE.Vector3(at.x, this.island.land.eye(at), at.z)]);
+    this.path = new THREE.CatmullRomCurve3([new THREE.Vector3(-88, 30, 118), new THREE.Vector3(-34, 19, 104), new THREE.Vector3(2, 7, 82), new THREE.Vector3(at.x, land.eye(at), at.z)]);
     this.resize();
     this.moment(LANDING); // already in its place
-    stage.append(canvas, this.thumb);
+    stage.append(canvas, this.stick.element);
     this.clock.now = performance.now();
     this.frame = requestAnimationFrame(this.next);
   }
@@ -80,10 +96,10 @@ export class World {
   close(): void {
     this.stop();
     this.gone.abort();
-    this.walker.leave();
+    this.hands.leave();
     this.skins.release();
     this.renderer.domElement.remove();
-    this.thumb.remove();
+    this.stick.element.remove();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
   }
@@ -99,16 +115,22 @@ export class World {
 
   /** From above, go and look at something that wears the image of a place, or come back. */
   show(role: Role | null): void {
-    this.sight = role && this.island.sight(role);
+    this.flight.show(role && this.island.sight(role));
   }
 
   /** Go ashore by sea, or at once, or back up. */
   land(ashore: boolean, atOnce = calm()): void {
     if (ashore && !this.ashore) this.arriving = atOnce ? LANDING : 0;
-    this.ashore = this.walker.awake = ashore;
-    this.sight = null;
+    this.ashore = ashore;
+    this.stick.element.hidden = !ashore;
+    this.flight.show(null);
     this.camera.clearViewOffset();
   }
+
+  /** Whoever moves does not wait to arrive. */
+  private stir = (): void => {
+    this.arriving = LANDING;
+  };
 
   // ---- what is seen
 
@@ -120,32 +142,42 @@ export class World {
     camera.aspect = innerWidth / innerHeight;
     camera.fov = this.upright ? 74 : 62;
     camera.updateProjectionMatrix();
+    this.flight.fit(this.upright ? 150 : 96);
     this.island.ratio(ratio);
   };
 
   private get upright(): boolean {
-    return this.camera.aspect < 0.8;
+    return this.camera.aspect < UPRIGHT;
+  }
+
+  /** What is behind a place of the screen. */
+  private behind(x: number, y: number): THREE.Raycaster {
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), this.camera);
+    return ray;
+  }
+
+  /** Where the island is, about, behind a place of the screen. */
+  private ground(x: number, y: number): THREE.Vector3 | null {
+    return this.behind(x, y).ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -this.flight.at.y), new THREE.Vector3());
   }
 
   private pick = (x: number, y: number): void => {
-    const ray = new THREE.Raycaster();
-    ray.setFromCamera(new THREE.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), this.camera);
-    const hit = ray.intersectObjects(this.island.wearing, false)[0];
+    const hit = this.behind(x, y).intersectObjects(this.island.wearing, false)[0];
+    this.untold = 0;
     this.heard.onPick(hit ? this.island.worn(hit) : 'sky');
   };
 
   private hover(dt: number): void {
-    const { camera, looking, upright } = this;
-    const turn = 0.62 + this.clock.time * 0.03;
-    const far = upright ? 140 : 90;
+    const { camera, looking, upright, flight } = this;
+    flight.step(dt, this.hands);
     const still = calm();
-    const [eye, at] = this.sight ?? [new THREE.Vector3(Math.sin(turn) * far, far * 0.42, Math.cos(turn) * far), new THREE.Vector3(0, 7, 0)];
     if (this.aside) camera.setViewOffset(innerWidth, innerHeight, upright ? 0 : 200, upright ? innerHeight * 0.27 : 0, innerWidth, innerHeight);
     else camera.clearViewOffset();
-    camera.position.lerp(eye, still ? 1 : 1 - Math.exp(-dt * 2.2));
+    camera.position.lerp(flight.eye, still ? 1 : flight.ease(dt));
     looking.position.copy(camera.position);
-    looking.lookAt(at);
-    camera.quaternion.slerp(looking.quaternion, still ? 1 : 1 - Math.exp(-dt * 3.4));
+    looking.lookAt(flight.at);
+    camera.quaternion.slerp(looking.quaternion, still ? 1 : flight.ease(dt, 1.5));
   }
 
   private arrive(dt: number): void {
@@ -159,20 +191,25 @@ export class World {
     camera.quaternion.copy(looking.quaternion).slerp(facing, smooth(0.6, 1, t));
   }
 
+  private get unknown(): Hint {
+    if (!this.ashore) return this.flight.held ? null : 'fly';
+    if (this.arriving < LANDING * 0.8) return null;
+    if (this.walker.walked < KNOWS) return 'walk';
+    return this.untold > 0 ? 'touch' : null;
+  }
+
   /** What is seen after so many seconds more. */
   moment(dt: number): void {
-    const { camera, walker, thumb } = this;
+    const { camera, walker } = this;
     this.clock.time += dt;
     if (this.ashore) {
       const landing = this.arriving < LANDING;
       walker.step(landing ? 0 : dt, camera);
       if (landing) this.arrive(dt);
     } else this.hover(dt);
-    const hint = this.ashore && this.arriving >= LANDING * 0.8 && walker.walked < KNOWS;
+    const hint = this.unknown;
+    if (hint === 'touch') this.untold -= dt;
     if (hint !== this.hinted) this.heard.onHint((this.hinted = hint));
-    const t = walker.thumb;
-    thumb.hidden = !t;
-    if (t) thumb.style.transform = `translate(${t.from[0]}px,${t.from[1]}px)`;
     this.island.moment(this.clock.time, camera.position);
     this.ink.draw(this.renderer, this.island.scene, camera);
   }

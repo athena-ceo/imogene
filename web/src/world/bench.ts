@@ -3,12 +3,12 @@
 import type { Role } from './places';
 import type { Image } from './skins';
 import { WILD } from './wild';
-import { World } from './world';
+import { type Hint, World } from './world';
 
 const picked: Role[] = [];
-const hints: boolean[] = [];
+const hints: Hint[] = [];
 const open = async (worn: Partial<Record<Role, Image>> = {}): Promise<World> =>
-  World.open(document.body, { ...WILD, ...worn }, { onPick: (role) => void picked.push(role), onHint: (shown) => void hints.push(shown), onLost: () => undefined });
+  World.open(document.body, { ...WILD, ...worn }, { onPick: (role) => void picked.push(role), onHint: (hint) => void hints.push(hint), onLost: () => undefined });
 const bench = { open, picked, hints, WILD };
 export type Bench = typeof bench & { world: World };
 Object.assign(window, { bench });

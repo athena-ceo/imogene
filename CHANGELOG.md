@@ -6,6 +6,13 @@
 
 ### 2026-12-24
 
+- **The island is turned in the hand, seen from the air** (Harley): dragging turns and tilts it, scrolling or two fingers come
+  closer to what is pointed at, down among the plants, and the arrows do the same. It turns by itself until someone takes
+  hold of it, then stays as they leave it. Before, a hand showed there and could do nothing.
+- **On a phone, one walks with a stick that can be seen** (Harley), and dragging anywhere else looks around: both are shown
+  by gestures until someone has walked a little. Then they are told that things can be touched.
+- **Anything on the island can be changed from the first visit** (Harley): it can wear any of Imogene's own 17 images, which
+  now have names, beside those the person kept (migration 0013). Before, someone who had kept nothing was offered nothing.
 - **The island is in the garden**, for anyone with an account, in English and French. It turns slowly, seen from above, and
   one goes ashore to walk on it. What is kept grows there by itself: Imogene proposes what each image becomes, by how fine
   its detail is and whether it is a tissue. Touching a thing shows its image and the others it could wear; « Put it on the

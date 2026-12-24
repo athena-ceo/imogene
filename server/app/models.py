@@ -194,12 +194,14 @@ class Kept(Base):
 
 
 class Worn(Base):
-    """The kept image that someone chose for a place on their island. The other places wear what Imogene proposes."""
+    """The image that someone chose for a place on their island: one they kept, or one of Imogene's own, by its name. The
+    other places wear what Imogene proposes."""
 
     __tablename__ = "worn"
     person_id: Mapped[UUID] = mapped_column(ForeignKey("person.id", ondelete="CASCADE"), primary_key=True)
     place: Mapped[str] = mapped_column(primary_key=True)
-    kept_id: Mapped[UUID] = mapped_column(ForeignKey("kept.id", ondelete="CASCADE"), index=True)
+    kept_id: Mapped[UUID | None] = mapped_column(ForeignKey("kept.id", ondelete="CASCADE"), index=True)
+    own: Mapped[str | None]
 
 
 class Draft(Base):

@@ -37,7 +37,7 @@ export class World implements Pick<Real, 'close' | 'dress' | 'show' | 'land' | '
   show(): void {}
 
   land(ashore: boolean): void {
-    this.heard.onHint(ashore);
+    this.heard.onHint(ashore ? 'walk' : 'fly');
   }
 
   private band(role: Role): void {
