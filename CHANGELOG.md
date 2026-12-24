@@ -6,6 +6,17 @@
 
 ### 2026-12-24
 
+- **An evolution is still or moving** (Harley). « Moving images » is chosen when it begins and can be changed at any time in
+  the pool; still is the default, and every existing evolution stays still. Where images move, the one pointed at moves,
+  then comes back to rest; the opened image moves until it is held still. Where the device asks for less motion, nothing
+  moves until asked. Living tissue goes on growing as it moves.
+- **Motion is a part of the formula, and is inherited**: `(motion (wander 0.66 0.37))`, after the three others or in the
+  free form. A child takes after one of its parents, a little changed, and « Keep the motion » passes it on exactly. It
+  never changes which images are bred. An image without one always moves in the same way, so an evolution can be switched
+  without rewriting anything, and a motion bred before is still there when it is switched back. What the three rhythms
+  mean is in `genes.json`, for any other program that would draw these expressions. New column `evolution.moving`
+  (migration 0010).
+- The mock-up of motion, agreed by Harley: `docs/mockups/motion.html`.
 - **The gene library** ("Genes"): every gene with a live image, by family, in English and French. An open gene has its
   settings as sliders, its formula, and a way into the playground.
 - **The playground**: one image with its formula and its tree, whose every part is an image. Changing one changes the

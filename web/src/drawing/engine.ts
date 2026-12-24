@@ -14,7 +14,7 @@ const LARGEST_PICTURE = 1024; // pictures inside an expression are drawn no larg
 
 export class Engine {
   readonly canvas = document.createElement('canvas');
-  private gl: WebGL2RenderingContext;
+  protected gl: WebGL2RenderingContext;
   private shaders = new Map<string, Shader>();
   private growths = new Map<string, WebGLTexture>();
   private frame: WebGLFramebuffer;
@@ -24,7 +24,8 @@ export class Engine {
   private changes = 0; // how many times the photos were changed
   private pictures: { texture: WebGLTexture; scratch: [WebGLTexture, WebGLTexture]; layers: number } & Frame;
 
-  constructor() {
+  /** Fine pictures show no steps where light moves slowly over a soft shape. They take twice the room. */
+  constructor(private fine = false) {
     const gl = this.canvas.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: true });
     if (!gl) throw new Error('WebGL 2 is not available');
     if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) throw new Error('This graphics card cannot grow tissue');
@@ -177,7 +178,7 @@ export class Engine {
   }
 
   /** Tissue is always grown at one size, so that the small image and the large one are the same. */
-  private grow(pass: Extract<Pass, { kind: 'growth' }>, first: number): WebGLTexture {
+  protected grow(pass: Extract<Pass, { kind: 'growth' }>, first: number): WebGLTexture {
     const { gl } = this;
     // steering that looks at the photo gives other tissue for another photo
     const key = `${pass.key}|${/"photo2?"/.test(pass.key) ? this.changes : ''}`;
@@ -188,15 +189,8 @@ export class Engine {
       return known;
     }
     const area = { width: S.GROWTH_SIZE, height: S.GROWTH_SIZE };
-    const make = (format: number, levels: number): WebGLTexture => {
-      const t = this.texture(gl.TEXTURE_2D, gl.LINEAR, gl.REPEAT);
-      gl.texStorage2D(gl.TEXTURE_2D, levels, format, area.width, area.height);
-      if (levels > 1) gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-      return t;
-    };
-    const steering = make(gl.RGBA8, 1);
-    const levels = Math.log2(S.GROWTH_SIZE) + 1;
-    let [now, next] = [make(gl.RGBA16F, levels), make(gl.RGBA16F, levels)];
+    const steering = this.ground(gl.RGBA8, false);
+    let [now, next] = [this.ground(gl.RGBA16F, true), this.ground(gl.RGBA16F, true)];
     this.target(steering, area);
     this.run(pass.program, first, area, false, S.GROWTH_REACH);
 
@@ -229,9 +223,18 @@ export class Engine {
     return now;
   }
 
+  /** Room for tissue, or for what steers it; with levels, broad areas of it can be read at once. */
+  protected ground(format: number, levels: boolean): WebGLTexture {
+    const { gl } = this;
+    const t = this.texture(gl.TEXTURE_2D, gl.LINEAR, gl.REPEAT);
+    gl.texStorage2D(gl.TEXTURE_2D, levels ? Math.log2(S.GROWTH_SIZE) + 1 : 1, format, S.GROWTH_SIZE, S.GROWTH_SIZE);
+    if (levels) gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    return t;
+  }
+
   // ---- running programs
 
-  private run(program: Program, first: number, area: Frame, own: boolean, reach?: number): void {
+  protected run(program: Program, first: number, area: Frame, own: boolean, reach?: number): void {
     if (own) this.runOne(program, first, area, reach);
     else this.runMany([program], [first], area, 1, 1, reach);
   }
@@ -290,7 +293,7 @@ export class Engine {
 
   // ---- WebGL housekeeping
 
-  private set(s: Shader, values: Values): void {
+  protected set(s: Shader, values: Values): void {
     const { gl } = this;
     gl.useProgram(s.id);
     for (const [name, v] of Object.entries(values)) {
@@ -303,14 +306,14 @@ export class Engine {
     }
   }
 
-  private read2D(s: Shader, name: string, texture: WebGLTexture, unit: number): void {
+  protected read2D(s: Shader, name: string, texture: WebGLTexture, unit: number): void {
     const { gl } = this;
     gl.activeTexture(gl.TEXTURE0 + unit);
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.uniform1i(s.at(name), unit);
   }
 
-  private target(texture: WebGLTexture | null, { width, height }: Frame): void {
+  protected target(texture: WebGLTexture | null, { width, height }: Frame): void {
     const { gl } = this;
     gl.bindFramebuffer(gl.FRAMEBUFFER, texture && this.frame);
     if (texture) gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
@@ -329,14 +332,15 @@ export class Engine {
 
   private room(width: number, height: number, layers: number): Engine['pictures'] {
     const { gl } = this;
+    const format = this.fine ? gl.RGBA16F : gl.RGBA8;
     if (this.pictures) [this.pictures.texture, ...this.pictures.scratch].forEach((t) => gl.deleteTexture(t));
     const scratch = (): WebGLTexture => {
       const t = this.texture(gl.TEXTURE_2D, gl.LINEAR, gl.MIRRORED_REPEAT);
-      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, width, height);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, format, width, height);
       return t;
     };
     const texture = this.texture(gl.TEXTURE_2D_ARRAY, gl.LINEAR, gl.MIRRORED_REPEAT);
-    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA8, width, height, layers);
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, format, width, height, layers);
     return { texture, scratch: [scratch(), scratch()], layers, width, height };
   }
 
@@ -377,7 +381,7 @@ export class Engine {
     return shader;
   }
 
-  private shader(vertex: string, fragment: string): Shader {
+  protected shader(vertex: string, fragment: string): Shader {
     return this.shaders.get(fragment) ?? this.finish(fragment, this.start(vertex, fragment));
   }
 

@@ -3,9 +3,11 @@
 import * as catalogue from './drawing/catalogue';
 import * as checks from './drawing/checks';
 import { Engine } from './drawing/engine';
+import { LivingEngine } from './drawing/living';
+import * as motion from './drawing/motion';
 import * as plan from './drawing/plan';
 import { survey } from './drawing/survey';
 
-const bench = { Engine, catalogue, checks, plan, survey };
+const bench = { Engine, LivingEngine, catalogue, checks, motion, plan, survey };
 export type Bench = typeof bench;
 Object.assign(window, { bench });

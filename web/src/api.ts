@@ -1,10 +1,13 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // What the server offers. Every refusal carries a code, which the screens turn into a sentence.
+import type { Motion } from './drawing/motion';
 import type { Tree } from './drawing/plan';
 import type { Criterion, Marks } from './drawing/wishes';
 
 export type Picture = { formula: string; tree: Tree };
-export type Individual = Picture & { id: string; generation: string; evolution: string; parents: string[]; shown: number | null; fault: string | null };
+/** An image and how it moves, where images move. */
+export type Living = Picture & { motion: Motion };
+export type Individual = Living & { id: string; generation: string; evolution: string; parents: string[]; shown: number | null; fault: string | null };
 export type Generation = { id: string; parent: string | null; place: number; sorted: boolean; images: Individual[] };
 export type Stem = { id: string; parent: string | null; place: number; images: Picture[] };
 export type Glimpse = { id: string; name: string; photos: Pair; stem: Stem[] };
@@ -22,6 +25,7 @@ export type Evolution = {
   look_for: string;
   criteria: Criterion[];
   photo_seen: boolean;
+  moving: boolean;
   stem: Stem[];
   generation: Generation;
 };
@@ -34,9 +38,9 @@ export type Mistake = { mistake: string; message: string; about: Record<string, 
 export type Draft = { text: string; photos: Pair; image: string | null; undo: boolean; reading: (Picture & { places: Places }) | null; mistake: Mistake | null };
 /** What is written in the playground. A step is what undoing comes back to. */
 export type Writing = { text: string; photos?: Pair; image?: string | null; step: boolean };
-export type Beginning = { origin: 'chance' | 'words' | 'photo' | 'kept' | 'formula'; character?: string; photos?: string[]; asking?: string; image?: string; formula?: string };
+export type Beginning = { origin: 'chance' | 'words' | 'photo' | 'kept' | 'formula'; character?: string; photos?: string[]; asking?: string; image?: string; formula?: string; moving?: boolean };
 export type Shown = { shown: number[]; aside: Record<number, string> };
-export type Part = 'form' | 'light' | 'colour';
+export type Part = 'form' | 'light' | 'colour' | 'motion';
 
 export class Refusal extends Error {
   constructor(
@@ -69,7 +73,7 @@ export const photoUrl = (id: string): string => `${import.meta.env.BASE_URL}api/
 export const api = {
   /** Has formulas written for some words: to begin, or to change some images. */
   imagine: (text: string, images: string[] = [], keep: Part[] = []) => ask<{ id: string }>('POST', '/words', { text, images, keep }),
-  first: (b: Beginning, seed?: number) => ask<{ seed: number; source: Picture | null; images: Picture[] }>('POST', '/first', { ...b, seed }),
+  first: (b: Beginning, seed?: number) => ask<{ seed: number; source: Living | null; images: Living[] }>('POST', '/first', { ...b, seed }),
   begin: (b: Beginning, seed: number, s: Shown) => ask<Evolution>('POST', '/evolutions', { ...b, seed, ...s }),
   evolution: (id: string, generation?: string | null) =>
     ask<Evolution>('GET', `/evolutions/${id}${generation ? `?generation=${generation}` : ''}`),
@@ -83,7 +87,7 @@ export const api = {
   /** Has what the person looks for read, and says how it is understood. */
   lookFor: (evolution: string, text: string) => ask<Pick<Evolution, 'look_for' | 'criteria'>>('PUT', `/evolutions/${evolution}/look-for`, { text }),
   marks: (generation: string, images: Record<number, string>) => ask<Marks>('POST', `/generations/${generation}/marks`, { images }),
-  change: (evolution: string, c: Partial<Pick<Evolution, 'name' | 'checks_off' | 'criteria' | 'photo_seen'>>) => ask<void>('PATCH', `/evolutions/${evolution}`, c),
+  change: (evolution: string, c: Partial<Pick<Evolution, 'name' | 'checks_off' | 'criteria' | 'photo_seen' | 'moving'>>) => ask<void>('PATCH', `/evolutions/${evolution}`, c),
   genes: () => ask<{ name: string; genes: Sample[] }[]>('GET', '/playground/genes'),
   draft: () => ask<Draft>('GET', '/playground'),
   write: (w: Writing) => ask<Draft>('PUT', '/playground', w),

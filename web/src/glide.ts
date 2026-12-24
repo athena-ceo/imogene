@@ -4,6 +4,7 @@
 import { type Pair, type Individual, api } from './api';
 import { type Kin, type Spot, type View, ancestry, arrange, between } from './arrange';
 import { membrane, outline } from './membrane';
+import { move } from './mover';
 import { paint, ratio } from './studio';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -39,6 +40,8 @@ export class Glide {
   private dragged = false;
   private idle = 0;
   private stop = new AbortController();
+  private lively = false;
+  private still: (() => void) | null = null; // brings the image in the middle to rest
 
   private kin: Kin = {
     parents: (id) => (this.images.get(id)?.parents ?? []).filter((p) => this.images.has(p)),
@@ -56,6 +59,7 @@ export class Glide {
   end(): void {
     cancelAnimationFrame(this.frameId);
     clearTimeout(this.idle);
+    this.still?.();
     this.stop.abort();
   }
 
@@ -98,6 +102,13 @@ export class Glide {
     if (this.at) void this.go({ image: this.at.image, tree: on });
   }
 
+  /** Let the image in the middle move, or hold it still. It rests while one goes to another, and in the family tree. */
+  stir(on = this.lively): void {
+    this.lively = on;
+    this.still?.();
+    this.still = on && this.at && !this.at.tree && !this.to ? move(this.tile(this.at.image), this.images.get(this.at.image)!, this.photos) : null;
+  }
+
   resize(): void {
     if (this.at && !this.to) this.redraw();
   }
@@ -134,6 +145,7 @@ export class Glide {
   }
 
   private frame(): void {
+    if (this.to) this.still?.();
     const f = this.field();
     const [a, b] = [arrange(this.at!, this.kin, f), this.to ? arrange(this.to, this.kin, f) : null];
     const spots = between(a, b ?? a, this.t);
@@ -183,6 +195,7 @@ export class Glide {
     if (this.stop.signal.aborted) return;
     const { image, tree } = this.at!;
     this.redraw();
+    this.stir();
     const rows = ancestry(image, this.kin);
     this.o.arrived({ image: this.images.get(image)!, tree, ancestors: rows.flat().length - 1, generations: rows.length - 1 });
     // the next step is probably to a neighbour: know it already
@@ -219,6 +232,7 @@ export class Glide {
         this.to = null;
         this.t = 0;
         this.frame();
+        this.stir();
       }
     };
     this.frameId = requestAnimationFrame(step);
@@ -293,6 +307,7 @@ export class Glide {
       this.to = null;
       this.t = 0;
       this.frame();
+      this.stir();
     } else this.frame();
   }
 

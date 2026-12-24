@@ -2,6 +2,7 @@
 // Stands in for the drawing engine where there is no graphics card: a plain tile for each expression, always the same for
 // the same one, with the photo behind it if it uses one. The screens are tested with it on GitHub; images never are.
 import type { Engine as Real, Photo } from '../src/drawing/engine';
+import type { Life, LivingEngine as Moving } from '../src/drawing/living';
 import type { Tree } from '../src/drawing/plan';
 
 export class Engine implements Pick<Real, 'canvas' | 'setPhotos' | 'sheet' | 'read' | 'large' | 'prepare' | 'problem'> {
@@ -71,4 +72,16 @@ export class Engine implements Pick<Real, 'canvas' | 'setPhotos' | 'sheet' | 're
     }
     g.restore();
   }
+}
+
+/** In place of the engine that moves an image: the same tile, drifting. */
+export class LivingEngine extends Engine implements Pick<Moving, 'moment' | 'settle'> {
+  moment(tree: Tree, seconds: number, _: Life, width: number, height: number): void {
+    // the settings of a moving image change all the time, and a tile is made of them: only its genes count here
+    this.sheet([JSON.parse(JSON.stringify(tree).replace(/-?\d+(\.\d+)?(e-?\d+)?(?=[,\]])/g, '0')) as Tree], width, height, 1);
+    const g = this.canvas.getContext('2d')!;
+    g.drawImage(this.canvas, Math.sin(seconds) * width * 0.2, 0);
+  }
+
+  settle(): void {}
 }

@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { type Evolution, type Generation, type Pair, type Part, Refusal, api, photoUrl } from '../api';
 import { membrane, outline } from '../membrane';
-import { Link, Picture, SAMPLE, Trouble, Waiting, useMe, useSize, useWork } from '../pieces';
+import { rest, stirring } from '../mover';
+import { Link, Picture, SAMPLE, Switch, Trouble, Waiting, useMe, useSize, useWork } from '../pieces';
 import { go } from '../place';
 import { POOL, fill, ratio, sort } from '../studio';
 import { useWords } from '../words';
@@ -100,9 +101,15 @@ export function Pool({ evolution, generation, image, aside }: { evolution: strin
       if (await receive(asked)) go({ screen: 'pool', evolution, generation: null, image: null });
     });
 
+  /** The form or the colours, and with either, the motion where there is one. */
+  const parts = ['form', 'colour', ...(e?.moving ? ['motion' as const] : [])] as const;
+  const kept = keep.filter((p) => p !== 'motion' || e?.moving);
+  const hold = (p: Part): void =>
+    setKeep(keep.includes(p) ? keep.filter((x) => x !== p) : p === 'motion' ? [...keep, p] : [...keep.filter((x) => x === 'motion'), p]);
+
   const breed = (): void => {
     const [from, said] = [e!.generation.id, change.trim()];
-    const children = async (): Promise<Evolution> => api.breed(from, chosen, keep, boldness, said ? (await api.imagine(said, chosen, keep)).id : undefined);
+    const children = async (): Promise<Evolution> => api.breed(from, chosen, kept, boldness, said ? (await api.imagine(said, chosen, kept)).id : undefined);
     grow(children());
   };
 
@@ -110,6 +117,13 @@ export function Pool({ evolution, generation, image, aside }: { evolution: strin
   const photos = e ? photosOf(e.photos, shown) : [];
   const { at } = scatter(size.width, size.height, shape, shown.length);
   const away = e ? setAside(e.generation) : [];
+  const turn = (): void =>
+    void work(async () => {
+      const moving = !e!.moving;
+      await api.change(e!.id, { moving });
+      if (!moving) rest();
+      setE((now) => now && { ...now, moving });
+    });
   const update = (generation: Generation): void => setE((now) => now && { ...now, generation });
 
   if (e && aside)
@@ -137,7 +151,11 @@ export function Pool({ evolution, generation, image, aside }: { evolution: strin
                   className="look"
                   aria-label={t.look(n + 1)}
                   style={{ borderRadius: outline(membrane(i.id)) }}
-                  onClick={() => go({ screen: 'pool', evolution, generation, image: i.id })}
+                  {...stirring(e!.moving && !image, i, photos)}
+                  onClick={() => {
+                    rest();
+                    go({ screen: 'pool', evolution, generation, image: i.id });
+                  }}
                 >
                   <Picture tree={i.tree} width={place.width} height={place.height} photos={photos} />
                 </button>
@@ -162,8 +180,8 @@ export function Pool({ evolution, generation, image, aside }: { evolution: strin
         {!trouble && !short.unseen && short.few && !chosen.length && <p className="few">{t.few}</p>}
         {chosen.length > 0 && (
           <div className="how">
-            {(['form', 'colour'] as const).map((p) => (
-              <button type="button" key={p} aria-pressed={keep.includes(p)} onClick={() => setKeep(keep.includes(p) ? keep.filter((x) => x !== p) : [p])}>
+            {parts.map((p) => (
+              <button type="button" key={p} aria-pressed={keep.includes(p)} onClick={() => hold(p)}>
                 {t.keepPart[p]}
               </button>
             ))}
@@ -177,6 +195,7 @@ export function Pool({ evolution, generation, image, aside }: { evolution: strin
         {chosen.length > 0 && me?.words && (
           <input className="tell" aria-label={t.change} placeholder={t.changeFor} maxLength={300} value={change} onChange={(x) => setChange(x.target.value)} />
         )}
+        {e && !chosen.length && <Switch on={e.moving} says={t.moving} disabled={busy} onTurn={turn} />}
         {e && !chosen.length && (
           <button type="button" className="quiet afresh" disabled={busy} onClick={() => grow(api.again(e.generation.id))}>
             {t.others}
@@ -192,6 +211,7 @@ export function Pool({ evolution, generation, image, aside }: { evolution: strin
           image={image}
           pool={e.generation.id}
           chosen={chosen}
+          moving={e.moving}
           onChoose={toggle}
           onMove={(i) => go({ screen: 'pool', evolution, generation, image: i }, true)}
           onClose={(i) => go({ screen: 'pool', evolution: i.evolution, generation: i.generation, image: null })}

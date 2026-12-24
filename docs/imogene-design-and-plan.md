@@ -248,6 +248,23 @@ Functions that need neighbouring pixels (blur, edges, relief) and those that
 move the picture (warp, swirl) are ordinary functions. An expression records the version of the gene library and every
 random seed. A published gene is never changed, only superseded, so an image saved today still looks the same later.
 
+**Motion** (Harley, 2026-12-24). An evolution is either still or moving. It is chosen when it begins, still unless one says
+otherwise, and can be changed later without losing anything.
+
+- How an image moves is a last part of its formula, which may be left out: `(motion (breathe 0.5 0.6))`. There are three
+  rhythms, `wander`, `breathe` and `beat`, each with a pace and a reach. The settings of the genes swing around what is
+  written, so an image sets off from its still self, and living tissue goes on growing.
+- Motion is inherited beside the image: a brood holds the same images whether it moves or not.
+- One image moves at a time, the one pointed at or opened. Twelve at once would be too much for the eye and for most
+  graphics cards. On a phone, only the opened one moves. Nothing moves unasked where the device wants less motion.
+- The garden, the images one keeps and the files one downloads are still for now.
+
+**Where this may lead** (Harley, 2026-12-24): a garden could one day populate a world in three dimensions, in an engine such
+as Unreal, which its owner inhabits. Evolved images and photos would be its textures; creatures evolved in three dimensions
+would live there, with their movements, then their behaviour towards each other and towards people's avatars. Nothing is
+built for it yet. What matters today is that formulas and motions stay plain data, defined in `genes.json` apart from the
+browser's drawing code, so that another engine can read them.
+
 **Variation** follows the paper's seven mutations and two kinds of mating, with choices recorded so that momentum can
 be added. One control, from « stay close » to « surprise me », replaces the original's three settings.
 
@@ -333,7 +350,7 @@ Each step ends with something you can use. Size is relative.
 | **4. Words** | Description to first generation, « more blue » on an existing image, your own criteria in words | Twenty test sentences give usable broods at a known cost; the AI's choices for ten criteria agree with a person's more often than chance picks do | Medium |
 | **5. Genes and playground** | Gene library with live samples, tree editor | Someone who does not know Lisp can build a filter | Medium |
 | **6. Public life** | Gallery and branching first, then voting and the worker; reports and removal | Strangers can continue each other's images and vote, and a generation closes and breeds by itself | Large |
-| **7. Motion and taste** | Time as a gene, cross-dissolves, video export, momentum, learned taste (personal and shared), fractal flames, other environments, exhibition mode, `.cube` export | Decided once real choices exist | Open |
+| **7. Motion and taste** | Evolutions whose images move (done, see « Motion »), cross-dissolves, video export, momentum, learned taste (personal and shared), fractal flames, other environments, exhibition mode, `.cube` export | Decided once real choices exist | Open |
 
 **Groundwork for public evolutions and learned taste, laid in step 2.** These cost little now and would be painful to add later:
 

@@ -25,6 +25,7 @@ from .language import (
     photos,
     put,
     slots,
+    still,
     type_of,
     uses,
     walk,
@@ -41,7 +42,7 @@ TRIES = 60
 class Change:
     """One thing that happened at a birth, so that the family tree can explain a likeness."""
 
-    what: str  # replaced, nudged, exchanged, wrapped, shortened, copied, part, grafted, mixed
+    what: str  # replaced, nudged, exchanged, wrapped, shortened, copied, part, grafted, mixed, motion
     before: str = ""
     after: str = ""
     parent: int | None = None  # which parent it came from, when there are two
@@ -557,7 +558,9 @@ def first(count: int, rng: Random, rules: Rules = Rules()) -> list[Birth]:
 
 
 def breed(parents: Sequence[Node], count: int, rng: Random, rules: Rules = Rules()) -> list[Birth]:
-    """Children of the chosen images. `parents` in each birth are positions in the list given here."""
+    """Children of the chosen images. `parents` in each birth are positions in the list given here. The children are
+    still: how they move is another matter, in motion.py."""
+    parents = [still(p) for p in parents]
     if not parents:
         return first(count, rng, rules)
     brood: list[Birth] = []

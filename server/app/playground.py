@@ -15,12 +15,12 @@ from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from imogene_genome import FAMILIES, SAMPLES, ExpressionError, Node, offers, parse, shown, tree, write
+from imogene_genome import FAMILIES, SAMPLES, ExpressionError, Node, offers, parse, shown, write
 from imogene_genome.language import get
 
 from . import photos
 from .account import Admitted, Database, Known, Visitor, Welcome
-from .evolutions import ImageOut, Photos, ancestor, image_out, mistake, my_individual, now
+from .evolutions import ImageOut, Photos, ancestor, expression, image_out, mistake, my_individual, now
 from .models import Draft, Evolution, Person
 from .refusals import refuse
 
@@ -55,7 +55,7 @@ class DraftOut(BaseModel):
 
 def _reading(text: str) -> ReadingOut:
     r = parse(text)
-    return ReadingOut(formula=write(r.node), tree=tree(r.node), places={_written(p): at for p, at in r.places.items()})
+    return ReadingOut(**image_out(r.node).model_dump(), places={_written(p): at for p, at in r.places.items()})
 
 
 # ---- the gene library
@@ -142,7 +142,7 @@ def take(id: UUID, db: Database, person: Known) -> DraftOut:
     """Go on from an image of one's own."""
     i = my_individual(db, person, id)
     e = i.generation.evolution
-    _step(db, person, Draft(text=i.formula, photo_id=e.photo_id, photo2_id=e.photo2_id, image_id=i.id))
+    _step(db, person, Draft(text=write(expression(i)), photo_id=e.photo_id, photo2_id=e.photo2_id, image_id=i.id))
     db.commit()
     return _out(_steps(db, person, 2))
 

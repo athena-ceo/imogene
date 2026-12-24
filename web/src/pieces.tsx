@@ -53,6 +53,16 @@ export function Link({ to, children, ...more }: { to: Place; children: ReactNode
   );
 }
 
+/** Something that is on or off. */
+export function Switch({ on, label, says, disabled, onTurn }: { on: boolean; label?: string; says: string; disabled?: boolean; onTurn: () => void }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={onTurn}>
+      <i />
+      <span>{says}</span>
+    </button>
+  );
+}
+
 const PATIENCE = 450;
 
 /** The double helix, once something has taken more than a moment. */

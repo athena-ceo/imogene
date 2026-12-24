@@ -4,7 +4,7 @@ import { type Evolution, type Generation, type Individual, api } from '../api';
 import { FAULTS, type Fault } from '../drawing/checks';
 import type { Criterion } from '../drawing/wishes';
 import { membrane, outline } from '../membrane';
-import { Link, Picture, Saying, Trouble, useWork } from '../pieces';
+import { Link, Picture, Saying, Switch, Trouble, useWork } from '../pieces';
 import type { Place } from '../place';
 import { useWords } from '../words';
 
@@ -95,15 +95,6 @@ export function Aside({ e, photos, ratio, words, onPutBack, onChange, back }: Pr
         </section>
       ))}
     </main>
-  );
-}
-
-function Switch({ on, label, says, disabled, onTurn }: { on: boolean; label?: string; says: string; disabled: boolean; onTurn: () => void }) {
-  return (
-    <button role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={onTurn}>
-      <i />
-      <span>{says}</span>
-    </button>
   );
 }
 

@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { type Individual, Refusal, api } from '../api';
 import { type Arrival, Glide } from '../glide';
+import { calm } from '../mover';
 import { Formula, Link, Trouble, useSize } from '../pieces';
 import { go } from '../place';
 import { useWords } from '../words';
@@ -11,17 +12,19 @@ type Props = {
   image: string;
   pool: string;
   chosen: string[];
+  moving: boolean; // whether the images of this evolution move
   onChoose: (id: string) => void;
   onMove: (id: string) => void;
   onClose: (i: { evolution: string; generation: string }) => void;
 };
 
-export function CloseUp({ image, pool, chosen, onChoose, onMove, onClose }: Props) {
+export function CloseUp({ image, pool, chosen, moving, onChoose, onMove, onClose }: Props) {
   const t = useWords();
   const dialog = useRef<HTMLDialogElement>(null);
   const [field, size] = useSize<HTMLDivElement>();
   const glide = useRef<Glide>(null);
   const [here, setHere] = useState<Arrival | null>(null);
+  const [lively, setLively] = useState(() => !calm()); // whether the image in the middle may move
   const [reading, setReading] = useState(false);
   const [trouble, setTrouble] = useState<Refusal | null>(null);
   const move = useRef(onMove);
@@ -46,6 +49,7 @@ export function CloseUp({ image, pool, chosen, onChoose, onMove, onClose }: Prop
     // eslint-disable-next-line
   }, []);
   useEffect(() => glide.current?.mark(chosen), [chosen]);
+  useEffect(() => glide.current?.stir(moving && lively), [moving, lively]);
   useEffect(() => glide.current?.resize(), [size.width, size.height]);
 
   const i = here?.image;
@@ -80,6 +84,7 @@ export function CloseUp({ image, pool, chosen, onChoose, onMove, onClose }: Prop
       <div className="bar">
         <span className="count">{here?.tree ? t.ancestors(here.ancestors, here.generations) : ''}</span>
         <Trouble with={trouble} />
+        {moving && !here?.tree && <button onClick={() => setLively(!lively)}>{lively ? t.holdStill : t.letMove}</button>}
         <button aria-pressed={reading} onClick={() => setReading(!reading)}>
           {reading ? t.hideFormula : t.formula}
         </button>

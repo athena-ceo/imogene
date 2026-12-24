@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
 /** Where there is no graphics card, the screens are tested with plain tiles in place of images. */
-const tiles = { find: /^.*\/drawing\/engine$/, replacement: fileURLToPath(new URL('tests/tiles.ts', import.meta.url)) };
+const tiles = { find: /^.*\/drawing\/(engine|living)$/, replacement: fileURLToPath(new URL('tests/tiles.ts', import.meta.url)) };
 
 export default defineConfig(({ mode }) => ({
   // the gene catalogue is read from ../genome, so that there is only one

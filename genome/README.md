@@ -22,7 +22,13 @@ print(write(children[0].expression), children[0].changes)
 - `genes.json`: every gene once, with the types it takes and gives, its cost and its drawing code. The drawing library
   reads the same file.
 - `language.py`: reading, writing, checking and measuring expressions.
+- `motion.py`: how motion is inherited, beside the image and without changing it.
 - `breeding.py`: chance, mutation and mating, after Karl Sims, « Artificial Evolution for Computer Graphics », 1991.
+
+An image may say how it moves, in a last part: `(image (form …) (light …) (colour …) (motion (wander 0.66 0.37)))`.
+What a rhythm, its pace and its reach mean is written in `genes.json`, under `motion`, so that any program that draws
+these expressions can move them in the same way. `still` takes the motion away; `motion_of` says how any image moves, also
+one where nothing is written.
 
 The library lives inside the application's repository while both change together. It has no dependency on it, so it can
 move to its own.

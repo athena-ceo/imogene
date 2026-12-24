@@ -6,7 +6,7 @@ shows. Until it has, the generation is unsorted, and whoever opens it sorts it.
 """
 
 from base64 import b64decode
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from datetime import datetime, timezone
 from random import Random, SystemRandom
 from typing import Annotated, Literal
@@ -17,7 +17,25 @@ from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from imogene_genome import CHARACTERS, VERSION, Birth, ExpressionError, Node, Rules, breed, read, tree, write
+from imogene_genome import (
+    CHARACTERS,
+    MOTION,
+    VERSION,
+    Birth,
+    ExpressionError,
+    Motion,
+    Node,
+    Rules,
+    animate,
+    at_rest,
+    breed,
+    motion_of,
+    read,
+    still,
+    tree,
+    write,
+)
+from imogene_genome.language import PARTS, motion, moving
 from imogene_genome.language import photos as used
 
 from . import criteria, photos, words
@@ -32,7 +50,16 @@ FROM_PHOTO = 60  # about half of what grows from a photo no longer shows it
 MOST = 300  # candidates in one generation, however often more are asked for
 BOLDNESS = 0.4
 
-Part = Literal["form", "light", "colour"]
+Part = Literal["form", "light", "colour", "motion"]
+
+
+def _some_free(keep: list[Part]) -> list[Part]:
+    if set(PARTS) <= set(keep):
+        raise ValueError("nothing is left to change")
+    return keep
+
+
+Keeps = Annotated[list[Part], Field(max_length=3), AfterValidator(_some_free)]
 Fault = Literal["flat", "plain", "dark", "pale", "noisy", "lost", "twin", "spare"]
 Lacking = Annotated[str, StringConstraints(pattern=r"^not:.{1,40}$")]  # not what the person looks for, and what it is instead
 Seed = Annotated[int, Field(ge=0, lt=2**53)]  # what a browser can hold exactly
@@ -43,7 +70,8 @@ Seed = Annotated[int, Field(ge=0, lt=2**53)]  # what a browser can hold exactly
 
 class ImageOut(BaseModel):
     formula: str
-    tree: list | float | dict
+    tree: list | float | dict  # what is drawn, without the motion
+    motion: Motion  # how it moves, if it does: as written, or as it would
 
 
 class IndividualOut(ImageOut):
@@ -87,6 +115,7 @@ class EvolutionOut(BaseModel):
     look_for: str
     criteria: list[Criterion]
     photo_seen: bool
+    moving: bool
     stem: list[Stem]
     generation: GenerationOut
 
@@ -119,16 +148,22 @@ def _photos(e: Evolution) -> Photos:
 
 
 def image_out(n: Node) -> ImageOut:
-    return ImageOut(formula=write(n), tree=tree(n))
+    return ImageOut(formula=write(n), tree=tree(still(n)), motion=motion_of(n))
 
 
 def _image(formula: str) -> ImageOut:
     return image_out(read(formula))
 
 
+def expression(i: Individual) -> Node:
+    """An image as it is in its evolution. Where images move, each says how, also one born before they did."""
+    n = read(i.formula)
+    return moving(n, motion_of(n).node) if i.generation.evolution.moving else n
+
+
 def _individual(i: Individual) -> IndividualOut:
     return IndividualOut(
-        **_image(i.formula).model_dump(),
+        **image_out(expression(i)).model_dump(),
         id=i.id,
         generation=i.generation_id,
         evolution=i.generation.evolution_id,
@@ -137,6 +172,16 @@ def _individual(i: Individual) -> IndividualOut:
         shown=i.shown,
         fault=i.fault,
     )
+
+
+def _pictures(formulas: Iterable[str]) -> set[str]:
+    """Formulas without their motions: two images that only move differently are the same one."""
+    return {write(still(read(f))) for f in formulas}
+
+
+def _live(brood: Sequence[Birth], parents: Sequence[Node], seed: int, moves: bool, boldness: float = BOLDNESS, keep: Collection[str] = ()) -> list[Birth]:
+    """A brood as it is stored: each image with its motion where images move."""
+    return animate(brood, parents, Random(seed), boldness, keep) if moves else at_rest(brood, parents)
 
 
 def _shown(images: Sequence[Individual]) -> list[Individual]:
@@ -182,6 +227,7 @@ def _evolution(db: Session, e: Evolution, g: Generation) -> EvolutionOut:
         look_for=e.look_for,
         criteria=e.criteria,
         photo_seen=e.photo_seen,
+        moving=e.moving,
         stem=_stems(db, [e])[e.id],
         generation=_generation(g),
     )
@@ -225,13 +271,14 @@ class Beginning(BaseModel):
     asking: UUID | None = None  # what was described in words
     image: UUID | None = None  # a kept image, or the one a formula came from
     formula: str = Field("", max_length=20_000)
+    moving: bool | None = None  # whether its images move; if nothing is said, as the image it grows from
     seed: Seed | None = None
 
 
 class FirstOut(BaseModel):
     seed: int
     source: ImageOut | None
-    images: list[ImageOut]
+    images: list[ImageOut]  # their motions are those they have if they are to move
 
 
 class Shown(BaseModel):
@@ -287,7 +334,7 @@ def _first(db: Session, person: Person | None, b: Beginning, seed: int) -> tuple
 class Wish(BaseModel):
     text: str = Field(min_length=1, max_length=300)
     images: list[UUID] = Field([], max_length=12)  # to change; none to begin
-    keep: list[Part] = Field([], max_length=2)
+    keep: Keeps = []
 
 
 class WishOut(BaseModel):
@@ -306,10 +353,12 @@ def first_images(b: Beginning, db: Database, person: Visitor) -> FirstOut:
     """The first images, before anything is saved."""
     seed = SystemRandom().randrange(2**53) if b.seed is None else b.seed
     source, brood = _first(db, person, b, seed)
+    parents = [source] if source else []
+    rest, live = (_live(brood, parents, seed, moves) for moves in (False, True))
     return FirstOut(
         seed=seed,
         source=image_out(source) if source else None,
-        images=[image_out(x.expression) for x in brood],
+        images=[image_out(r.expression).model_copy(update={"motion": motion_of(x.expression)}) for r, x in zip(rest, live)],
     )
 
 
@@ -340,6 +389,7 @@ def begin(b: BeginningShown, db: Database, person: Welcome) -> EvolutionOut:
         photos.mine(db, person, photo)
     one, two = [*chosen, None, None][:2]
     e = Evolution(person_id=person.id, origin=b.origin, character=b.character, photo_id=one, photo2_id=two, checks_off=[])
+    e.moving = b.moving if b.moving is not None else bool(source and motion(source))
     db.add(e)
     db.flush()
     if b.origin == "formula" and source:
@@ -351,7 +401,7 @@ def begin(b: BeginningShown, db: Database, person: Welcome) -> EvolutionOut:
     g.asking_id = b.asking if b.origin == "words" else None
     db.add(g)
     db.flush()
-    _add(db, g, brood, [root] if root else [])
+    _add(db, g, _live(brood, [source] if source else [], b.seed, e.moving), [root] if root else [])
     _sort(g, b)
     db.commit()
     return _evolution(db, e, g)
@@ -394,18 +444,20 @@ def _sort(g: Generation, s: Shown) -> None:
 def _brood(
     db: Session, e: Evolution, g: Generation, parents: Sequence[Individual], seed: int, known: Collection[str] = ()
 ) -> list[Birth]:
-    """Candidates for a generation: children of some images, without the formulas already known."""
+    """Candidates for a generation: children of some images, without the pictures already known."""
     nodes = [read(p.formula) for p in parents]
     count = 2 if e.photo2_id else max([int(e.origin == "photo"), *map(used, nodes)])
-    rules = Rules(photos=count, keep=frozenset(g.keep), genes=CHARACTERS.get(e.character), boldness=g.boldness)
+    rules = Rules(photos=count, keep=frozenset(g.keep) - {MOTION}, genes=CHARACTERS.get(e.character), boldness=g.boldness)
     if g.asking_id:
-        return _sown([read(f) for f in db.get_one(Asking, g.asking_id).formulas], seed, rules, known, len(parents))
-    return [b for b in breed(nodes, _size(count), Random(seed), rules) if write(b.expression) not in known]
+        brood = _sown([read(f) for f in db.get_one(Asking, g.asking_id).formulas], seed, rules, known, len(parents))
+    else:
+        brood = [b for b in breed(nodes, _size(count), Random(seed), rules) if write(b.expression) not in known]
+    return _live(brood, nodes, seed, e.moving, g.boldness, g.keep)
 
 
 class Breeding(BaseModel):
     chosen: list[UUID] = Field(min_length=1, max_length=MOST)
-    keep: list[Part] = Field([], max_length=2)
+    keep: Keeps = []
     boldness: float = Field(BOLDNESS, ge=0, le=1)
     asking: UUID | None = None  # how they should change, in words
 
@@ -447,7 +499,7 @@ def again(id: UUID, db: Database, person: Known) -> EvolutionOut:
     g = _my_generation(db, person, id)
     e = db.get(Evolution, g.evolution_id, with_for_update=True)
     assert e
-    known = set(db.scalars(select(Individual.formula).join(Generation).where(Generation.evolution_id == e.id)))
+    known = _pictures(db.scalars(select(Individual.formula).join(Generation).where(Generation.evolution_id == e.id)))
     return _grow(db, e, Generation(parent_id=g.parent_id, keep=g.keep, boldness=g.boldness, asking_id=g.asking_id), _parents(db, g), known)
 
 
@@ -459,7 +511,7 @@ def more(id: UUID, db: Database, person: Known) -> GenerationOut:
         raise refuse(409, "enough")
     e = g.evolution
     parents = _parents(db, g)
-    known = {i.formula for i in g.individuals}
+    known = _pictures(i.formula for i in g.individuals)
     _add(db, g, _brood(db, e, g, parents, g.seed + len(g.individuals), known), parents)
     db.commit()
     return _generation(g)
@@ -546,6 +598,7 @@ class EvolutionChange(BaseModel):
     checks_off: list[Fault] | None = None
     criteria: list[Criterion] | None = Field(None, max_length=criteria.MOST)  # corrected by the person
     photo_seen: bool | None = None
+    moving: bool | None = None
 
 
 @router.patch("/evolutions/{id}", status_code=204)
@@ -559,6 +612,8 @@ def change(id: UUID, c: EvolutionChange, db: Database, person: Known) -> None:
         e.criteria = [x.model_dump() for x in c.criteria]
     if c.photo_seen is not None:
         e.photo_seen = c.photo_seen
+    if c.moving is not None:
+        e.moving = c.moving
     db.commit()
 
 

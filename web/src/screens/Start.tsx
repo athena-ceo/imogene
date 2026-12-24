@@ -1,15 +1,16 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 import { useEffect, useRef, useState } from 'react';
-import { type Beginning, type Kept, type Mistake, type Pair, type Picture as Img, Refusal, api, photoUrl } from '../api';
+import { type Beginning, type Kept, type Living, type Mistake, type Pair, type Picture as Img, Refusal, api, photoUrl } from '../api';
 import { membrane, outline } from '../membrane';
-import { FormulaField, Picture, PhotoButton, SAMPLE, Saying, Trouble, Waiting, useMe, useSize, useWork } from '../pieces';
+import { rest, stirring } from '../mover';
+import { FormulaField, Picture, PhotoButton, SAMPLE, Saying, Switch, Trouble, Waiting, useMe, useSize, useWork } from '../pieces';
 import { go } from '../place';
 import { photosOf } from './Pool';
 import { POOL, type Sorted, fill, ratio, sort } from '../studio';
 import { explain, useWords } from '../words';
 
 type Origin = Beginning['origin'];
-type First = { seed: number; source: Img | null; images: Img[]; sorted: Sorted; asked: Beginning; photos: string[]; ratio: number };
+type First = { seed: number; source: Living | null; images: Living[]; sorted: Sorted; asked: Beginning; photos: string[]; ratio: number };
 
 const CHARACTERS = ['everything', 'tissue', 'land', 'ink', 'geometry'];
 const EXAMPLE =
@@ -52,6 +53,7 @@ export function Start() {
   const [shelf, setShelf] = useState<Kept[]>([]);
   const [image, setImage] = useState<string | null>(null);
   const [formula, setFormula] = useState(EXAMPLE);
+  const [moving, setMoving] = useState(false);
   const [throws, setThrows] = useState(0);
   const [first, setFirst] = useState<First | null>(null);
   const { busy, trouble, work } = useWork();
@@ -104,7 +106,7 @@ export function Start() {
 
   const imagine = (): void => void work(async () => setAsking((await api.imagine(said)).id));
 
-  const begin = (): void => void work(() => beginWith(first!));
+  const begin = (): void => void work(() => beginWith({ ...first!, asked: { ...first!.asked, moving } }));
 
   const origins: [Origin, React.ReactNode][] = [
     ['chance', <Picture tree={CHANCE} width={70} height={70} photos={[]} />],
@@ -189,7 +191,7 @@ export function Start() {
         ))}
         <Trouble with={trouble} />
       </section>
-      <FirstImages first={first} />
+      <FirstImages first={first} moving={moving} />
       <div className="foot">
         {origin === 'chance' && (
           <div className="characters" role="group">
@@ -200,6 +202,14 @@ export function Start() {
             ))}
           </div>
         )}
+        <Switch
+          on={moving}
+          says={t.moving}
+          onTurn={() => {
+            rest();
+            setMoving(!moving);
+          }}
+        />
         {origin !== 'formula' && (
           <button className="quiet afresh" disabled={busy || !first} onClick={() => setThrows(throws + 1)}>
             {t.again}
@@ -229,7 +239,7 @@ export function scatter(width: number, height: number, shape: number, count = PO
   };
 }
 
-function FirstImages({ first }: { first: First | null }) {
+function FirstImages({ first, moving }: { first: First | null; moving: boolean }) {
   const t = useWords();
   const [ref, { width, height }] = useSize<HTMLElement>();
   const single = first?.source && first.asked.origin === 'formula' ? first.source : null;
@@ -238,7 +248,7 @@ function FirstImages({ first }: { first: First | null }) {
   return (
     <section className="pool" ref={ref} aria-label={t.firstImages}>
       {first && single && (
-        <div className="cell" style={{ width: big, height: big / first.ratio, left: '50%', top: '50%', borderRadius: outline(membrane('single')) }}>
+        <div className="cell" style={{ width: big, height: big / first.ratio, left: '50%', top: '50%', borderRadius: outline(membrane('single')) }} {...stirring(moving, single, first.photos)}>
           <Picture tree={single.tree} width={big} height={big / first.ratio} photos={first.photos} />
         </div>
       )}
@@ -248,7 +258,7 @@ function FirstImages({ first }: { first: First | null }) {
           const image = first.images[k]!;
           const place = at(i);
           return (
-            <div key={image.formula} className="cell" style={{ ...place, borderRadius: outline(membrane(image.formula)), animationDelay: `${i * 35}ms` }}>
+            <div key={image.formula} className="cell" style={{ ...place, borderRadius: outline(membrane(image.formula)), animationDelay: `${i * 35}ms` }} {...stirring(moving, image, first.photos)}>
               <Picture tree={image.tree} width={place.width} height={place.height} photos={first.photos} />
             </div>
           );

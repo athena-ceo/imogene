@@ -6,7 +6,7 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from difflib import get_close_matches
 
-from .catalogue import ANY, COLOUR, COLOUR_NAMES, COLOURS, GENES, LIMITS, NUMBER, PICTURE, Setting, tidy
+from .catalogue import ANY, COLOUR, COLOUR_NAMES, COLOURS, GENES, LIMITS, MOTION, NUMBER, PICTURE, RHYTHMS, Gene, Setting, tidy
 
 Path = tuple[int, ...]
 Span = tuple[int, int]  # from one character of a text to another, the last not included
@@ -28,6 +28,7 @@ MISTAKES = {
     "no_function": "There is no function called « {name} ».",
     "three_parts": "An image has three parts: (form …), (light …) and (colour …), in this order.",
     "free_one": "« free » takes one expression.",
+    "one_rhythm": "« motion » takes one rhythm, as in (motion (breathe 0.5 0.6)).",
     "bad_start": "An expression starts with « image » or « free ».",
     "over_limit": "This expression is over the limit for {what}: {value:g}, at most {limit}.",
     "wrong_type": "« {text} » gives a {given}, but a {wanted} is needed here.",
@@ -74,6 +75,29 @@ def colour(rgb: tuple[float, float, float]) -> Node:
 
 def image(form: Node, light: Node, col: Node) -> Node:
     return Node("image", (Node("form", (form,)), Node("light", (light,)), Node("colour", (col,))))
+
+
+# ---- motion, the last part of an image, which may be left out
+
+
+def _moves(root: Node) -> bool:
+    return root.name in ("image", "free") and len(root.args) > 1 and root.args[-1].name == MOTION and bool(root.args[-1].args)
+
+
+def motion(root: Node) -> Node | None:
+    """How an image is written to move: its rhythm, with its pace and its reach. None where nothing is written."""
+    return root.args[-1].args[0] if _moves(root) else None
+
+
+def still(root: Node) -> Node:
+    """An image without its motion. What is drawn, bred and measured is this."""
+    return Node(root.name, root.args[:-1]) if _moves(root) else root
+
+
+def moving(root: Node, rhythm: Node | None) -> Node:
+    """An image with this motion instead of its own."""
+    image = still(root)
+    return Node(image.name, (*image.args, Node(MOTION, (rhythm,)))) if rhythm else image
 
 
 # ---- reading and writing
@@ -131,7 +155,7 @@ def parse(text: str) -> Reading:
     return Reading(node, places)
 
 
-_ABOUT_A_NAME = ("no_function", "arguments", "not_inside", "wrong_part", "bad_start", "three_parts", "free_one")
+_ABOUT_A_NAME = ("no_function", "arguments", "not_inside", "wrong_part", "bad_start", "three_parts", "free_one", "one_rhythm")
 
 
 def _number(token: str) -> float | None:
@@ -197,6 +221,8 @@ def type_of(n: Node) -> str:
         return COLOUR
     if n.name in PARTS and n.args:
         return PARTS[n.name]
+    if n.name in RHYTHMS or (n.name == MOTION and n.args):
+        return MOTION
     gene = GENES.get(n.name)
     if gene is None:
         raise ExpressionError("no_function", name=n.name)
@@ -220,6 +246,7 @@ def slots(n: Node) -> tuple[str | Setting, ...]:
 
 def check(root: Node) -> None:
     """Raise unless the expression is well formed, correctly typed and within the limits."""
+    whole, root = root, still(root)
     if root.name in ("image", "free"):
         _known(root)
     if root.name == "image":
@@ -233,28 +260,48 @@ def check(root: Node) -> None:
         _check(root.args[0], COLOUR, (0,), strict=False, parts=False)
     else:
         raise ExpressionError("bad_start", nearest=_nearest(root.name, ("image", "free")))
+    if whole is not root:
+        _check_motion(whole.args[-1], (len(root.args),))
     m = measure(root)
     for what, limit in LIMITS.items():
         if m[what] > limit:
             raise ExpressionError("over_limit", what=what, value=m[what], limit=limit)
 
 
+def _check_motion(part: Node, path: Path) -> None:
+    if len(part.args) != 1 or part.args[0].value is not None:
+        raise ExpressionError("one_rhythm", path)
+    n, path = part.args[0], (*path, 0)
+    if n.name not in RHYTHMS:
+        raise ExpressionError("no_function", path, nearest=_nearest(n.name, RHYTHMS), name=n.name)
+    _check_count(n, RHYTHMS[n.name], path)
+    for i, (a, slot) in enumerate(zip(n.args, RHYTHMS[n.name].takes)):
+        _check_setting(n, a, slot, (*path, i))
+
+
 def _nearest(word: str, words: Iterable[str]) -> str | None:
     return next(iter(get_close_matches(word, words, 1)), None)
+
+
+def _of_motion(root: Node, path: Path, n: Node) -> bool:
+    """Whether this belongs to a motion, wherever it is: one out of its place is said to be so, not to be unknown."""
+    return (n.name == MOTION and bool(n.args)) or (n.name in RHYTHMS and get(root, path[:-1]).name == MOTION)
 
 
 def _known(root: Node) -> None:
     """Raise at the first name that is no function, with the one that may have been meant."""
     for path, n in walk(root):
-        if path and n.value is None and n.name not in GENES and n.name not in (*PARTS, "image", "free"):
+        if path and n.value is None and n.name not in GENES and n.name not in (*PARTS, "image", "free") and not _of_motion(root, path, n):
             # a word on its own is a colour, or a function that takes nothing
             words = (g.name for g in GENES.values() if g.takes) if n.args else (*(g.name for g in GENES.values() if not g.takes), *COLOURS)
             if root.name == "image" and len(path) == 1:
-                words = PARTS
+                words = (*PARTS, MOTION)
             raise ExpressionError("no_function", path, nearest=_nearest(n.name, words), name=n.name)
 
 
 def _check(n: Node, wanted: str, path: Path, strict: bool, parts: bool) -> None:
+    if n.name == MOTION and n.args:
+        raise ExpressionError("not_inside", path, name=n.name)
     given = type_of(n)
     if strict and given != wanted:
         raise ExpressionError("wrong_type", path, text=write(n)[:60], given=given, wanted=wanted)
@@ -265,19 +312,26 @@ def _check(n: Node, wanted: str, path: Path, strict: bool, parts: bool) -> None:
     gene = GENES[n.name]
     if gene.part and not parts:
         raise ExpressionError("wrong_part", path, name=n.name)
-    if len(n.args) != len(gene.takes):
-        raise ExpressionError("arguments", path, name=n.name, takes=len(gene.takes), given=len(n.args))
+    _check_count(n, gene, path)
     for i, (a, slot) in enumerate(zip(n.args, slots(n))):
         if isinstance(slot, Setting):
-            if a.value is None or len(a.value) != 1:
-                raise ExpressionError("plain_number", (*path, i), name=n.name, text=write(a)[:60])
-            v = a.value[0]
-            if not slot.min <= v <= slot.max or (slot.whole and v != int(v)):
-                code = "whole_range" if slot.whole else "range"
-                raise ExpressionError(code, (*path, i), name=n.name, least=slot.min, most=slot.max, value=v)
+            _check_setting(n, a, slot, (*path, i))
         else:
             # a drawn picture is an image of its own: the form around it means nothing inside
             _check(a, slot, (*path, i), strict, parts and slot != PICTURE and gene.gives != PICTURE)
+
+
+def _check_count(n: Node, gene: Gene, path: Path) -> None:
+    if len(n.args) != len(gene.takes):
+        raise ExpressionError("arguments", path, name=n.name, takes=len(gene.takes), given=len(n.args))
+
+
+def _check_setting(n: Node, a: Node, slot: Setting, path: Path) -> None:
+    if a.value is None or len(a.value) != 1:
+        raise ExpressionError("plain_number", path, name=n.name, text=write(a)[:60])
+    v = a.value[0]
+    if not slot.min <= v <= slot.max or (slot.whole and v != int(v)):
+        raise ExpressionError("whole_range" if slot.whole else "range", path, name=n.name, least=slot.min, most=slot.max, value=v)
 
 
 # ---- walking and measuring

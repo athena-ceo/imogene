@@ -13,7 +13,7 @@ from uuid import UUID
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from imogene_genome import COLOURS, GENES, LIMITS, ExpressionError, Node, read, write
+from imogene_genome import COLOURS, GENES, LIMITS, MOTION, ExpressionError, Node, read, still, write
 from imogene_genome.breeding import GROWING
 from imogene_genome.catalogue import Setting
 from imogene_genome.language import PHOTOS, photos
@@ -129,7 +129,7 @@ def _usable(formulas: list[str], parents: Sequence[Node], keep: Collection[str])
     has_photos = max(map(photos, parents), default=0)
     for f in formulas:
         try:
-            node = read(f)
+            node = still(read(f))
         except ExpressionError as e:
             log.info("Claude wrote a formula that cannot be read: %s", e)
             continue
@@ -144,6 +144,7 @@ def imagine(db: Session, person: Person, text: str, parents: Sequence[Node] = ()
     said = text.strip()
     if not said:
         raise refuse(422, "words_missing")
+    parents, keep = [still(p) for p in parents], [k for k in keep if k != MOTION]  # motion is inherited, not written
     asking = claude.count(db, person, "formulas", said)
     answer = claude.ask(settings.words_model, _request(said, parents, keep), Written, _language(), fallback=True)
     claude.note(asking, answer)

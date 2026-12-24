@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from importlib.resources import files
 
 NUMBER, PLACE, COLOUR, PICTURE = "number", "place", "colour", "picture"
+MOTION = "motion"  # the part of an image that says how it moves, and what a rhythm gives
 TYPES = (NUMBER, PLACE, COLOUR, PICTURE)
 ANY = "T"  # `at` gives whatever type its first argument has
 
@@ -62,6 +63,11 @@ GENES: dict[str, Gene] = {
         g["about"],
     )
     for name, g in _data["genes"].items()
+}
+# the ways an image can move. They are no genes: they change nothing in an image that is still
+RHYTHMS: dict[str, Gene] = {
+    name: Gene(name, MOTION, tuple(Setting(**t) for t in _data["motion"]["takes"]), 0, 0, about=about)
+    for name, about in _data["motion"]["rhythms"].items()
 }
 COLOURS: dict[str, tuple[float, float, float]] = {
     name: tuple(tidy(int(h[i : i + 2], 16) / 255) for i in (0, 2, 4)) for name, h in _data["colours"].items()

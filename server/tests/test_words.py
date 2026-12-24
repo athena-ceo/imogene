@@ -183,3 +183,14 @@ def test_nobody_changes_what_belongs_to_someone_else(visitor, member):
     body = {"chosen": [other["generation"]["images"][0]["id"]], "asking": describe(visitor)}
     assert refused(member.post(f"/api/generations/{other['generation']['id']}/breed", json=body)) == (404, "words_missing")
     assert len(claude.asked) == 1
+
+
+def test_words_change_a_moving_image_and_its_motion_is_inherited(visitor):
+    _, e = begin(visitor, origin="words", asking=describe(visitor), moving=True)
+    parent = e["generation"]["images"][0]
+    r = visitor.post("/api/words", json={"text": "more blue", "images": [parent["id"]], "keep": ["form", "motion"]})
+    assert r.status_code == 201, r.text
+    asked = str(claude.asked[-1]["messages"])
+    assert "(motion" not in asked and "Copy the form part" in asked and "motion part" not in asked
+    images = breed(visitor, e["generation"], [parent], asking=r.json()["id"], keep=["form", "motion"])["generation"]["images"]
+    assert len(images) > 20 and all(i["motion"] == parent["motion"] for i in images)

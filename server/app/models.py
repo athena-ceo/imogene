@@ -93,6 +93,7 @@ class Evolution(Base):
     look_for: Mapped[str] = mapped_column(default="")  # what the person looks for, as they wrote it
     criteria: Mapped[list] = mapped_column(default=list)  # and as it was understood
     photo_seen: Mapped[bool] = mapped_column(default=False)  # whether Claude may see images made from the person's photo
+    moving: Mapped[bool] = mapped_column(default=False)  # whether its images move; how is in their formulas
     created: Mapped[datetime] = _now()
     removed: Mapped[datetime | None]  # leaves the garden; its images stay, since kept images may descend from them
 

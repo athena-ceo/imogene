@@ -20,6 +20,15 @@
   "picture>colour": "look(a.x,p)",
   "picture>place": "vec4(look(a.x,p).xy*2.-1.,0.,1.)"
  },
+ "motion": {
+  "note": "How an image moves: the last part of an expression, after the others, as in (motion (breathe 0.5 0.6)). It may be left out. Pace and reach go from 0 to 1. At t seconds, every plain number v given to a gene, unless it is whole or a seed, has become v + s x swing x range x (0.04 + 0.1 reach). Range is that of the setting, or 1 for a value. Each has a chance c of its own: the fraction of |sin(127.1 v + 3.7 i + 1.3 n) x 43758.5|, with i its place among the arguments from 0 and n the length of the name of its gene; s is -1 if c is below 0.5, or else 1. The swing starts at 0 and depends on the angle a = t (0.35 + 1.15 pace), in radians. A setting never leaves its range. Tissue goes on growing.",
+  "takes": [{"min": 0, "max": 1, "name": "pace"}, {"min": 0, "max": 1, "name": "reach"}],
+  "rhythms": {
+   "wander": "Every setting goes its own way: sin(a (0.45 + 0.8 c))",
+   "breathe": "All settings go together, slowly in and out: sin(a)",
+   "beat": "All settings go together, as a heart does, with a quick clench and a slow release: h h (3 - 2 h), where b is the fraction of 0.75 a / 2 pi, and h is b / 0.16 up to 0.16, then (1 - b) / 0.84"
+  }
+ },
  "genes": {
   "x": {"gives": "number", "takes": [], "glsl": "N(p.x*.5+.5)", "cost": 1, "weight": 1.0, "about": "Position from left to right"},
   "y": {"gives": "number", "takes": [], "glsl": "N(p.y*.5+.5)", "cost": 1, "weight": 1.0, "about": "Position from bottom to top"},

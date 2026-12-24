@@ -368,3 +368,60 @@ test('a second photo is seen beside the first, and the first stands in when it i
   }, JSON.stringify(trees));
   expect(seen).toEqual([['red', 'blue', 'blue'], ['red', 'red', 'red']]);
 });
+
+/** Images with every pattern that grows, and others from chance, each as it moves. */
+const MOVING = [
+  '(image (form (tone (growth (noise 1.2 7) 5 12))) (light (relief form 0.5 2)) (colour (palette form maroon coral antiquewhite)))',
+  '(image (form (tone (diffusion (noise 0.9 5) 0.1 6 21))) (light 0.9) (colour (palette form saddlebrown sandybrown oldlace)))',
+  '(image (form (tone (stripes (noise 0.9 5) 0 6 8))) (light 0.9) (colour (palette form black slategray ivory)))',
+  '(image (form (tone (reef (noise 1.2 9) 4 5 17))) (light (relief form 0.5 2)) (colour (palette form midnightblue coral mistyrose)))',
+  '(image (form (tone (growth (tone photo) 0 5))) (light 0.9) (colour (dissolve (look photo) teal form)))',
+];
+for (const rhythm of ['wander', 'breathe', 'beat'] as const)
+  test(`an image sets off as it is when still, then moves: ${rhythm}`, async ({ page }) => {
+    const trees = [...read(MOVING), ...breed(8, 41).map((i) => i.tree), ...breed(5, 42, ['--photos', '1']).map((i) => i.tree)];
+    const seen = await page.evaluate(
+      async ([treesText, rhythm]) => {
+        const { engine, bench } = window;
+        const living = new bench.LivingEngine();
+        const photo = document.createElement('canvas');
+        [photo.width, photo.height] = [400, 300];
+        const g = photo.getContext('2d')!;
+        g.fillStyle = '#7fb2d9';
+        g.fillRect(0, 0, 400, 300);
+        g.fillStyle = '#ee6a4d';
+        g.fillRect(60, 40, 150, 180);
+        engine.setPhotos([photo]);
+        living.setPhotos([photo]);
+        const [w, h] = [192, 144];
+        const motion = { rhythm, pace: 0.6, reach: 0.8 } as const;
+        const look = (e: InstanceType<Bench['Engine']>) => bench.checks.measure(e.read(1, w, h, 1)[0]!, w, h);
+        const out = [];
+        for (const tree of JSON.parse(treesText) as Tree[]) {
+          engine.large(tree, w, h);
+          const still = look(engine);
+          living.settle();
+          const at = (t: number) => (living.moment(bench.motion.moved(tree, motion, t), t, { ticks: 12, stir: 0.006 }, w, h), look(living));
+          const first = at(0);
+          let far = 0;
+          let last = first;
+          let jump = 0;
+          for (let t = 1; t <= 90; t++) {
+            const now = at(t / 30);
+            jump = Math.max(jump, bench.checks.difference(last, now));
+            far = Math.max(far, bench.checks.difference(first, now));
+            last = now;
+          }
+          out.push({ still: bench.checks.difference(still, first), far, jump });
+        }
+        return { out, problem: living.problem() };
+      },
+      [JSON.stringify(trees), rhythm] as const,
+    );
+    expect(seen.problem).toBe(0);
+    for (const [i, { still, far, jump }] of seen.out.entries()) {
+      expect(still, `image ${i} is not the still one at first`).toBeLessThan(0.01);
+      expect(far, `image ${i} hardly moves`).toBeGreaterThan(0.012);
+      expect(jump, `image ${i} jumps`).toBeLessThan(0.03);
+    }
+  });
