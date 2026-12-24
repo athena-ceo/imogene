@@ -31,6 +31,7 @@ export class Glide {
   private links: SVGSVGElement;
   private at: View | null = null;
   private to: View | null = null;
+  private back = false; // springing back from `to`, which was let go of
   private t = 0;
   private frameId = 0;
   private photos: string[] = [];
@@ -235,8 +236,18 @@ export class Glide {
     if (!held || held === document.body || this.o.field.contains(held)) this.tile(here).focus({ preventScroll: true });
   }
 
+  /** Back where it was: the move is given up. */
+  private stay(): void {
+    cancelAnimationFrame(this.frameId);
+    this.to = null;
+    this.t = 0;
+    this.frame();
+    this.stir();
+  }
+
   private run(end: 0 | 1): void {
     cancelAnimationFrame(this.frameId);
+    this.back = !end;
     if (!this.to) return;
     const [from, start] = [this.t, performance.now()];
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -248,12 +259,7 @@ export class Glide {
         this.frame();
         this.frameId = requestAnimationFrame(step);
       } else if (end) this.arrive();
-      else {
-        this.to = null;
-        this.t = 0;
-        this.frame();
-        this.stir();
-      }
+      else this.stay();
     };
     this.frameId = requestAnimationFrame(step);
   }
@@ -295,7 +301,10 @@ export class Glide {
   key(key: string): boolean {
     const d = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, [number, number]>)[key];
     if (!d || !this.at) return false;
-    if (this.to) this.arrive();
+    if (this.to) {
+      if (this.back) this.stay();
+      else this.arrive();
+    }
     const n = this.next(...d);
     if (n) void this.go({ image: n, tree: false });
     return true;
@@ -324,10 +333,7 @@ export class Glide {
       this.arrive();
     } else if (this.t <= 0) {
       this.axis = null;
-      this.to = null;
-      this.t = 0;
-      this.frame();
-      this.stir();
+      this.stay();
     } else this.frame();
   }
 

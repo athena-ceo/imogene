@@ -148,6 +148,30 @@ test('a close-up is dragged to its neighbour', async ({ page, viewport }) => {
   }).toPass();
 });
 
+test('a key pressed while an image springs back goes to its neighbour, not one further', async ({ page, viewport }) => {
+  await begin(page);
+  await words(page, 'Look closer at image 5').click();
+  const closeUp = page.getByRole('dialog', { name: 'Look closer' });
+  await expect(closeUp.getByRole('button', { name: 'Choose image 5' })).toBeFocused();
+  const [x, y] = [viewport!.width / 2, viewport!.height * 0.4];
+  await expect(async () => {
+    // the neighbour can be pulled in as soon as it is known
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x - 30, y, { steps: 3 });
+    const moved = await closeUp.getByRole('button', { name: 'Choose image 5' }).evaluate((b) => b.style.transform);
+    await page.mouse.move(x - 20, y);
+    expect(await closeUp.getByRole('button', { name: 'Choose image 5' }).evaluate((b) => b.style.transform)).not.toBe(moved);
+  }).toPass();
+  // let go and press at once, before a frame can pass
+  await closeUp.evaluate((d) => {
+    dispatchEvent(new PointerEvent('pointerup'));
+    d.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+  });
+  await page.waitForTimeout(1200);
+  await expect(closeUp.getByRole('button', { name: 'Choose image 6' })).toHaveAttribute('aria-pressed', 'false');
+});
+
 test('touching the opened image chooses it, and touching it again takes that back', async ({ page, viewport }) => {
   await begin(page);
   await words(page, 'Look closer at image 5').dblclick(); // the second click must not choose what the first one opened

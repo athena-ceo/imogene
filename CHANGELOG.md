@@ -6,6 +6,8 @@
 
 ### 2026-12-24
 
+- In the close-up, an arrow key pressed while an image springs back from a drag no longer goes one image too far. This
+  also made a test fail now and then on GitHub.
 - **A shared image carries Imogene's address**, small, in its lower right corner (Harley). A switch on « Keep » turns it off,
   and the device remembers that. An image made from a photo is never signed, nor is a download.
 - **An image about to be kept has a name already** (Harley), in English or French, which one keeps, changes or clears. The
