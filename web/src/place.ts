@@ -2,11 +2,15 @@
 // The address says where the person is, and nothing else remembers it.
 import { useSyncExternalStore } from 'react';
 
+/** Young are born again the same from their parents and their seed, so an address is enough to find them. */
+export type Brood = { of: string[]; seed: number };
 export type Place =
   | { screen: 'start' }
   | { screen: 'pool'; evolution: string; generation: string | null; image: string | null; aside?: boolean }
   | { screen: 'garden'; kept: boolean }
   | { screen: 'island'; ashore: boolean; image: string | null; place: string | null } // the image or the place that is open
+  | { screen: 'menagerie'; creature: string | null; young: Brood | null } // the creature that is open, among all or among young
+  | { screen: 'descent'; creature: string } // where a creature comes from
   | { screen: 'keep'; image: string }
   | { screen: 'genes'; gene: string | null }
   | { screen: 'playground' }
@@ -27,6 +31,11 @@ export function read(path: string, search = ''): Place {
   if (kind === 'evolution' && id)
     return { screen: 'pool', evolution: id, generation: query.get('generation'), image: query.get('image'), ...(query.has('aside') && { aside: true }) };
   if (kind === 'garden' && id === 'island') return { screen: 'island', ashore: more === 'ashore', image: query.get('image'), place: query.get('place') };
+  if (kind === 'garden' && id === 'descent' && query.get('creature')) return { screen: 'descent', creature: query.get('creature')! };
+  if (kind === 'garden' && id === 'menagerie') {
+    const [of, seed] = [query.get('young'), Number(query.get('seed'))];
+    return { screen: 'menagerie', creature: query.get('creature'), young: of && Number.isSafeInteger(seed) ? { of: of.split(',').slice(0, 2), seed } : null };
+  }
   if (kind === 'garden') return { screen: 'garden', kept: id === 'kept' };
   if (kind === 'genes') return { screen: 'genes', gene: id || null };
   if (kind === 'playground' || kind === 'people' || kind === 'about' || kind === 'guide' || kind === 'ideas') return { screen: kind };
@@ -48,6 +57,12 @@ export function write(p: Place): string {
     if (p.place) query.set('place', p.place);
     return `${BASE}garden/island${p.ashore ? '/ashore' : ''}${query.size ? `?${query}` : ''}`;
   }
+  if (p.screen === 'descent') return `${BASE}garden/descent?${new URLSearchParams({ creature: p.creature })}`;
+  if (p.screen === 'menagerie') {
+    if (p.young) query.set('young', p.young.of.join()), query.set('seed', String(p.young.seed));
+    if (p.creature) query.set('creature', p.creature);
+    return `${BASE}garden/menagerie${query.size ? `?${query}` : ''}`;
+  }
   if (p.generation) query.set('generation', p.generation);
   if (p.image) query.set('image', p.image);
   if (p.aside) query.set('aside', '');
@@ -61,6 +76,12 @@ export const newPasswordLink = (code: string): string => location.origin + write
 
 /** The island from above, with an image or a place open if one is said. */
 export const island = (open: { image?: string; place?: string } = {}, ashore = false): Place & { screen: 'island' } => ({ screen: 'island', ashore, image: open.image ?? null, place: open.place ?? null });
+
+/** The menagerie, or some young, with a creature open if one is said. */
+export const menagerie = (creature: string | null = null, young: Brood | null = null): Place & { screen: 'menagerie' } => ({ screen: 'menagerie', creature, young });
+
+/** Where a creature comes from. */
+export const descent = (creature: string): Place => ({ screen: 'descent', creature });
 
 const listeners = new Set<() => void>();
 

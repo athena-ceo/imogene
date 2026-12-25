@@ -4,6 +4,22 @@
 
 ## [Unreleased]
 
+### 2026-12-25
+
+- **The menagerie is in the garden** (Harley), for anyone with an account, in English and French: soft creatures that walk on the
+  beach of the island by their own muscles, nine to begin with, six of them after real prehistoric animals. One follows a
+  creature, sees six of its young, crosses it with another and keeps those one likes, up to twelve kinds there at once. How
+  they move was evolved, and is tried again for every young one. They are saved with their parents (migration 0014); young
+  that are not kept yet are found again from their address.
+- **Creatures are dressed from the garden** (Harley): any image the person kept, made from a photo or not, then Imogene's
+  own 26. Their young inherit it. What a creature wears stays its own when the image leaves the garden.
+- **Where a creature comes from** (Harley): its family as a tree with a portrait of each one, taken on the beach, from the first
+  ancestors to the youngest. Choosing one lights up all it descends from. A creature can be let go; one that others descend
+  from stays in the tree, and can be brought back from there, as can the last one let go and the first creatures.
+- "Your data" and "Delete my account" count the creatures.
+- The drawing tests have browsers of their own, apart from those of the island and the creatures: Chrome rounds differently
+  in the shaders it saved from another page.
+
 ### 2026-12-24
 
 - **« Keep » has a way back** (Harley) that says where it leads: the evolution, with the same image open, the garden or the

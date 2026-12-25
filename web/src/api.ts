@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // What the server offers. Every refusal carries a code, which the screens turn into a sentence.
+import type { Genes } from './creatures/genes';
 import type { Motion } from './drawing/motion';
 import type { Tree } from './drawing/plan';
 import type { Criterion, Marks } from './drawing/wishes';
@@ -17,7 +18,7 @@ export type Photo = { id: string; width: number; height: number };
 export type Me = { email: string | null; name: string; admitted: boolean; admin: boolean; words: boolean; door: Door; contact: string };
 /** Whether anyone may open an account: full when every place of the public beta is taken. */
 export type Door = 'open' | 'full' | 'closed';
-export type Belongings = { evolutions: number; kept: number; photos: number };
+export type Belongings = { evolutions: number; kept: number; photos: number; creatures: number };
 export type Member = { id: string; name: string; email: string; joined: string; suspended: boolean; you: boolean };
 export type Invited = { id: string; name: string; created: string; came: boolean };
 /** The public beta, and what Claude has cost everyone together over the last day, in dollars. */
@@ -75,6 +76,13 @@ async function ask<T>(method: string, path: string, body?: unknown): Promise<T> 
 
 export const photoUrl = (id: string): string => `${import.meta.env.BASE_URL}api/photos/${id}`;
 
+/** What a creature wears: an image the person grew, or one of Imogene's own, by its name. */
+export type Dress = { image: string } | { own: string };
+/** A creature that is kept, or that others descend from. */
+export type Beast = { id: string; genes: Genes; name: string; founder?: string; skin: Dress; parents: string[]; kept: boolean };
+export type Newborn = Omit<Beast, 'id'>;
+export type Beasts = { creatures: Beast[]; images: Record<string, Picture & { name: string; photos: Pair }> };
+
 /** What a place of the island wears: a kept image, or one of Imogene's own, by its name. */
 export type Wearing = { kept: string } | { own: string };
 
@@ -114,6 +122,9 @@ export const api = {
   island: () => ask<Record<string, Wearing>>('GET', '/island'),
   wear: (place: string, image: Wearing) => ask<void>('PUT', `/island/${place}`, image),
   asProposed: (place: string) => ask<void>('DELETE', `/island/${place}`),
+  creatures: () => ask<Beasts>('GET', '/creatures'),
+  bear: (n: Newborn) => ask<Beast>('POST', '/creatures', n),
+  changeCreature: (id: string, c: Partial<Pick<Beast, 'name' | 'skin' | 'kept'>>) => ask<void>('PATCH', `/creatures/${id}`, c),
   addPhoto: (file: File) => {
     const form = new FormData();
     form.append('file', file);

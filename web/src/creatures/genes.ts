@@ -1,0 +1,200 @@
+// Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
+// What a creature inherits: a body, a movement and a skin. Nothing here draws or simulates.
+import type { Chance } from './exact';
+
+/** Every number a part can carry, with its range and how far one mutation usually moves it. One table, so that chance,
+ * mutation and what is written of a creature cannot disagree. */
+const NUMBERS = {
+  length: [0.15, 3.2, 0.25],
+  radius: [0.035, 0.6, 0.05],
+  taper: [0.05, 1.1, 0.15], // how thick the end is, against the start
+  bulge: [-0.4, 1.1, 0.2], // how much thicker the middle is
+  flat: [0.22, 1.8, 0.2], // its height against its width
+  ribs: [0, 14, 2],
+  ribbing: [0, 0.3, 0.06],
+  curl: [-14, 14, 0.8], // how far it bends up from start to end, in radians: tighter where it is thinner, as a shell grows
+  veer: [-1.2, 1.2, 0.3], // the same, sideways
+  // the muscles: how far each wave bends, thins or shortens the part
+  sway: [-2.2, 2.2, 0.4],
+  lift: [-2.2, 2.2, 0.4],
+  squeeze: [-0.35, 0.35, 0.08],
+  reach: [-0.4, 0.4, 0.08],
+  waves: [-2.2, 2.2, 0.35], // how many waves travel along it at once
+  turn: [0, 6.28, 0.7], // when in the rhythm it begins
+  apart: [0, 6.28, 0.7], // the time between bending and lifting
+} as const;
+export type Trait = keyof typeof NUMBERS;
+
+const PLACES = {
+  from: [0, 1, 0.1], // where along its parent the first row grows, and the last
+  to: [0, 1, 0.1],
+  rows: [1, 7, 1.2],
+  around: [1, 10, 1.2], // how many in a ring; a pair when there are two
+  out: [-1.5, 1.5, 0.3], // how high on the side a pair grows
+  lean: [-1.45, 1.45, 0.3], // towards the end of its parent, or its start
+  shrink: [0.35, 1.3, 0.15], // the last row against the first
+  follow: [-3.14, 3.14, 0.6], // the time between one row and the next
+  against: [0, 3.14, 1], // the time between the two sides
+} as const;
+export type Place = keyof typeof PLACES;
+
+/** What is `hard`, as a shell is, has no muscle. */
+export type Part = Record<Trait, number> & { eye: boolean; hard: boolean; limbs: Limb[] };
+export type Limb = Record<Place, number> & { part: Part };
+/** `pace` is in beats a second, `poise` how far it stands up from lying flat, in radians, `snap` how sudden each beat is, `afloat` whether it lives in open water. */
+export type Creature = { trunk: Part; poise: number; pace: number; snap: number; afloat: boolean; skin: number; grain: number };
+
+/** What is inherited but the skin, which is an image and is kept as one. */
+export type Genes = Omit<Creature, 'skin'>;
+export const genesOf = ({ skin: _, ...genes }: Creature): Genes => genes;
+const sorted = (_: string, v: unknown): unknown => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v);
+/** Whether two have the same genes, in whatever order these were written: a database keeps its own. */
+export const same = (a: Genes, b: Genes): boolean => JSON.stringify(a, sorted) === JSON.stringify(b, sorted);
+
+const WHOLE = { poise: [-1.571, 1.571, 0.25], pace: [0.25, 1.5, 0.15], snap: [0, 1, 0.25], grain: [0.35, 3, 0.3] } as const;
+const DEEPEST = 2; // a limb may carry limbs, whose own carry none
+const MOST = 30; // parts in one creature, or it is slow to live and unpleasant to look at
+
+type Range = readonly [number, number, number];
+const within = ([low, high]: Range, v: number): number => Math.min(high, Math.max(low, v));
+const COUNTED = new Set(['ribs', 'rows', 'around']);
+const tidy = (name: string, range: Range, v: number): number => (COUNTED.has(name) ? Math.round(within(range, v)) : Math.round(within(range, v) * 1000) / 1000);
+const between = (c: Chance, low: number, high: number): number => low + (high - low) * c();
+/** Mostly small, sometimes large. */
+const nudge = (c: Chance): number => (c() + c() + c() - 1.5) * 1.6;
+
+const part = (some: Partial<Part>): Part => ({
+  length: 1, radius: 0.15, taper: 0.4, bulge: 0.2, flat: 1, ribs: 0, ribbing: 0, curl: 0, veer: 0,
+  sway: 0, lift: 0, squeeze: 0, reach: 0, waves: 0, turn: 0, apart: 1.57, eye: false, hard: false, limbs: [], ...some,
+});
+const limb = (some: Partial<Record<Place, number>>, p: Part): Limb => ({ from: 0.5, to: 0.5, rows: 1, around: 2, out: 0, lean: 0, shrink: 1, follow: 0, against: 0, ...some, part: p });
+export const make = { part, limb, settle: (k: Creature): Creature => settle(k) };
+
+/** How many parts it will have once grown. */
+export const count = (p: Part): number => 1 + p.limbs.reduce((n, l) => n + l.rows * l.around * count(l.part), 0);
+
+const eyes = (c: Chance, radius: number): Limb =>
+  limb({ from: 0.05, to: 0.05, out: between(c, 0.4, 1), lean: between(c, -0.9, 0) }, part({ length: c() < 0.4 ? between(c, 0.3, 0.7) : 0.15, radius: radius * between(c, 0.25, 0.4), taper: 0.9, bulge: 0, eye: true, sway: 0.15 }));
+
+const muscles = (c: Chance, much = 1): Partial<Part> => ({
+  sway: c() < 0.6 ? between(c, -1.4, 1.4) * much : 0,
+  lift: c() < 0.6 ? between(c, -1.4, 1.4) * much : 0,
+  squeeze: c() < 0.4 ? between(c, -0.25, 0.25) * much : 0,
+  reach: c() < 0.4 ? between(c, -0.3, 0.3) * much : 0,
+  waves: between(c, -1.5, 1.5),
+  turn: between(c, 0, 6.28),
+  apart: between(c, 0, 6.28),
+});
+
+/** A creature by chance. It is only a beginning: most cannot move, which is for the trial to say. */
+export function random(c: Chance, skins: number): Creature {
+  const afloat = c() < 0.5;
+  const long = c() < 0.6;
+  const radius = long ? between(c, 0.14, 0.34) : between(c, 0.25, 0.5);
+  const trunk = part({
+    length: long ? between(c, 1.4, 3) : between(c, 0.5, 1.1), radius, taper: between(c, 0.1, 0.8), bulge: between(c, 0, 0.7), flat: between(c, 0.5, 1.2),
+    curl: c() < 0.25 ? between(c, -2.5, 2.5) : 0, ribs: c() < 0.5 ? between(c, 4, 14) : 0, ribbing: between(c, 0.05, 0.2), ...muscles(c, 0.7),
+  });
+  const kinds = 1 + Math.floor(c() * 2.6);
+  for (let k = 0; k < kinds; k++) {
+    const ring = c() < 0.3;
+    const from = between(c, 0.05, 0.9);
+    trunk.limbs.push(
+      limb(
+        { from, to: Math.min(1, from + between(c, 0, 0.8)), rows: ring ? 1 : 1 + c() * 5, around: ring ? 4 + c() * 5 : 2, out: afloat ? between(c, -1, 1) : between(c, -0.9, 0.1), lean: between(c, -1, 1.1), shrink: between(c, 0.6, 1.1), follow: between(c, -1.6, 1.6), against: c() < 0.5 ? 0 : 3.14 },
+        part({ length: between(c, 0.4, 1.4), radius: radius * between(c, 0.22, 0.5), taper: between(c, 0.1, 0.7), bulge: between(c, -0.2, 0.5), flat: between(c, 0.3, 1.2), curl: c() < 0.6 ? between(c, -2, 2) : between(c, -5, 5), ...muscles(c) }),
+      ),
+    );
+  }
+  if (c() < 0.7) trunk.limbs.push(eyes(c, radius));
+  return settle({ trunk, poise: c() < 0.3 ? between(c, -1.57, 1.57) : 0, pace: between(c, 0.4, 1.2), snap: c(), afloat, skin: Math.floor(c() * skins), grain: between(c, 0.8, 2.2) });
+}
+
+const parts = (p: Part, depth = 0): { p: Part; depth: number }[] => [{ p, depth }, ...p.limbs.flatMap((l) => parts(l.part, depth + 1))];
+const limbs = (p: Part): Limb[] => p.limbs.flatMap((l) => [l, ...limbs(l.part)]);
+const copy = <T>(v: T): T => structuredClone(v);
+
+/** Every value within its range, and no more parts than a creature can carry. */
+function settle(k: Creature): Creature {
+  for (const { p } of parts(k.trunk)) for (const [n, r] of Object.entries(NUMBERS) as [Trait, Range][]) p[n] = tidy(n, r, p[n]);
+  for (const l of limbs(k.trunk)) for (const [n, r] of Object.entries(PLACES) as [Place, Range][]) l[n] = tidy(n, r, l[n]);
+  for (const [n, r] of Object.entries(WHOLE) as [keyof typeof WHOLE, Range][]) k[n] = tidy(n, r, k[n]);
+  while (count(k.trunk) > MOST) {
+    const [widest] = limbs(k.trunk).sort((a, b) => b.rows * b.around * count(b.part) - a.rows * a.around * count(a.part));
+    if (widest!.rows > 1) widest!.rows--;
+    else if (widest!.around > 2) widest!.around--;
+    else widest!.part.limbs.pop();
+  }
+  return k;
+}
+
+const MOVEMENT = new Set<string>(['sway', 'lift', 'squeeze', 'reach', 'waves', 'turn', 'apart', 'follow', 'against', 'pace', 'snap']);
+
+/** One child of one parent. `much` goes from 0, stay close, to 1, surprise me. A body can be kept as it is while its
+ * movement varies, as the form of an image can. */
+export function mutate(parent: Creature, c: Chance, skins: number, much = 0.4, body: 'kept' | 'free' = 'free'): Creature {
+  const k = copy(parent);
+  const free = (n: string): boolean => body === 'free' || MOVEMENT.has(n);
+  const often = 0.06 + 0.22 * much;
+  const far = 0.5 + much;
+  for (const { p } of parts(k.trunk)) for (const [n, [, , step]] of Object.entries(NUMBERS) as [Trait, Range][]) if (c() < often && free(n)) p[n] += nudge(c) * step * far;
+  for (const l of limbs(k.trunk)) for (const [n, [, , step]] of Object.entries(PLACES) as [Place, Range][]) if (c() < often && free(n)) l[n] += nudge(c) * step * far;
+  for (const [n, [, , step]] of Object.entries(WHOLE) as [keyof typeof WHOLE, Range][]) if (c() < often && free(n)) k[n] += nudge(c) * step * far;
+  if (body === 'kept') return settle(k);
+  if (c() < 0.35 * much) k.skin = Math.floor(c() * skins);
+  if (c() < 0.45 * much) {
+    // the body plan itself: a limb more, one less, or one that grows somewhere else too
+    const all = parts(k.trunk);
+    const at = all[Math.floor(c() * all.length)]!;
+    const known = limbs(k.trunk).filter((l) => !l.part.eye);
+    if (c() < 0.35 && at.p.limbs.length) at.p.limbs.splice(Math.floor(c() * at.p.limbs.length), 1);
+    else if (known.length && at.depth < DEEPEST && !at.p.eye) {
+      const l = copy(known[Math.floor(c() * known.length)]!);
+      if (at.depth) Object.assign(l.part, { length: l.part.length * 0.5, radius: at.p.radius * 0.5, limbs: [] });
+      l.from = c();
+      l.to = Math.min(1, l.from + c() * 0.5);
+      at.p.limbs.push(l);
+    }
+  }
+  return settle(k);
+}
+
+/** One child of two: the trunk of one, and limbs, movement and skin from either. Like is exchanged for like. */
+export function mate(a: Creature, b: Creature, c: Chance): Creature {
+  const k = copy(a);
+  const [mine, theirs] = [k.trunk.limbs, copy(b.trunk.limbs)];
+  k.trunk.limbs = Array.from({ length: Math.max(mine.length, theirs.length) }, (_, i) => (c() < 0.5 ? mine[i] : theirs[i])).filter((l) => l !== undefined);
+  for (const n of Object.keys(NUMBERS) as Trait[]) if (c() < 0.35) k.trunk[n] = b.trunk[n];
+  for (const n of ['pace', 'snap', 'grain', 'skin'] as const) if (c() < 0.5) k[n] = b[n];
+  return settle(k);
+}
+
+/** How unlike two creatures are, from 0. */
+export function unlike(a: Creature, b: Creature): number {
+  const [x, y] = [a, b].map((k) => parts(k.trunk));
+  let d = Math.abs(x!.length - y!.length) + (a.skin === b.skin ? 0 : 0.7) + Math.abs(a.pace - b.pace);
+  for (let i = 0; i < Math.min(x!.length, y!.length); i++)
+    for (const [n, [low, high]] of Object.entries(NUMBERS) as [Trait, Range][]) d += (Math.abs(x![i]!.p[n] - y![i]!.p[n]) / (high - low)) * (i ? 0.5 : 1);
+  const [l, m] = [limbs(a.trunk), limbs(b.trunk)];
+  for (let i = 0; i < Math.min(l.length, m.length); i++) d += Math.abs(l[i]!.rows - m[i]!.rows) * 0.2 + Math.abs(l[i]!.around - m[i]!.around) * 0.2;
+  return d;
+}
+
+/** A creature as it would be written in the language of Imogene. Values that change nothing are left out. */
+export function written(k: Creature, skin = 'skin'): string {
+  const shape: Trait[] = ['length', 'radius', 'taper', 'bulge', 'flat', 'curl', 'veer'];
+  const muscle: Trait[] = ['sway', 'lift', 'squeeze', 'reach'];
+  const say = (n: string, v: number): string => `(${n} ${Math.round(v * 100) / 100})`;
+  const one = (p: Part, pad: string): string => {
+    const wave = (p.hard ? [] : muscle).filter((n) => Math.abs(p[n]) > 0.02).map((n) => say(n, p[n]));
+    return [
+      shape.filter((n) => Math.abs(p[n]) > 0.02).map((n) => say(n, p[n])).join(' '),
+      ...(p.ribs > 2 && p.ribbing > 0.02 ? [`(ribs ${p.ribs} ${Math.round(p.ribbing * 100) / 100})`] : []),
+      ...(p.eye ? ['(eye)'] : []),
+      ...(p.hard ? ['(hard)'] : []),
+      ...(wave.length ? [`(muscle ${wave.join(' ')} ${say('waves', p.waves)})`] : []),
+      ...p.limbs.map((l) => `(${l.around === 2 ? 'pairs' : 'ring'} ${l.around === 2 ? l.rows : l.around}${l.around !== 2 && l.rows > 1 ? ` ${l.rows}` : ''}\n${pad}  ${one(l.part, `${pad}  `)})`),
+    ].join(`\n${pad}`);
+  };
+  return `(creature\n  (body\n    ${one(k.trunk, '    ')})\n  (movement (${k.snap > 0.5 ? 'beat' : 'breathe'} ${k.pace} ${k.snap}) ${k.afloat ? '(swims)' : '(crawls)'})\n  (skin ${skin}))`;
+}

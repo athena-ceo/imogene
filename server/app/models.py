@@ -204,6 +204,26 @@ class Worn(Base):
     own: Mapped[str | None]
 
 
+class Creature(Base):
+    """An animal of someone's menagerie. One that was let go stays while others descend from it, and so does one of those
+    that everyone begins with, which would otherwise come back."""
+
+    __tablename__ = "creature"
+    __table_args__ = (UniqueConstraint("person_id", "founder"),)
+    id: Mapped[UUID] = _id()
+    person_id: Mapped[UUID] = mapped_column(ForeignKey("person.id", ondelete="CASCADE"), index=True)
+    genes: Mapped[dict]  # its body and its movement, which the browser reads
+    name: Mapped[str]
+    founder: Mapped[str | None]  # which of those that everyone begins with, if it is one
+    skin_id: Mapped[UUID | None] = mapped_column(ForeignKey("individual.id", deferrable=True, initially="DEFERRED"), index=True)
+    own: Mapped[str | None]  # or one of Imogene's own images, by its name
+    parent_id: Mapped[UUID | None] = mapped_column(ForeignKey("creature.id", deferrable=True, initially="DEFERRED"), index=True)
+    other_id: Mapped[UUID | None] = mapped_column(ForeignKey("creature.id", deferrable=True, initially="DEFERRED"), index=True)
+    kept: Mapped[datetime | None]  # null for one that others only descend from
+    created: Mapped[datetime] = _now()
+    skin: Mapped[Individual | None] = relationship()
+
+
 class Draft(Base):
     """A step of what someone writes in the playground. The latest is what it says now, readable or not."""
 

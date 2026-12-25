@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from . import photos
 from .account import COOKIE, Admitted, Database, Member, prove
-from .models import Evolution, Invitation, Kept, Person, Photo
+from .models import Creature, Evolution, Invitation, Kept, Person, Photo
 from .refusals import refuse
 
 router = APIRouter(prefix="/api/account/leave", tags=["account"], dependencies=[Admitted])
@@ -29,14 +29,15 @@ class Belongings(BaseModel):
     evolutions: int
     kept: int
     photos: int
+    creatures: int
 
 
 @router.get("")
 def belongings(db: Database, person: Member) -> Belongings:
-    def count(table: type[Evolution | Kept | Photo], *which: object) -> int:
+    def count(table: type[Evolution | Kept | Photo | Creature], *which: object) -> int:
         return db.scalar(select(func.count()).select_from(table).where(table.person_id == person.id, *which)) or 0
 
-    return Belongings(evolutions=count(Evolution, Evolution.removed.is_(None)), kept=count(Kept), photos=count(Photo))
+    return Belongings(evolutions=count(Evolution, Evolution.removed.is_(None)), kept=count(Kept), photos=count(Photo), creatures=count(Creature, Creature.kept.is_not(None)))
 
 
 class Goodbye(BaseModel):

@@ -184,7 +184,7 @@ test('a lost password is replaced by a link, and one leaves with everything', as
   await ada.goto('/garden');
   await words(ada, 'Delete my account').click();
   const dialog = ada.getByRole('dialog', { name: 'Delete your account?' });
-  await expect(dialog).toContainText('Your 0 evolutions, 0 kept images and 0 photos go with it.');
+  await expect(dialog).toContainText('Your 0 evolutions, 0 kept images, 0 photos and 0 creatures go with it.');
   await dialog.getByRole('button', { name: 'Stay' }).click();
   await expect(dialog).toHaveCount(0);
   await words(ada, 'Delete my account').click();

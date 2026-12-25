@@ -3,7 +3,7 @@ import { type FormEvent, useEffect, useState } from 'react';
 import { type Glimpse, type Kept, type Photo, api, photoUrl } from '../api';
 import { membrane, outline } from '../membrane';
 import { Link, Picture, Trouble, Waiting, useMe, useSize, useWork, SureButton } from '../pieces';
-import { type Place, go, island } from '../place';
+import { type Place, go, island, menagerie } from '../place';
 import { type Spot, plant } from '../plant';
 import { useWords } from '../words';
 import { Leave } from './Leave';
@@ -40,10 +40,10 @@ export function Garden({ kept }: { kept: boolean }) {
   );
 }
 
-/** The three sides of a garden. */
-export function Sides({ at }: { at: 'evolutions' | 'kept' | 'island' }) {
+/** The sides of a garden. */
+export function Sides({ at }: { at: 'evolutions' | 'kept' | 'island' | 'menagerie' }) {
   const t = useWords();
-  const sides = { evolutions: [{ screen: 'garden', kept: false }, t.evolutions], kept: [{ screen: 'garden', kept: true }, t.keptOnes], island: [island(), t.island.title] } satisfies Record<typeof at, [Place, string]>;
+  const sides = { evolutions: [{ screen: 'garden', kept: false }, t.evolutions], kept: [{ screen: 'garden', kept: true }, t.keptOnes], island: [island(), t.island.title], menagerie: [menagerie(), t.menagerie.title] } satisfies Record<typeof at, [Place, string]>;
   return Object.entries(sides).map(([side, [to, name]]) => (
     <Link key={side} to={to} aria-current={side === at ? 'page' : undefined}>
       {name}

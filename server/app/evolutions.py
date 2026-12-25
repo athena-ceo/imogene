@@ -143,7 +143,7 @@ class Family(BaseModel):
     siblings: list[IndividualOut]
 
 
-def _photos(e: Evolution) -> Photos:
+def photos_of(e: Evolution) -> Photos:
     return e.photo_id, e.photo2_id
 
 
@@ -222,7 +222,7 @@ def _evolution(db: Session, e: Evolution, g: Generation) -> EvolutionOut:
         id=e.id,
         name=e.name,
         origin=e.origin,
-        photos=_photos(e),
+        photos=photos_of(e),
         checks_off=e.checks_off,
         look_for=e.look_for,
         criteria=e.criteria,
@@ -384,7 +384,7 @@ def begin(b: BeginningShown, db: Database, person: Welcome) -> EvolutionOut:
     root: Individual | None = None
     if b.origin == "kept" and b.image:
         root = my_individual(db, person, b.image)
-        chosen = chosen or [*_photos(root.generation.evolution)]
+        chosen = chosen or [*photos_of(root.generation.evolution)]
     for photo in filter(None, chosen):
         photos.mine(db, person, photo)
     one, two = [*chosen, None, None][:2]
@@ -576,7 +576,7 @@ def garden(db: Database, person: Visitor) -> list[Glimpse]:
     found = db.scalars(mine.order_by(Evolution.created.desc())).all()
     stems = _stems(db, found)
     first = lambda s: s.model_copy(update={"images": s.images[:1]})
-    return [Glimpse(id=e.id, name=e.name, photos=_photos(e), stem=[first(s) for s in stems[e.id]]) for e in found]
+    return [Glimpse(id=e.id, name=e.name, photos=photos_of(e), stem=[first(s) for s in stems[e.id]]) for e in found]
 
 
 def _latest(db: Session, e: Evolution) -> Generation:
@@ -661,7 +661,7 @@ def family(id: UUID, db: Database, person: Known) -> Family:
     born = select(Individual).join(Parentage, Parentage.child_id == Individual.id)
     children = db.scalars(born.where(Parentage.parent_id == id, Individual.shown.is_not(None)).order_by(Individual.shown))
     return Family(
-        photos=_photos(root.generation.evolution),
+        photos=photos_of(root.generation.evolution),
         images=[_individual(i) for i in images.values()],
         children=[_individual(i) for i in children.unique()][:24],
         siblings=[_individual(i) for i in _shown(root.generation.individuals) if i.id != id],
@@ -700,7 +700,7 @@ def my_kept(db: Session, person: Person, id: UUID) -> Kept:
 
 def _kept(k: Kept) -> KeptOut:
     i = _individual(k.individual)
-    mine = _photos(k.individual.generation.evolution)
+    mine = photos_of(k.individual.generation.evolution)
     return KeptOut(**i.model_dump(), kept=k.id, name=k.name, photos=mine, filter=used(read(i.formula)) > 0)
 
 

@@ -1,19 +1,7 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // The island in someone's garden: what they keep grows on it, where Imogene proposes or where they choose.
 import type { Page } from '@playwright/test';
-import { expect, noSideways, test, words } from './watched';
-
-/** Someone with an account who has kept images by these names. */
-async function keeper(page: Page, ...names: string[]): Promise<string[]> {
-  const send = async (method: 'post' | 'put', path: string, data: object) => (await page.request[method](`/api${path}`, { data })).json();
-  await send('post', '/account', { name: 'Ana', email: `ana-${crypto.randomUUID()}@example.com`, password: 'correct horse' });
-  if (!names.length) return [];
-  const { seed } = await send('post', '/first', { origin: 'chance' });
-  const { generation } = await send('post', '/evolutions', { origin: 'chance', seed, shown: names.map((_, i) => i), aside: {} });
-  const images = generation.images.slice(0, names.length).map((i: { id: string }) => i.id);
-  for (const [i, image] of images.entries()) await send('put', '/kept', { image, name: names[i] });
-  return images;
-}
+import { expect, keeper, noSideways, test, words } from './watched';
 
 const ashore = (page: Page) => page.getByRole('link', { name: 'Go ashore' });
 const card = (page: Page) => page.getByRole('dialog');

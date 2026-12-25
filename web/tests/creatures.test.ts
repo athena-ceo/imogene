@@ -1,0 +1,205 @@
+// Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
+import * as THREE from 'three';
+import { describe, expect, test } from 'vitest';
+import { chance, sin } from '../src/creatures/exact';
+import { flesh, Pose } from '../src/creatures/flesh';
+import born from '../src/creatures/founders.json';
+import { count, type Creature, mate, mutate, random, unlike, written, type Genes, genesOf, same } from '../src/creatures/genes';
+import { type Body, grow } from '../src/creatures/growth';
+import { Life } from '../src/creatures/life';
+import { serve } from '../src/creatures/nursery';
+import { type Mover, steer, tempo } from '../src/creatures/steer';
+import { ahead, gaze, trial } from '../src/creatures/trial';
+
+const founders = born as unknown as { name: string; creature: Creature }[];
+const many = (n: number, seed = 3): Creature[] => {
+  const c = chance(seed);
+  return Array.from({ length: n }, () => random(c, 20));
+};
+const land = founders.filter(({ creature }) => !grow(creature).afloat);
+const asleep = (b: Body): Body => ({ ...b, springs: { ...b.springs, beat: new Float64Array(b.springs.beat.length) } });
+
+test('its own sine is right', () => {
+  for (let x = -20; x < 20; x += 0.013) expect(sin(x)).toBeCloseTo(Math.sin(x), 8);
+});
+
+describe('genes', () => {
+  test('children stay within what a creature can be, over many generations', () => {
+    const c = chance(8);
+    for (const first of many(12)) {
+      let k = first;
+      for (let i = 0; i < 25; i++) k = i % 5 ? mutate(k, c, 20, 1) : mate(k, first, c);
+      expect(count(k.trunk)).toBeLessThanOrEqual(30);
+      expect(k.trunk.radius).toBeGreaterThan(0);
+      expect([...grow(k).points].every(Number.isFinite)).toBe(true);
+      expect(written(k)).toContain('(creature');
+    }
+  });
+
+  test('a parent is not changed by its children, and the same seed gives the same child', () => {
+    const [k] = many(1) as [Creature];
+    const before = structuredClone(k);
+    expect(mutate(k, chance(5), 20)).toEqual(mutate(k, chance(5), 20));
+    expect(k).toEqual(before);
+  });
+
+  test('a body can be kept while its movement varies', () => {
+    const c = chance(4);
+    for (const { creature } of founders) {
+      const child = mutate(creature, c, 20, 1, 'kept');
+      expect(unlike(creature, child)).toBeGreaterThan(0);
+      expect([...grow(child).points]).toEqual([...grow(creature).points]);
+    }
+  });
+});
+
+describe('life', () => {
+  test('the same creature lives the same life', () => {
+    const live = (): number[] => {
+      const l = new Life(grow(founders[4]!.creature));
+      for (let i = 0; i < 200; i++) l.step();
+      return [...l.at];
+    };
+    expect(live()).toEqual(live());
+  });
+
+  test.each(founders)('$name stays where it is when its muscles sleep', ({ creature }) => {
+    const body = asleep(grow(creature));
+    const life = new Life(body, [0, body.afloat ? 40 : 0, 0]);
+    for (let i = 0; i < 120; i++) life.step();
+    const from = [...life.centre()];
+    for (let i = 0; i < 400; i++) life.step();
+    expect(Math.hypot(...[...life.centre()].map((v, i) => v - from[i]!))).toBeLessThan(0.02 * body.size);
+  });
+
+  test.each(founders)('$name can move', ({ creature }) => {
+    const { able, fault } = trial(creature);
+    expect(fault).toBeUndefined();
+    expect(able).toBeGreaterThan(0.25);
+  });
+
+  test('what does not move, or falls apart, is not able', () => {
+    const still = structuredClone(founders[4]!.creature);
+    const stiffen = (p: Creature['trunk']): void => {
+      p.hard = true;
+      p.limbs.forEach((l) => stiffen(l.part));
+    };
+    stiffen(still.trunk);
+    expect(trial(still)).toMatchObject({ able: 0, fault: 'still' });
+  });
+});
+
+describe('flesh', () => {
+  test.each(founders)('the skin of $name is closed, and follows its body', ({ creature }) => {
+    const body = grow(creature);
+    const { position, index, weights } = flesh(body);
+    const sides = new Map<string, number>();
+    for (let i = 0; i < index.length; i += 3)
+      for (const [a, b] of [[0, 1], [1, 2], [2, 0]] as const) {
+        const [p, q] = [index[i + a]!, index[i + b]!];
+        const key = p < q ? `${p} ${q}` : `${q} ${p}`;
+        sides.set(key, (sides.get(key) ?? 0) + 1);
+      }
+    expect([...sides.values()].every((n) => n % 2 === 0)).toBe(true);
+    expect(position.length).toBeGreaterThan(3000);
+    for (let i = 0; i < weights.length; i += 4) expect(weights[i]! + weights[i + 1]! + weights[i + 2]! + weights[i + 3]!).toBeCloseTo(1, 4);
+    const still = new Float32Array(body.rings.length * 16);
+    new Pose(body).write(body.points, still);
+    still.forEach((v, i) => expect(v).toBeCloseTo(i % 16 % 5 ? 0 : 1, 4));
+  });
+});
+
+test('young wear the skin of their parent, but for one now and then', () => {
+  const worn = land.flatMap(({ creature }) => [0.25, 0.6, 0.95].map((much, i) => serve({ kind: 'child', parents: [creature], seed: 70 + i, much, skins: 60 }).creature.skin === creature.skin));
+  expect(worn.filter(Boolean).length / worn.length).toBeGreaterThan(0.65);
+});
+
+test('a child asked for can move, and is not its parent again', () => {
+  const parent = founders[7]!.creature;
+  const { creature } = serve({ kind: 'child', parents: [parent], seed: 12, much: 0.5, skins: 20 });
+  expect(unlike(parent, creature)).toBeGreaterThan(0.5);
+  expect(trial(creature).able).toBeGreaterThan(0);
+});
+
+describe('on the ground', () => {
+  const steep = { level: 0, uphill: 0.2, aside: -0.15 };
+  const hill = (rise: number) => (x: number, z: number): number => rise * z + 0.05 * sin(x);
+  const under = (l: Life, ground: (x: number, z: number) => number): number => {
+    let deep = 0;
+    for (let i = 0; i < l.at.length; i += 3) deep = Math.max(deep, ground(l.at[i]!, l.at[i + 2]!) - l.at[i + 1]!);
+    return deep;
+  };
+
+  test.each(land.flatMap((f) => Object.entries(steep).map(([slope, rise]) => ({ ...f, slope, rise }))))('$name stands on it and not in it, $slope', ({ creature, rise }) => {
+    const ground = hill(rise);
+    const l = new Life(grow(creature), [0, ground(0, 0), 0], 0.4, ground);
+    expect(under(l, ground)).toBeLessThan(0.01);
+    for (let i = 0; i < 120; i++) l.step();
+    expect(under(l, ground)).toBeLessThan(0.05);
+    expect(l.strain()).toBeLessThan(1.5);
+  });
+
+  test.each(land)('$name, folded up, stretches and stands where it is, facing as it did', ({ creature }) => {
+    const l = new Life(grow(creature), [5, 0, 5], 0.8);
+    const [stood, facing, [x, , z]] = [l.at.slice(), l.facing(), [...l.centre()] as [number, number, number]];
+    const trunk = l.body.trunk * 12;
+    for (let i = trunk + 1; i < l.at.length; i += 3) l.at[i]! *= 0.2; // its limbs, not its trunk
+    l.mend(1);
+    l.at.forEach((v, i) => expect(v).toBeCloseTo(stood[i]!, 6));
+    expect(l.facing()[0]).toBeCloseTo(facing[0], 6);
+    expect(l.centre()[0]).toBeCloseTo(x, 6);
+    expect(l.centre()[2]).toBeCloseTo(z, 6);
+  });
+
+  test.each(land)('$name and its young go where their eyes are', ({ creature }) => {
+    const young = [0, 1, 2].map((i) => serve({ kind: 'child', parents: [creature], seed: 30 + i, much: 0.3 + 0.3 * i, skins: 20 }));
+    for (const { creature: k, way } of [{ creature, way: trial(creature).way }, ...young]) {
+      const look = gaze(new Life(grow(k)));
+      if (look) expect(ahead(way, look)).toBeGreaterThan(0.45);
+    }
+  });
+
+  test('its trial says which way it goes, whichever way it faces', () => {
+    const { creature } = land.find((f) => f.name === 'Pip')!;
+    const { way } = trial(creature);
+    for (const turned of [0, 1, 2.5, -2]) {
+      const l = new Life(grow(creature), [0, 0, 0], turned);
+      for (let i = 0; i < 150; i++) l.step();
+      const [from, [c, s]] = [[...l.centre()], l.facing()];
+      for (let i = 0; i < 120; i++) l.step();
+      const [x, z] = [l.centre()[0]! - from[0]!, l.centre()[2]! - from[2]!];
+      const told = [way[0] * c - way[1] * s, way[0] * s + way[1] * c];
+      expect((x * told[0]! + z * told[1]!) / (Math.hypot(x, z) * Math.hypot(...way))).toBeGreaterThan(0.7);
+    }
+  });
+});
+
+describe('a herd', () => {
+  const one = (x: number, z: number, gx = 0, gz = 1): Mover => ({ at: new THREE.Vector3(x, 0, z), going: new THREE.Vector3(gx, 0, gz), size: 1 });
+  const north = new THREE.Vector3(0, 0, 50);
+  const wish = (me: Mover, herd: Mover[] = [], others: Mover[] = [], stones: { x: number; z: number; r: number }[] = []): THREE.Vector3 => steer(me, north, [me, ...herd], others, stones);
+
+  test('one alone goes where it means to', () => expect(wish(one(0, 0)).normalize().z).toBeCloseTo(1, 5));
+  test('neighbours too close are kept clear of', () => expect(wish(one(0, 0), [one(0.2, 0)]).x).toBeLessThan(0));
+  test('neighbours further off are drawn near to', () => expect(wish(one(0, 0), [one(5, 0)]).x).toBeGreaterThan(0));
+  test('it goes the way its neighbours go', () => expect(wish(one(0, 0), [one(-2, 0, 1, 0), one(2, 0, 1, 0)]).x).toBeGreaterThan(0.5));
+  test('one who has lost sight of them makes for the nearest', () => expect(wish(one(0, 0), [one(-30, 0), one(60, 0)]).normalize().x).toBeCloseTo(-1, 5));
+  test('strangers and stones are gone around', () => {
+    expect(wish(one(0, 0), [], [one(0.3, 0.5)]).x).toBeLessThan(0);
+    expect(wish(one(0, 0), [], [], [{ x: -0.5, z: 1, r: 0.5 }]).x).toBeGreaterThan(0);
+  });
+  test('whoever is behind hurries, whoever is ahead waits, and one alone keeps its pace', () => {
+    const [first, last] = [one(0, 4), one(0, 0)];
+    expect(tempo(last, [first, last])).toBeGreaterThan(1);
+    expect(tempo(first, [first, last])).toBeLessThan(1);
+    expect(tempo(first, [first])).toBe(1);
+  });
+});
+
+test('genes are the same in whatever order they are written, and with another skin', () => {
+  const turned = (v: unknown): unknown => (Array.isArray(v) ? v.map(turned) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).reverse().map(([k, x]) => [k, turned(x)])) : v);
+  const [a, b] = land.map(({ creature }) => creature) as [Creature, Creature];
+  expect(same(genesOf(a), turned(genesOf({ ...a, skin: 3 })) as Genes)).toBe(true);
+  expect(same(genesOf(a), genesOf(b))).toBe(false);
+  expect(same(genesOf(a), genesOf({ ...a, pace: a.pace + 0.01 }))).toBe(false);
+});

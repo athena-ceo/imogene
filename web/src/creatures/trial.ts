@@ -1,0 +1,111 @@
+// Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
+// Whether a creature can move. This says who is able, never who is beautiful: that is for a person to say.
+import { type Chance, chance } from './exact';
+import { count, type Creature, mate, mutate, random, unlike } from './genes';
+import { grow } from './growth';
+import { type Level, Life, STEP } from './life';
+
+/** `way` is where it goes in a second, seen from its own body: forwards, backwards, or like a crab. */
+export type Ability = { able: number; far: number; way: Level; fault?: 'large' | 'restless' | 'broken' | 'torn' | 'shaking' | 'rolling' | 'blind' | 'still' };
+const NONE: Ability = { able: 0, far: 0, way: [1, 0] };
+const POINTS = 720;
+const OPEN = 40; // metres above the ground, where a swimmer cannot push on it
+const STEADY = 0.75; // how upright one who walks has to stay, from 1: what tumbles along goes fast, and nowhere it wants
+const AHEAD = 0.5; // how nearly one who walks has to go where its eyes are, from 1: straight at it
+const CREEPS = 0.05; // what only sinks or settles goes nowhere
+const TORN = 1.1; // flesh stretched to more than twice its length
+
+/** Where its eyes are from its middle, seen from its own body, or nothing if it has none, or has them all round. */
+export function gaze(life: Life): Level | null {
+  const { eyes, size } = life.body;
+  if (!eyes.length) return null;
+  const middle = life.centre();
+  let [x, z] = [0, 0];
+  for (const { ring } of eyes)
+    for (let i = ring * 12; i < ring * 12 + 12; i += 3) {
+      x += (life.at[i]! - middle[0]!) / (4 * eyes.length);
+      z += (life.at[i + 2]! - middle[2]!) / (4 * eyes.length);
+    }
+  if (Math.hypot(x, z) < 0.08 * size) return null;
+  const [fx, fz] = life.facing();
+  return [x * fx + z * fz, z * fx - x * fz];
+}
+
+/** How nearly it goes where it looks: 1 straight ahead, 0 like a crab, -1 backwards. */
+export const ahead = (way: Level, look: Level): number => (way[0] * look[0] + way[1] * look[1]) / (Math.hypot(...way) * Math.hypot(...look) + 1e-9);
+
+/** Let it live for a while, alone. `able` is how many times its own size it travels in ten seconds, less if it only circles
+ * or shakes, or does not go quite where its eyes are. */
+export function trial(k: Creature, seconds = 9): Ability {
+  if (count(k.trunk) < 2) return { ...NONE, fault: 'still' };
+  const body = grow(k);
+  if (body.points.length > POINTS * 3 || body.size > 8) return { ...NONE, fault: 'large' };
+  if (!Life.restful(body)) return { ...NONE, fault: 'restless' };
+  const life = new Life(body, [0, body.afloat ? OPEN : 0, 0]);
+  const look = body.afloat ? null : gaze(life); // a swimmer may go any way, as a squid does
+  const settled = Math.round(2.5 / STEP);
+  const all = Math.round(seconds / STEP);
+  const mark = Math.round(0.5 / STEP);
+  let from: number[] = [];
+  let last: number[] = [];
+  let path = 0;
+  let way: Level = [0, 0];
+  for (let i = 0; i <= all; i++) {
+    life.step();
+    if (i < settled || (i - settled) % mark) continue;
+    const c = [...life.centre()];
+    if (!c.every((v) => Math.abs(v) < 100)) return { ...NONE, fault: 'broken' };
+    if (!from.length) from = c;
+    else {
+      const [x, z] = [c[0]! - last[0]!, c[2]! - last[2]!];
+      const [fx, fz] = life.facing();
+      way = [way[0] + x * fx + z * fz, way[1] + z * fx - x * fz];
+      path += Math.hypot(x, c[1]! - last[1]!, z);
+    }
+    last = c;
+    if (!body.afloat && life.upward()[1] < STEADY) return { ...NONE, fault: 'rolling' };
+    if (life.strain() > TORN) return { ...NONE, fault: 'torn' };
+    if (i === settled + mark * 4 && path < 0.02 * body.size) return { ...NONE, fault: 'still' };
+  }
+  const far = Math.sqrt((last[0]! - from[0]!) ** 2 + (last[1]! - from[1]!) ** 2 + (last[2]! - from[2]!) ** 2);
+  const straight = far / (path + 1e-6);
+  if (path / body.size > 16) return { ...NONE, fault: 'shaking' };
+  const span = (all - settled) * STEP;
+  const seen = look ? ahead(way, look) : 1;
+  const able = ((far / body.size) * 10 * (0.4 + 0.6 * straight)) / span;
+  if (able < CREEPS) return { ...NONE, fault: 'still' };
+  if (seen < AHEAD) return { ...NONE, fault: 'blind' };
+  return { able: able * seen, far, way: [way[0] / span, way[1] / span] };
+}
+
+export type Known = { creature: Creature; able: number };
+
+/** A population that learns to move, as in Karl Sims' work of 1994: a fifth survive, and breed the rest. */
+export function* evolve(seed: number, skins: number, size: number, generations: number, wanted: (k: Creature) => boolean = () => true, first?: Creature, body: 'kept' | 'free' = 'free'): Generator<Known[]> {
+  const c: Chance = chance(seed);
+  const fresh = (): Creature => {
+    for (;;) {
+      const k = first ? mutate(first, c, skins, 0.9, body) : random(c, skins);
+      if (wanted(k)) return k;
+    }
+  };
+  const judge = (creature: Creature): Known => ({ creature, able: trial(creature).able });
+  let all = Array.from({ length: size }, () => judge(fresh()));
+  for (let g = 0; g < generations; g++) {
+    all.sort((x, y) => y.able - x.able);
+    const kept: Known[] = [];
+    for (const k of all) {
+      if (kept.length >= size / 5) break;
+      if (kept.every((o) => unlike(o.creature, k.creature) > 0.25)) kept.push(k); // near twins would take over
+    }
+    yield kept;
+    if (g === generations - 1) return;
+    const one = (): Known => kept[Math.floor(c() ** 1.5 * kept.length)]!;
+    all = [...kept];
+    while (all.length < size) {
+      const roll = c();
+      const child = roll < 0.05 ? fresh() : roll < 0.3 && body === 'free' ? mutate(mate(one().creature, one().creature, c), c, skins, 0.2, body) : mutate(one().creature, c, skins, 0.25 + 0.4 * c(), body);
+      if (wanted(child)) all.push(judge(child));
+    }
+  }
+}

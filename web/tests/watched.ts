@@ -34,3 +34,15 @@ export const command = (door: 'closed' | 'beta', ...args: string[]): string =>
 
 export const noSideways = async (page: Page): Promise<void> =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+
+/** Someone with an account who has kept images by these names. */
+export async function keeper(page: Page, ...names: string[]): Promise<string[]> {
+  const send = async (method: 'post' | 'put', path: string, data: object) => (await page.request[method](`/api${path}`, { data })).json();
+  await send('post', '/account', { name: 'Ana', email: `ana-${crypto.randomUUID()}@example.com`, password: 'correct horse' });
+  if (!names.length) return [];
+  const { seed } = await send('post', '/first', { origin: 'chance' });
+  const { generation } = await send('post', '/evolutions', { origin: 'chance', seed, shown: names.map((_, i) => i), aside: {} });
+  const images = generation.images.slice(0, names.length).map((i: { id: string }) => i.id);
+  for (const [i, image] of images.entries()) await send('put', '/kept', { image, name: names[i] });
+  return images;
+}

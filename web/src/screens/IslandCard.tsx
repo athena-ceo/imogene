@@ -12,7 +12,8 @@ const PORTRAIT = { width: 350, height: 234 };
 const SMALL = { width: 96, height: 72 };
 const BEST = 3; // places proposed first
 
-function Card({ picture, photos, name, about, onShut, children }: { picture: Pictured; photos: string[]; name: string; about: string; onShut: () => void; children: ReactNode }) {
+/** What is open beside the island: an image, what wears it, and what can be done. `inside` is what it is made of. */
+export function Card({ picture, photos, name, about, onShut, inside, children }: { picture: Pictured; photos: string[]; name: string; about: ReactNode; onShut: () => void; inside?: ReactNode; children: ReactNode }) {
   const t = useWords();
   return (
     <section className="card" role="dialog" aria-label={name}>
@@ -20,10 +21,12 @@ function Card({ picture, photos, name, about, onShut, children }: { picture: Pic
       <h2>{name}</h2>
       <p>{about}</p>
       {children}
-      <details>
-        <summary>{t.formula}</summary>
-        <Formula text={picture.formula} />
-      </details>
+      {inside ?? (
+        <details>
+          <summary>{t.formula}</summary>
+          <Formula text={picture.formula} />
+        </details>
+      )}
       <button className="shut" aria-label={t.island.shut} onClick={onShut}>
         ×
       </button>

@@ -5,7 +5,7 @@ import { defineConfig } from 'vitest/config';
 
 /** Where there is no graphics card, the screens are tested with plain tiles in place of images. */
 const inPlace = (find: RegExp, file: string) => ({ find, replacement: fileURLToPath(new URL(file, import.meta.url)) });
-const tiles = [inPlace(/^.*\/drawing\/(engine|living)$/, 'tests/tiles.ts'), inPlace(/^.*\/world\/world$/, 'tests/flat.ts')];
+const tiles = [inPlace(/^.*\/drawing\/(engine|living)$/, 'tests/tiles.ts'), inPlace(/^.*\/world\/world$/, 'tests/flat.ts'), inPlace(/^.*\/creatures\/menagerie$/, 'tests/flock.ts'), inPlace(/^.*\/creatures\/portraits$/, 'tests/portraits.ts')];
 
 export default defineConfig(({ mode }) => ({
   // the gene catalogue is read from ../genome, so that there is only one

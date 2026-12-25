@@ -1,0 +1,146 @@
+// Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
+// The menagerie in someone's garden: creatures are dressed, bred and kept, and are still there on return.
+import type { Page } from '@playwright/test';
+import { expect, keeper, noSideways, test, words } from './watched';
+
+const card = (page: Page) => page.getByRole('dialog');
+const creatures = (page: Page) => page.getByRole('group', { name: 'Creatures' }).getByRole('button');
+const open = async (page: Page, path = '/garden/menagerie'): Promise<void> => {
+  await page.goto(path);
+  await expect(page.locator('.sea canvas')).toBeVisible({ timeout: 45_000 });
+};
+/** Another creature: on a phone, the card that is open stands in front of their names. */
+const choose = async (page: Page, name: string): Promise<void> => {
+  if (await card(page).isVisible()) await words(card(page), 'Close').click();
+  await creatures(page).getByText(name, { exact: true }).click();
+  await expect(card(page).getByRole('heading', { level: 2 })).toHaveText(name);
+};
+
+test('the menagerie is a side of the garden, and has creatures from the start', async ({ page }) => {
+  await keeper(page);
+  await page.goto('/garden');
+  await page.getByRole('link', { name: 'Menagerie', exact: true }).click();
+  await expect(page).toHaveURL(/garden\/menagerie$/);
+  await expect(creatures(page)).toHaveCount(9, { timeout: 45_000 });
+  await noSideways(page);
+  await choose(page, 'Quintet');
+  await expect(card(page).getByRole('link', { name: 'After Opabinia' })).toBeVisible();
+  await noSideways(page);
+  await page.keyboard.press('Escape');
+  await expect(card(page)).toHaveCount(0);
+});
+
+test('a creature wears an image of the garden, still does on return, and has its first skin back', async ({ page }) => {
+  const [image] = await keeper(page, 'Low tide', 'Old moss');
+  await open(page);
+  await choose(page, 'Hundred');
+  await words(card(page), 'Change its skin').click();
+  await expect(card(page).getByRole('group')).toHaveCount(2);
+  await expect(card(page).getByRole('group').first()).toHaveAccessibleName('From your garden');
+  await noSideways(page);
+  await words(card(page), 'Low tide').click();
+  await expect(words(card(page), 'Low tide')).toHaveAttribute('aria-pressed', 'true');
+  await words(card(page), 'Done').click();
+  await expect(card(page).getByText('Wears “Low tide”')).toBeVisible();
+  await page.reload();
+  await expect(card(page).getByText('Wears “Low tide”')).toBeVisible({ timeout: 45_000 });
+  // what it wears stays its own when it leaves the garden, and is no longer offered
+  const kept = (await (await page.request.get('/api/kept')).json()).find((k: { id: string }) => k.id === image).kept;
+  await page.request.delete(`/api/kept/${kept}`);
+  await page.reload();
+  await expect(card(page).getByText('Wears “')).toBeVisible({ timeout: 45_000 });
+  await words(card(page), 'Change its skin').click();
+  await expect(card(page).getByRole('group', { name: 'From your garden' }).getByRole('button')).toHaveCount(1);
+  await words(card(page), 'Put its first skin back').click();
+  await expect(words(card(page), 'Overlapping scales')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('young are bred, are the same when the page is loaded again, and one is kept with its parent', async ({ page }) => {
+  await keeper(page);
+  await open(page);
+  await choose(page, 'Pip');
+  await words(card(page), 'See its young').click();
+  await expect(page.getByRole('heading', { name: 'Young of Pip' })).toBeVisible();
+  await expect(creatures(page)).toHaveCount(6, { timeout: 45_000 });
+  await noSideways(page);
+  await choose(page, 'Pip 3');
+  const genes = await card(page).locator('pre').textContent();
+  await page.reload();
+  await expect(card(page).locator('pre')).toHaveText(genes!, { timeout: 45_000 });
+  await words(card(page), 'Keep it in the menagerie').click();
+  await expect(words(card(page), 'Keep it in the menagerie')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Back to the menagerie' }).click();
+  await expect(creatures(page)).toHaveCount(10, { timeout: 45_000 });
+  await choose(page, 'Pip 3');
+  await expect(card(page).locator('pre')).toHaveText(genes!);
+  const { creatures: all } = await (await page.request.get('/api/creatures')).json();
+  const [pip, child] = ['Pip', 'Pip 3'].map((name) => all.find((c: { name: string }) => c.name === name));
+  expect(child.parents).toEqual([pip.id]);
+});
+
+test('two are crossed', async ({ page }) => {
+  await keeper(page);
+  await open(page);
+  await choose(page, 'Reverie');
+  await words(card(page), 'Cross it with another').click();
+  await expect(page.getByText('Choose another creature to cross with Reverie.')).toBeVisible();
+  await creatures(page).getByText('Pip', { exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Young of Reverie and Pip' })).toBeVisible();
+  await expect(creatures(page)).toHaveCount(6, { timeout: 45_000 });
+});
+
+test('young that nobody has parents for lead back to the menagerie', async ({ page }) => {
+  await keeper(page);
+  await open(page, '/garden/menagerie?young=nobody&seed=4');
+  await expect(page).toHaveURL(/garden\/menagerie$/);
+  await expect(creatures(page)).toHaveCount(9);
+});
+
+const relatives = (page: Page) => page.locator('.lineal').getByRole('button');
+
+test('the descent of a creature: its family, those let go among them, and the way back', async ({ page }) => {
+  await keeper(page);
+  // a small family: Pip, then two generations, the middle one let go
+  const { default: founders } = await import('../src/creatures/founders.json', { with: { type: 'json' } });
+  const { skin: _, ...genes } = founders.find((f) => f.name === 'Pip')!.creature;
+  const born = async (name: string, more: object): Promise<string> => (await (await page.request.post('/api/creatures', { data: { genes, name, skin: { own: 'Coral cells' }, ...more } })).json()).id;
+  const pip = await born('Pip', { founder: 'Pip' });
+  const middle = await born('Pip 2', { parents: [pip], kept: false });
+  await born('Pip 2.1', { parents: [middle], genes: { ...genes, pace: genes.pace * 0.9 } });
+  await open(page);
+  await choose(page, 'Pip 2.1');
+  await card(page).getByRole('link', { name: 'Where it comes from' }).click();
+  await expect(page.getByRole('heading', { name: 'Where Pip 2.1 comes from' })).toBeVisible();
+  await expect(relatives(page)).toHaveCount(3);
+  await expect(page.getByRole('button', { name: 'See its young' })).toBeInViewport({ ratio: 1 }); // the tree scrolls, not the page
+  await expect(page.locator('.lineal img')).toHaveCount(3, { timeout: 45_000 });
+  await noSideways(page);
+  await relatives(page).getByText('Pip 2', { exact: true }).click();
+  await expect(page.getByText('No longer in the menagerie')).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Bring it back' }).click();
+  await expect(page.getByText('No longer in the menagerie')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Pip', exact: true }).last().click();
+  await expect(page.getByText('One of the first creatures')).toBeVisible();
+  await page.getByRole('button', { name: 'See its young' }).click();
+  await expect(page.getByRole('heading', { name: 'Young of Pip' })).toBeVisible();
+  await page.goto('/garden/descent?creature=nobody');
+  await expect(page).toHaveURL(/garden\/menagerie$/);
+});
+
+test('one is let go and brought back, and so are the first ones', async ({ page }) => {
+  await keeper(page);
+  await open(page);
+  await choose(page, 'Sail');
+  await words(card(page), 'Let it go').click();
+  await expect(page.getByText('Sail is no longer in the menagerie.')).toBeVisible();
+  await expect(creatures(page)).toHaveCount(8);
+  await page.getByRole('button', { name: 'Bring it back' }).click();
+  await expect(card(page).getByRole('heading', { level: 2 })).toHaveText('Sail');
+  await words(card(page), 'Let it go').click();
+  await expect(card(page)).toHaveCount(0);
+  await page.reload();
+  await page.getByRole('button', { name: 'Bring the first ones back' }).click({ timeout: 45_000 });
+  await words(card(page), 'Close').click();
+  await expect(creatures(page)).toHaveCount(9);
+});

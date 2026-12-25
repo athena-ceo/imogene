@@ -4,7 +4,12 @@ import { defineConfig } from '@playwright/test';
 // The tests that draw need a graphics card: they run on a Mac, before each push (scripts/gate.sh).
 export default defineConfig({
   testDir: 'tests',
-  testMatch: ['drawing.spec.ts', 'island.spec.ts'],
+  // each project has browsers of its own: Chrome rounds differently in the shaders it saved from another page,
+  // which would show where drawing.spec.ts compares images dot by dot
+  projects: [
+    { name: 'images', testMatch: 'drawing.spec.ts' },
+    { name: 'worlds', testMatch: ['island.spec.ts', 'creatures.spec.ts'] },
+  ],
   fullyParallel: true,
   workers: 3,
   timeout: 60_000,

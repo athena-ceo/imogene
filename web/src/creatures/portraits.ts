@@ -1,0 +1,43 @@
+// Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
+// Portraits of creatures, taken on the beach where they live, one after the other.
+import * as THREE from 'three';
+import { Animal } from './animal';
+import type { Living } from './menagerie';
+import { Setting } from './setting';
+import { Shore } from './shore';
+import type { Named } from './wardrobe';
+
+export type Sitter = { key: string; born: Living; skin: Named };
+const DOTS = 400;
+const SETTLING = 2; // seconds on its feet before it is taken
+const TIGHT = 0.86; // of the distance from which all of it would fit in a circle
+const BESIDE = 0.75; // radians between where it goes and where it is seen from
+const ANGLE = 36;
+
+/** `taken` is told of each portrait as it comes, by its address in the page. */
+export async function portraits(sitters: readonly Sitter[], taken: (key: string, url: string) => void, gone: AbortSignal): Promise<void> {
+  const setting = await Setting.open(Shore, sitters.map((s) => s.skin), 512);
+  try {
+    setting.resize(DOTS, DOTS, 1);
+    const camera = setting.eye(ANGLE);
+    const { place, skins, renderer } = setting;
+    const { x, y, z } = place.home;
+    for (const { key, born, skin } of sitters) {
+      if (gone.aborted) return;
+      const a = new Animal(born.creature, born.flesh, born.way, skins, skin.id, place, [], [], [x, y, z], 0, 1);
+      place.scene.add(a.group);
+      for (let t = 0; t < SETTLING; t += 0.05) a.moment(0.05);
+      const from = a.going.clone().setY(0).normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), BESIDE);
+      const { center, radius } = new THREE.Box3().setFromArray([...a.life.at]).getBoundingSphere(new THREE.Sphere());
+      camera.position.copy(center).addScaledVector(from.setY(0.42).normalize(), (radius * TIGHT) / Math.sin((ANGLE * Math.PI) / 360));
+      camera.lookAt(center);
+      place.moment(0, a.at);
+      setting.draw(camera);
+      const blob = await new Promise<Blob | null>((done) => renderer.domElement.toBlob(done, 'image/jpeg', 0.9));
+      a.close();
+      if (blob) taken(key, URL.createObjectURL(blob));
+    }
+  } finally {
+    setting.close();
+  }
+}

@@ -1,0 +1,72 @@
+// Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
+// The creatures someone has, and everything these can wear, as the screens need them.
+import { type Beast, type Dress, api } from '../api';
+import type { Words } from '../words';
+import { type Creature, type Genes, genesOf } from './genes';
+import { type Cloth, cloth } from './garden';
+import Hand from './hand.worker?worker';
+import { family, line } from './family';
+import { Nursery } from './nursery';
+import { SKINS } from './wardrobe';
+
+/** A creature on the screen. Its key is its name in the address. `beast` is what the server knows of it, if it does. */
+export type Kind = { key: string; name: string; genes: Genes; skin: Cloth; first: Cloth; beast?: Beast; founder?: string; parents: string[] };
+export type Founder = { name: string; creature: Creature };
+/** Everything to wear: Imogene's own, the garden's, then what creatures still wear though it left the garden. */
+export type Wardrobe = { all: Cloth[]; offered: number };
+export type Home = { beasts: Beast[]; founders: Founder[]; wardrobe: Wardrobe };
+
+let hands: Nursery | undefined;
+export const nursery = (): Nursery => (hands ??= new Nursery(() => new Hand()));
+export const keyOf = (b: Beast): string => b.founder ?? b.id;
+export const dressOf = (c: Cloth): Dress => (SKINS.some((s) => s.id === c.id) ? { own: c.id } : { image: c.id });
+export const wornBy = ({ all }: Wardrobe, skin: Dress): Cloth => all.find((c) => c.id === ('own' in skin ? skin.own : skin.image)) ?? all[0]!;
+export const whole = (k: Pick<Kind, 'genes' | 'skin'>, { all }: Wardrobe): Creature => ({ ...k.genes, skin: all.indexOf(k.skin) });
+
+export async function gather(): Promise<Home> {
+  const [{ creatures, images }, kept, founders] = await Promise.all([api.creatures(), api.kept(), import('../creatures/founders.json')]);
+  const own = SKINS.map((s) => ({ ...s, urls: [] }));
+  const garden = await Promise.all(kept.map((k) => cloth(k.id, k)));
+  const gone = Object.entries(images).filter(([id]) => !kept.some((k) => k.id === id));
+  const others = await Promise.all(gone.map(([id, image]) => cloth(id, image)));
+  return {
+    beasts: creatures,
+    founders: (founders.default as unknown as Founder[]).filter((f) => !f.creature.afloat), // land comes first
+    wardrobe: { all: [...own, ...garden, ...others], offered: own.length + garden.length },
+  };
+}
+
+/** Everyone the person has: those that everyone begins with, then those they kept. Those let go only if `also`. */
+export function everyone({ beasts, founders, wardrobe }: Home, t: Words, also = false): Kind[] {
+  const known = (beast: Beast): Kind => {
+    const skin = wornBy(wardrobe, beast.skin);
+    return { key: keyOf(beast), name: beast.name, genes: beast.genes, skin, first: skin, beast, parents: beast.parents };
+  };
+  const first = founders.map(({ name, creature }): Kind => {
+    const beast = beasts.find((b) => b.founder === name);
+    const skin = wardrobe.all[creature.skin]!;
+    return { key: name, genes: genesOf(creature), skin, parents: [], ...(beast && known(beast)), name: t.menagerie.names[name] ?? name, founder: name, first: skin };
+  });
+  return [...first, ...beasts.filter((b) => !b.founder).map(known)].filter((k) => also || !k.beast || k.beast.kept);
+}
+
+/** What an image is called: Imogene's own have a name in each language. */
+export const called = (c: Cloth, t: Words): string => t.menagerie.skins[c.id] ?? (c.name || t.untitled);
+/** Young of these are born from any seed. */
+export const anySeed = (): number => Math.floor(Math.random() * 1e9);
+
+/** Have the server know of a creature, or of something else about it. */
+export async function remember(k: Kind, more: Partial<Pick<Beast, 'skin' | 'kept'>>, kept = true): Promise<Beast> {
+  if (!k.beast) return api.bear({ genes: k.genes, name: k.name, founder: k.founder, skin: dressOf(k.skin), parents: k.parents, kept, ...more });
+  if (Object.keys(more).length) await api.changeCreature(k.beast.id, more);
+  return { ...k.beast, ...more };
+}
+
+/** Those related to a creature by descent, their parents given by key: the ones that are kept, and their ancestors. */
+export function relatives(key: string, home: Home, t: Words): Kind[] {
+  const all = everyone(home, t, true);
+  const keys = new Map(all.flatMap((k) => (k.beast ? [[k.beast.id, k.key] as const] : [])));
+  const tied = all.map((k) => ({ ...k, parents: k.parents.flatMap((p) => keys.get(p) ?? []) }));
+  const wanted = new Set(tied.filter((k) => k.key === key || !k.beast || k.beast.kept).flatMap((k) => [...line(k.key, tied)]));
+  return family(key, tied.filter((k) => wanted.has(k.key)));
+}

@@ -14,6 +14,8 @@ import { Garden } from './screens/Garden';
 import { Genes } from './screens/Genes';
 import { Island } from './screens/Island';
 import { Keep } from './screens/Keep';
+import { Descent } from './screens/Descent';
+import { Menagerie } from './screens/Menagerie';
 import { NewPassword } from './screens/NewPassword';
 import { People } from './screens/People';
 import { Playground } from './screens/Playground';
@@ -73,7 +75,7 @@ function App() {
         <nav>
           {me?.admin && place.screen !== 'people' && <Link to={{ screen: 'people' }}>{t.people}</Link>}
           {me?.admitted && !['about', 'guide', 'ideas'].includes(place.screen) && <Link to={{ screen: 'about' }}>{t.guide.link}</Link>}
-          {me?.admitted && place.screen !== 'garden' && place.screen !== 'island' && <Link to={{ screen: 'garden', kept: false }}>{t.garden}</Link>}
+          {me?.admitted && !['garden', 'island', 'menagerie', 'descent'].includes(place.screen) && <Link to={{ screen: 'garden', kept: false }}>{t.garden}</Link>}
           {me?.admitted && place.screen !== 'island' && <Link to={island()}>{t.island.title}</Link>}
           {me?.admitted && <Link to={{ screen: 'genes', gene: null }}>{t.genes.title}</Link>}
           {me?.admitted && <Link to={{ screen: 'playground' }}>{t.play.title}</Link>}
@@ -101,6 +103,8 @@ function App() {
           {place.screen === 'pool' && <Pool key={place.evolution} {...place} />}
           {place.screen === 'garden' && <Garden kept={place.kept} />}
           {place.screen === 'island' && <Island {...place} />}
+          {place.screen === 'menagerie' && <Menagerie {...place} />}
+          {place.screen === 'descent' && <Descent creature={place.creature} />}
           {place.screen === 'keep' && <Keep key={place.image} image={place.image} />}
           {place.screen === 'genes' && <Genes gene={place.gene} />}
           {place.screen === 'playground' && <Playground />}

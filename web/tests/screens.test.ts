@@ -6,7 +6,7 @@ import { type Look, measure } from '../src/drawing/checks';
 import { type Criterion, MEASURES, colours } from '../src/drawing/wishes';
 import { branches, changed, pretty, words } from '../src/formula';
 import { membrane, outline } from '../src/membrane';
-import { type Place, island, read as readPlace, write } from '../src/place';
+import { type Place, descent as origin, island, menagerie, read as readPlace, write } from '../src/place';
 import { POOL, choose, fill } from '../src/studio';
 import { LANGUAGES } from '../src/words';
 import examples from '../src/screens/family.json';
@@ -218,6 +218,13 @@ test('both languages have a sentence for the same refusals', () => {
 
 describe('the address of the island', () => {
   test.each<Place>([island(), island({}, true), island({ image: 'a1' }), island({ place: 'sky' }, true), { screen: 'garden', kept: false }, { screen: 'garden', kept: true }])('leads back to %o', (p) => {
+    const [path, search] = write(p).split('?');
+    expect(readPlace(path!, search)).toEqual(p);
+  });
+});
+
+describe('the address of the menagerie', () => {
+  test.each<Place>([menagerie(), menagerie('Pip'), menagerie(null, { of: ['Pip'], seed: 0 }), menagerie('7.3', { of: ['Pip', 'a-b'], seed: 7 }), origin('Pip'), origin('a-b')])('leads back to %o', (p) => {
     const [path, search] = write(p).split('?');
     expect(readPlace(path!, search)).toEqual(p);
   });

@@ -20,21 +20,22 @@ const isFree = (tree: Tree): tree is Call => (tree as Call)[0] === 'free';
 export const coloured = (tree: Tree): Tree => (isFree(tree) ? tree : ['image', part(tree, 'form')!, ['light', UNLIT], part(tree, 'colour')!]);
 export const raised = (tree: Tree): Tree => ['image', isFree(tree) ? ['form', ['brightness', tree[1]!]] : part(tree, 'form')!, ['light', UNLIT], ['colour', ['grey', ['form']]]];
 
-export class Skins {
+/** `Place` is the name of whatever wears an image: a place of the island, or a creature. */
+export class Skins<Place extends string = Role> {
   private engine = new Engine(true);
-  private known = new Map<string, { role: Role; draw: () => void; map: THREE.Texture }>();
+  private known = new Map<string, { role: string; draw: () => void; map: THREE.Texture }>();
   private engines: Engine[] = [this.engine];
   private photos = new Map<Engine, readonly Photo[]>();
-  private worn: Record<Role, Image>;
+  private worn: Record<Place, Image>;
 
   /** `size` is that of an image on most things, in dots. */
-  constructor(private renderer: THREE.WebGLRenderer, worn: Readonly<Record<Role, Image>>, readonly size = 1024) {
+  constructor(private renderer: THREE.WebGLRenderer, worn: Readonly<Record<Place, Image>>, readonly size = 1024) {
     this.worn = { ...worn };
   }
 
   /** Get the graphics card ready for every image, while the page goes on. */
   async prepare(): Promise<void> {
-    await this.engine.prepare(Object.values(this.worn).flatMap(({ tree }) => [coloured(tree), raised(tree)]));
+    await this.engine.prepare(Object.values<Image>(this.worn).flatMap(({ tree }) => [coloured(tree), raised(tree)]));
   }
 
   /** Give the graphics card back. */
@@ -65,7 +66,7 @@ export class Skins {
   }
 
   /** A whole image as a surface. */
-  skin(role: Role, size = this.size): Skin {
+  skin(role: Place, size = this.size): Skin {
     const make = (kind: 'map' | 'bumpMap'): THREE.Texture => {
       const key = `${role} ${kind}`;
       let known = this.known.get(key);
@@ -84,19 +85,28 @@ export class Skins {
     return { map: make('map'), bumpMap: make('bumpMap') };
   }
 
-  wearing(role: Role): Image {
+  wearing(role: Place): Image {
     return this.worn[role];
   }
 
   /** Another image for everything of one kind, at once. */
-  wear(role: Role, image: Image): void {
+  wear(role: Place, image: Image): void {
     this.worn[role] = image;
     for (const k of this.known.values()) if (k.role === role) k.draw();
   }
 
+  /** Nothing wears it any longer: its room on the graphics card is given back. It is drawn again if it is worn again. */
+  shed(role: Place): void {
+    for (const [key, k] of this.known)
+      if (k.role === role) {
+        k.map.dispose();
+        this.known.delete(key);
+      }
+  }
+
   /** An image that moves, its own way if no other is said: call what is returned at each moment. Each has an engine of its
    * own, where its tissue lives. */
-  moving(role: Role, life: Life, size: number, motion?: Motion): { map: THREE.Texture; draw: (t: number) => void } {
+  moving(role: Place, life: Life, size: number, motion?: Motion): { map: THREE.Texture; draw: (t: number) => void } {
     const engine = new LivingEngine();
     this.engines.push(engine);
     const map = this.texture(engine, true);
@@ -138,7 +148,7 @@ export class Skins {
   }
 
   /** The colour of an image at any place, for things too small to wear it. */
-  colours(role: Role, size = 256): (x: number, y: number) => THREE.Color {
+  colours(role: Place, size = 256): (x: number, y: number) => THREE.Color {
     const pixels = this.pixels(this.worn[role], coloured, size);
     return (x, y) => {
       const [i, j] = [x, y].map((w) => Math.min(size - 1, Math.max(0, Math.floor(((w + 1) / 2) * size)))) as [number, number];
