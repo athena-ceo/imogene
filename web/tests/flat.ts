@@ -3,6 +3,7 @@
 // with the tiles that stand in for images.
 import { ROLES, type Role } from '../src/world/places';
 import type { Image } from '../src/world/skins';
+import type { Isle } from '../src/world/isle';
 import type { Heard, World as Real } from '../src/world/world';
 import { Engine } from './tiles';
 
@@ -12,8 +13,10 @@ export class World implements Pick<Real, 'close' | 'dress' | 'show' | 'land' | '
   private canvas = document.createElement('canvas');
   private worn: Record<Role, Image>;
 
-  static async open(stage: HTMLElement, worn: Readonly<Record<Role, Image>>, heard: Heard): Promise<World> {
-    return new World(stage, worn, heard);
+  static async open(stage: HTMLElement, worn: Readonly<Record<Role, Image>>, { nature, land }: Isle, heard: Heard): Promise<World> {
+    const world = new World(stage, worn, heard);
+    world.canvas.dataset.land = `${nature.seed} ${land.heights.reduce((sum, h) => sum + h, 0).toFixed(3)}`;
+    return world;
   }
 
   private constructor(stage: HTMLElement, worn: Readonly<Record<Role, Image>>, private heard: Heard) {

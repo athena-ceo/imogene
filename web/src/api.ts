@@ -4,6 +4,7 @@ import type { Genes } from './creatures/genes';
 import type { Motion } from './drawing/motion';
 import type { Tree } from './drawing/plan';
 import type { Criterion, Marks } from './drawing/wishes';
+import type { Seedling } from './world/terrain';
 
 export type Picture = { formula: string; tree: Tree };
 /** An image and how it moves, where images move. */
@@ -118,8 +119,13 @@ export const api = {
   keep: (image: string, name: string) => ask<Kept>('PUT', '/kept', { image, name }),
   /** What an image evokes, to propose as its name. */
   evoke: (image: string, language: string, picture: string) => ask<{ name: string }>('POST', `/images/${image}/name`, { language, picture }),
-  /** The image chosen for each place of the island where one was. */
-  island: () => ask<Record<string, Wearing>>('GET', '/island'),
+  /** The person's island: its land, the image chosen for each place where one was, and the kept images that Imogene may place. */
+  island: async (): Promise<{ land: Seedling; worn: Record<string, Wearing>; free: string[] }> => {
+    const { land, ...rest } = await ask<{ land: { seed: number; relief?: string }; worn: Record<string, Wearing>; free: string[] }>('GET', '/island');
+    return { land: { seed: land.seed, ...(land.relief && { relief: Uint8Array.from(atob(land.relief), (c) => c.charCodeAt(0)) }) }, ...rest };
+  },
+  /** Another land in place of the person's, which is gone. */
+  reshape: ({ seed, relief }: Seedling) => ask<void>('PUT', '/island', { seed, ...(relief && { relief: btoa(Array.from(relief, (v) => String.fromCharCode(v)).join('')) }) }),
   wear: (place: string, image: Wearing) => ask<void>('PUT', `/island/${place}`, image),
   asProposed: (place: string) => ask<void>('DELETE', `/island/${place}`),
   creatures: () => ask<Beasts>('GET', '/creatures'),

@@ -4,7 +4,7 @@
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Identity, Text, UniqueConstraint, func
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Identity, LargeBinary, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -191,6 +191,16 @@ class Kept(Base):
     name: Mapped[str] = mapped_column(default="")
     created: Mapped[datetime] = _now()
     individual: Mapped[Individual] = relationship()
+
+
+class Island(Base):
+    """The land someone chose for their island, once they reshaped it. Until then, their island is the one they came with."""
+
+    __tablename__ = "island"
+    person_id: Mapped[UUID] = mapped_column(ForeignKey("person.id", ondelete="CASCADE"), primary_key=True)
+    seed: Mapped[int]  # everything on it that comes from chance does from this number
+    relief: Mapped[bytes | None] = mapped_column(LargeBinary)  # heights read from an image, if it has the form of one
+    made: Mapped[datetime] = _now()  # what is kept from then on may grow on it without being put there
 
 
 class Worn(Base):

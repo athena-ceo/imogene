@@ -4,11 +4,13 @@ import { useSyncExternalStore } from 'react';
 
 /** Young are born again the same from their parents and their seed, so an address is enough to find them. */
 export type Brood = { of: string[]; seed: number };
+/** What a land is tried from: chance, by its seed, an image, or nothing yet. */
+export type Shaping = { seed: number } | { from: string } | 'nothing';
 export type Place =
   | { screen: 'start' }
   | { screen: 'pool'; evolution: string; generation: string | null; image: string | null; aside?: boolean }
   | { screen: 'garden'; kept: boolean }
-  | { screen: 'island'; ashore: boolean; image: string | null; place: string | null } // the image or the place that is open
+  | { screen: 'island'; ashore: boolean; image: string | null; place: string | null; reshape: Shaping | null } // the image or the place that is open, or the land that is tried
   | { screen: 'menagerie'; creature: string | null; young: Brood | null } // the creature that is open, among all or among young
   | { screen: 'descent'; creature: string } // where a creature comes from
   | { screen: 'keep'; image: string }
@@ -23,6 +25,11 @@ export type Place =
 
 const BASE = import.meta.env.BASE_URL;
 
+function shaping(query: URLSearchParams): Shaping {
+  const [from, seed] = [query.get('from'), Number(query.get('seed') ?? NaN)];
+  return from ? { from } : Number.isSafeInteger(seed) && seed >= 0 ? { seed } : 'nothing';
+}
+
 export function read(path: string, search = ''): Place {
   const [kind, id, more] = path.slice(BASE.length).split('/');
   const query = new URLSearchParams(search);
@@ -30,7 +37,7 @@ export function read(path: string, search = ''): Place {
   if (kind === 'your-data') return { screen: 'data' };
   if (kind === 'evolution' && id)
     return { screen: 'pool', evolution: id, generation: query.get('generation'), image: query.get('image'), ...(query.has('aside') && { aside: true }) };
-  if (kind === 'garden' && id === 'island') return { screen: 'island', ashore: more === 'ashore', image: query.get('image'), place: query.get('place') };
+  if (kind === 'garden' && id === 'island') return { screen: 'island', ashore: more === 'ashore', image: query.get('image'), place: query.get('place'), reshape: more === 'reshape' ? shaping(query) : null };
   if (kind === 'garden' && id === 'descent' && query.get('creature')) return { screen: 'descent', creature: query.get('creature')! };
   if (kind === 'garden' && id === 'menagerie') {
     const [of, seed] = [query.get('young'), Number(query.get('seed'))];
@@ -55,7 +62,8 @@ export function write(p: Place): string {
   if (p.screen === 'island') {
     if (p.image) query.set('image', p.image);
     if (p.place) query.set('place', p.place);
-    return `${BASE}garden/island${p.ashore ? '/ashore' : ''}${query.size ? `?${query}` : ''}`;
+    if (p.reshape && p.reshape !== 'nothing') for (const [k, v] of Object.entries(p.reshape)) query.set(k, String(v));
+    return `${BASE}garden/island${p.reshape ? '/reshape' : p.ashore ? '/ashore' : ''}${query.size ? `?${query}` : ''}`;
   }
   if (p.screen === 'descent') return `${BASE}garden/descent?${new URLSearchParams({ creature: p.creature })}`;
   if (p.screen === 'menagerie') {
@@ -74,8 +82,8 @@ export const invitation = (search: string): string | null => new URLSearchParams
 export const invitationLink = (code: string): string => `${location.origin}${BASE}?invite=${code}`;
 export const newPasswordLink = (code: string): string => location.origin + write({ screen: 'password', code });
 
-/** The island from above, with an image or a place open if one is said. */
-export const island = (open: { image?: string; place?: string } = {}, ashore = false): Place & { screen: 'island' } => ({ screen: 'island', ashore, image: open.image ?? null, place: open.place ?? null });
+/** The island from above, with an image or a place open if one is said, or being reshaped. */
+export const island = (open: { image?: string; place?: string; reshape?: Shaping } = {}, ashore = false): Place & { screen: 'island' } => ({ screen: 'island', ashore, image: open.image ?? null, place: open.place ?? null, reshape: open.reshape ?? null });
 
 /** The menagerie, or some young, with a creature open if one is said. */
 export const menagerie = (creature: string | null = null, young: Brood | null = null): Place & { screen: 'menagerie' } => ({ screen: 'menagerie', creature, young });

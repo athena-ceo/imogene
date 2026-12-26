@@ -1,12 +1,12 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // The island: its ground, sea and sky, and what grows on it, each wearing an image of the garden.
 import * as THREE from 'three';
-import { chance, HALF, Land, type Obstacle, settle, SITES, type Spot, type Wish } from './land';
-import { ground, hazy, HAZE, sea, sky, SUN } from './looks';
+import { chance, HALF, type Land, type Obstacle, settle, type Spot, type Wish } from './land';
+import { ground, hazy, HAZE, sea, sky, SUN, weather } from './looks';
+import type { Nature, Tree } from './nature';
 import * as grow from './plants';
 import type { Role } from './places';
 import type { Image, Skins } from './skins';
-import { WILD } from './wild';
 
 const TURN = Math.PI * 2;
 type Swaying = { value: number };
@@ -31,22 +31,23 @@ function windy(m: THREE.MeshStandardMaterial, time: Swaying, much: number): THRE
 
 export class Island {
   readonly scene = new THREE.Scene();
-  readonly land: Land;
   readonly obstacles: Obstacle[] = [];
   /** What can be looked at, each knowing the image it wears. */
   readonly wearing: THREE.Object3D[] = [];
   private wind: Swaying = { value: 0 };
   private times: { value: number }[];
   private moving: { every: number; last: number; draw: (t: number) => void }[] = [];
-  private sun = new THREE.DirectionalLight('#ffd3a1', 4);
+  private sun: THREE.DirectionalLight;
   private bodies = new Map<string, THREE.Material>();
   private motes: THREE.Points;
   private tint = (): void => {};
 
-  constructor(private skins: Skins) {
-    const random = chance(1994);
-    this.land = new Land(skins.field(WILD.cliff)); // the same for everyone, whatever they put on it
-    const { scene, land } = this;
+  constructor(private skins: Skins, readonly nature: Nature, readonly land: Land) {
+    const random = chance(nature.seed);
+    const { climate } = nature;
+    weather(climate);
+    this.sun = new THREE.DirectionalLight(climate.light, climate.power);
+    const { scene } = this;
     scene.background = HAZE;
 
     const floor = ground(land, { sand: skins.skin('sand'), moss: skins.skin('moss'), cliff: skins.skin('cliff') });
@@ -54,7 +55,7 @@ export class Island {
     this.wear(floor, 'moss');
     const water = skins.moving('sea', { ticks: 7, stir: 0 }, 512, { rhythm: 'wander', pace: 0.35, reach: 0.25 });
     this.moving.push({ every: 1 / 24, last: 0, draw: water.draw });
-    const ocean = sea(land, water.map);
+    const ocean = sea(land, water.map, climate);
     const heaven = sky(skins.skin('sky', 2 * skins.size).map);
     scene.add(heaven.mesh, ocean.mesh);
     this.wear(ocean.mesh, 'sea');
@@ -66,7 +67,7 @@ export class Island {
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.12;
     this.sun.shadow.intensity = 0.86;
-    scene.add(this.sun, this.sun.target, new THREE.HemisphereLight('#b4cdf2', '#c98a70', 2.35));
+    scene.add(this.sun, this.sun.target, new THREE.HemisphereLight(climate.above, climate.below, climate.fill));
 
     this.plant(random);
     this.motes = this.drift(random);
@@ -85,6 +86,8 @@ export class Island {
     let m = this.bodies.get(key);
     if (!m) {
       const cloth = new THREE.MeshStandardMaterial({ ...this.skins.skin(role), bumpScale: relief, roughness: 0.72, side: THREE.DoubleSide });
+      const { glow } = this.nature.climate;
+      if (glow) Object.assign(cloth, { emissiveMap: cloth.map, emissive: new THREE.Color('#ffffff'), emissiveIntensity: glow });
       m = hazy(wind ? windy(cloth, this.wind, wind) : cloth);
       this.bodies.set(key, m);
     }
@@ -94,8 +97,8 @@ export class Island {
   /** Skin thin enough for the light to come through. */
   private lit(role: Role): THREE.Material {
     const m = this.body(role, 3.5) as THREE.MeshStandardMaterial;
-    Object.assign(m, { emissiveMap: m.map, emissiveIntensity: 0.3 });
-    m.emissive.set('#ffd9b0');
+    Object.assign(m, { emissiveMap: m.map, emissiveIntensity: Math.max(0.3, this.nature.climate.glow) });
+    m.emissive.set(this.nature.climate.light);
     return m;
   }
 
@@ -117,36 +120,46 @@ export class Island {
     const place = (wish: Wish): Spot[] => settle(land, wish, random, taken);
     const between = (a: number, b: number): number => a + (b - a) * random();
 
-    // the great shell on the summit, seen from everywhere
-    const { summit, landing, grove, meadow, cove } = SITES;
-    const great = this.stand(grow.shell(8.4, 4.2, 26), 'shell', summit, { y: 5.4, turn: -0.42, material: this.body('shell', 6) });
-    great.rotation.z = 2.5;
-    for (let i = -3; i <= 3; i++) obstacles.push({ x: summit.x + Math.cos(0.42) * i * 1.5, z: summit.z + Math.sin(0.42) * i * 1.5, r: 2.7 });
+    const { planting, landmark, gate: door } = this.nature;
+
+    // something great on the summit, seen from everywhere
+    const { gate, facing, sites, coast, paths } = land.plan;
+    const { summit, landing, grove, meadow, cove } = sites;
+    const seen = facing + between(-0.5, 0.5); // it shows its broad side to whoever lands
+    this.great(landmark, summit, seen, random);
+    const half = landmark === 'horn' || landmark === 'coral' || landmark === 'bloom' ? 0 : 3;
+    for (let i = -half; i <= half; i++) obstacles.push({ x: summit.x + Math.cos(seen) * i * 1.5, z: summit.z - Math.sin(seen) * i * 1.5, r: 2.7 });
     taken.push({ ...summit, r: 10 }, { ...landing, r: 6 });
 
     // a ribbed gateway above the beach
-    const gate = { x: 1.5, z: 38 };
-    this.stand(grow.gateway(7.4, 7.2), 'stem', gate, { y: -0.5, turn: 0.08, material: this.body('stem', 2.4) });
-    for (const side of [-1, 1]) for (let k = -2; k <= 2; k++) obstacles.push({ x: gate.x + side * 3.9, z: gate.z + k * 2.2, r: 0.75 });
-    taken.push({ ...gate, r: 6 });
+    const arch = { ribs: () => grow.gateway(7.4, 7.2), tusks: () => grow.tusks(7.8, 6.4), ring: () => grow.ring(5.2) }[door]();
+    this.stand(arch, 'stem', gate, { y: door === 'ring' ? 3.4 : -0.5, turn: gate.turn, material: this.body('stem', 2.4) });
+    for (const side of [-1, 1]) for (let k = door === 'ring' ? 0 : -2; k <= (door === 'ring' ? 0 : 2); k++) {
+        const [s, c] = [Math.sin(facing), Math.cos(facing)];
+        obstacles.push({ x: gate.x + side * 3.9 * c + k * 2.2 * s, z: gate.z - side * 3.9 * s + k * 2.2 * c, r: 0.75 });
+      }
+    taken.push({ x: gate.x, z: gate.z, r: 6 });
+    for (const path of paths) for (const { x, z } of path) taken.push({ x, z, r: 1.4 });
 
     // canopies: the images are seen whole on them, and one of them never stops growing
     const alive = skins.moving('canopy', { ticks: 12, stir: 0.004 }, 384);
     this.moving.push({ every: 1 / 15, last: 0, draw: alive.draw });
-    const living = hazy(new THREE.MeshStandardMaterial({ map: alive.map, bumpMap: alive.map, bumpScale: 5, roughness: 0.6, side: THREE.DoubleSide }));
-    const trees = (spots: Spot[], tall: [number, number], wide: [number, number]): void =>
+    const living = hazy(new THREE.MeshStandardMaterial({ map: alive.map, bumpMap: alive.map, bumpScale: 5, roughness: 0.6, side: THREE.DoubleSide, emissiveMap: alive.map, emissive: '#ffffff', emissiveIntensity: this.nature.climate.glow }));
+    const kinds: Record<Tree, typeof grow.parasol> = { ...grow, bloom: (h, w, r) => grow.bloom(h, w * 0.9, r) };
+    const trees = (kind: Tree, spots: Spot[], tall: [number, number], wide: [number, number]): void =>
       spots.forEach((s, i) => {
-        const [h, w] = [between(...tall), between(...wide)];
+        const [h, w] = [between(...tall) * planting.tall, between(...wide) * planting.tall];
         const role = i % 2 ? 'cap' : 'canopy';
-        for (const { part, geometry } of grow.parasol(h, w, random)) {
+        for (const { part, geometry } of kinds[kind](h, w, random)) {
           if (part === 'stem' || part === 'threads') this.stand(geometry, 'stem', s, { material: this.body('stem', 2) });
+          else if (part === 'head') this.stand(geometry, 'head', s, { material: this.body('head', 4) });
           else if (part === 'under') this.stand(geometry, 'underside', s, { material: this.lit('underside') });
           else this.stand(geometry, role, s, { material: role === 'canopy' ? living : this.body('cap', 5) });
         }
         obstacles.push({ ...s, r: w * 0.16 + 0.3 });
       });
-    trees(place({ many: 9, low: 2, high: 14, steep: 0.55, apart: 3.6, near: { ...grove, r: 19 } }), [6, 12.5], [2.9, 5]);
-    trees(place({ many: 9, low: 2, high: 18, steep: 0.5, apart: 5, from: 18 }), [4.5, 9], [2.2, 4]);
+    trees(planting.trees[0], place({ many: planting.many[0], low: 1.4, high: 16, steep: 0.55, apart: 3.4, near: { ...grove, r: 19 } }), [6, 12.5], [2.9, 5]);
+    trees(planting.trees[1], place({ many: planting.many[1], low: 1.4, high: 24, steep: 0.5, apart: 4.4, from: 14 }), [4.5, 9], [2.2, 4]);
 
     // coral at the edge of the water, most of it in the cove
     const reefs = (spots: Spot[], from: number, to: number): void =>
@@ -156,23 +169,23 @@ export class Island {
         this.stand(grow.coral(size, random), role, s, { turn: random() * TURN, material: this.body(role, 1.4) });
         obstacles.push({ ...s, r: size * 0.32 });
       });
-    reefs(place({ many: 13, low: -1.7, high: 0.6, steep: 0.7, apart: 1.7, near: { ...cove, r: 15 } }), 1.5, 3.6);
-    reefs(place({ many: 15, low: -1.2, high: 1.5, steep: 0.5, apart: 2.4, near: { x: 0, z: 0, r: 76 }, from: 48 }), 1, 2.4);
+    reefs(place({ many: Math.ceil(planting.corals[0] * 0.5), low: -1.7, high: 0.6, steep: 0.7, apart: 1.7, near: { ...cove, r: 15 } }), 1.5 * planting.corals[1], 3.6 * planting.corals[1]);
+    reefs(place({ many: Math.ceil(planting.corals[0] * 0.6), low: -1.2, high: 1.5, steep: 0.5, apart: 2.4, near: { x: 0, z: 0, r: coast[1] }, from: coast[0] }), planting.corals[1], 2.4 * planting.corals[1]);
 
     // cushions, folded by the form of their own image
     const folds = skins.field(skins.wearing('whelk'));
     const bubbles = skins.field(skins.wearing('cushion'));
-    place({ many: 18, low: 0.7, high: 16, steep: 0.6, apart: 2.1 }).forEach((s, i) => {
+    place({ many: planting.cushions[0], low: 0.7, high: 16, steep: 0.6, apart: 2.1 }).forEach((s, i) => {
       const [role, form, much]: [Role, typeof folds, number] = i % 2 ? ['whelk', folds, 0.24] : ['cushion', bubbles, 0.4];
-      const size = between(0.7, 2);
+      const size = between(0.7, 2) * planting.cushions[1];
       this.stand(grow.cushion(size, form, much), role, s, { y: -size * 0.18, turn: random() * TURN, material: this.body(role, 2) });
       obstacles.push({ ...s, r: size * 1.02 });
     });
 
     // flowers in the meadow
-    place({ many: 34, low: 2, high: 12, steep: 0.6, apart: 1.15, near: { ...meadow, r: 20 } }).forEach((s) => {
-      const tall = between(1.3, 3.3);
-      for (const { part, geometry } of grow.bloom(tall, between(0.85, 1.5), random)) {
+    place({ many: planting.flowers[0], low: 1.4, high: 14, steep: 0.6, apart: 1.15, near: { ...meadow, r: 20 } }).forEach((s) => {
+      const tall = between(1.3, 3.3) * planting.flowers[1];
+      for (const { part, geometry } of grow.bloom(tall, between(0.85, 1.5) * planting.flowers[1], random)) {
         const role: Role = part === 'stem' ? 'blade' : part === 'head' ? 'head' : 'petal';
         this.stand(geometry, role, s, { material: this.body(role, part === 'head' ? 4 : 1, 0.012) });
       }
@@ -181,7 +194,7 @@ export class Island {
 
     // shells left by the tide
     const small = [grow.shell(1, 3.4, 15), grow.shell(1, 3.2, 9), grow.shell(1, 3.6, 21)];
-    place({ many: 26, low: 0.1, high: 1.7, steep: 0.35, apart: 0.9, near: { x: 0, z: 0, r: 78 }, from: 46 }).forEach((s, i) => {
+    place({ many: 26, low: 0.1, high: 1.7, steep: 0.35, apart: 0.9, near: { x: 0, z: 0, r: coast[1] + 2 }, from: coast[0] - 2 }).forEach((s, i) => {
       const size = i % 5 ? between(0.18, 0.55) : between(0.9, 1.5);
       const mesh = this.stand(small[i % 3]!, i % 2 ? 'whelk' : 'shell', s, { y: size * 0.25, scale: size, turn: random() * TURN, material: this.body(i % 2 ? 'whelk' : 'shell', 3) });
       mesh.rotation.x = -Math.PI / 2 + between(0.1, 1.1);
@@ -190,21 +203,34 @@ export class Island {
     this.grass(random);
   }
 
+  private great(what: Nature['landmark'], at: Spot, turn: number, random: () => number): void {
+    const skin = this.body('shell', 6);
+    if (what === 'bloom') {
+      for (const { part, geometry } of grow.bloom(17, 11, random)) this.stand(geometry, part === 'stem' ? 'blade' : part === 'head' ? 'head' : 'shell', at, { turn, material: part === 'petals' ? this.body('shell', 1) : this.body(part === 'stem' ? 'blade' : 'head', 3) });
+      return;
+    }
+    const [shape, y, roll] = ({
+      shell: () => [grow.shell(10, 4.2, 26), 6.5, 2.5], ring: () => [grow.ring(8), 9, 0], knot: () => [grow.knot(9.6), 8.8, 0], horn: () => [grow.horn(26), 0, 0], coral: () => [grow.coral(20, random), 0, 0],
+    } as const satisfies Record<string, () => readonly [THREE.BufferGeometry, number, number]>)[what]();
+    this.stand(shape, 'shell', at, { y, turn, material: skin }).rotation.z = roll;
+  }
+
   /** Every blade takes its colour from one image laid over the island, which is seen whole only from above. */
   private grass(random: () => number): void {
     const { land } = this;
     const material = hazy(windy(new THREE.MeshStandardMaterial({ roughness: 0.8, side: THREE.DoubleSide }), this.wind, 0.16));
-    const many = 26000;
+    const [thick, high] = this.nature.planting.grass;
+    const many = Math.round(22000 * thick);
     const mesh = new THREE.InstancedMesh(grow.blade(), material, many);
     const at = new THREE.Matrix4();
     const [p, q, s, up] = [new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3(), new THREE.Vector3(0, 1, 0)];
     const blades: { x: number; z: number; shade: number }[] = [];
     for (let tries = 0; tries < many * 12 && blades.length < many; tries++) {
-      const [x, z] = [(random() * 2 - 1) * 62, (random() * 2 - 1) * 62];
+      const [x, z] = [(random() * 2 - 1) * land.plan.wide, (random() * 2 - 1) * land.plan.wide];
       const h = land.height(x, z);
       const lush = 0.5 + 0.5 * Math.sin(x * 0.19 + 2 * Math.sin(z * 0.08)) * Math.cos(z * 0.16);
-      if (h < 2 || random() > lush ** 2 || land.slope(x, z) > 0.62) continue;
-      const tall = 0.35 + 0.75 * lush * (0.4 + random());
+      if (h < land.plan.dry - 0.4 || random() > lush ** 2 || land.slope(x, z) > 0.62) continue;
+      const tall = (0.35 + 0.75 * lush * (0.4 + random())) * high;
       at.compose(p.set(x, h - 0.04, z), q.setFromAxisAngle(up, random() * TURN), s.set(0.8 + tall * 0.5, tall, 0.8 + tall * 0.5));
       mesh.setMatrixAt(blades.length, at);
       blades.push({ x: x / 26 - Math.round(x / 52) * 2, z: z / 26 - Math.round(z / 52) * 2, shade: 0.85 + 0.3 * random() });
@@ -253,7 +279,7 @@ export class Island {
   /** A place to stand in the air, and one to look at, to see something of a kind. */
   sight(role: Role): [eye: THREE.Vector3, at: THREE.Vector3] {
     const { land } = this;
-    const { landing, meadow, summit } = SITES;
+    const { landing, meadow, summit } = land.plan.sites;
     const spots: Partial<Record<Role, [Spot, number]>> = { moss: [meadow, 24], sand: [landing, 20], cliff: [summit, 40], underside: [meadow, 13] };
     if (role === 'sky' || role === 'sea') return [new THREE.Vector3(landing.x, 9, landing.z), new THREE.Vector3(landing.x - 60, role === 'sky' ? 45 : -6, landing.z + 60)];
     const one = this.wearing.filter((o) => o.userData.role === role && (o as THREE.Mesh).isMesh).map((o) => new THREE.Box3().setFromObject(o));
@@ -274,7 +300,7 @@ export class Island {
     const role = hit.object.userData.role as Role;
     if (role !== 'moss') return role;
     if (this.land.slope(hit.point.x, hit.point.z) > 0.8) return 'cliff';
-    return hit.point.y < 2.5 ? 'sand' : 'moss';
+    return hit.point.y < this.land.plan.dry ? 'sand' : 'moss';
   }
 
   /** One moment of the island, for someone who is at a place. */

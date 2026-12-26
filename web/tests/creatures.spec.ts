@@ -24,11 +24,13 @@ test.beforeEach(async ({ page }) => {
   await page.evaluate(
     async ([kinds, herd, own]) => {
       const from = (name: string) => import(/* @vite-ignore */ `/src/${name}`);
-      const [{ Menagerie }, { Shore }, { serve }, { SKINS }, { load }, founders] = await Promise.all(['creatures/menagerie.ts', 'creatures/shore.ts', 'creatures/nursery.ts', 'creatures/wardrobe.ts', 'studio.ts', 'creatures/founders.json'].map(from));
+      const [{ Menagerie }, { shore }, { serve }, { SKINS }, { load }, { wild }, founders] = await Promise.all(['creatures/menagerie.ts', 'creatures/shore.ts', 'creatures/nursery.ts', 'creatures/wardrobe.ts', 'studio.ts', 'world/isle.ts', 'creatures/founders.json'].map(from));
       const mine = Object.entries(own).map(([id, { text, tree }]) => ({ id, name: id, formula: text, tree, photos: [] }));
       const photo = { id: 'photo', name: 'photo', formula: '(free (photo))', tree: ['free', ['photo']], photos: [await load('/sample.jpg')] };
       window.skins = Object.fromEntries([...SKINS, ...mine, photo].map((s: Named) => [s.id, s]));
-      window.world = await Menagerie.open(document.body, Shore, [], () => undefined);
+      const land = { seed: 3 };
+      const worn = Object.fromEntries(Object.entries(wild(land)).map(([place, image]) => [place, { worn: image }]));
+      window.world = await Menagerie.open(document.body, shore({ land, worn }), [], () => undefined);
       const list = kinds.map((name) => {
         const { creature } = founders.default.find((f: { name: string }) => f.name === name);
         return { key: name, born: serve({ kind: 'flesh', creature }), skin: SKINS[creature.skin], many: name === 'Pip' ? herd : 1 };

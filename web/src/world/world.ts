@@ -5,6 +5,7 @@ import { Flight } from './flight';
 import { Hands } from './hands';
 import { Island } from './island';
 import { smooth } from './land';
+import type { Isle } from './isle';
 import { Ink } from './looks';
 import type { Role } from './places';
 import { type Image, Skins } from './skins';
@@ -42,6 +43,7 @@ export class World {
   private ink = new Ink(NEAR, FAR);
   private looking = new THREE.PerspectiveCamera();
   private path: THREE.CatmullRomCurve3;
+  private ahead: THREE.Vector3;
   private gone = new AbortController();
   private stick = new Stick(() => this.stir());
   private ashore = false;
@@ -54,8 +56,8 @@ export class World {
   /** Whether a card covers part of the screen: what is shown then stands clear of it. */
   aside = false;
 
-  /** An island in an element of the page, wearing these images. It takes a moment, during which the page goes on. */
-  static async open(stage: HTMLElement, worn: Readonly<Record<Role, Image>>, heard: Heard): Promise<World> {
+  /** Someone's island in an element of the page, wearing these images. It takes a moment, during which the page goes on. */
+  static async open(stage: HTMLElement, worn: Readonly<Record<Role, Image>>, isle: Isle, heard: Heard): Promise<World> {
     const canvas = document.createElement('canvas');
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     renderer.shadowMap.enabled = true;
@@ -64,17 +66,17 @@ export class World {
     const skins = new Skins(renderer, worn, Math.min(screen.width, screen.height) < HANDHELD ? 512 : 1024);
     await skins.prepare();
     await pause();
-    return new World(stage, canvas, renderer, skins, heard);
+    return new World(stage, canvas, renderer, skins, heard, isle);
   }
 
-  private constructor(stage: HTMLElement, canvas: HTMLCanvasElement, renderer: THREE.WebGLRenderer, private skins: Skins, private heard: Heard) {
+  private constructor(stage: HTMLElement, canvas: HTMLCanvasElement, renderer: THREE.WebGLRenderer, private skins: Skins, private heard: Heard, { nature, land }: Isle) {
     this.renderer = renderer;
-    this.island = new Island(skins);
+    this.island = new Island(skins, nature, land);
     const { signal } = this.gone;
     addEventListener('resize', this.resize, { signal });
     // a phone takes the graphics card back from a page left for long
     canvas.addEventListener('webglcontextlost', () => heard.onLost(), { signal });
-    const { land, obstacles } = this.island;
+    const { obstacles } = this.island;
     this.hands = new Hands(canvas, {
       onPick: this.pick,
       onDrag: (dx, dy, finger) => (this.ashore ? this.walker.look(dx, dy, finger) : this.flight.drag(dx, dy)),
@@ -83,8 +85,12 @@ export class World {
     });
     this.walker = new Walker(this.hands, this.stick, land, obstacles);
     this.flight = new Flight(land, calm());
+    // from the open sea, wherever the beach is
     const { at } = this.walker;
-    this.path = new THREE.CatmullRomCurve3([new THREE.Vector3(-88, 30, 118), new THREE.Vector3(-34, 19, 104), new THREE.Vector3(2, 7, 82), new THREE.Vector3(at.x, land.eye(at), at.z)]);
+    const { facing, sites } = land.plan;
+    const off = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z).applyAxisAngle(new THREE.Vector3(0, 1, 0), facing).add(new THREE.Vector3(at.x, 0, at.z));
+    this.path = new THREE.CatmullRomCurve3([off(-92, 30, 60), off(-38, 19, 46), off(-2, 7, 24), off(0, land.eye(at), 0)]);
+    this.ahead = new THREE.Vector3(sites.summit.x + 2, 11, sites.summit.z + 6);
     this.resize();
     this.moment(LANDING); // already in its place
     stage.append(canvas, this.stick.element);
@@ -142,7 +148,7 @@ export class World {
     camera.aspect = innerWidth / innerHeight;
     camera.fov = this.upright ? 74 : 62;
     camera.updateProjectionMatrix();
-    this.flight.fit(this.upright ? 150 : 96);
+    this.flight.fit((this.upright ? 150 : 96) * Math.max(1, this.island.land.plan.wide / 72));
     this.island.ratio(ratio);
   };
 
@@ -187,7 +193,7 @@ export class World {
     const facing = camera.quaternion.clone();
     camera.position.copy(this.path.getPoint(smooth(0, 1, t)));
     looking.position.copy(camera.position);
-    looking.lookAt(-6, 11, -10);
+    looking.lookAt(this.ahead);
     camera.quaternion.copy(looking.quaternion).slerp(facing, smooth(0.6, 1, t));
   }
 

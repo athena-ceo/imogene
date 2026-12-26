@@ -1,15 +1,23 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // How the ground, the sea, the sky and the air are drawn, and the line around everything.
 import * as THREE from 'three';
+import type { Climate } from './climates';
 import { HALF, type Land } from './land';
 import type { Skin } from './skins';
 
-export const SUN = new THREE.Vector3(-0.72, 0.46, 0.52).normalize();
-export const HAZE = new THREE.Color('#f2b9a0');
-export const CLEAR = 0.0043; // how thick the air is
-const AIR = `uniform vec3 haze,sun;
-vec3 air(vec3 c,vec3 from,vec3 to){vec3 way=to-from;float far=length(way),much=1.-exp(-pow(far*${CLEAR},1.6));vec3 tint=mix(haze,vec3(1.,.86,.62),pow(max(dot(way/far,sun),0.),6.)*.6);return mix(c,tint,much);}`;
-const air = { haze: { value: HAZE }, sun: { value: SUN } };
+/** One air for all that is in it. */
+const air = { haze: { value: new THREE.Color() }, glare: { value: new THREE.Color() }, sun: { value: new THREE.Vector3(0, 1, 0) }, thick: { value: 0.004 }, stars: { value: 0 } };
+export const [SUN, HAZE] = [air.sun.value, air.haze.value];
+/** From here on, everything is seen in this climate. */
+export function weather({ sun: [turn, high], light, haze, thick, stars }: Climate): void {
+  SUN.set(Math.sin(turn) * Math.cos(high), Math.sin(high), Math.cos(turn) * Math.cos(high));
+  HAZE.set(haze);
+  air.glare.value.set(light).lerp(HAZE, 0.25);
+  air.thick.value = thick;
+  air.stars.value = stars;
+}
+const AIR = `uniform vec3 haze,sun,glare;uniform float thick;
+vec3 air(vec3 c,vec3 from,vec3 to){vec3 way=to-from;float far=length(way),much=1.-exp(-pow(far*thick,1.6));vec3 tint=mix(haze,glare,pow(max(dot(way/far,sun),0.),6.)*.6);return mix(c,tint,much);}`;
 
 /** Three images share the ground: one near the water, one on the level, one where it is steep. */
 export function ground(land: Land, skins: { sand: Skin; moss: Skin; cliff: Skin }): THREE.Mesh {
@@ -19,19 +27,21 @@ export function ground(land: Land, skins: { sand: Skin; moss: Skin; cliff: Skin 
   for (let i = 0; i < p.count; i++) p.setY(i, land.height(p.getX(i), p.getZ(i)));
   g.computeVertexNormals();
   const m = new THREE.MeshLambertMaterial();
+  const dry = { value: land.plan.dry };
   m.onBeforeCompile = (s) => {
     for (const [name, { map, bumpMap }] of Object.entries(skins)) Object.assign(s.uniforms, { [`${name}_map`]: { value: map }, [`${name}_high`]: { value: bumpMap } });
+    s.uniforms.dry = dry;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 at,up;').replace('#include <begin_vertex>', '#include <begin_vertex>\nat=position;up=normal;');
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
         `#include <common>
-varying vec3 at,up;uniform sampler2D sand_map,sand_high,moss_map,moss_high,cliff_map,cliff_high;
-vec3 share(vec3 p,vec3 n){float wander=.9*sin(p.x*.21+1.)+.8*sin(p.z*.17-p.x*.09),steep=smoothstep(.86,.7,n.y+.02*wander),low=smoothstep(3.1,1.9,p.y+wander*.5);return vec3(low*(1.-steep),(1.-low)*(1.-steep),steep);}
+varying vec3 at,up;uniform float dry;uniform sampler2D sand_map,sand_high,moss_map,moss_high,cliff_map,cliff_high;
+vec3 share(vec3 p,vec3 n){float wander=.9*sin(p.x*.21+1.)+.8*sin(p.z*.17-p.x*.09),steep=smoothstep(.86,.7,n.y+.02*wander),low=smoothstep(dry+.6,dry-.6,p.y+wander*.5);return vec3(low*(1.-steep),(1.-low)*(1.-steep),steep);}
 vec4 worn(sampler2D a,sampler2D b,sampler2D c,vec3 p,vec3 w,vec3 t){
  vec4 side=vec4(0.);for(int i=0;i<2;i++){float s=i==0?.055:.23;side+=(i==0?.62:.38)*(texture2D(c,p.zy*vec2(1.,1.4)*s)*t.x+texture2D(c,p.xy*vec2(1.,1.4)*s)*t.z+texture2D(c,p.xz*s)*t.y);} // broad strata, and fine ones for close by
 
- vec4 sand=texture2D(a,p.xz*.05);sand.rgb=mix(sand.rgb,vec3(.86,.6,.42),.42);
+ vec4 sand=texture2D(a,p.xz*.05);
  return sand*w.x+texture2D(b,p.xz*.07)*w.y+side*w.z;}
 float raised(vec3 p,vec3 w,vec3 t){return dot(vec3(worn(sand_high,moss_high,cliff_high,p,w,t).r),vec3(1./3.))*(w.x*.35+w.y*.75+w.z*1.5);}`,
       )
@@ -56,7 +66,7 @@ normal=normalize(abs(d)*normal-sign(d)*(hx*r1+hy*r2));}`,
 }
 
 /** The sea wears an image that moves. Near the shore it clears, and lines of foam follow its depth. */
-export function sea(land: Land, map: THREE.Texture): { mesh: THREE.Mesh; time: { value: number } } {
+export function sea(land: Land, map: THREE.Texture, climate: Climate): { mesh: THREE.Mesh; time: { value: number } } {
   const n = Math.sqrt(land.heights.length);
   const bed = new THREE.DataTexture(land.heights, n, n, THREE.RedFormat, THREE.FloatType);
   bed.minFilter = bed.magFilter = THREE.NearestFilter;
@@ -64,9 +74,9 @@ export function sea(land: Land, map: THREE.Texture): { mesh: THREE.Mesh; time: {
   const time = { value: 0 };
   const m = new THREE.ShaderMaterial({
     transparent: true,
-    uniforms: { map: { value: map }, bed: { value: bed }, time, ...air },
+    uniforms: { map: { value: map }, bed: { value: bed }, time, shallow: { value: new THREE.Color(climate.shallow) }, high: { value: new THREE.Color(climate.above) }, ...air },
     vertexShader: `varying vec3 at;void main(){vec4 w=modelMatrix*vec4(position,1.);at=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-    fragmentShader: `varying vec3 at;uniform sampler2D map,bed;uniform float time;${AIR}
+    fragmentShader: `varying vec3 at;uniform sampler2D map,bed;uniform float time;uniform vec3 shallow,high;${AIR}
 float deep(vec2 p){if(max(abs(p.x),abs(p.y))>${HALF - 1}.)return 9.;vec2 q=(p/${HALF * 2}.+.5)*${n - 1}.,f=fract(q);ivec2 i=ivec2(q);
  return -mix(mix(texelFetch(bed,i,0).r,texelFetch(bed,i+ivec2(1,0),0).r,f.x),mix(texelFetch(bed,i+ivec2(0,1),0).r,texelFetch(bed,i+1,0).r,f.x),f.y);}
 void main(){vec2 p=at.xz;float d=deep(p),far=length(cameraPosition-at);
@@ -74,12 +84,12 @@ void main(){vec2 p=at.xz;float d=deep(p),far=length(cameraPosition-at);
  // the image is read as a swell: its lightness is height
  vec2 e=vec2(.35,0.);float h=dot(a+b,vec3(.33)),hx=dot(texture2D(map,(p+e.xy)*.052).rgb+texture2D(map,(p+e.xy).yx*.021+.3).rgb,vec3(.33))-h,hy=dot(texture2D(map,(p+e.yx)*.052).rgb+texture2D(map,(p+e.yx).yx*.021+.3).rgb,vec3(.33))-h;
  float still=1.1*exp(-far*.016);vec3 n=normalize(vec3(-hx*still,1.,-hy*still)),v=normalize(cameraPosition-at),r=reflect(-v,n);float bend=pow(1.-max(dot(n,v),0.),4.);
- vec3 sky=mix(vec3(.93,.52,.42),vec3(.16,.3,.62),smoothstep(0.,.5,r.y));
- c=mix(c*vec3(.72,.95,1.)*1.25,vec3(.25,.8,.74),smoothstep(3.6,.2,d)*.45);
- c=mix(c,sky,bend*.62);c+=vec3(1.,.8,.55)*(pow(max(dot(r,sun),0.),90.)*1.5+pow(max(dot(r,sun),0.),12.)*.16);
+ vec3 sky=mix(haze*.9,high*.6,smoothstep(0.,.5,r.y));
+ c=mix(c*1.15,shallow,smoothstep(3.6,.2,d)*.45);
+ c=mix(c,sky,bend*.62);c+=glare*(pow(max(dot(r,sun),0.),90.)*1.5+pow(max(dot(r,sun),0.),12.)*.16);
  float ring=d*2.1-time*.16+.55*sin(p.x*.33+time*.2)*sin(p.y*.29-time*.13),w=fwidth(ring),wide=.045*w/max(length(fwidth(p)),1e-4),line=1.-smoothstep(wide,wide+1.4*w,abs(fract(ring)-.5));
  float shore=smoothstep(2.1,.1,d),foam=max(line*shore*.8,smoothstep(.12+.05*sin(time*.7+p.x*.4),.0,d));
- c=mix(c,vec3(1.,.95,.87),clamp(foam,0.,1.)*step(-.02,d));
+ c=mix(c,mix(vec3(1.),glare,.3),clamp(foam,0.,1.)*step(-.02,d));
  float seen=mix(.42,.97,smoothstep(.0,2.8,d));seen=max(max(seen,foam),bend);
  gl_FragColor=vec4(air(c,cameraPosition,at),seen);}`,
   });
@@ -95,13 +105,14 @@ export function sky(map: THREE.Texture): { mesh: THREE.Mesh; time: { value: numb
     depthWrite: false,
     uniforms: { map: { value: map }, time, ...air },
     vertexShader: `varying vec3 way;void main(){way=position;gl_Position=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position.z=gl_Position.w*.99999;}`,
-    fragmentShader: `varying vec3 way;uniform sampler2D map;uniform float time;${AIR}
+    fragmentShader: `varying vec3 way;uniform sampler2D map;uniform float time,stars;${AIR}
+float star(vec3 d){vec3 p=d*70.,i=floor(p),f=fract(p)-.5;float h=fract(sin(dot(i,vec3(127.1,311.7,74.7)))*43758.5);return step(.965,h)*smoothstep(.16+.2*fract(h*91.),.02,length(f))*(.6+.4*sin(time*2.+h*900.));}
 void main(){vec3 d=normalize(way);float up=max(d.y,0.);vec2 q=d.xz/(up+.32)*.34;float a=time*.0012;q=mat2(cos(a),-sin(a),sin(a),cos(a))*q;
- vec3 c=texture2D(map,q*.5+.5).rgb;c=mix(c,c*vec3(1.35,.95,.85)+vec3(.12,.02,.0),smoothstep(.55,.05,up));
- float s=dot(d,sun);c=mix(haze*mix(vec3(1.),vec3(1.12,1.02,.8),smoothstep(.4,1.,s)),c,smoothstep(.0,.42,up));
- float far=acos(clamp(s,-1.,1.));c+=vec3(1.,.72,.42)*exp(-far*5.)*.42;
- float w=fwidth(far)+.0006;for(int i=0;i<3;i++){float r=.105+.034*float(i)+.003*sin(time*.4+float(i)*2.);c=mix(c,vec3(1.,.93,.78),(1.-smoothstep(w,2.*w,abs(far-r)))*(.55-.15*float(i)));}
- c=mix(vec3(1.,.96,.84),c,smoothstep(.072,.072+2.*w,far));gl_FragColor=vec4(c,1.);}`,
+ vec3 c=texture2D(map,q*.5+.5).rgb;c=mix(c,mix(c,haze,.5)*1.12,smoothstep(.55,.05,up));c+=stars*star(d)*smoothstep(.08,.4,up);
+ float s=dot(d,sun);c=mix(haze*mix(vec3(1.),vec3(1.1,1.03,.9),smoothstep(.4,1.,s)),c,smoothstep(.0,.42,up));
+ float far=acos(clamp(s,-1.,1.));c+=glare*exp(-far*5.)*.36;
+ float w=fwidth(far)+.0006;for(int i=0;i<3;i++){float r=.105+.034*float(i)+.003*sin(time*.4+float(i)*2.);c=mix(c,mix(glare,vec3(1.),.5),(1.-smoothstep(w,2.*w,abs(far-r)))*(.55-.15*float(i)));}
+ c=mix(mix(glare,vec3(1.),.7),c,smoothstep(.072,.072+2.*w,far));gl_FragColor=vec4(c,1.);}`,
   });
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(500, 48, 32), m);
   mesh.frustumCulled = false;

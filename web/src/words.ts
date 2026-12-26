@@ -69,7 +69,21 @@ const en = {
       coral: 'Corals', branch: 'Rarer corals', whelk: 'Folded cushions', cushion: 'Round cushions',
       petal: 'Petals', head: 'Flower hearts', blade: 'Flower stems',
     } as Record<Role, string>,
-    /** Imogene's own images, by the place where each grows wild. */
+    reshape: {
+      title: 'Reshape my island',
+      with: 'Reshape my island with it',
+      about: 'The new land replaces this one. The images you placed stay on it.',
+      photo: 'Its filter shapes the land through the sample picture, so your photo stays private.',
+      chance: 'By chance',
+      image: 'From an image',
+      now: 'Now',
+      another: 'Another',
+      tried: (n: number) => `Try ${n}`,
+      make: 'Make it my island',
+    },
+    /** An image that nobody chose, and that came with the land. */
+    born: 'Grown with the island',
+    /** Imogene's own images, by the place that suits each. */
     names: {
       sky: 'Fair weather', sea: 'Slow water', sand: 'Low tide', moss: 'Terraces', cliff: 'Old strata', stem: 'Labyrinth bark',
       cap: 'Red maze', canopy: 'Rose maze', underside: 'Meadow stripes', coral: 'Polyps', branch: 'Lamplight',
@@ -494,6 +508,19 @@ const fr: typeof en = {
       coral: 'Les coraux', branch: 'Les coraux plus rares', whelk: 'Les coussins plissés', cushion: 'Les coussins ronds',
       petal: 'Les pétales', head: 'Le cœur des fleurs', blade: 'Les tiges des fleurs',
     },
+    reshape: {
+      title: 'Remodeler mon île',
+      with: 'Remodeler mon île avec elle',
+      about: 'La nouvelle terre remplace celle-ci. Les images que vous avez placées y restent.',
+      photo: 'Son filtre façonne la terre à travers l’image d’exemple : votre photo reste privée.',
+      chance: 'Au hasard',
+      image: 'D’après une image',
+      now: 'Actuelle',
+      another: 'Une autre',
+      tried: (n) => `Essai ${n}`,
+      make: 'En faire mon île',
+    },
+    born: 'Née avec l’île',
     names: {
       sky: 'Beau temps', sea: 'Eau lente', sand: 'Marée basse', moss: 'Terrasses', cliff: 'Vieilles strates', stem: 'Écorce labyrinthe',
       cap: 'Dédale rouge', canopy: 'Dédale rose', underside: 'Rayures des prés', coral: 'Polypes', branch: 'Lueur de lampe',

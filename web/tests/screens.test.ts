@@ -217,7 +217,7 @@ test('both languages have a sentence for the same refusals', () => {
 });
 
 describe('the address of the island', () => {
-  test.each<Place>([island(), island({}, true), island({ image: 'a1' }), island({ place: 'sky' }, true), { screen: 'garden', kept: false }, { screen: 'garden', kept: true }])('leads back to %o', (p) => {
+  test.each<Place>([island(), island({}, true), island({ image: 'a1' }), island({ place: 'sky' }, true), island({ reshape: 'nothing' }), island({ reshape: { seed: 0 } }), island({ reshape: { from: 'a1' } }), { screen: 'garden', kept: false }, { screen: 'garden', kept: true }])('leads back to %o', (p) => {
     const [path, search] = write(p).split('?');
     expect(readPlace(path!, search)).toEqual(p);
   });

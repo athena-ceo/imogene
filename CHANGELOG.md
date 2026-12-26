@@ -6,6 +6,14 @@
 
 ### 2026-12-25
 
+- **Each person has an island of their own** (Harley), from their first visit: nine kinds of land, eight climates, its own trees, landmark
+  and first images. The island everyone shared is gone. What someone put on it stays.
+- **« Reshape my island »** (Harley), from the air: another land by chance, or in the form of an image that was kept, also from the page
+  of that image. The new land is seen before it replaces the old one (migration 0015). Only the images that the person placed
+  themselves stay on it; what they keep from then on grows there as before. An image made from a private photo shapes the
+  land through the sample picture, so that nothing of the photo is in it.
+- The creatures live on the beach of the person's own island, wearing what it wears.
+- What a screen fetched for an earlier opening can no longer undo a choice made since, on the island or in the menagerie.
 - **The menagerie is in the garden** (Harley), for anyone with an account, in English and French: soft creatures that walk on the
   beach of the island by their own muscles, nine to begin with, six of them after real prehistoric animals. One follows a
   creature, sees six of its young, crosses it with another and keeps those one likes, up to twelve kinds there at once. How

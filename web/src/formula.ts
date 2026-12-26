@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // A formula laid out for reading. It is never shown as one long line.
+import { isCall, type Tree } from './drawing/plan';
 
 /** The arguments of an expression in brackets, its name first. */
 function parts(text: string): string[] {
@@ -139,4 +140,13 @@ export function branches(text: string): Branch[] {
   };
   grow(text, 0, null);
   return all;
+}
+
+/** The formula of a tree, on one line, as the genetic engine reads it. */
+export function written(tree: Tree): string {
+  const short = (v: number): string => String(Number(v.toPrecision(6)));
+  if (typeof tree === 'number') return short(tree);
+  if (!isCall(tree)) return `#(${tree.rgb.map(short).join(' ')})`;
+  const [name, ...args] = tree;
+  return args.length ? `(${name} ${(args as Tree[]).map(written).join(' ')})` : name;
 }

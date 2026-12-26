@@ -6,6 +6,7 @@ import { Engine, type Photo } from '../drawing/engine';
 import { type Life, LivingEngine } from '../drawing/living';
 import { type Motion, moved } from '../drawing/motion';
 import type { Call, Tree } from '../drawing/plan';
+import { softened } from './heights';
 import type { Field } from './land';
 import type { Role } from './places';
 
@@ -128,23 +129,10 @@ export class Skins<Place extends string = Role> {
     return whole!;
   }
 
-  /** The form of an image as heights, softened so that its 256 levels do not show as steps. */
+  /** The form of an image as heights. */
   field(image: Image, size = 256): Field {
     const pixels = this.pixels(image, raised, size);
-    let now = Float32Array.from({ length: size * size }, (_, i) => pixels[i * 4]! / 255);
-    const at = (v: Float32Array, x: number, y: number): number => v[Math.min(size - 1, Math.max(0, y)) * size + Math.min(size - 1, Math.max(0, x))]!;
-    for (let pass = 0; pass < 6; pass++)
-      now = now.map((_, i) => {
-        const [x, y] = [i % size, Math.floor(i / size)];
-        let sum = 0;
-        for (let k = -2; k <= 2; k++) sum += pass % 2 ? at(now, x, y + k) : at(now, x + k, y);
-        return sum / 5;
-      });
-    return (x, y) => {
-      const [u, v] = [x, y].map((w) => ((w + 1) / 2) * (size - 1)) as [number, number];
-      const [i, j, fx, fy] = [Math.floor(u), Math.floor(v), u % 1, v % 1];
-      return (at(now, i, j) * (1 - fx) + at(now, i + 1, j) * fx) * (1 - fy) + (at(now, i, j + 1) * (1 - fx) + at(now, i + 1, j + 1) * fx) * fy;
-    };
+    return softened(size, (k) => pixels[k]!);
   }
 
   /** The colour of an image at any place, for things too small to wear it. */

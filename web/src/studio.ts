@@ -241,6 +241,14 @@ export async function pixels(tree: Tree, photos: string[]): Promise<Uint8Array> 
   return e.read(1, 48, 36, 1)[0]!;
 }
 
+/** One image as a square of RGBA rows, from its bottom one. */
+export async function square(tree: Tree, photos: string[], size: number): Promise<Uint8Array> {
+  await Promise.all(photos.map(load));
+  const e = drawing(photos);
+  e.large(tree, size, size);
+  return e.read(1, size, size, 1)[0]!;
+}
+
 /** A few colours from each image, for the rungs of the helix. */
 export function coloursOf(images: HTMLCanvasElement[]): string[] {
   const small = document.createElement('canvas');

@@ -5,13 +5,14 @@ import { type Beast, Refusal, api } from '../api';
 import type { Cloth } from '../creatures/garden';
 import { AFTER } from '../creatures/founders';
 import { genesOf, same, written } from '../creatures/genes';
-import { type Home, type Kind, type Wardrobe, anySeed, called, dressOf, everyone, gather, keyOf, nursery, relatives, remember, whole, wornBy } from '../creatures/home';
+import { type Beach, type Home, type Kind, type Wardrobe, called, dressOf, everyone, gather, keyOf, nursery, relatives, remember, whole, wornBy } from '../creatures/home';
 import type { Menagerie as Stage, Shown } from '../creatures/menagerie';
 import type { Born } from '../creatures/nursery';
 import { SKINS } from '../creatures/wardrobe';
-import { Link, Picture, Trouble, Waiting, useMe, useWork } from '../pieces';
+import { Link, Picture, Trouble, Waiting, useMe, useGathered, useWork } from '../pieces';
 import { type Brood, type Place, descent, go, menagerie } from '../place';
 import { type Words, useWords } from '../words';
+import { anySeed } from '../world/land';
 import { Outside, Sides } from './Garden';
 import { Card } from './IslandCard';
 
@@ -33,14 +34,13 @@ export function Menagerie(at: At) {
 function Beach({ creature, young }: At) {
   const t = useWords();
   const say = t.menagerie;
-  const [home, setHome] = useState<Home | null>(null);
   const { trouble, work } = useWork();
+  const [home, setHome] = useGathered(gather, work);
   const [crossing, setCrossing] = useState<Kind | null>(null);
   const [dressing, setDressing] = useState(false);
   const [dressed, setDressed] = useState<Record<string, Cloth>>({}); // young that are not kept yet
   const [firsts, setFirsts] = useState<Record<string, Cloth>>({});
   const [left, setLeft] = useState<Beast | null>(null); // the last one let go
-  useEffect(() => void work(async () => setHome(await gather())), []); // eslint-disable-line
 
   const all = useMemo(() => (home ? everyone(home, t) : []), [home, t]);
   const [brood, breeding] = useBrood(home, young, t);
@@ -75,7 +75,7 @@ function Beach({ creature, young }: At) {
     setLeft(null);
     look(key);
   };
-  const [world, stage, unseen] = useStage(!!home, shown, !!young, crossing ? null : (open?.key ?? null), pick);
+  const [world, stage, unseen] = useStage(home?.beach, shown, !!young, crossing ? null : (open?.key ?? null), pick);
 
   const put = (b: Beast): void => setHome((h) => h && { ...h, beasts: h.beasts.some((x) => x.id === b.id) ? h.beasts.map((x) => (x.id === b.id ? b : x)) : [...h.beasts, b] });
   const save = async (k: Kind, more: Partial<Pick<Beast, 'skin' | 'kept'>>): Promise<Beast> => {
@@ -302,7 +302,7 @@ export function useBodies(there: Kind[], brood: (Kind & { born: Born })[] | null
 }
 
 /** The beach on the screen, for as long as the screen is there. The code that draws it is only fetched here. */
-function useStage(ready: boolean, shown: Shown[], young: boolean, followed: string | null, onPick: (key: string | null) => void): [Stage | null, React.RefObject<HTMLDivElement | null>, Refusal | null] {
+function useStage(beach: Beach | undefined, shown: Shown[], young: boolean, followed: string | null, onPick: (key: string | null) => void): [Stage | null, React.RefObject<HTMLDivElement | null>, Refusal | null] {
   const stage = useRef<HTMLDivElement>(null);
   const [world, setWorld] = useState<Stage | null>(null);
   const [unseen, setUnseen] = useState<Refusal | null>(null);
@@ -310,13 +310,13 @@ function useStage(ready: boolean, shown: Shown[], young: boolean, followed: stri
   const picked = useRef(onPick);
   picked.current = onPick;
   useEffect(() => {
-    if (!ready) return;
+    if (!beach) return;
     let gone = false;
     let opened: Stage | undefined;
     void (async () => {
-      const [{ Menagerie: Stage }, { Shore }] = await Promise.all([import('../creatures/menagerie'), import('../creatures/shore')]);
+      const [{ Menagerie: Stage }, { shore }] = await Promise.all([import('../creatures/menagerie'), import('../creatures/shore')]);
       if (gone) return;
-      const made: Stage = await Stage.open(stage.current!, Shore, [], (a) => picked.current(made.keyOf(a)), () => setTimes((n) => n + 1));
+      const made: Stage = await Stage.open(stage.current!, shore(beach), [], (a) => picked.current(made.keyOf(a)), () => setTimes((n) => n + 1));
       opened = made;
       if (gone) return made.close();
       made.start();
@@ -330,7 +330,7 @@ function useStage(ready: boolean, shown: Shown[], young: boolean, followed: stri
       setWorld(null);
       opened?.close();
     };
-  }, [ready, times]);
+  }, [beach, times]);
   useEffect(() => {
     if (world) void world.show(shown, young).then(() => world.look(followed));
   }, [world, shown, young, followed]);

@@ -3,8 +3,7 @@
 import * as THREE from 'three';
 import { Animal } from './animal';
 import type { Living } from './menagerie';
-import { Setting } from './setting';
-import { Shore } from './shore';
+import { Setting, type Somewhere } from './setting';
 import type { Named } from './wardrobe';
 
 export type Sitter = { key: string; born: Living; skin: Named };
@@ -14,9 +13,9 @@ const TIGHT = 0.86; // of the distance from which all of it would fit in a circl
 const BESIDE = 0.75; // radians between where it goes and where it is seen from
 const ANGLE = 36;
 
-/** `taken` is told of each portrait as it comes, by its address in the page. */
-export async function portraits(sitters: readonly Sitter[], taken: (key: string, url: string) => void, gone: AbortSignal): Promise<void> {
-  const setting = await Setting.open(Shore, sitters.map((s) => s.skin), 512);
+/** Taken somewhere. `taken` is told of each portrait as it comes, by its address in the page. */
+export async function portraits(where: Somewhere, sitters: readonly Sitter[], taken: (key: string, url: string) => void, gone: AbortSignal): Promise<void> {
+  const setting = await Setting.open(where, sitters.map((s) => s.skin), 512);
   try {
     setting.resize(DOTS, DOTS, 1);
     const camera = setting.eye(ANGLE);

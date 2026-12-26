@@ -23,54 +23,54 @@ export function chance(seed: number): () => number {
   };
 }
 
+/** Where chance starts for something new: a creature, or a land. */
+export const anySeed = (): number => Math.floor(Math.random() * 1e9);
+
 export const smooth = (from: number, to: number, v: number): number => {
   const t = Math.min(1, Math.max(0, (v - from) / (to - from)));
   return t * t * (3 - 2 * t);
 };
-const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
-const bump = (x: number, z: number, cx: number, cz: number, wide: number): number => Math.exp(-((x - cx) ** 2 + (z - cz) ** 2) / (wide * wide));
+export const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 
+export type Site = Spot & { r: number; h: number };
 /** Places made level for what stands there: where, how wide, how high. */
-export const SITES = {
-  landing: { x: 4, z: 58, r: 9, h: 1.1 },
-  summit: { x: -8, z: -16, r: 13, h: 21 },
-  grove: { x: -38, z: 12, r: 15, h: 5.5 },
-  meadow: { x: 24, z: 14, r: 19, h: 5 },
-  cove: { x: 49, z: -20, r: 13, h: -0.35 },
-} as const;
+export type Sites = Readonly<Record<'landing' | 'summit' | 'grove' | 'meadow' | 'cove', Site>>;
+export type Plan = {
+  sites: Sites;
+  /** The gateway above the beach. */
+  gate: Spot & { turn: number };
+  /** Which way someone who lands looks: 0 is north. */
+  facing: number;
+  /** Metres from the middle to where the last grass can be, and between which the coast runs. */
+  wide: number;
+  coast: readonly [from: number, to: number];
+  paths: readonly (readonly Spot[])[];
+  /** Metres above the sea where sand gives way to grass. */
+  dry: number;
+};
 
-/** Metres from the shore, more than 0 on land. */
-export function inland(x: number, z: number): number {
-  const a = Math.atan2(z, x);
-  const shore = 64 + 8 * Math.sin(2 * a + 1) + 5 * Math.sin(3 * a + 0.5) + 3 * Math.sin(5 * a + 2) + 1.6 * Math.sin(11 * a);
-  return shore - Math.hypot(x, z) - 22 * bump(x, z, 60, -26, 17);
+/** How high the ground is, so many metres from the shore, where hills would be so high. They begin where the beach ends. */
+export function rise(inland: number, hill: number, [beach, full]: readonly [number, number], [step, sharp]: readonly [number, number]): number {
+  const h = (inland < 0 ? -9 * smooth(0, 42, -inland) - 0.06 * Math.min(-inland, 8) : 1.5 * smooth(0, 16, inland)) + smooth(beach, full, inland) * (1.5 + hill);
+  // steps in the rock, as in the strata it wears
+  const at = h / step;
+  const ledge = (Math.floor(at) + smooth(0.32, 0.95, at - Math.floor(at))) * step;
+  return mix(h, ledge, sharp * smooth(2.5, 7, h));
+}
+
+export function level(h: number, x: number, z: number, sites: readonly Site[]): number {
+  for (const s of sites) h = mix(s.h, h, smooth(s.r * 0.7, s.r * 1.75, Math.hypot(x - s.x, z - s.z)));
+  return h;
 }
 
 export class Land {
-  readonly heights = new Float32Array((CELLS + 1) ** 2);
   static readonly cells = CELLS;
 
-  /** The hills are the form of an image. */
-  constructor(form: Field) {
-    for (let j = 0; j <= CELLS; j++)
-      for (let i = 0; i <= CELLS; i++) {
-        const [x, z] = [(i / CELLS) * 2 - 1, (j / CELLS) * 2 - 1].map((v) => v * HALF) as [number, number];
-        this.heights[j * (CELLS + 1) + i] = Land.shape(x, z, form(x / HALF, z / HALF));
-      }
-  }
+  constructor(readonly heights: Float32Array, readonly plan: Plan) {}
 
-  private static shape(x: number, z: number, form: number): number {
-    const d = inland(x, z);
-    let h = d < 0 ? -9 * smooth(0, 42, -d) - 0.06 * Math.min(-d, 8) : 1.5 * smooth(0, 16, d);
-    const hills = smooth(9, 40, d);
-    h += hills * (1.5 + 15 * form ** 1.3 + 13 * bump(x, z, SITES.summit.x, SITES.summit.z, 24));
-    // steps in the rock, as in the strata it wears
-    const step = 2.3;
-    const at = h / step;
-    const ledge = (Math.floor(at) + smooth(0.32, 0.95, at - Math.floor(at))) * step;
-    h = mix(h, ledge, 0.6 * smooth(2.5, 7, h));
-    for (const s of Object.values(SITES)) h = mix(s.h, h, smooth(s.r * 0.7, s.r * 1.75, Math.hypot(x - s.x, z - s.z)));
-    return h;
+  static of(height: (x: number, z: number) => number, plan: Plan): Land {
+    const at = (i: number): number => ((i / CELLS) * 2 - 1) * HALF;
+    return new Land(Float32Array.from({ length: (CELLS + 1) ** 2 }, (_, k) => height(at(k % (CELLS + 1)), at(Math.floor(k / (CELLS + 1))))), plan);
   }
 
   /** How high the ground is. */

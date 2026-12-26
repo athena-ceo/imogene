@@ -6,7 +6,7 @@ import { membrane, outline } from '../membrane';
 import { Formula, Link, Picture } from '../pieces';
 import { useWords } from '../words';
 import { type Role, imagesFor, placesFor } from '../world/places';
-import { type Keepsake, type Own, type Wearable, isOwn } from './Island';
+import { type Keepsake, type Own, type Wearable, isOwn, isWild } from '../world/garden';
 
 const PORTRAIT = { width: 350, height: 234 };
 const SMALL = { width: 96, height: 72 };
@@ -35,7 +35,7 @@ export function Card({ picture, photos, name, about, onShut, inside, children }:
 }
 
 /** What a place wears, and what else it could: what the person kept, then Imogene's own. */
-export function PlaceCard({ role, on, images, own, chosen, onChoose, onShut }: { role: Role; on: Wearable; images: Keepsake[]; own: Own[]; chosen: boolean; onChoose: (image: Wearable | null) => void; onShut: () => void }) {
+export function PlaceCard({ role, on, images, own, chosen, onChoose, onShut }: { role: Role; on: Wearable; images: Keepsake[]; own: Own[]; chosen: boolean; onChoose: (image: Keepsake | Own | null) => void; onShut: () => void }) {
   const t = useWords();
   const rows = useRef<HTMLDivElement>(null);
   // what is worn is brought into view along its row; the card itself stays at its top
@@ -44,8 +44,8 @@ export function PlaceCard({ role, on, images, own, chosen, onChoose, onShut }: {
     const row = worn?.parentElement;
     if (row) row.scrollLeft += worn.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - worn.clientWidth) / 2;
   }, []);
-  const called = (image: Wearable): string => (isOwn(image) ? t.island.names[image.own] : image.name || t.untitled);
-  const row = (title: string, all: Wearable[]): ReactNode => (
+  const called = (image: Wearable): string => (isWild(image) ? t.island.born : isOwn(image) ? t.island.names[image.own] : image.name || t.untitled);
+  const row = (title: string, all: (Keepsake | Own)[]): ReactNode => (
     <div role="group" aria-label={title}>
       <h4>{title}</h4>
       <div className="wardrobe">

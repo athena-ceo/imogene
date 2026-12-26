@@ -3,9 +3,8 @@
 import * as THREE from 'three';
 import { Ink } from '../world/looks';
 import type { Obstacle } from '../world/land';
-import type { Role } from '../world/places';
 import { type Image, Skins } from '../world/skins';
-import { WILD } from '../world/wild';
+import { BREATHING } from '../world/own';
 import type { Ground } from './life';
 import type { Named } from './wardrobe';
 
@@ -14,6 +13,8 @@ export type Place = {
   scene: THREE.Scene;
   /** Its middle, on the ground. */
   home: THREE.Vector3;
+  /** Which way someone looks who comes from the sea, in radians: 0 is north. */
+  facing: number;
   far: number;
   obstacles: readonly Obstacle[];
   ground: Ground;
@@ -23,23 +24,24 @@ export type Place = {
   ratio: (r: number) => void;
   moment: (time: number, at: THREE.Vector3) => void;
 };
-export type Somewhere = { worn: readonly Role[]; new (skins: Skins<string>): Place };
-const cloth = ({ formula, tree, photos }: Named): Image => ({ formula, tree, photos, motion: WILD.sand.motion });
+/** What such a place wears, and how it is made once that is ready. */
+export type Somewhere = { worn: Readonly<Record<string, Image>>; made: (skins: Skins<string>) => Place };
+const cloth = ({ formula, tree, photos }: Named): Image => ({ formula, tree, photos, motion: BREATHING });
 const NEAR = 0.1;
 
 export class Setting {
   readonly ink: Ink;
 
   /** `dots` across an image on most things. */
-  static async open(Where: Somewhere, wardrobe: readonly Named[], dots: number): Promise<Setting> {
+  static async open(where: Somewhere, wardrobe: readonly Named[], dots: number): Promise<Setting> {
     const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
-    const worn: Record<string, Image> = Object.fromEntries(Where.worn.map((r) => [r, WILD[r]]));
+    const worn = { ...where.worn };
     for (const s of wardrobe) worn[s.id] = cloth(s);
     const skins = new Skins<string>(renderer, worn, dots);
     await skins.prepare();
-    return new Setting(renderer, skins, new Where(skins));
+    return new Setting(renderer, skins, where.made(skins));
   }
 
   private constructor(readonly renderer: THREE.WebGLRenderer, readonly skins: Skins<string>, readonly place: Place) {

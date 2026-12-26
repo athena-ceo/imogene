@@ -51,18 +51,20 @@ const eye = (page: Page): Promise<{ round: number; up: number; far: number; midd
     const { x, y, z } = world.camera.position;
     return { round: Math.atan2(x, z), up: y, far: world.camera.position.distanceTo(world.flight.at), middle: Math.hypot(world.flight.at.x, world.flight.at.z) };
   });
+/** How far round the eye went, the short way. */
+const turned = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
 test('from above, a hand turns it and tilts it, and it stays as it was left', async ({ page }) => {
+  const before = await eye(page);
   await page.mouse.move(400, 300);
   await page.mouse.down();
   await page.mouse.move(600, 400, { steps: 5 });
-  const before = { round: 0.62, up: 37 };
   const held = await eye(page);
   await page.mouse.up();
-  expect(held.round).toBeLessThan(before.round - 0.7);
+  expect(turned(before.round, held.round)).toBeLessThan(-0.7);
   expect(held.up).toBeGreaterThan(before.up + 20);
   const later = await eye(page);
-  expect(Math.abs(later.round - held.round)).toBeLessThan(0.01);
+  expect(Math.abs(turned(held.round, later.round))).toBeLessThan(0.01);
   expect(await page.evaluate(() => bench.picked)).toEqual([]); // dragging touches nothing
 });
 
@@ -187,14 +189,14 @@ test('another image is worn at once, free or with parts, and taken off again', a
   const before = await still(page);
   for (const tree of [['free', ['cells', 3, 1]], ['free', ['look', ['photo']]]]) {
     await page.evaluate((free) => {
-      const { formula, motion } = bench.WILD.stem;
+      const { formula, motion } = bench.OWN.stem;
       const photo = Object.assign(document.createElement('canvas'), { width: 64, height: 64 });
       photo.getContext('2d')!.fillRect(10, 10, 30, 30);
       bench.world.dress('stem', { formula, motion, tree: free[1]![0] === 'cells' ? ['free', ['grey', free[1]!]] : free, photos: [photo] } as never);
     }, tree as unknown[][]);
     expect(await still(page)).not.toBe(before);
   }
-  await page.evaluate(() => bench.world.dress('stem', bench.WILD.stem));
+  await page.evaluate(() => bench.world.dress('stem', bench.OWN.stem));
   expect(await still(page)).toBe(before);
 });
 

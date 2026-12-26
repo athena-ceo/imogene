@@ -14,6 +14,9 @@ is in the [design and roadmap](https://claude.ai/artifact/Sri3DFRN4swYXjN6yrYT9Z
 - Imogene proposes what each image becomes; the person can change it, from the image or from the thing that wears it.
 - A visitor never sees an image made from a private photo, only its filter on a sample picture. The server enforces it.
   (For later: nobody visits yet.)
+- Each person has an island of their own (Harley, 2026-12-25), and can have another, by chance or in the form of an image
+  they kept. The images they placed themselves stay, those Imogene had placed do not (2026-12-26); the land that is replaced
+  is gone. An image changes only the form of the land.
 
 ## How an image becomes a surface
 
@@ -31,14 +34,24 @@ Growth and diffusion need many passes, so they cannot be computed point by point
 
 ## The island in the application
 
-It is the third side of the garden, at `/garden/island`, and `/garden/island/ashore` once ashore. It needs an account.
+It is the third side of the garden, at `/garden/island`, `/garden/island/ashore` once ashore, and `/garden/island/reshape` while
+another land is tried. It needs an account.
 
-- **What is stored** is only what the person chose themselves: table `worn`, one image for a place, kept or Imogene's own. The rest is worked
+- **The land comes from one number**: its shape, its climate, what grows there, what stands on its summit and the images that grow
+  wild (`nature.ts`, `climates.ts`, `wilds.ts`). It is that of the person until they reshape it; then table `island` keeps the
+  one they chose. An island is thus the same at every visit, as long as what is made of the number stays the same.
+- **From an image**, what is light rises and what is dark lies under the sea. The browser reads its heights
+  (`isle.ts`) and the server keeps them, 128 by 128, since graphics cards differ and the image may leave the garden. The
+  heights of an image made from a private photo are read from its filter on the sample picture, even for its owner.
+- **Any image makes an island one can walk on** (`terrain.ts`): the beach, the summit, the grove, the meadow and the cove are
+  found on the land, and paths laid between them. A form that allows none of it gives way little by little to gentle hills.
+- **What is stored of its images** is only what the person chose themselves: table `worn`, one image for a place, kept or Imogene's own. The rest is worked
   out by the browser at each visit, from the images in the order they were kept (`propose` in `web/src/world/places.ts`): an
   image takes one to four places, those its detail and its tissue suit, and one more image changes at most four of them.
-- **What nothing suits stays wild**: it wears one of the 17 images of `web/tools/world/garden.txt`, as the whole island does
-  before anything is kept. `node tools/world/garden.mjs` reads them again after a change.
-- **The land is the same for everyone**, whatever is put on the cliffs, so that a place known stays where it was.
+- **What nothing suits stays wild**: it wears an image that grew with the land, as the whole island does before anything is
+  kept. They come from the forms of `web/tools/world/forms.txt`, in the colours of the climate; `node tools/world/forms.mjs`
+  reads them again after a change. The 17 images of `garden.txt` (`garden.mjs`) are Imogene's own, which any place can wear.
+- **The creatures live on the beach of the same island**, wearing the same images (`web/src/creatures/shore.ts`).
 - `World` (`web/src/world/world.ts`) is all that the screens know of the drawing. It is only fetched when the island opens,
   and gives the graphics card back when it closes. On a small screen the images are drawn at half the size.
 - `/world.html`, with `npm run dev`, is the island without a screen or an account: the tests of what is drawn use it. On

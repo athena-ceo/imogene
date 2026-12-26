@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { Tree } from '../src/drawing/plan';
 import { type Nature, type Role, imagesFor, isGrown, PLACES, placesFor, propose, ROLES } from '../src/world/places';
 import { coloured, raised } from '../src/world/skins';
-import { WILD } from '../src/world/wild';
+import { OWN } from '../src/world/own';
 import { plan } from '../src/drawing/plan';
 import { chance } from '../src/world/land';
 
@@ -33,12 +33,12 @@ describe('what an image can become', () => {
   });
 
   it('has something wild for every place', () => {
-    expect(Object.keys(WILD).sort()).toEqual([...ROLES].sort());
+    expect(Object.keys(OWN).sort()).toEqual([...ROLES].sort());
   });
 
   it('makes a surface of any image, with parts or free', () => {
     const free: Tree = ['free', ['look', ['photo']]];
-    for (const tree of [free, ...ROLES.map((r) => WILD[r].tree)]) for (const as of [coloured, raised]) expect(() => plan(as(tree))).not.toThrow();
+    for (const tree of [free, ...ROLES.map((r) => OWN[r].tree)]) for (const as of [coloured, raised]) expect(() => plan(as(tree))).not.toThrow();
   });
 });
 

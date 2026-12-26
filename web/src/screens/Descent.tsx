@@ -2,12 +2,13 @@
 // Where a creature comes from: its family as a tree, from the first ancestors to the youngest.
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import { type Stand, line, stand } from '../creatures/family';
-import { type Home, type Kind, anySeed, gather, relatives, remember } from '../creatures/home';
+import { type Home, type Kind, gather, relatives, remember } from '../creatures/home';
 import type { Sitter } from '../creatures/portraits';
 import { membrane, outline } from '../membrane';
-import { Link, Trouble, Waiting, useMe, useSize, useWork } from '../pieces';
+import { Link, Trouble, Waiting, useMe, useSize, useGathered, useWork } from '../pieces';
 import { descent, go, menagerie } from '../place';
 import { useWords } from '../words';
+import { anySeed } from '../world/land';
 import { Outside } from './Garden';
 import { useBodies } from './Menagerie';
 
@@ -24,9 +25,8 @@ export function Descent({ creature }: { creature: string }) {
 function Family({ of }: { of: string }) {
   const t = useWords();
   const say = t.menagerie;
-  const [home, setHome] = useState<Home | null>(null);
   const { busy, trouble, work } = useWork();
-  useEffect(() => void work(async () => setHome(await gather())), []); // eslint-disable-line
+  const [home, setHome] = useGathered(gather, work);
   const all = useMemo(() => (home ? relatives(of, home, t) : []), [home, of, t]);
   const chosen = all.find((k) => k.key === of);
   useEffect(() => {
@@ -164,8 +164,8 @@ function useFaces(all: Kind[], home: Home | null): Record<string, string> {
     if (!ready) return;
     const gone = new AbortController();
     const sitters = missing.filter((k) => !taken.has(as(k))).map((k): Sitter => ({ key: as(k), born: bodies[k.key]!, skin: k.skin }));
-    void import('../creatures/portraits')
-      .then(({ portraits }) => portraits(sitters, (key, url) => (taken.set(key, url), setCount((n) => n + 1)), gone.signal))
+    void Promise.all([import('../creatures/portraits'), import('../creatures/shore')])
+      .then(([{ portraits }, { shore }]) => portraits(shore(home!.beach), sitters, (key, url) => (taken.set(key, url), setCount((n) => n + 1)), gone.signal))
       .catch((e: unknown) => console.error(e)); // the tree can be read without them
     return () => gone.abort();
   }, [ready, missing]); // eslint-disable-line

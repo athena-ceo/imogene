@@ -1,24 +1,47 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
-// The beach of the island, as somewhere creatures live: the same island people walk on, with its ground, its plants and its sun.
+// The beach of someone's island, as somewhere creatures live: the island they walk on, with its ground, its plants and its sun.
 import * as THREE from 'three';
 import { Island } from '../world/island';
+import { type Isle, isle } from '../world/isle';
+import type { Land, Spot } from '../world/land';
 import { hazy } from '../world/looks';
-import { ROLES } from '../world/places';
 import type { Skins } from '../world/skins';
-import type { Place } from './setting';
+import type { Beach } from './home';
+import type { Place, Somewhere } from './setting';
 
-const HOME = { x: 6, z: 53 };
 const DRY = 0.25; // metres above the sea that creatures keep to
+const ROOM = 8; // metres they need around the middle of where they live
+const NEAR = 26; // and how far that may be from where people land
+const EASY = 0.45; // steeper ground than this is no place for them
 
-export class Shore implements Place {
-  static readonly worn = ROLES;
+/** Where there is most room for creatures near the landing: open, dry, and nearly flat. */
+export function haunt(land: Land): Spot {
+  const { landing } = land.plan.sites;
+  const good = (x: number, z: number): number => Number(land.height(x, z) > DRY && land.slope(x, z) < EASY);
+  let [best, most] = [{ x: landing.x, z: landing.z }, -1];
+  for (let dx = -NEAR; dx <= NEAR; dx += 2)
+    for (let dz = -NEAR; dz <= NEAR; dz += 2) {
+      const far = Math.hypot(dx, dz);
+      const [x, z] = [landing.x + dx, landing.z + dz];
+      if (far > NEAR || !good(x, z)) continue;
+      let room = -far / 4; // of two alike, the nearer
+      for (let i = -ROOM; i <= ROOM; i += 2) for (let j = -ROOM; j <= ROOM; j += 2) if (Math.hypot(i, j) <= ROOM) room += good(x + i, z + j);
+      if (room > most) [best, most] = [{ x, z }, room];
+    }
+  return best;
+}
+
+class Shore implements Place {
   private island: Island;
   readonly far = 900;
+  readonly facing: number;
   readonly home: THREE.Vector3;
 
-  constructor(skins: Skins<string>) {
-    this.island = new Island(skins);
-    this.home = new THREE.Vector3(HOME.x, this.ground(HOME.x, HOME.z), HOME.z);
+  constructor(skins: Skins<string>, { nature, land }: Isle) {
+    this.island = new Island(skins, nature, land);
+    const { x, z } = haunt(land);
+    this.home = new THREE.Vector3(x, this.ground(x, z), z);
+    this.facing = land.plan.facing;
   }
 
   get scene(): THREE.Scene {
@@ -38,3 +61,6 @@ export class Shore implements Place {
     this.island.moment(time, at);
   }
 }
+
+/** The beach of this island. */
+export const shore = ({ land, worn }: Beach): Somewhere => ({ worn: Object.fromEntries(Object.entries(worn).map(([place, w]) => [place, w.worn])), made: (skins) => new Shore(skins, isle(land)) });

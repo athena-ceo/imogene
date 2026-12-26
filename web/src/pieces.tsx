@@ -106,6 +106,20 @@ export function useWork(): { busy: boolean; trouble: Refusal | null; work: (what
   return { busy, trouble, work };
 }
 
+/** What a screen gathers when it opens. An answer that comes once the screen is gone, or asked again, changes nothing. */
+export function useGathered<T>(gather: () => Promise<T>, work: (what: () => Promise<unknown>) => unknown): [T | null, React.Dispatch<React.SetStateAction<T | null>>] {
+  const [found, setFound] = useState<T | null>(null);
+  useEffect(() => {
+    let gone = false;
+    void work(async () => {
+      const all = await gather();
+      if (!gone) setFound(all);
+    });
+    return () => void (gone = true);
+  }, []); // eslint-disable-line
+  return [found, setFound];
+}
+
 export function Trouble({ with: trouble }: { with: Refusal | null }) {
   const t = useWords();
   return trouble ? (

@@ -38,8 +38,8 @@ export class Menagerie {
   private latest = 0;
   private young = false;
 
-  static async open(stage: HTMLElement, Where: Somewhere, wardrobe: readonly Named[], onPick: (a: Animal | null) => void, onLost = (): void => undefined): Promise<Menagerie> {
-    return new Menagerie(stage, await Setting.open(Where, wardrobe, Math.min(screen.width, screen.height) < HANDHELD ? 512 : 1024), onPick, onLost);
+  static async open(stage: HTMLElement, where: Somewhere, wardrobe: readonly Named[], onPick: (a: Animal | null) => void, onLost = (): void => undefined): Promise<Menagerie> {
+    return new Menagerie(stage, await Setting.open(where, wardrobe, Math.min(screen.width, screen.height) < HANDHELD ? 512 : 1024), onPick, onLost);
   }
 
   private constructor(stage: HTMLElement, private setting: Setting, onPick: (a: Animal | null) => void, onLost: () => void) {
@@ -51,7 +51,7 @@ export class Menagerie {
     stage.append(canvas);
     this.controls = new OrbitControls(this.camera, canvas);
     Object.assign(this.controls, { enableDamping: true, enablePan: false, minDistance: 2, maxDistance: 19, maxPolarAngle: 1.52, minPolarAngle: 0.25, autoRotateSpeed: 0.35, autoRotate: !matchMedia('(prefers-reduced-motion: reduce)').matches });
-    this.camera.position.set(4, 5.2, 15).add(place.home);
+    this.camera.position.set(4, 5.2, 15).applyAxisAngle(new THREE.Vector3(0, 1, 0), place.facing).add(place.home); // from the sea
     this.controls.target.copy(this.aim);
     this.controls.addEventListener('start', () => (this.reaching = this.controls.autoRotate = false));
     let down: [number, number] = [0, 0];

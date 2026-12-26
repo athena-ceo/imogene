@@ -150,6 +150,11 @@ export function Keep({ image }: { image: string }) {
               {t.island.put}
             </Link>
           )}
+          {kept && (
+            <Link className="quiet onward" to={island({ reshape: { from: image } })}>
+              {t.island.reshape.with}
+            </Link>
+          )}
           <Trouble with={trouble} />
           {!filter && (
             <>

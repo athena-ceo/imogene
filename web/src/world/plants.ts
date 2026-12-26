@@ -192,3 +192,117 @@ export function bloom(tall: number, wide: number, random: Chance): Body {
 export function blade(): THREE.BufferGeometry {
   return surface(5, 1, (t, s) => ({ p: v((s - 0.5) * 0.1 * (1 - t) ** 0.6, t * (1 - 0.18 * t), 0.42 * t * t), u: s, v: t }));
 }
+
+/** A ball that shows an image on every side. */
+const ball = (r: number, squash: number, centre: Point): THREE.BufferGeometry =>
+  surface(20, 32, (down, around) => {
+    const [a, b] = [-around * TURN, down * Math.PI];
+    return { p: v(Math.sin(b) * Math.cos(a) * r, Math.cos(b) * r * squash, Math.sin(b) * Math.sin(a) * r).add(centre), u: around * 2, v: down };
+  });
+
+/** A stem that divides once, each branch holding a ball. */
+export function globe(tall: number, wide: number, random: Chance): Body {
+  const [fork, turn, many] = [tall * (0.35 + 0.2 * random()), random() * TURN, 2 + Math.floor(random() * 3)];
+  const stems = [limb(through(v(0, -0.6, 0), v(wide * 0.06, fork * 0.5, 0), v(0, fork, 0)), (y) => wide * (0.09 + 0.12 * Math.exp(-y * 8)), 20, 14, [2, 2])];
+  const balls: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < many; i++) {
+    const [a, out, up] = [turn + (i / many) * TURN, wide * (0.55 + 0.25 * random()), tall * (0.75 + 0.35 * random())];
+    const [x, z, r] = [Math.cos(a) * out, Math.sin(a) * out, wide * (0.34 + 0.24 * random())];
+    stems.push(limb(through(v(0, fork - 0.1, 0), v(x * 0.7, mix(fork, up, 0.45), z * 0.7), v(x, up, z)), () => wide * 0.05, 18, 10, [1, 2]));
+    balls.push(ball(r, 0.9, v(x, up + r * 0.7, z)));
+  }
+  return [{ part: 'stem', geometry: mergeGeometries(stems)! }, { part: 'cap', geometry: mergeGeometries(balls)! }];
+}
+const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
+
+/** A leaning trunk with a head of long arching leaves. */
+export function palm(tall: number, wide: number, random: Chance): Body {
+  const lean = random() * TURN;
+  const top = v(Math.cos(lean) * tall * 0.25, tall, Math.sin(lean) * tall * 0.25);
+  const stem = limb(through(v(0, -0.6, 0), v(top.x * 0.2, tall * 0.4, top.z * 0.2), top), (y) => wide * (0.055 + 0.07 * Math.exp(-y * 9) + 0.012 * Math.abs(Math.sin(y * 40))), 60, 12, [1, 5]);
+  const many = 9 + Math.floor(random() * 5);
+  const leaves = Array.from({ length: many }, (_, i) => {
+    const [a, long, rise] = [(i / many) * TURN + random() * 0.3, wide * (1.2 + 0.5 * random()), 0.5 + 0.5 * random()];
+    return surface(16, 6, (t, s) => {
+      const half = wide * 0.2 * Math.sin(Math.PI * (0.08 + 0.92 * t)) ** 0.6;
+      const [out, side] = [long * t, (s - 0.5) * 2 * half];
+      const y = long * (rise * t - 1.25 * t * t) - 0.9 * Math.abs(side) + 0.05 * wide * Math.cos(t * 60) * Math.abs(s - 0.5);
+      return { p: v(Math.cos(a) * out - Math.sin(a) * side, y, Math.sin(a) * out + Math.cos(a) * side).add(top), u: s, v: t * 2 };
+    });
+  });
+  return [{ part: 'stem', geometry: stem }, { part: 'cap', geometry: mergeGeometries(leaves)! }];
+}
+
+/** A ribbed column with arms, as a tall cactus. */
+export function candle(tall: number, wide: number, random: Chance): Body {
+  const round = (t: number): number => Math.sqrt(Math.max(0, 1 - Math.max(0, (t - 0.86) / 0.14) ** 2));
+  const ribs = 8 + Math.floor(random() * 5);
+  const column = (path: THREE.Curve<Point>, r: number, long: number): THREE.BufferGeometry => limb(path, (t, a) => r * round(t) * (1 + 0.14 * Math.cos(a * TURN * ribs)), 40, ribs * 6, [2, Math.max(1, Math.round(long / 3))]);
+  const parts = [column(through(v(0, -0.5, 0), v(0, tall * 0.5, 0), v(0, tall, 0)), wide * 0.24, tall)];
+  for (let i = 0, a = random() * TURN; i < 1 + Math.floor(random() * 4); i++, a += 1.7 + random()) {
+    const [from, out, up] = [tall * (0.25 + 0.3 * random()), wide * (0.55 + 0.2 * random()), tall * (0.25 + 0.3 * random())];
+    const [x, z] = [Math.cos(a) * out, Math.sin(a) * out];
+    parts.push(column(through(v(0, from, 0), v(x * 0.8, from + out * 0.12, z * 0.8), v(x, from + out * 0.6, z), v(x, from + up, z)), wide * 0.15, up));
+  }
+  return [{ part: 'cap', geometry: mergeGeometries(parts)! }];
+}
+
+/** Young ferns, each still wound on itself. */
+export function fern(tall: number, wide: number, random: Chance): Body {
+  const parts: THREE.BufferGeometry[] = [];
+  const many = 2 + Math.floor(random() * 3);
+  for (let i = 0; i < many; i++) {
+    const [a, high, coil] = [(i / many) * TURN + random(), tall * (0.6 + 0.4 * random()), wide * (0.34 + 0.16 * random())];
+    const at = (out: number, y: number): Point => v(Math.cos(a) * out, y, Math.sin(a) * out);
+    const points = [at(0, -0.5), at(-wide * 0.12, high * 0.35), at(-wide * 0.08, high * 0.7)];
+    for (let k = 0; k <= 26; k++) {
+      const [w, r] = [Math.PI - (k / 26) * TURN * 2.2, coil * Math.exp(-k * 0.075)];
+      points.push(at(coil + Math.cos(w) * r, high + Math.sin(w) * r));
+    }
+    parts.push(limb(new THREE.CatmullRomCurve3(points), (t, s) => wide * (0.12 * (1 - 0.78 * t)) * (1 + 0.12 * Math.cos(s * TURN * 5)), 150, 12, [2, 8]));
+  }
+  return [{ part: 'cap', geometry: mergeGeometries(parts)! }];
+}
+
+/** A band that turns over itself before it closes, standing on its edge. */
+export function ring(size: number): THREE.BufferGeometry {
+  return surface(200, 24, (along, around) => {
+    const [w, a] = [along * TURN, -around * TURN];
+    const [flat, twist] = [Math.cos(a) * size * 0.3, w * 1];
+    const [x, z] = [flat * Math.cos(twist) - Math.sin(a) * size * 0.09 * Math.sin(twist), flat * Math.sin(twist) + Math.sin(a) * size * 0.09 * Math.cos(twist)];
+    return { p: v(Math.cos(w) * (size + x), Math.sin(w) * (size + x), z), u: around * 2, v: along * 8 };
+  });
+}
+
+/** One thread tied to itself. */
+export function knot(size: number): THREE.BufferGeometry {
+  class Tied extends THREE.Curve<Point> {
+    override getPoint(t: number, on = v(0, 0, 0)): Point {
+      const w = t * TURN;
+      const r = size * (0.68 + 0.3 * Math.cos(3 * w));
+      return on.set(Math.cos(2 * w) * r, Math.sin(2 * w) * r, size * 0.34 * Math.sin(3 * w));
+    }
+  }
+  return limb(new Tied(), () => size * 0.17, 260, 22, [2, 14]);
+}
+
+/** A tower wound as a narwhal's tooth, its foot in the ground. */
+export function horn(tall: number): THREE.BufferGeometry {
+  return surface(200, 40, (up, around) => {
+    const a = -around * TURN;
+    const thick = tall * 0.17 * (1 - up) ** 0.75 * (1 + 0.2 * Math.abs(Math.sin(a * 1.5 + up * 26)) ** 0.7);
+    const bend = tall * 0.12 * Math.sin(up * 2.4);
+    return { p: v(Math.cos(a) * thick + bend, up * tall - 1, Math.sin(a) * thick), u: around * 2, v: up * 5 };
+  });
+}
+
+/** Two rows of tusks leaning towards each other, which never meet. */
+export function tusks(wide: number, tall: number): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  for (let k = 0; k < 4; k++)
+    for (const side of [-1, 1]) {
+      const [z, s] = [(k - 1.5) * wide * 0.36, 1 - 0.13 * k];
+      parts.push(limb(through(v(side * wide * 0.5, -1, z), v(side * wide * 0.66, tall * 0.45 * s, z), v(side * wide * 0.5, tall * 0.9 * s, z), v(side * wide * 0.16, tall * 1.2 * s, z)), (t) => 0.55 * (1 - t) ** 0.6 * (1 + 0.1 * Math.abs(Math.sin(t * 40))), 60, 14, [2, 4]));
+    }
+  return mergeGeometries(parts)!;
+}

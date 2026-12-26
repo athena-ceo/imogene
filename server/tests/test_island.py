@@ -1,6 +1,7 @@
 # Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
-"""What someone chose for their island stays with their account, and is nobody else's."""
+"""Someone's island, and what they chose for it, stay with their account and are nobody else's."""
 
+from base64 import b64encode
 from uuid import uuid4
 
 import pytest
@@ -12,10 +13,65 @@ def keep(browser, many=1):
     return [browser.put("/api/kept", json={"image": i["id"], "name": ""}).json()["kept"] for i in e["generation"]["images"][:many]]
 
 
-def chosen(browser):
+def island(browser):
     r = browser.get("/api/island")
     assert r.status_code == 200
     return r.json()
+
+
+def chosen(browser):
+    return island(browser)["worn"]
+
+
+HILLS = b64encode(bytes(k % 256 for k in range(128 * 128))).decode()
+
+
+def test_each_person_has_an_island_of_their_own_from_the_start(member, browser):
+    first = island(member)
+    assert first["worn"] == {} and first["free"] == [] and set(first["land"]) == {"seed"}
+    assert island(member) == first
+    other = browser()
+    assert other.post("/api/account", json={"name": "Other", "email": f"{uuid4()}@example.com", "password": "correct horse"}).status_code == 201
+    assert island(other)["land"] != first["land"]
+
+
+def test_an_island_is_reshaped_and_what_was_put_on_it_stays(member, browser):
+    [mine] = keep(member)
+    member.put("/api/island/sky", json={"kept": mine})
+    for land in ({"seed": 7}, {"seed": 7, "relief": HILLS}, {"seed": 999_999_999}):  # a land by chance is no longer that of an image
+        assert member.put("/api/island", json=land).status_code == 204
+        assert island(member) == {"land": land, "worn": {"sky": {"kept": mine}}, "free": []}
+    assert member.delete("/api/kept/" + mine).status_code == 204
+    assert island(member) == {"land": {"seed": 999_999_999}, "worn": {}, "free": []}
+
+
+def test_on_another_land_imogene_places_only_what_is_kept_from_then_on(member):
+    before = keep(member, 2)
+    assert set(island(member)["free"]) == set(before)
+    member.put("/api/island", json={"seed": 7})
+    assert island(member)["free"] == []
+    after = keep(member)
+    assert island(member)["free"] == after
+    member.put("/api/island", json={"seed": 8})
+    assert island(member)["free"] == []
+
+
+@pytest.mark.parametrize("land", [{}, {"seed": -1}, {"seed": 1_000_000_000}, {"seed": 1, "relief": HILLS[:-8]}, {"seed": 1, "relief": "AAAA" + HILLS}, {"seed": 1, "relief": "not heights"}])
+def test_a_land_that_could_not_be_drawn_is_refused(member, land):
+    before = island(member)
+    assert member.put("/api/island", json=land).status_code == 422
+    assert island(member) == before
+
+
+def test_an_island_goes_with_whoever_leaves(member):
+    from app.db import engine
+    from sqlalchemy import text
+
+    member.put("/api/island", json={"seed": 7, "relief": HILLS})
+    count = lambda: engine.connect().execute(text("select count(*) from island")).scalar()
+    before = count()
+    assert member.post("/api/account/leave", json={"password": "correct horse"}).status_code == 204
+    assert count() == before - 1
 
 
 def test_choices_are_kept_changed_and_taken_back(member):
@@ -51,7 +107,9 @@ def test_a_choice_goes_with_its_image(member):
 def test_an_island_needs_an_account_and_wears_only_its_owners_images(member, visitor, browser, picture):
     [mine] = keep(member)
     begin(visitor, origin="chance")
-    assert chosen(visitor) == {} == chosen(browser())
+    for nobody in (visitor, browser()):
+        assert nobody.get("/api/island").status_code in (401, 403)
+    assert visitor.put("/api/island", json={"seed": 1}).json()["detail"]["code"] == "account_needed"
     assert visitor.put("/api/island/sky", json={"kept": mine}).json()["detail"]["code"] == "account_needed"
     assert visitor.delete("/api/island/sky").json()["detail"]["code"] == "account_needed"
     other = browser()

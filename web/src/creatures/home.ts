@@ -2,6 +2,8 @@
 // The creatures someone has, and everything these can wear, as the screens need them.
 import { type Beast, type Dress, api } from '../api';
 import type { Words } from '../words';
+import { type Each, type Wearable, dress, gather as grown, grownWild } from '../world/garden';
+import type { Seedling } from '../world/terrain';
 import { type Creature, type Genes, genesOf } from './genes';
 import { type Cloth, cloth } from './garden';
 import Hand from './hand.worker?worker';
@@ -14,7 +16,10 @@ export type Kind = { key: string; name: string; genes: Genes; skin: Cloth; first
 export type Founder = { name: string; creature: Creature };
 /** Everything to wear: Imogene's own, the garden's, then what creatures still wear though it left the garden. */
 export type Wardrobe = { all: Cloth[]; offered: number };
-export type Home = { beasts: Beast[]; founders: Founder[]; wardrobe: Wardrobe };
+/** The person's island, and what its places wear. */
+export type Beach = { land: Seedling; worn: Each<Pick<Wearable, 'worn'>> };
+/** `beach` is what it takes to make the beach they live on. */
+export type Home = { beasts: Beast[]; founders: Founder[]; wardrobe: Wardrobe; beach: Beach };
 
 let hands: Nursery | undefined;
 export const nursery = (): Nursery => (hands ??= new Nursery(() => new Hand()));
@@ -25,12 +30,14 @@ export const whole = (k: Pick<Kind, 'genes' | 'skin'>, { all }: Wardrobe): Creat
 
 export async function gather(): Promise<Home> {
   const [{ creatures, images }, kept, founders] = await Promise.all([api.creatures(), api.kept(), import('../creatures/founders.json')]);
+  const island = await grown(kept);
   const own = SKINS.map((s) => ({ ...s, urls: [] }));
   const garden = await Promise.all(kept.map((k) => cloth(k.id, k)));
   const gone = Object.entries(images).filter(([id]) => !kept.some((k) => k.id === id));
   const others = await Promise.all(gone.map(([id, image]) => cloth(id, image)));
   return {
     beasts: creatures,
+    beach: { land: island.land, worn: dress(island, island.land, grownWild(island, island.land)) },
     founders: (founders.default as unknown as Founder[]).filter((f) => !f.creature.afloat), // land comes first
     wardrobe: { all: [...own, ...garden, ...others], offered: own.length + garden.length },
   };
@@ -52,9 +59,6 @@ export function everyone({ beasts, founders, wardrobe }: Home, t: Words, also = 
 
 /** What an image is called: Imogene's own have a name in each language. */
 export const called = (c: Cloth, t: Words): string => t.menagerie.skins[c.id] ?? (c.name || t.untitled);
-/** Young of these are born from any seed. */
-export const anySeed = (): number => Math.floor(Math.random() * 1e9);
-
 /** Have the server know of a creature, or of something else about it. */
 export async function remember(k: Kind, more: Partial<Pick<Beast, 'skin' | 'kept'>>, kept = true): Promise<Beast> {
   if (!k.beast) return api.bear({ genes: k.genes, name: k.name, founder: k.founder, skin: dressOf(k.skin), parents: k.parents, kept, ...more });

@@ -26,7 +26,7 @@ export class Flight {
 
   constructor(private land: Land, still: boolean) {
     if (still) this.drift = 0;
-    this.view = { at: new Vector3(0, 7, 0), turn: 0.62, lift: 0.34, far: this.whole };
+    this.view = { at: new Vector3(0, 7, 0), turn: land.plan.facing + 0.62, lift: 0.34, far: this.whole };
   }
 
   /** From how far all of the island is seen, on this screen. */

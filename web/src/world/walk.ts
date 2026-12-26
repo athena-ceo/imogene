@@ -2,7 +2,7 @@
 // Going about the island on foot.
 import * as THREE from 'three';
 import type { Hands } from './hands';
-import { type Obstacle, SITES, type Land, type Spot } from './land';
+import type { Land, Obstacle, Spot } from './land';
 import type { Stick } from './stick';
 
 const PACE = 4.6; // metres a second
@@ -10,14 +10,17 @@ const RUN = 2.1;
 const LOOK = 0.0032;
 
 export class Walker {
-  at: Spot = { x: SITES.landing.x, z: SITES.landing.z };
-  turn = 0.1; // 0 looks north, away from the beach
+  at: Spot;
+  turn: number; // 0 looks north
   tilt = 0.06;
   walked = 0; // metres
   private speed = { forward: 0, side: 0, turn: 0 };
   private eye = 0;
 
   constructor(private hands: Hands, private stick: Stick, private land: Land, private obstacles: readonly Obstacle[]) {
+    const { sites, facing } = land.plan;
+    this.at = { x: sites.landing.x, z: sites.landing.z };
+    this.turn = facing + 0.1;
     this.eye = land.eye(this.at);
   }
 
