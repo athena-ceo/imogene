@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // The creatures someone has, and everything these can wear, as the screens need them.
-import { type Beast, type Dress, api } from '../api';
+import { type Beast, type Dress, type Photo, api } from '../api';
 import type { Words } from '../words';
 import { type Each, type Wearable, dress, gather as grown, grownWild } from '../world/garden';
 import type { Seedling } from '../world/terrain';
@@ -19,7 +19,7 @@ export type Wardrobe = { all: Cloth[]; offered: number };
 /** The person's island, and what its places wear. */
 export type Beach = { land: Seedling; worn: Each<Pick<Wearable, 'worn'>> };
 /** `beach` is what it takes to make the beach they live on. */
-export type Home = { beasts: Beast[]; founders: Founder[]; wardrobe: Wardrobe; beach: Beach };
+export type Home = { beasts: Beast[]; founders: Founder[]; wardrobe: Wardrobe; photos: Photo[]; beach: Beach };
 
 let hands: Nursery | undefined;
 export const nursery = (): Nursery => (hands ??= new Nursery(() => new Hand()));
@@ -37,6 +37,7 @@ export async function gather(): Promise<Home> {
   const others = await Promise.all(gone.map(([id, image]) => cloth(id, image)));
   return {
     beasts: creatures,
+    photos: island.photos,
     beach: { land: island.land, worn: dress(island, island.land, grownWild(island, island.land)) },
     founders: (founders.default as unknown as Founder[]).filter((f) => !f.creature.afloat), // land comes first
     wardrobe: { all: [...own, ...garden, ...others], offered: own.length + garden.length },
@@ -58,7 +59,7 @@ export function everyone({ beasts, founders, wardrobe }: Home, t: Words, also = 
 }
 
 /** What an image is called: Imogene's own have a name in each language. */
-export const called = (c: Cloth, t: Words): string => t.menagerie.skins[c.id] ?? (c.name || t.untitled);
+export const called = (c: Cloth, t: Words): string => t.menagerie.skins[c.id] ?? (c.photo ? t.yourPhoto : c.name || t.untitled);
 /** Have the server know of a creature, or of something else about it. */
 export async function remember(k: Kind, more: Partial<Pick<Beast, 'skin' | 'kept'>>, kept = true): Promise<Beast> {
   if (!k.beast) return api.bear({ genes: k.genes, name: k.name, founder: k.founder, skin: dressOf(k.skin), parents: k.parents, kept, ...more });

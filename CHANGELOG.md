@@ -6,6 +6,12 @@
 
 ### 2026-12-26
 
+- **Images made from photos are easy to wear** (Harley), by creatures and by the things of the island. A kept image has « Dress a creature
+  in it », beside « Put it on the island », and wherever one chooses what a creature or a thing wears there is « Make one from a photo »,
+  even before anything is kept.
+- **Photos can be worn as they are** (Harley), by creatures and by the things of the island: « Your photos » stands beside the images there,
+  with a button to add one. Imogene places none by itself, and a photo that is removed is no longer worn on the island. The guide says how.
+- Leaving the menagerie while a creature is being dressed no longer causes an error.
 - **The guide tells the whole story** (Harley), in English and French: everything here evolves, and the person steers it. « What it is »
   opens on the creatures' beach, then follows one image: bred from its two parents, worn by a creature, inherited by some of its
   young, and giving an island its form. The living island is there as what comes next. The pictures were taken in Imogene

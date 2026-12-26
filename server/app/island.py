@@ -11,9 +11,10 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from . import photos
 from .account import Admitted, Database, Member
 from .evolutions import my_kept
-from .models import Island, Kept, Person, Worn
+from .models import Individual, Island, Kept, Person, Worn
 
 router = APIRouter(prefix="/api/island", tags=["island"], dependencies=[Admitted])
 PLAIN = r"^[a-z]{1,20}$"
@@ -51,7 +52,7 @@ class Land(BaseModel):
 class IslandOut(BaseModel):
     land: Land
     worn: dict[str, Wearing]
-    free: list[UUID]  # the kept images that Imogene may place: on another land, only those kept since
+    free: list[UUID]  # the kept images that Imogene may place: no photo as it is, and on another land, only those kept since
 
 
 def _land(its: Island | None, person: Person) -> Land:
@@ -66,7 +67,7 @@ def island(db: Database, person: Member) -> IslandOut:
     """The land, and the image chosen for each place where one was."""
     worn = db.scalars(select(Worn).where(Worn.person_id == person.id))
     its = db.get(Island, person.id)
-    free = select(Kept.id).where(Kept.person_id == person.id)
+    free = select(Kept.id).join(Individual).where(Kept.person_id == person.id, Individual.formula != photos.PLAIN)
     return IslandOut(
         land=_land(its, person),
         worn={w.place: Wearing(kept=w.kept_id, own=w.own) for w in worn},

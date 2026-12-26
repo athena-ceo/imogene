@@ -3,14 +3,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Refusal, api } from '../api';
 import { Link, Trouble, Waiting, useMe, useGathered, useWork } from '../pieces';
+import { photoOf } from '../photo';
 import { type Place, type Shaping, go, island } from '../place';
 import { useWords } from '../words';
-import { type Each, type Garden, type Keepsake, type Making, type Own, type Wearable, dress, each, gather, grownWild, isOwn } from '../world/garden';
+import { type Each, type Garden, type Keepsake, type Making, type Own, type Wearable, dress, each, gather, grownWild, isOwn, keepsakes } from '../world/garden';
 import { ROLES, type Role } from '../world/places';
 import type { Seedling } from '../world/terrain';
 import type { Hint, World } from '../world/world';
 import { Outside, Sides } from './Garden';
-import { ImageCard, PlaceCard } from './IslandCard';
+import { ImageCard, PlaceCard, type Photos } from './IslandCard';
 import { photosOf } from './Pool';
 import { Reshape } from './Reshape';
 
@@ -52,13 +53,32 @@ function Grown({ ashore, image, place, reshape }: At) {
   const home = open && dressed && ROLES.find((r) => dressed[r] === open);
   useEffect(() => void (home && world?.show(home)), [world, open]); // eslint-disable-line
 
-  const choose = (r: Role, image: Keepsake | Own | null): void =>
-    void work(async () => {
-      const its = image ? (isOwn(image) ? { own: image.own } : { kept: image.kept }) : undefined;
-      await (its ? api.wear(r, its) : api.asProposed(r));
-      setGarden((g) => g && { ...g, chosen: { ...g.chosen, [r]: its } });
-      if (open) world?.show(r);
-    });
+  const wear = async (r: Role, image: Keepsake | Own | null): Promise<void> => {
+    const its = image ? (isOwn(image) ? { own: image.own } : { kept: image.kept }) : undefined;
+    await (its ? api.wear(r, its) : api.asProposed(r));
+    setGarden((g) => g && { ...g, chosen: { ...g.chosen, [r]: its } });
+    if (open) world?.show(r);
+  };
+  const choose = (r: Role, image: Keepsake | Own | null): void => void work(() => wear(r, image));
+  const wearPhoto = async (r: Role, id: string): Promise<void> => {
+    let image = images.find((k) => photoOf(k) === id);
+    if (!image) {
+      const [found] = await keepsakes([await api.keepPhoto(id)]);
+      image = found!;
+      setGarden((g) => g && { ...g, images: [...g.images, found!] });
+    }
+    await wear(r, image);
+  };
+  const photosFor = (r: Role): Photos => ({
+    photos: garden?.photos ?? [],
+    onPhoto: (id) => void work(() => wearPhoto(r, id)),
+    onAdd: (file) =>
+      void work(async () => {
+        const photo = await api.addPhoto(file);
+        setGarden((g) => g && { ...g, photos: [photo, ...g.photos] });
+        await wearPhoto(r, photo.id);
+      }),
+  });
 
   const settle = (): void =>
     void work(async () => {
@@ -115,9 +135,9 @@ function Grown({ ashore, image, place, reshape }: At) {
           )}
         </>
       )}
-      {dressed && role && <PlaceCard key={role} role={role} on={dressed[role]} images={images} own={Object.values(own!)} chosen={!!chosen[role]} onChoose={(image) => choose(role, image)} onShut={shut} />}
+      {dressed && role && <PlaceCard key={role} role={role} on={dressed[role]} images={images} own={Object.values(own!)} chosen={!!chosen[role]} photos={photosFor(role)} onChoose={(image) => choose(role, image)} onShut={shut} />}
       {dressed && !role && open && <ImageCard key={open.id} image={open} places={ROLES.filter((r) => dressed[r] === open)} onChoose={(r) => choose(r, open)} onShut={shut} />}
-      {garden && reshape && <Reshape making={garden.making} mine={garden.land} shown={land} tried={tried} from={typeof reshape === 'object' && 'from' in reshape ? reshape.from : null} images={images} onSettle={settle} onShut={shut} />}
+      {garden && reshape && <Reshape making={garden.making} mine={garden.land} shown={land} tried={tried} from={typeof reshape === 'object' && 'from' in reshape ? reshape.from : null} images={images.filter((k) => !photoOf(k))} onSettle={settle} onShut={shut} />}
       <Waiting when={!world && !trouble && !unseen} />
     </main>
   );

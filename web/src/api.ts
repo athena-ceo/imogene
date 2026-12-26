@@ -137,6 +137,8 @@ export const api = {
     return ask<Photo>('POST', '/photos', form);
   },
   photos: () => ask<Photo[]>('GET', '/photos'),
+  /** A photo as it is, among what is kept, to be worn. */
+  keepPhoto: (id: string) => ask<Kept>('PUT', `/photos/${id}/kept`),
   removePhoto: (id: string) => ask<void>('DELETE', `/photos/${id}`),
   me: () => ask<Me>('GET', '/account'),
   openAccount: (name: string, email: string, password: string, trap: string) => ask<Me>('POST', '/account', { name, email, password, trap }),

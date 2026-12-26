@@ -117,6 +117,7 @@ export class Engine {
     const parallel = gl.getExtension('KHR_parallel_shader_compile');
     for (const w of waiting) {
       while (parallel && !gl.getProgramParameter(w.id, COMPLETION_STATUS)) await new Promise((r) => setTimeout(r, 4));
+      if (gl.isContextLost()) return; // given back meanwhile: there is nothing left to prepare
       if (this.shaders.has(w.source)) gl.deleteProgram(w.id);
       else this.finish(w.source, w.id);
     }

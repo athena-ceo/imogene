@@ -2,7 +2,7 @@
 // The creatures someone keeps, on the beach of the island: they are followed, dressed from the garden, and bred.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type Beast, Refusal, api } from '../api';
-import type { Cloth } from '../creatures/garden';
+import { type Cloth, cloth } from '../creatures/garden';
 import { AFTER } from '../creatures/founders';
 import { genesOf, same, written } from '../creatures/genes';
 import { type Beach, type Home, type Kind, type Wardrobe, called, dressOf, everyone, gather, keyOf, nursery, relatives, remember, whole, wornBy } from '../creatures/home';
@@ -14,7 +14,7 @@ import { type Brood, type Place, descent, go, menagerie } from '../place';
 import { type Words, useWords } from '../words';
 import { anySeed } from '../world/land';
 import { Outside, Sides } from './Garden';
-import { Card } from './IslandCard';
+import { Card, FromPhoto, PhotoRow, type Photos, SWATCH } from './IslandCard';
 
 type At = Omit<Place & { screen: 'menagerie' }, 'screen'>;
 const BROOD = 6;
@@ -22,7 +22,6 @@ const MOST = 12; // kinds there at once: more would slow the island down
 const HERD = 6;
 const HERDS = ['Pip']; // those that go about together
 const LONGEST = 60; // letters in a name
-const SWATCH = 72;
 
 /** It needs an account, as the garden does. */
 export function Menagerie(at: At) {
@@ -31,7 +30,7 @@ export function Menagerie(at: At) {
   return me.email ? <Beach {...at} /> : <Outside />;
 }
 
-function Beach({ creature, young }: At) {
+function Beach({ creature, young, wear }: At) {
   const t = useWords();
   const say = t.menagerie;
   const { trouble, work } = useWork();
@@ -60,6 +59,7 @@ function Beach({ creature, young }: At) {
     const last = list.slice(-MOST);
     return open && !last.includes(open) ? [open, ...last.slice(1)] : last;
   }, [list, open]);
+  const wearing = home?.wardrobe.all.find((c) => c.id === wear); // the image that the next one chosen will wear
   const bodies = useBodies(there, brood, home?.wardrobe);
   const shown = useMemo(
     () => there.flatMap((k): Shown[] => (bodies[k.key] ? [{ key: k.key, born: bodies[k.key]!, skin: k.skin, many: HERDS.includes(k.founder ?? '') ? HERD : 1 }] : [])),
@@ -73,6 +73,7 @@ function Beach({ creature, young }: At) {
     setCrossing(null);
     setDressing(false);
     setLeft(null);
+    if (wearing && k) dress(k, wearing);
     look(key);
   };
   const [world, stage, unseen] = useStage(home?.beach, shown, !!young, crossing ? null : (open?.key ?? null), pick);
@@ -105,15 +106,34 @@ function Beach({ creature, young }: At) {
       for (const p of parents) of.push(keyOf(p.beast ?? (await save(p, {})))); // so that what descends from them is never lost
       go(menagerie(null, { of, seed: anySeed() }));
     });
-  const dress = (k: Kind, skin: Cloth): void =>
-    void work(async () => {
-      setFirsts((f) => ({ [k.key]: k.first, ...f }));
-      if (young && !k.beast) setDressed((d) => ({ ...d, [k.key]: skin }));
-      else await save(k, { skin: dressOf(skin) });
-    });
+  const wearIt = async (k: Kind, skin: Cloth): Promise<void> => {
+    setFirsts((f) => ({ [k.key]: k.first, ...f }));
+    if (young && !k.beast) setDressed((d) => ({ ...d, [k.key]: skin }));
+    else await save(k, { skin: dressOf(skin) });
+  };
+  const dress = (k: Kind, skin: Cloth): void => void work(() => wearIt(k, skin));
+  const wearPhoto = async (k: Kind, id: string): Promise<void> => {
+    let skin = home!.wardrobe.all.find((c) => c.photo === id);
+    if (!skin) {
+      const kept = await api.keepPhoto(id);
+      const found = (skin = await cloth(kept.id, kept));
+      setHome((h) => h && { ...h, wardrobe: { all: h.wardrobe.all.toSpliced(h.wardrobe.offered, 0, found), offered: h.wardrobe.offered + 1 } });
+    }
+    await wearIt(k, skin);
+  };
+  const photosFor = (k: Kind): Photos => ({
+    photos: home?.photos ?? [],
+    onPhoto: (id) => void work(() => wearPhoto(k, id)),
+    onAdd: (file) =>
+      void work(async () => {
+        const photo = await api.addPhoto(file);
+        setHome((h) => h && { ...h, photos: [photo, ...h.photos] });
+        await wearPhoto(k, photo.id);
+      }),
+  });
 
   const back = useRef(() => undefined as void);
-  back.current = () => (dressing ? setDressing(false) : crossing ? setCrossing(null) : open ? look(null) : undefined);
+  back.current = () => (dressing ? setDressing(false) : crossing ? setCrossing(null) : open || wear ? look(null) : undefined);
   useEffect(() => {
     const key = (e: KeyboardEvent): void => void (e.key === 'Escape' && back.current());
     addEventListener('keydown', key);
@@ -141,7 +161,7 @@ function Beach({ creature, young }: At) {
             </button>
           </p>
         ) : (
-          world && !card && <p role="status">{breeding ? say.breeding : crossing ? say.crossing(crossing.name) : young ? say.chooseYoung : list.length ? say.choose : say.nobody}</p>
+          world && !card && <p role="status">{breeding ? say.breeding : crossing ? say.crossing(crossing.name) : wearing ? say.wearing(called(wearing, t)) : young ? say.chooseYoung : list.length ? say.choose : say.nobody}</p>
         )}
         <div className="names" role="group" aria-label={say.creatures}>
           {list.map((k) => (
@@ -157,7 +177,7 @@ function Beach({ creature, young }: At) {
         </div>
       </div>
       {card && home && (
-        <CreatureCard key={card.key} kind={{ ...card, first: firsts[card.key] ?? card.first }} wardrobe={home.wardrobe} dressing={dressing} onDressing={setDressing} onDress={(c) => dress(card, c)} onShut={() => pick(null)}>
+        <CreatureCard key={card.key} kind={{ ...card, first: firsts[card.key] ?? card.first }} wardrobe={home.wardrobe} dressing={dressing} onDressing={setDressing} photos={photosFor(card)} onDress={(c) => dress(card, c)} onShut={() => pick(null)}>
           <button className="go" onClick={() => breed([card])}>
             {say.seeYoung}
           </button>
@@ -189,10 +209,10 @@ function Beach({ creature, young }: At) {
   );
 }
 
-type Dressing = { kind: Kind; wardrobe: Wardrobe; dressing: boolean; onDressing: (on: boolean) => void; onDress: (c: Cloth) => void; onShut: () => void; children: React.ReactNode };
+type Dressing = { kind: Kind; photos: Photos; wardrobe: Wardrobe; dressing: boolean; onDressing: (on: boolean) => void; onDress: (c: Cloth) => void; onShut: () => void; children: React.ReactNode };
 
 /** A creature, what it wears, and what can be done with it. */
-function CreatureCard({ kind, wardrobe, dressing, onDressing, onDress, onShut, children }: Dressing) {
+function CreatureCard({ kind, photos, wardrobe, dressing, onDressing, onDress, onShut, children }: Dressing) {
   const t = useWords();
   const say = t.menagerie;
   const { skin, first } = kind;
@@ -216,24 +236,25 @@ function CreatureCard({ kind, wardrobe, dressing, onDressing, onDress, onShut, c
       <pre className="formula">{written(whole(kind, wardrobe), `“${called(skin, t)}”`)}</pre>
     </details>
   );
-  const row = (title: string, some: Cloth[]) =>
-    some.length > 0 && (
-      <div role="group" aria-label={title}>
-        <h4>{title}</h4>
-        <div className="swatches">
-          {some.map((c) => (
-            <button key={c.id} aria-label={called(c, t)} title={called(c, t)} aria-pressed={c === skin} onClick={() => onDress(c)}>
-              <Picture tree={c.tree} width={SWATCH} height={SWATCH} photos={c.urls} later />
-            </button>
-          ))}
-        </div>
+  const row = (title: string, some: Cloth[], more?: React.ReactNode) => (
+    <div role="group" aria-label={title}>
+      <h4>{title}</h4>
+      <div className="swatches skins" hidden={!some.length}>
+        {some.map((c) => (
+          <button key={c.id} aria-label={called(c, t)} title={called(c, t)} aria-pressed={c === skin} onClick={() => onDress(c)}>
+            <Picture tree={c.tree} width={SWATCH} height={SWATCH} photos={c.urls} later />
+          </button>
+        ))}
       </div>
-    );
+      {more}
+    </div>
+  );
   return (
     <Card picture={skin} photos={skin.urls} name={kind.name} about={about} onShut={onShut} inside={genes}>
       {dressing ? (
         <>
-          {row(say.yours, wardrobe.all.slice(SKINS.length, wardrobe.offered))}
+          {row(say.yours, wardrobe.all.slice(SKINS.length, wardrobe.offered).filter((c) => !c.photo), <FromPhoto />)}
+          <PhotoRow {...photos} on={skin.photo} />
           {row(t.island.imogenes, wardrobe.all.slice(0, SKINS.length))}
           <div className="acts">
             <button className="go" onClick={() => onDressing(false)}>

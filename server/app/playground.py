@@ -6,7 +6,6 @@ is going back to the row before, from any computer.
 """
 
 from functools import cache
-from random import SystemRandom
 from typing import Annotated
 from uuid import UUID
 
@@ -20,8 +19,8 @@ from imogene_genome.language import get
 
 from . import photos
 from .account import Admitted, Database, Known, Visitor, Welcome
-from .evolutions import ImageOut, Photos, ancestor, expression, image_out, mistake, my_individual, now
-from .models import Draft, Evolution, Person
+from .evolutions import ImageOut, Photos, expression, image_out, mistake, my_individual, planted
+from .models import Draft, Person
 from .refusals import refuse
 
 router = APIRouter(prefix="/api/playground", tags=["playground"], dependencies=[Admitted])
@@ -190,14 +189,9 @@ class Planted(BaseModel):
 
 @router.post("/keep", status_code=201)
 def keep(db: Database, person: Welcome) -> Planted:
-    """Make an image of what is written, to be named and kept. It begins an evolution only when something is bred from
-    it, so until then its own stays out of the garden."""
+    """Make an image of what is written, to be named and kept."""
     d = next(iter(_steps(db, person, 1)), None) or Draft(text=START)
-    source = _read(d.text)
-    e = Evolution(person_id=person.id, origin="formula", photo_id=d.photo_id, photo2_id=d.photo2_id, checks_off=[], removed=now())
-    db.add(e)
-    db.flush()
     came = my_individual(db, person, d.image_id) if d.image_id else None
-    root = ancestor(db, e, source, SystemRandom().randrange(2**53), came)
+    root = planted(db, person, _read(d.text), (d.photo_id, d.photo2_id), came)
     db.commit()
     return Planted(image=root.id)

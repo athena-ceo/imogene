@@ -7,11 +7,11 @@ export type Brood = { of: string[]; seed: number };
 /** What a land is tried from: chance, by its seed, an image, or nothing yet. */
 export type Shaping = { seed: number } | { from: string } | 'nothing';
 export type Place =
-  | { screen: 'start' }
+  | { screen: 'start'; photo?: true } // from a photo, where that is asked
   | { screen: 'pool'; evolution: string; generation: string | null; image: string | null; aside?: boolean }
   | { screen: 'garden'; kept: boolean }
   | { screen: 'island'; ashore: boolean; image: string | null; place: string | null; reshape: Shaping | null } // the image or the place that is open, or the land that is tried
-  | { screen: 'menagerie'; creature: string | null; young: Brood | null } // the creature that is open, among all or among young
+  | { screen: 'menagerie'; creature: string | null; young: Brood | null; wear?: string } // the creature that is open, among all or among young, or the image that one of them is to wear
   | { screen: 'descent'; creature: string } // where a creature comes from
   | { screen: 'keep'; image: string }
   | { screen: 'genes'; gene: string | null }
@@ -41,17 +41,18 @@ export function read(path: string, search = ''): Place {
   if (kind === 'garden' && id === 'descent' && query.get('creature')) return { screen: 'descent', creature: query.get('creature')! };
   if (kind === 'garden' && id === 'menagerie') {
     const [of, seed] = [query.get('young'), Number(query.get('seed'))];
-    return { screen: 'menagerie', creature: query.get('creature'), young: of && Number.isSafeInteger(seed) ? { of: of.split(',').slice(0, 2), seed } : null };
+    const wear = query.get('wear');
+    return { screen: 'menagerie', ...(wear && { wear }), creature: query.get('creature'), young: of && Number.isSafeInteger(seed) ? { of: of.split(',').slice(0, 2), seed } : null };
   }
   if (kind === 'garden') return { screen: 'garden', kept: id === 'kept' };
   if (kind === 'genes') return { screen: 'genes', gene: id || null };
   if (kind === 'playground' || kind === 'people' || kind === 'about' || kind === 'guide' || kind === 'ideas') return { screen: kind };
   if (kind === 'keep' && id) return { screen: 'keep', image: id };
-  return { screen: 'start' };
+  return { screen: 'start', ...(query.get('from') === 'photo' && { photo: true }) };
 }
 
 export function write(p: Place): string {
-  if (p.screen === 'start') return BASE;
+  if (p.screen === 'start') return BASE + (p.photo ? '?from=photo' : '');
   if (p.screen === 'password') return `${BASE}?password=${p.code}`;
   if (p.screen === 'data') return `${BASE}your-data`;
   if (p.screen === 'genes') return `${BASE}genes${p.gene ? `/${p.gene}` : ''}`;
@@ -69,6 +70,7 @@ export function write(p: Place): string {
   if (p.screen === 'menagerie') {
     if (p.young) query.set('young', p.young.of.join()), query.set('seed', String(p.young.seed));
     if (p.creature) query.set('creature', p.creature);
+    if (p.wear) query.set('wear', p.wear);
     return `${BASE}garden/menagerie${query.size ? `?${query}` : ''}`;
   }
   if (p.generation) query.set('generation', p.generation);

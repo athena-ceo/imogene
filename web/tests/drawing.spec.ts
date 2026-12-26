@@ -425,3 +425,14 @@ for (const rhythm of ['wander', 'breathe', 'beat'] as const)
       expect(jump, `image ${i} jumps`).toBeLessThan(0.03);
     }
   });
+
+test('an engine given back while it prepares an image leaves it there', async ({ page }) => {
+  const tree = ['image', ['form', ['shell', 4.957, 10.686, 1]], ['light', 0.9], ['colour', ['grey', ['form']]]];
+  const said = await page.evaluate(async (text) => {
+    const { engine } = window;
+    const ready = engine.prepare([JSON.parse(text)]).then(() => 'done', String);
+    engine.release();
+    return ready;
+  }, JSON.stringify(tree));
+  expect(said).toBe('done');
+});

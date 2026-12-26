@@ -76,6 +76,7 @@ test('before anything is kept, a thing that is touched wears another of Imogeneâ
   await expect(card(page).getByRole('button', { name: 'Violet marble' })).toHaveAttribute('aria-pressed', 'true');
   await words(page, 'As Imogene proposed').click();
   await expect(title).toHaveText('Grown with the island');
+  await expect(card(page).getByRole('link', { name: 'Make one from a photo' })).toBeVisible();
   await card(page).getByRole('link', { name: 'New evolution' }).click();
   await expect(page.getByRole('heading', { name: 'What will it grow from?' })).toBeVisible();
 });

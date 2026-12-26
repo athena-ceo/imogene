@@ -4,7 +4,7 @@ import { type Individual, Refusal, api, photoUrl } from '../api';
 import type { Tree } from '../drawing/plan';
 import { type Tone, propose, tone } from '../naming';
 import { Link, Picture, PhotoButton, Switch, Trouble, Waiting, useMe, useSize, useWork } from '../pieces';
-import { type Place, cameFrom, island } from '../place';
+import { type Place, cameFrom, island, menagerie } from '../place';
 import { ShareButton, canShare, onIphone, rememberSigns, signs } from '../sharing';
 import { file, load, picture, pixels } from '../studio';
 import { type Language, languageOf, useWords } from '../words';
@@ -153,6 +153,11 @@ export function Keep({ image }: { image: string }) {
           {kept && (
             <Link className="quiet onward" to={island({ reshape: { from: image } })}>
               {t.island.reshape.with}
+            </Link>
+          )}
+          {kept && (
+            <Link className="quiet onward" to={{ ...menagerie(), wear: image }}>
+              {t.menagerie.wearIt}
             </Link>
           )}
           <Trouble with={trouble} />

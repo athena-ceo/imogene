@@ -11,17 +11,18 @@ from fastapi import APIRouter, UploadFile
 from fastapi.responses import FileResponse
 from PIL import Image, ImageOps
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import Select, delete, select
 from sqlalchemy.orm import Session
 
 from .account import Admitted, Database, Known, Welcome
-from .models import Person, Photo
+from .models import Evolution, Generation, Individual, Kept, Person, Photo
 from .refusals import refuse
 from .settings import settings
 
 router = APIRouter(prefix="/api/photos", tags=["photos"], dependencies=[Admitted])
 MOST_BYTES = 30 * 1024 * 1024
 MOST_PIXELS = 100_000_000
+PLAIN = "(free (look photo))"  # the image that shows a photo as it is
 LONGEST = 4096  # the largest picture every graphics card accepts
 
 
@@ -38,6 +39,12 @@ def _file(photo: UUID) -> Path:
 def forget(photos: Iterable[UUID]) -> None:
     for id in photos:
         _file(id).unlink(missing_ok=True)
+
+
+def plain(photo: UUID) -> Select[tuple[UUID]]:
+    """The images that show a photo as it is."""
+    of = select(Individual.id).join(Generation).join(Evolution)
+    return of.where(Evolution.photo_id == photo, Individual.formula == PLAIN)
 
 
 def mine(db: Session, person: Person, id: UUID) -> Photo:
@@ -84,6 +91,8 @@ def show(id: UUID, db: Database, person: Known) -> FileResponse:
 
 @router.delete("/{id}", status_code=204)
 def remove(id: UUID, db: Database, person: Known) -> None:
-    db.delete(mine(db, person, id))
+    photo = mine(db, person, id)
+    db.execute(delete(Kept).where(Kept.individual_id.in_(plain(id))))  # nothing is left of it to wear
+    db.delete(photo)
     db.commit()
     forget([id])

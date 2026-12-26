@@ -4,6 +4,7 @@ import { type Beginning, type Kept, type Living, type Mistake, type Pair, type P
 import { membrane, outline } from '../membrane';
 import { rest, stirring } from '../mover';
 import { FormulaField, Picture, PhotoButton, SAMPLE, Saying, Switch, Trouble, Waiting, useMe, useSize, useWork } from '../pieces';
+import { PHOTO, photoOf } from '../photo';
 import { go } from '../place';
 import { photosOf } from './Pool';
 import { POOL, type Sorted, fill, ratio, sort } from '../studio';
@@ -16,7 +17,6 @@ const CHARACTERS = ['everything', 'tissue', 'land', 'ink', 'geometry'];
 const EXAMPLE =
   '(image (form (ridge (shell 4.957 10.686 1))) (light (relief form 0.35 0.736)) (colour (dissolve (palette form rebeccapurple mediumpurple lightsteelblue) teal inner)))';
 export const CHANCE = ['image', ['form', ['ridge', ['shell', 4.957, 10.686, 1]]], ['light', ['relief', ['form'], 0.35, 0.736]], ['colour', ['palette', ['form'], { rgb: [0.4, 0.2, 0.6] }, { rgb: [0, 0.5, 0.5] }, { rgb: [0.69, 0.77, 0.87] }]]] as Img['tree'];
-export const PHOTO: Img['tree'] = ['free', ['look', ['photo']]];
 
 /** The formula one writes, its mistake marked. */
 function Written({ text, wrong, onType }: { text: string; wrong?: Partial<Mistake>; onType: (text: string) => void }) {
@@ -42,10 +42,10 @@ export async function beginWith({ asked, seed, sorted }: First): Promise<void> {
   go({ screen: 'pool', evolution: e.id, generation: null, image: null });
 }
 
-export function Start() {
+export function Start({ photo }: { photo?: true }) {
   const t = useWords();
   const { me } = useMe();
-  const [origin, setOrigin] = useState<Origin>('chance');
+  const [origin, setOrigin] = useState<Origin>(photo ? 'photo' : 'chance');
   const [character, setCharacter] = useState('everything');
   const [own, setOwn] = useState<string[]>([]); // the person's photo, and a second one
   const [said, setSaid] = useState('');
@@ -61,7 +61,8 @@ export function Start() {
   const latest = useRef(0);
 
   useEffect(() => {
-    void api.kept().then((k) => {
+    void api.kept().then((all) => {
+      const k = all.filter((i) => !photoOf(i)); // photos have a way of their own
       setShelf(k);
       setImage(k[0]?.id ?? null);
     }, () => undefined);

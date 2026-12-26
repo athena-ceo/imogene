@@ -3,6 +3,7 @@ import { type FormEvent, useEffect, useState } from 'react';
 import { type Glimpse, type Kept, type Photo, api, photoUrl } from '../api';
 import { membrane, outline } from '../membrane';
 import { Link, Picture, Trouble, Waiting, useMe, useSize, useWork, SureButton } from '../pieces';
+import { photoOf } from '../photo';
 import { type Place, go, island, menagerie } from '../place';
 import { type Spot, plant } from '../plant';
 import { useWords } from '../words';
@@ -155,7 +156,7 @@ function Shelf() {
     () =>
       void work(async () => {
         const [k, p] = await Promise.all([api.kept(), api.photos()]);
-        setKept(k);
+        setKept(k.filter((i) => !photoOf(i))); // they are below, with the other photos
         setPhotos(p);
       }),
     [], // eslint-disable-line

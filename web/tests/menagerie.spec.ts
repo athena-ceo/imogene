@@ -35,7 +35,7 @@ test('a creature wears an image of the garden, still does on return, and has its
   await open(page);
   await choose(page, 'Hundred');
   await words(card(page), 'Change its skin').click();
-  await expect(card(page).getByRole('group')).toHaveCount(2);
+  await expect(card(page).getByRole('group')).toHaveCount(3);
   await expect(card(page).getByRole('group').first()).toHaveAccessibleName('From your garden');
   await noSideways(page);
   await words(card(page), 'Low tide').click();
@@ -53,6 +53,61 @@ test('a creature wears an image of the garden, still does on return, and has its
   await expect(card(page).getByRole('group', { name: 'From your garden' }).getByRole('button')).toHaveCount(1);
   await words(card(page), 'Put its first skin back').click();
   await expect(words(card(page), 'Overlapping scales')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('an image that is kept, made from a photo, is given to a creature', async ({ page }) => {
+  await keeper(page);
+  await open(page, '/garden/menagerie?creature=Sail');
+  await words(card(page), 'Change its skin').click();
+  await card(page).getByRole('link', { name: 'Make one from a photo' }).click();
+  await expect(page).toHaveURL(/\?from=photo$/);
+  await expect(page.locator('[data-origin=photo]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('input[type=file]').first().setInputFiles('public/sample.jpg');
+  await expect(words(page, 'Add a second photo')).toBeVisible();
+  await words(page, 'Begin').click();
+  await expect(page).toHaveURL(/evolution\//);
+  const { generation } = await (await page.request.get(`/api/evolutions/${new URL(page.url()).pathname.split('/')[2]}`)).json();
+  const { id } = generation.images.find((i: { formula: string }) => /\bphoto\b/.test(i.formula));
+  await page.goto(`/keep/${id}`);
+  await page.getByRole('textbox', { name: 'Name' }).fill('Tabby');
+  await words(page, 'Keep the filter').click();
+  await page.getByRole('link', { name: 'Dress a creature in it' }).click();
+  await expect(page.getByText('Choose a creature to wear “Tabby”.')).toBeVisible({ timeout: 45_000 });
+  await noSideways(page);
+  await choose(page, 'Hundred');
+  await expect(card(page).getByText('Wears “Tabby”')).toBeVisible();
+  await page.reload();
+  await expect(card(page).getByText('Wears “Tabby”')).toBeVisible({ timeout: 45_000 });
+  // nobody else is dressed in it
+  await choose(page, 'Sail');
+  await expect(card(page).getByText('Wears “Coral cells”')).toBeVisible();
+});
+
+test('a photo is worn as it is, by a creature then on the island, and stays out of what is kept', async ({ page }) => {
+  await keeper(page);
+  await open(page, '/garden/menagerie?creature=Sail');
+  await words(card(page), 'Change its skin').click();
+  const photos = card(page).getByRole('group', { name: 'Your photos' });
+  await photos.locator('input[type=file]').setInputFiles('public/sample.jpg');
+  await expect(card(page).getByText('Wears “Your photo”')).toBeVisible();
+  await expect(words(photos, 'Your photo 1')).toHaveAttribute('aria-pressed', 'true');
+  await noSideways(page);
+  await words(card(page), 'Put its first skin back').click();
+  await expect(card(page).getByText('Wears “Coral cells”')).toBeVisible();
+  await words(photos, 'Your photo 1').click();
+  await expect(card(page).getByText('Wears “Your photo”')).toBeVisible();
+  await page.reload();
+  await expect(card(page).getByText('Wears “Your photo”')).toBeVisible({ timeout: 45_000 });
+  await open(page, '/garden/island?place=moss');
+  await expect(card(page).getByRole('heading', { level: 2 })).toHaveText('Grown with the island'); // not without being asked
+  await words(photos, 'Your photo 1').click();
+  await expect(card(page).getByRole('heading', { level: 2 })).toHaveText('Your photo');
+  await noSideways(page);
+  await page.reload();
+  await expect(words(photos, 'Your photo 1')).toHaveAttribute('aria-pressed', 'true', { timeout: 45_000 });
+  await page.goto('/garden/kept');
+  await expect(page.getByRole('img', { name: 'Your photo 1' })).toBeVisible();
+  await expect(page.getByText('You haven’t kept an image yet.')).toBeVisible();
 });
 
 test('young are bred, are the same when the page is loaded again, and one is kept with its parent', async ({ page }) => {

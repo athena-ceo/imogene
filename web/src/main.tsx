@@ -99,7 +99,7 @@ function App() {
       {me && !me.admitted && !FREE.includes(place.screen) && <SignIn beside={{ tree: CHANCE, formula: '' }} photos={[]} door={me.door} refused={refused} onDone={() => go({ screen: 'garden', kept: false })} />}
       {me?.admitted && (
         <>
-          {place.screen === 'start' && <Start />}
+          {place.screen === 'start' && <Start key={String(place.photo)} photo={place.photo} />}
           {place.screen === 'pool' && <Pool key={place.evolution} {...place} />}
           {place.screen === 'garden' && <Garden kept={place.kept} />}
           {place.screen === 'island' && <Island {...place} />}

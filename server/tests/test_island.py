@@ -56,6 +56,24 @@ def test_on_another_land_imogene_places_only_what_is_kept_from_then_on(member):
     assert island(member)["free"] == []
 
 
+def test_a_photo_is_worn_as_it_is_until_it_is_removed(member, browser, picture):
+    photo = member.post("/api/photos", files={"file": picture()}).json()["id"]
+    kept = member.put(f"/api/photos/{photo}/kept").json()
+    assert (kept["formula"], kept["photos"], kept["filter"]) == ("(free (look photo))", [photo, None], True)
+    assert member.put(f"/api/photos/{photo}/kept").json() == kept and len(member.get("/api/kept").json()) == 1
+    assert member.get("/api/evolutions").json() == []  # it begins no evolution
+    assert island(member)["free"] == []  # and is only where the person puts it
+    assert member.put("/api/island/sky", json={"kept": kept["kept"]}).status_code == 204
+    assert chosen(member) == {"sky": {"kept": kept["kept"]}}
+    # nobody else can wear it
+    other = browser()
+    other.post("/api/account", json={"name": "Other", "email": f"{uuid4()}@example.com", "password": "correct horse"})
+    assert other.put(f"/api/photos/{photo}/kept").status_code == 404
+    [image] = keep(member)
+    assert member.delete(f"/api/photos/{photo}").status_code == 204
+    assert [k["kept"] for k in member.get("/api/kept").json()] == [image] and chosen(member) == {}
+
+
 @pytest.mark.parametrize("land", [{}, {"seed": -1}, {"seed": 1_000_000_000}, {"seed": 1, "relief": HILLS[:-8]}, {"seed": 1, "relief": "AAAA" + HILLS}, {"seed": 1, "relief": "not heights"}])
 def test_a_land_that_could_not_be_drawn_is_refused(member, land):
     before = island(member)

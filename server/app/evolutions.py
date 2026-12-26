@@ -377,6 +377,16 @@ def ancestor(db: Session, e: Evolution, source: Node, seed: int, came: Individua
     return root
 
 
+def planted(db: Session, person: Person, source: Node, pair: Photos, came: Individual | None = None) -> Individual:
+    """An image of its own. It begins an evolution only when something is bred from it, so until then its own stays out
+    of the garden."""
+    one, two = pair
+    e = Evolution(person_id=person.id, origin="formula", photo_id=one, photo2_id=two, checks_off=[], removed=now())
+    db.add(e)
+    db.flush()
+    return ancestor(db, e, source, SystemRandom().randrange(2**53), came)
+
+
 @router.post("/evolutions", status_code=201)
 def begin(b: BeginningShown, db: Database, person: Welcome) -> EvolutionOut:
     source, brood = _first(db, person, b, b.seed)
@@ -721,6 +731,18 @@ def keep(k: Keeping, db: Database, person: Member) -> KeptOut:
         db.add_all([found, Choice(person_id=person.id, individual_id=i.id, kind="kept")])
     found.name = k.name.strip()
     db.commit()
+    return _kept(found)
+
+
+@router.put("/photos/{id}/kept")
+def keep_photo(id: UUID, db: Database, person: Member) -> KeptOut:
+    """Keep a photo as it is, to be worn: once, however often it is asked."""
+    photos.mine(db, person, id)
+    found = db.scalar(select(Kept).where(Kept.person_id == person.id, Kept.individual_id.in_(photos.plain(id))))
+    if found is None:
+        found = Kept(person_id=person.id, individual_id=planted(db, person, read(photos.PLAIN), (id, None)).id, name="")
+        db.add(found)
+        db.commit()
     return _kept(found)
 
 

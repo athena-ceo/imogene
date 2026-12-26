@@ -8,7 +8,7 @@ import { membrane, outline } from '../membrane';
 import { Formula, Link, Picture, SAMPLE, useMe, useSize } from '../pieces';
 import { type Words, useWords } from '../words';
 import family from './family.json';
-import { PHOTO } from './Start';
+import { PHOTO } from '../photo';
 import ashore from './story/ashore.webp';
 import dress from './story/dress.webp';
 import lineage from './story/family.webp';
