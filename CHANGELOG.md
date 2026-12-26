@@ -4,6 +4,15 @@
 
 ## [Unreleased]
 
+### 2026-12-26
+
+- **The guide tells the whole story** (Harley), in English and French: everything here evolves, and the person steers it. « What it is »
+  opens on the creatures' beach, then follows one image: bred from its two parents, worn by a creature, inherited by some of its
+  young, and giving an island its form. The living island is there as what comes next. The pictures were taken in Imogene
+  (mock-up: `docs/mockups/story.html`).
+- « How to use it » has three parts, images, creatures and the island, with a way to go straight to each.
+- « Ideas behind it » opens with « What is evolution? » (Harley); what Imogene makes of it follows.
+
 ### 2026-12-25
 
 - **Each person has an island of their own** (Harley), from their first visit: nine kinds of land, eight climates, its own trees, landmark

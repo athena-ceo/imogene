@@ -43,11 +43,11 @@ test('a stranger finds the door closed, whatever the address', async ({ page, re
   await noSideways(page);
   // what Imogene is, is for everyone to read; how to use it is for those who can
   await page.getByRole('link', { name: 'What is Imogene?' }).click();
-  await expect(page.getByRole('heading', { name: 'Pictures that are bred, not drawn' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Everything here evolves, and you steer it' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'How to use it' })).toHaveCount(0);
   await noSideways(page);
   await page.getByRole('link', { name: 'Ideas behind it' }).click();
-  await expect(page.getByRole('heading', { name: 'The principles of evolution' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'What is evolution?' })).toBeVisible();
   await expect(page.locator('.principles dt')).toHaveText(['Variation', 'Reproduction with changes', 'Fitness', 'A target that moves']);
   await expect(page.locator('.principles dd')).toHaveCount(8);
   await expect(page.getByRole('link', { name: /^Genetic Programming/ })).toHaveAttribute('href', /mitpress/);

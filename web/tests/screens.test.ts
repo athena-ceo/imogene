@@ -111,8 +111,8 @@ test('the images of the guide are those the genetic engine reads in their formul
 test.each(['en', 'fr'] as const)('the guide in %s names buttons as they are written', (language) => {
   const { guide, ...rest } = LANGUAGES[language];
   const written = JSON.stringify(rest);
-  const named = Object.values(guide.steps).flatMap(([, ...texts]) => texts.flatMap((text) => text.split('*').filter((_, i) => i % 2)));
-  expect(named).toHaveLength(7);
+  const named = Object.values(guide.steps).flatMap((part) => Object.values(part) as string[][]).flatMap(([, ...texts]) => texts.flatMap((text) => text.split('*').filter((_, i) => i % 2)));
+  expect(named).toHaveLength(14);
   for (const name of named) expect(written).toContain(`"${name}"`);
 });
 

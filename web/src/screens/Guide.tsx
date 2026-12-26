@@ -1,18 +1,32 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // What Imogene is, for everyone, and how to use it. Every image is really evolved: `child` was bred from `flower` and `maze`.
-import { type ReactNode, useEffect, useState } from 'react';
+// The pictures of `story` were taken in Imogene, where a creature wears that child and an island has its form.
+import { Fragment, type ReactNode, useEffect, useState } from 'react';
 import type { Tree } from '../drawing/plan';
 import { type Branch, branches } from '../formula';
 import { membrane, outline } from '../membrane';
 import { Formula, Link, Picture, SAMPLE, useMe, useSize } from '../pieces';
-import { useWords } from '../words';
+import { type Words, useWords } from '../words';
 import family from './family.json';
 import { PHOTO } from './Start';
+import ashore from './story/ashore.webp';
+import dress from './story/dress.webp';
+import lineage from './story/family.webp';
+import grows from './story/grows.webp';
+import hero from './story/hero.webp';
+import hunt from './story/hunt.webp';
+import land from './story/land.webp';
+import meet from './story/meet.webp';
+import reshape from './story/reshape.webp';
+import worn from './story/worn.webp';
+import young from './story/young.webp';
 
 type Name = keyof typeof family;
 const NONE: string[] = [];
 const OWN = [SAMPLE];
 const TURNS: Name[] = ['flower', 'eleven', 'warm', 'carved'];
+const STORY = { worn, young, land, hunt };
+const NEXT = 'hunt'; // what is not there yet
 
 /** One of the family, or the photo, as wide as it is told and room allows. */
 function Organism({ name, width, label, className = '' }: { name: Name | 'photo'; width?: number; label?: string; className?: string }) {
@@ -27,7 +41,7 @@ function Organism({ name, width, label, className = '' }: { name: Name | 'photo'
 
 const PAGES = ['about', 'guide', 'ideas'] as const;
 
-function Page({ at, children }: { at: (typeof PAGES)[number]; children: ReactNode }) {
+function Page({ at, opening, children }: { at: (typeof PAGES)[number]; opening?: ReactNode; children: ReactNode }) {
   const t = useWords();
   const { me } = useMe();
   useEffect(() => void scrollTo(0, 0), []);
@@ -41,6 +55,7 @@ function Page({ at, children }: { at: (typeof PAGES)[number]; children: ReactNod
           </Link>
         ))}
       </nav>
+      {opening}
       <main className="about">{children}</main>
     </>
   );
@@ -52,22 +67,51 @@ export function About() {
   const [turn, setTurn] = useState(0);
   const name = TURNS[turn]!;
   return (
-    <Page at="about">
-      <div className="lead">
-        <div>
-          <h2>{t.guide.title}</h2>
-          <p>{t.guide.lead}</p>
-          <p>{t.guide.kinds}</p>
+    <Page
+      at="about"
+      opening={
+        <div className="opening">
+          <img src={hero} alt="" />
+          <div>
+            <h2>{t.guide.title}</h2>
+            <p>{t.guide.lead}</p>
+          </div>
         </div>
-        <figure className="kin">
-          <svg viewBox="0 0 520 500" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M112 150C112 230 200 210 240 300M405 160C405 235 310 215 270 300" />
-          </svg>
-          <Organism name="flower" label={t.guide.family[0]} />
-          <Organism name="maze" label={t.guide.family[1]} />
-          <Organism name="child" label={t.guide.family[2]} />
-        </figure>
-      </div>
+      }
+    >
+      {(Object.keys(t.guide.stages) as (keyof typeof t.guide.stages)[]).map((key, i) => {
+        const [title, ...text] = t.guide.stages[key];
+        return (
+          <Fragment key={key}>
+            {i > 0 && (
+              <svg className="tendril" viewBox="0 0 1000 120" preserveAspectRatio="none" aria-hidden="true">
+                <path d={i % 2 ? 'M740 0C740 80 260 40 260 120' : 'M260 0C260 80 740 40 740 120'} />
+              </svg>
+            )}
+            <section className="stage-of">
+              <div>
+                {key === NEXT && <span className="soon">{t.guide.soon}</span>}
+                <h2>{title}</h2>
+                {text.map((p) => (
+                  <p key={p}>{p}</p>
+                ))}
+              </div>
+              {key === 'bred' ? (
+                <figure className="kin">
+                  <svg viewBox="0 0 520 500" preserveAspectRatio="none" aria-hidden="true">
+                    <path d="M112 150C112 230 200 210 240 300M405 160C405 235 310 215 270 300" />
+                  </svg>
+                  <Organism name="flower" label={t.guide.family[0]} />
+                  <Organism name="maze" label={t.guide.family[1]} />
+                  <Organism name="child" label={t.guide.family[2]} />
+                </figure>
+              ) : (
+                <img src={STORY[key]} alt={t.guide.seen[key]} loading="lazy" style={{ borderRadius: outline(membrane(key)) }} />
+              )}
+            </section>
+          </Fragment>
+        );
+      })}
       <div className="genes">
         <Organism key={name} name={name} label={t.guide.turns[turn]} />
         <div>
@@ -93,10 +137,15 @@ export function About() {
   );
 }
 
+type Steps = Words['guide']['steps'];
+type Part = keyof Steps;
+type Step = { [P in Part]: keyof Steps[P] }[Part];
+
 export function Guide() {
   const t = useWords();
   const { me } = useMe();
-  const figures: Record<keyof typeof t.guide.steps, ReactNode> = {
+  const seen = (src: string): ReactNode => <img src={src} alt="" loading="lazy" />;
+  const figures = {
     begin: (
       <>
         <Organism name="flower" width={120} />
@@ -143,17 +192,37 @@ export function Guide() {
         <Organism name="child" width={128} />
       </span>
     ),
-  };
+    meet: seen(meet),
+    young: seen(young),
+    dress: seen(dress),
+    family: seen(lineage),
+    ashore: seen(ashore),
+    grows: seen(grows),
+    reshape: seen(reshape),
+  } satisfies Record<Step, ReactNode>;
+  const parts = Object.keys(t.guide.steps) as Part[];
   return (
     <Page at="guide">
-      {Object.entries(t.guide.steps).map(([key, [title, text, withWords]]) => (
-        <section className="step" key={key}>
-          <div>
-            <h2>{title}</h2>
-            {/* between asterisks: what is written on a button */}
-            <p>{((me?.words && withWords) || text!).split('*').map((part, i) => (i % 2 ? <b key={i}>{part}</b> : part))}</p>
-          </div>
-          <figure aria-hidden="true">{figures[key as keyof typeof figures]}</figure>
+      <nav className="jump">
+        {parts.map((part) => (
+          <button key={part} onClick={() => document.getElementById(part)!.scrollIntoView({ behavior: 'smooth' })}>
+            {t.guide.parts[part]}
+          </button>
+        ))}
+      </nav>
+      {parts.map((part) => (
+        <section className="part" id={part} key={part}>
+          <h2>{t.guide.parts[part]}</h2>
+          {(Object.entries(t.guide.steps[part]) as [Step, string[]][]).map(([key, [title, text, withWords]]) => (
+            <section className="step" key={key}>
+              <div>
+                <h3>{title}</h3>
+                {/* between asterisks: what is written on a button */}
+                <p>{((me?.words && withWords) || text!).split('*').map((part, i) => (i % 2 ? <b key={i}>{part}</b> : part))}</p>
+              </div>
+              <figure aria-hidden="true">{figures[key]}</figure>
+            </section>
+          ))}
         </section>
       ))}
       <Link className="go" to={{ screen: 'start' }}>
@@ -225,6 +294,23 @@ export function Ideas() {
   const { ideas } = useWords().guide;
   return (
     <Page at="ideas">
+      <section className="principles">
+        <h2>{ideas.evolution[0]}</h2>
+        <Said text={ideas.evolution.slice(1)} />
+        <dl>
+          {ideas.contrast.map(([principle, ...sides]) => (
+            <div key={principle}>
+              <dt>{principle}</dt>
+              {sides.map((side, i) => (
+                <dd key={side}>
+                  <span>{ideas.sides[i]}</span>
+                  {side}
+                </dd>
+              ))}
+            </div>
+          ))}
+        </dl>
+      </section>
       <div className="idea">
         <div>
           <h2>{ideas.environment[0]}</h2>
@@ -244,23 +330,6 @@ export function Ideas() {
           </figure>
         </div>
       </div>
-      <section className="principles">
-        <h2>{ideas.principles[0]}</h2>
-        <Said text={ideas.principles.slice(1)} />
-        <dl>
-          {ideas.contrast.map(([principle, ...sides]) => (
-            <div key={principle}>
-              <dt>{principle}</dt>
-              {sides.map((side, i) => (
-                <dd key={side}>
-                  <span>{ideas.sides[i]}</span>
-                  {side}
-                </dd>
-              ))}
-            </div>
-          ))}
-        </dl>
-      </section>
       <div className="ideas">
         {[ideas.programs, ideas.models].map(([title, ...text]) => (
           <section key={title}>
