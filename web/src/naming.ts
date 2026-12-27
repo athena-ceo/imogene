@@ -50,15 +50,23 @@ function genes(tree: Tree, found = new Set<string>()): Set<string> {
   return found;
 }
 
+/** Four names of a thing in a colour, from its two words and those of the colour. `first` says which comes first. */
+export function together(naming: Naming, things: [string, string], seen: Tone, first: number): string[] {
+  const tones = naming.tones[seen];
+  return [0, 1, 2, 3].map((k) => first + k).map((k) => naming.together(things[k & 1]!, tones[(k >> 1) & 1]!));
+}
+
+/** Those among `all` that nobody has, with a number once every one of them is taken. */
+export function named<T>(all: readonly T[], nameOf: (of: T) => string, taken: readonly string[], rename: (of: T, name: string) => T): T[] {
+  for (let more = 1; ; more++) {
+    const free = (more > 1 ? all.map((a) => rename(a, `${nameOf(a)} ${more}`)) : all).filter((a) => !taken.includes(nameOf(a)));
+    if (free.length) return free;
+  }
+}
+
 /** The same image always has the same name, unless another has taken it. */
 export function propose(naming: Naming, tree: Tree, seen: Tone, id: string, taken: string[]): string {
   const there = genes(tree);
   const things = naming.things[TELLING.find((g) => there.has(g)) ?? 'x'];
-  const tones = naming.tones[seen];
-  const first = parseInt(id.slice(0, 4), 16) || 0;
-  const all = [0, 1, 2, 3].map((k) => first + k).map((k) => naming.together(things[k & 1]!, tones[(k >> 1) & 1]!));
-  for (let more = 1; ; more++) {
-    const free = all.map((name) => (more > 1 ? `${name} ${more}` : name)).find((name) => !taken.includes(name));
-    if (free) return free;
-  }
+  return named(together(naming, things, seen, parseInt(id.slice(0, 4), 16) || 0), (n) => n, taken, (_, n) => n)[0]!;
 }

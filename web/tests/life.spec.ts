@@ -107,7 +107,7 @@ test('an animal is kept in the menagerie, with where it comes from', async ({ pa
     living.follow(id);
   });
   await page.getByRole('link', { name: 'In your menagerie' }).click({ timeout: 30_000 });
-  await expect(page.getByRole('heading', { level: 2 })).toHaveText(/^Where \S+ \d+ comes from$/, { timeout: 45_000 });
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(/^Where \p{Lu}\p{Ll}+ [\p{Ll}-]+ comes from$/u, { timeout: 45_000 });
   const { creatures } = await (await page.request.get('/api/creatures')).json();
   const its = creatures.filter((c: { founder?: string }) => !c.founder);
   expect(its.filter((c: { kept: boolean }) => c.kept)).toHaveLength(1);

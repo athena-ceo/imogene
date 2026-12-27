@@ -5,13 +5,13 @@ import { type Beast, Refusal, api } from '../api';
 import { type Cloth, cloth } from '../creatures/garden';
 import { AFTER } from '../creatures/founders';
 import { genesOf, same, written } from '../creatures/genes';
-import { type Beach, type Home, type Kind, type Wardrobe, called, dressOf, everyone, gather, keyOf, nursery, relatives, remember, whole, wornBy } from '../creatures/home';
+import { type Beach, type Home, type Kind, type Wardrobe, callIt, callThem, called, dressOf, everyone, gather, keyOf, nursery, relatives, remember, whole, wornBy } from '../creatures/home';
 import type { Menagerie as Stage, Shown } from '../creatures/menagerie';
 import type { Born } from '../creatures/nursery';
 import { SKINS } from '../creatures/wardrobe';
 import { Link, Picture, Trouble, Waiting, useMe, useGathered, useWork } from '../pieces';
 import { type Brood, type Place, descent, go, life, menagerie, portrait } from '../place';
-import { type Words, useWords } from '../words';
+import { type Words, languageOf, useWords } from '../words';
 import { anySeed } from '../world/land';
 import { Outside } from './Garden';
 import { Card, FromPhoto, PhotoRow, type Photos, SWATCH } from './IslandCard';
@@ -21,7 +21,6 @@ const BROOD = 6;
 const MOST = 12; // kinds there at once: more would slow the island down
 const HERD = 6;
 const HERDS = ['Pip']; // those that go about together
-const LONGEST = 60; // letters in a name
 
 /** It needs an account, as the garden does. */
 export function Menagerie(at: At) {
@@ -37,7 +36,8 @@ function Beach({ creature, young, wear }: At) {
   const [home, setHome] = useGathered(gather, work);
   const [crossing, setCrossing] = useState<Kind | null>(null);
   const [dressing, setDressing] = useState(false);
-  const [dressed, setDressed] = useState<Record<string, Cloth>>({}); // young that are not kept yet
+  const [renaming, setRenaming] = useState(false);
+  const [dressed, setDressed] = useState<Record<string, Pick<Kind, 'skin' | 'name'>>>({}); // young that are not kept yet
   const [firsts, setFirsts] = useState<Record<string, Cloth>>({});
   const [left, setLeft] = useState<Beast | null>(null); // the last one let go
 
@@ -48,7 +48,7 @@ function Beach({ creature, young, wear }: At) {
       young
         ? (brood ?? []).map((k): Kind => {
             const beast = home!.beasts.find((b) => !b.founder && same(b.genes, k.genes));
-            return { ...k, beast, name: beast?.name ?? k.name, skin: beast ? wornBy(home!.wardrobe, beast.skin) : (dressed[k.key] ?? k.skin) };
+            return { ...k, beast, ...(beast ? { name: beast.name, skin: wornBy(home!.wardrobe, beast.skin) } : dressed[k.key]) };
           })
         : all,
     [young, brood, all, home, dressed],
@@ -72,6 +72,7 @@ function Beach({ creature, young, wear }: At) {
     if (crossing && k && k.key !== crossing.key) return breed([crossing, k]);
     setCrossing(null);
     setDressing(false);
+    setRenaming(false);
     setLeft(null);
     if (wearing && k) dress(k, wearing);
     look(key);
@@ -79,7 +80,7 @@ function Beach({ creature, young, wear }: At) {
   const [world, stage, unseen] = useStage(home?.beach, shown, !!young, crossing ? null : (open?.key ?? null), pick);
 
   const put = (b: Beast): void => setHome((h) => h && { ...h, beasts: h.beasts.some((x) => x.id === b.id) ? h.beasts.map((x) => (x.id === b.id ? b : x)) : [...h.beasts, b] });
-  const save = async (k: Kind, more: Partial<Pick<Beast, 'skin' | 'kept'>>): Promise<Beast> => {
+  const save = async (k: Kind, more: Partial<Pick<Beast, 'name' | 'skin' | 'kept'>>): Promise<Beast> => {
     const beast = await remember(k, more, !young);
     put(beast);
     return beast;
@@ -108,8 +109,11 @@ function Beach({ creature, young, wear }: At) {
     });
   const wearIt = async (k: Kind, skin: Cloth): Promise<void> => {
     setFirsts((f) => ({ [k.key]: k.first, ...f }));
-    if (young && !k.beast) setDressed((d) => ({ ...d, [k.key]: skin }));
-    else await save(k, { skin: dressOf(skin) });
+    if (young && !k.beast) {
+      const others = list.filter((x) => x.key !== k.key).map((x) => x.name);
+      const [name] = await callIt({ genes: k.genes, skin, seed: 0 }, home!.beasts, t, others);
+      setDressed((d) => ({ ...d, [k.key]: { skin, name: name! } }));
+    } else await save(k, { skin: dressOf(skin) });
   };
   const dress = (k: Kind, skin: Cloth): void => void work(() => wearIt(k, skin));
   const wearPhoto = async (k: Kind, id: string): Promise<void> => {
@@ -133,7 +137,7 @@ function Beach({ creature, young, wear }: At) {
   });
 
   const back = useRef(() => undefined as void);
-  back.current = () => (dressing ? setDressing(false) : crossing ? setCrossing(null) : open || wear ? look(null) : undefined);
+  back.current = () => (dressing ? setDressing(false) : renaming ? setRenaming(false) : crossing ? setCrossing(null) : open || wear ? look(null) : undefined);
   useEffect(() => {
     const key = (e: KeyboardEvent): void => void (e.key === 'Escape' && back.current());
     addEventListener('keydown', key);
@@ -182,7 +186,22 @@ function Beach({ creature, young, wear }: At) {
         </div>
       </div>
       {card && home && (
-        <CreatureCard key={card.key} kind={{ ...card, first: firsts[card.key] ?? card.first }} wardrobe={home.wardrobe} dressing={dressing} onDressing={setDressing} photos={photosFor(card)} onDress={(c) => dress(card, c)} onShut={() => pick(null)}>
+        <CreatureCard key={card.key} kind={{ ...card, first: firsts[card.key] ?? card.first }} wardrobe={home.wardrobe} dressing={dressing} onDressing={setDressing} photos={photosFor(card)} onDress={(c) => dress(card, c)} onShut={() => pick(null)}
+          rename={
+            renaming && (
+              <Rename
+                name={card.name}
+                propose={() => callIt({ ...card, seed: 0 }, home.beasts, t)}
+                onName={(name) =>
+                  void work(async () => {
+                    if (name !== card.name) await save(card, { name });
+                    setRenaming(false);
+                  })
+                }
+              />
+            )
+          }
+        >
           <button className="go" onClick={() => breed([card])}>
             {say.seeYoung}
           </button>
@@ -212,6 +231,11 @@ function Beach({ creature, young, wear }: At) {
               {say.origin}
             </Link>
           )}
+          {card.beast?.kept && !card.founder && (
+            <button className="quiet" onClick={() => setRenaming(true)}>
+              {say.rename}
+            </button>
+          )}
           {!young && (
             <button className="quiet" onClick={() => letGo(card)}>
               {say.letGo}
@@ -224,10 +248,10 @@ function Beach({ creature, young, wear }: At) {
   );
 }
 
-type Dressing = { kind: Kind; photos: Photos; wardrobe: Wardrobe; dressing: boolean; onDressing: (on: boolean) => void; onDress: (c: Cloth) => void; onShut: () => void; children: React.ReactNode };
+type Dressing = { kind: Kind; photos: Photos; wardrobe: Wardrobe; dressing: boolean; onDressing: (on: boolean) => void; onDress: (c: Cloth) => void; onShut: () => void; rename: React.ReactNode; children: React.ReactNode };
 
 /** A creature, what it wears, and what can be done with it. */
-function CreatureCard({ kind, photos, wardrobe, dressing, onDressing, onDress, onShut, children }: Dressing) {
+function CreatureCard({ kind, photos, wardrobe, dressing, onDressing, onDress, onShut, rename, children }: Dressing) {
   const t = useWords();
   const say = t.menagerie;
   const { skin, first } = kind;
@@ -283,16 +307,44 @@ function CreatureCard({ kind, photos, wardrobe, dressing, onDressing, onDress, o
           </div>
         </>
       ) : (
-        <div className="acts">{children}</div>
+        rename || <div className="acts">{children}</div>
       )}
     </Card>
+  );
+}
+
+/** Another name for a creature: one of those that suit its looks, or any other. */
+function Rename({ name, propose, onName }: { name: string; propose: () => Promise<string[]>; onName: (name: string) => void }) {
+  const t = useWords();
+  const { trouble, work } = useWork();
+  const [typed, setTyped] = useState(name);
+  const [suit, setSuit] = useState<string[]>([]);
+  useEffect(() => void work(async () => setSuit((await propose()).filter((n) => n !== name))), []); // eslint-disable-line
+  const another = (): void => setTyped(suit[(suit.indexOf(typed) + 1) % suit.length]!);
+  return (
+    <form
+      className="acts"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (typed.trim()) onName(typed.trim());
+      }}
+    >
+      <input className="name" aria-label={t.name} maxLength={60} value={typed} onChange={(e) => setTyped(e.target.value)} />
+      <button className="go" disabled={!typed.trim()}>
+        {t.menagerie.done}
+      </button>
+      <button type="button" className="quiet" disabled={!suit.length} onClick={another}>
+        {t.menagerie.anotherName}
+      </button>
+      <Trouble with={trouble} />
+    </form>
   );
 }
 
 /** Six young of what the address says, bred here: the first stay close to their parents, the last surprise. */
 function useBrood(home: Home | null, young: Brood | null, t: Words): [(Kind & { born: Born })[] | null, boolean] {
   const [bred, setBred] = useState<{ of: string; young: (Kind & { born: Born })[] } | null>(null);
-  const of = young && `${young.of.join()} ${young.seed}`;
+  const of = young && `${young.of.join()} ${young.seed} ${languageOf(t)}`;
   const ready = !!home;
   useEffect(() => {
     if (!home || !young || !of) return;
@@ -300,17 +352,17 @@ function useBrood(home: Home | null, young: Brood | null, t: Words): [(Kind & { 
     const known = everyone(home, t, true);
     const parents = young.of.map((key) => known.find((k) => k.key === key));
     if (!parents.every((p) => p?.beast)) return go(menagerie(), true); // an address that leads nowhere, or no longer
-    const [first] = parents as [Kind];
     const { all, offered } = home.wardrobe;
     const creatures = parents.map((p) => whole(p!, home.wardrobe));
-    void Promise.all(Array.from({ length: BROOD }, (_, i) => nursery().ask({ kind: 'child', parents: creatures, seed: young.seed + i, much: 0.25 + (0.7 * i) / (BROOD - 1), skins: offered }))).then((born) => {
+    void Promise.all(Array.from({ length: BROOD }, (_, i) => nursery().ask({ kind: 'child', parents: creatures, seed: young.seed + i, much: 0.25 + (0.7 * i) / (BROOD - 1), skins: offered }))).then(async (born) => {
+      const dressed = born.map((b, i) => ({ genes: genesOf(b.creature), skin: all[b.creature.skin]!, seed: young.seed + i }));
+      const names = await callThem(dressed, home.beasts, t);
       if (gone) return;
       setBred({
         of,
         young: born.map((b, i) => {
-          const end = `${/\d$/.test(first.name) ? '.' : ' '}${i + 1}`;
-          const skin = all[b.creature.skin]!;
-          return { key: `${young.seed}.${i + 1}`, name: first.name.slice(0, LONGEST - end.length) + end, genes: genesOf(b.creature), skin, first: skin, parents: parents.map((p) => p!.beast!.id), born: b };
+          const { genes, skin } = dressed[i]!;
+          return { key: `${young.seed}.${i + 1}`, name: names[i]!, genes, skin, first: skin, parents: parents.map((p) => p!.beast!.id), born: b };
         }),
       });
     });

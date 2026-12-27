@@ -5,6 +5,7 @@ import type { Belongings, Refusal } from './api';
 import { GENES } from './drawing/catalogue';
 import type { Doing } from './ecosystem/near/living';
 import type { Stage, Step } from './journey/stages';
+import type { Calling } from './creatures/calling';
 import type { Naming } from './naming';
 import type { Role } from './world/places';
 
@@ -169,6 +170,8 @@ const en = {
     gone: 'No longer in the menagerie',
     visit: 'Go and see it',
     letGo: 'Let it go',
+    rename: 'Rename it',
+    anotherName: 'Another name',
     left: (animal: string) => `${animal} is no longer in the menagerie.`,
     bringBack: 'Bring it back',
     nobody: 'Nobody lives here any more.',
@@ -333,6 +336,14 @@ const en = {
     },
     together: (thing, tone) => `${tone} ${thing}`,
   } as Naming,
+  /** What a creature is called after, in the colours above. */
+  calling: {
+    snake: ['serpent', 'slitherer'], spiral: ['snailback', 'spiral-shell'], dome: ['tortoise', 'domeback'], sail: ['sailback', 'fanback'], tusks: ['tusker', 'long-tusk'],
+    nose: ['long-nose', 'trumpeter'], antlers: ['stag', 'antler-crown'], spines: ['spineback', 'bristler'], cyclops: ['cyclops', 'one-eye'], heads: ['two-heads', 'double-take'], eyes: ['many-eyes', 'stargazer'],
+    legs: ['many-legs', 'millipede'], neck: ['long-neck', 'swan-neck'], stalks: ['periscope', 'lookout'], ears: ['lynx', 'prick-ears'], tail: ['whiptail', 'long-tail'],
+    hopper: ['hopper', 'springer'], biped: ['two-step', 'dancer'], stilts: ['stilt-walker', 'long-legs'], teeth: ['sharp-tooth', 'snapper'], grin: ['grinner', 'big-smile'], round: ['dumpling', 'barrel'],
+    slim: ['twig', 'reed'], rings: ['ring-back', 'bangle'], any: ['wanderer', 'rambler'],
+  } as Calling,
   keep: 'Keep',
   keepIt: 'Keep it',
   keepFilter: 'Keep the filter',
@@ -714,6 +725,8 @@ const fr: typeof en = {
     gone: 'N’est plus dans la ménagerie',
     visit: 'Aller la voir',
     letGo: 'La laisser partir',
+    rename: 'La renommer',
+    anotherName: 'Un autre nom',
     left: (animal) => `${animal} n’est plus dans la ménagerie.`,
     bringBack: 'La faire revenir',
     nobody: 'Plus personne ne vit ici.',
@@ -877,6 +890,13 @@ const fr: typeof en = {
     },
     together: (thing, tone) => `${thing} ${tone}`,
   } as Naming,
+  calling: {
+    snake: ['Serpent', 'Couleuvre'], spiral: ['Escargot', 'Colimaçon'], dome: ['Tortue', 'Carapace'], sail: ['Dos-à-voile', 'Éventail'], tusks: ['Porte-défenses', 'Longues-défenses'],
+    nose: ['Long-nez', 'Trompette'], antlers: ['Cerf', 'Grands-bois'], spines: ['Hérisson', 'Porte-épines'], cyclops: ['Cyclope', 'Œil-unique'], heads: ['Deux-têtes', 'Janus'], eyes: ['Mille-yeux', 'Guetteur'],
+    legs: ['Mille-pattes', 'Cent-pattes'], neck: ['Long-cou', 'Cou-de-cygne'], stalks: ['Périscope', 'Vigie'], ears: ['Lynx', 'Oreilles-pointues'], tail: ['Longue-queue', 'Queue-de-fouet'],
+    hopper: ['Sauteur', 'Bondisseur'], biped: ['Deux-pattes', 'Danseur'], stilts: ['Échassier', 'Longues-pattes'], teeth: ['Dents-pointues', 'Croqueur'], grin: ['Grand-sourire', 'Large-bouche'], round: ['Boulette', 'Tonneau'],
+    slim: ['Brindille', 'Roseau'], rings: ['Dos-annelé', 'Bracelet'], any: ['Vagabond', 'Flâneur'],
+  },
   keep: 'Garder',
   keepIt: 'La garder',
   keepFilter: 'Garder le filtre',

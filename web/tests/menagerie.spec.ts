@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // The menagerie in someone's garden: creatures are dressed, bred and kept, and are still there on return.
 import type { Page } from '@playwright/test';
+import founders from '../src/creatures/founders.json' with { type: 'json' };
 import { expect, keeper, noSideways, part, test, words } from './watched';
 
 const FIRST = 19; // creatures that everyone begins with
@@ -120,19 +121,51 @@ test('young are bred, are the same when the page is loaded again, and one is kep
   await expect(page.getByRole('heading', { name: 'Young of Pip' })).toBeVisible();
   await expect(creatures(page)).toHaveCount(6, { timeout: 45_000 });
   await noSideways(page);
-  await choose(page, 'Pip 3');
+  const names = await creatures(page).allTextContents();
+  expect(new Set(names).size).toBe(6);
+  for (const name of names) expect(name).toMatch(/^\p{Lu}\p{Ll}+ [\p{Ll}-]+$/u); // two words, and no number
+  const third = names[2]!;
+  await choose(page, third);
   const genes = await card(page).locator('pre').textContent();
   await page.reload();
   await expect(card(page).locator('pre')).toHaveText(genes!, { timeout: 45_000 });
+  expect(await page.locator('.names button').allTextContents()).toEqual(names); // on a phone, the card hides them
   await words(card(page), 'Keep it in the menagerie').click();
   await expect(words(card(page), 'Keep it in the menagerie')).toHaveCount(0);
   await page.getByRole('link', { name: 'Back to the menagerie' }).click();
   await expect(creatures(page)).toHaveCount(FIRST + 1, { timeout: 45_000 });
-  await choose(page, 'Pip 3');
+  await choose(page, third);
   await expect(card(page).locator('pre')).toHaveText(genes!);
   const { creatures: all } = await (await page.request.get('/api/creatures')).json();
-  const [pip, child] = ['Pip', 'Pip 3'].map((name) => all.find((c: { name: string }) => c.name === name));
+  const [pip, child] = ['Pip', third].map((name) => all.find((c: { name: string }) => c.name === name));
   expect(child.parents).toEqual([pip.id]);
+});
+
+test('a creature is renamed, after its looks or in one’s own words, and one of the first is not', async ({ page }) => {
+  await keeper(page);
+  const { skin: _, ...genes } = founders.find((f) => f.name === 'Longneck')!.creature;
+  await page.request.post('/api/creatures', { data: { genes: { ...genes, pace: 0.8 }, name: 'Longneck 3.2.5', skin: { own: 'Coral cells' }, parents: [], kept: true } });
+  await open(page);
+  await choose(page, 'Longneck 3.2.5');
+  await words(card(page), 'Rename it').click();
+  const field = card(page).getByRole('textbox', { name: 'Name' });
+  await expect(field).toHaveValue('Longneck 3.2.5');
+  await words(card(page), 'Another name').click();
+  await expect(field).toHaveValue(/ (long|swan)-neck$/);
+  const proposed = await field.inputValue();
+  await words(card(page), 'Another name').click();
+  await expect(field).not.toHaveValue(proposed);
+  await noSideways(page);
+  await words(card(page), 'Done').click();
+  await expect(card(page).getByRole('heading', { level: 2 })).toHaveText(/ (long|swan)-neck$/);
+  await words(card(page), 'Rename it').click();
+  await field.fill('  Nessie ');
+  await field.press('Enter');
+  await expect(card(page).getByRole('heading', { level: 2 })).toHaveText('Nessie');
+  await page.reload();
+  await expect(card(page).getByRole('heading', { level: 2 })).toHaveText('Nessie', { timeout: 45_000 });
+  await choose(page, 'Longneck');
+  await expect(words(card(page), 'Rename it')).toHaveCount(0);
 });
 
 test('two are crossed', async ({ page }) => {
@@ -158,7 +191,6 @@ const relatives = (page: Page) => page.locator('.lineal').getByRole('button');
 test('the descent of a creature: its family, those let go among them, and the way back', async ({ page }) => {
   await keeper(page);
   // a small family: Pip, then two generations, the middle one let go
-  const { default: founders } = await import('../src/creatures/founders.json', { with: { type: 'json' } });
   const { skin: _, ...genes } = founders.find((f) => f.name === 'Pip')!.creature;
   const born = async (name: string, more: object): Promise<string> => (await (await page.request.post('/api/creatures', { data: { genes, name, skin: { own: 'Coral cells' }, ...more } })).json()).id;
   const pip = await born('Pip', { founder: 'Pip' });

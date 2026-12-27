@@ -2,7 +2,7 @@
 // What lives on someone's own island: their creatures come ashore, and all of it is remembered.
 import { useEffect, useRef, useState } from 'react';
 import { type Beast, Refusal, api } from '../api';
-import { type Home, everyone, gather, keyOf, remember, whole, wornBy } from '../creatures/home';
+import { type Home, callThem, everyone, gather, keyOf, remember, whole, wornBy } from '../creatures/home';
 import { keepLine } from '../ecosystem/near/descent';
 import { Keeper, type Kept, fetched, recall } from '../ecosystem/near/keeper';
 import { useMine } from '../journey/mine';
@@ -89,7 +89,11 @@ function living(home: Home, kept: Kept, isle: Alive['where']['isle'], keeper: Ke
         for (const key of keys) if (!beastOf(key)) put(await remember(kinds.find((k) => k.key === key)!, {}));
       },
       onLanded: (landings, country) => void keeper.landed(landings.map(({ key, ...l }) => ({ ...l, creature: beastOf(key)!.id })), country).then(grown),
-      keep: async (key, line) => descent(keyOf(put(await keepLine(beastOf(key)!, line, beasts)))),
+      keep: async (key, line) => {
+        const from = beastOf(key)!;
+        const skin = wornBy(wardrobe, from.skin);
+        return descent(keyOf(put(await keepLine(from, line, beasts, (some) => callThem(some.map((k) => ({ ...k, skin })), beasts, t)))));
+      },
     },
   };
 }

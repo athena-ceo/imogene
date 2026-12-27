@@ -118,13 +118,14 @@ test('an animal goes to the menagerie with the kinds it descends from, each once
     },
     changeCreature: async (id: string) => void changed.push(id),
   };
+  const call = async (some: { seed: number }[]): Promise<string[]> => some.map((k) => `Jade twig ${k.seed}`);
   const line = [{ kind: 7, creature: b }, { kind: 12, creature: c }];
-  const kept = await keepLine(beasts[0]!, line, beasts, its);
-  expect(kept).toMatchObject({ name: 'Pip 12', parents: ['Pip 7'], kept: true });
-  expect(beasts.find((x) => x.name === 'Pip 7')).toMatchObject({ parents: ['Pip'], kept: false, skin: { own: 'Scales' } });
-  await keepLine(beasts[0]!, line, beasts, its);
+  const kept = await keepLine(beasts[0]!, line, beasts, call, its);
+  expect(kept).toMatchObject({ name: 'Jade twig 12', parents: ['Jade twig 7'], kept: true });
+  expect(beasts.find((x) => x.name === 'Jade twig 7')).toMatchObject({ parents: ['Pip'], kept: false, skin: { own: 'Scales' } });
+  await keepLine(beasts[0]!, line, beasts, call, its);
   expect(beasts).toHaveLength(3);
   expect(changed).toEqual([]);
-  expect(await keepLine(beasts[0]!, line.slice(0, 1), beasts, its)).toMatchObject({ id: 'Pip 7', kept: true });
-  expect(changed).toEqual(['Pip 7']);
+  expect(await keepLine(beasts[0]!, line.slice(0, 1), beasts, call, its)).toMatchObject({ id: 'Jade twig 7', kept: true });
+  expect(changed).toEqual(['Jade twig 7']);
 });

@@ -6,6 +6,9 @@
 
 ### 2026-12-27
 
+- **Creatures have names one can read** (Harley): young are called after what one sees in them, in the colour of their skin, such as « Amber
+  long-neck » or « Jade whiptail », instead of « Strider 3.2.5 » (`creatures/calling.ts`). Those born together are called after different things. An
+  animal brought back from the living island is named in the same way. « Rename it » proposes other names that suit a creature, or takes any.
 - **Portraits of creatures, alone or with their family** (Harley, 2026-12-26). « Take its portrait », on a creature, seats it on stone steps in a
   frame made of its own skin. « Family portrait », on the page of its origins, seats up to four grandparents above the parents and up to six
   young in front (`creatures/family.ts`, `sitters`); a creature without young sits among its brothers and sisters. Each can also be seen

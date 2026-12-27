@@ -1,10 +1,13 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // The creatures someone has, and everything these can wear, as the screens need them.
 import { type Beast, type Dress, type Photo, api } from '../api';
+import { type Tone, tone } from '../naming';
+import { pixels } from '../studio';
 import type { Words } from '../words';
 import { type Each, type Wearable, dress, gather as grown, grownWild } from '../world/garden';
 import type { Seedling } from '../world/terrain';
-import { type Creature, type Genes, genesOf } from './genes';
+import { call, callings } from './calling';
+import { type Creature, type Genes, genesOf, same } from './genes';
 import { type Cloth, cloth } from './garden';
 import Hand from './hand.worker?worker';
 import { family, line } from './family';
@@ -60,8 +63,29 @@ export function everyone({ beasts, founders, wardrobe }: Home, t: Words, also = 
 
 /** What an image is called: Imogene's own have a name in each language. */
 export const called = (c: Cloth, t: Words): string => t.menagerie.skins[c.id] ?? (c.photo ? t.yourPhoto : c.name || t.untitled);
+
+const tones = new Map<string, Promise<Tone>>(); // of each image worn, which never changes
+function toneOf({ id, tree, urls }: Cloth): Promise<Tone> {
+  let found = tones.get(id);
+  if (!found) {
+    found = pixels(tree, urls).then(tone);
+    found.catch(() => tones.delete(id));
+    tones.set(id, found);
+  }
+  return found;
+}
+
+type Nameless = Pick<Kind, 'genes' | 'skin'> & { seed: number };
+const takenBy = (beasts: readonly Beast[], t: Words, but: readonly Pick<Kind, 'genes'>[]): string[] => [...Object.values(t.menagerie.names), ...beasts.filter((b) => !b.founder && !but.some((k) => same(b.genes, k.genes))).map((b) => b.name)];
+/** Names for some who are born together, that nobody else has. */
+export const callThem = async (young: readonly Nameless[], beasts: readonly Beast[], t: Words): Promise<string[]> =>
+  call(t, await Promise.all(young.map(async (k) => ({ ...k, tone: await toneOf(k.skin) }))), takenBy(beasts, t, young));
+/** Every name that suits one, but those that others have. */
+export const callIt = async (k: Nameless, beasts: readonly Beast[], t: Words, others: readonly string[] = []): Promise<string[]> =>
+  callings(t, { ...k, tone: await toneOf(k.skin) }, [...takenBy(beasts, t, [k]), ...others]).map((c) => c.name);
+
 /** Have the server know of a creature, or of something else about it. */
-export async function remember(k: Kind, more: Partial<Pick<Beast, 'skin' | 'kept'>>, kept = true): Promise<Beast> {
+export async function remember(k: Kind, more: Partial<Pick<Beast, 'name' | 'skin' | 'kept'>>, kept = true): Promise<Beast> {
   if (!k.beast) return api.bear({ genes: k.genes, name: k.name, founder: k.founder, skin: dressOf(k.skin), parents: k.parents, kept, ...more });
   if (Object.keys(more).length) await api.changeCreature(k.beast.id, more);
   return { ...k.beast, ...more };
