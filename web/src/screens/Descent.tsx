@@ -2,11 +2,11 @@
 // Where a creature comes from: its family as a tree, from the first ancestors to the youngest.
 import { type CSSProperties, useEffect, useMemo, useRef } from 'react';
 import { useFaces } from '../creatures/faces';
-import { type Stand, line, stand } from '../creatures/family';
+import { type Stand, line, sitters, stand } from '../creatures/family';
 import { type Kind, gather, relatives, remember } from '../creatures/home';
 import { membrane, outline } from '../membrane';
 import { Link, Trouble, Waiting, useMe, useSize, useGathered, useWork } from '../pieces';
-import { descent, go, menagerie } from '../place';
+import { descent, go, menagerie, portrait } from '../place';
 import { useWords } from '../words';
 import { anySeed } from '../world/land';
 import { Outside } from './Garden';
@@ -79,6 +79,11 @@ function Family({ of }: { of: string }) {
           <button className="quiet" disabled={busy} onClick={breed}>
             {say.seeYoung}
           </button>
+          {sitters(chosen.key, all) && (
+            <Link className="quiet" to={portrait(chosen.key)}>
+              {t.portrait.ofFamily}
+            </Link>
+          )}
         </div>
       </aside>
     </main>

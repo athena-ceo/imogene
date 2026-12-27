@@ -5,7 +5,7 @@ import type { Place } from '../place';
 import { useWords } from '../words';
 import { Organism } from './Organism';
 import { useMine } from './mine';
-import { HERE, has, opens, stageOf } from './stages';
+import { STAGES, has, opens, stageOf } from './stages';
 
 export function Path({ place }: { place: Place }) {
   const { journey, account } = useMine();
@@ -14,7 +14,7 @@ export function Path({ place }: { place: Place }) {
   const [own, to, on] = [has(journey), opens(journey, account), stageOf(place)];
   return (
     <nav className="path" aria-label={say.path}>
-      {HERE.map((s) => (
+      {STAGES.map((s) => (
         <span key={s} className={own[s] ? 'leg alive' : 'leg'}>
           <Link to={to[s]} aria-current={s === on ? 'page' : undefined}>
             <Organism stage={s} size={40} />

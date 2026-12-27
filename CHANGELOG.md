@@ -6,6 +6,14 @@
 
 ### 2026-12-27
 
+- **Portraits of creatures, alone or with their family** (Harley, 2026-12-26). « Take its portrait », on a creature, seats it on stone steps in a
+  frame made of its own skin. « Family portrait », on the page of its origins, seats up to four grandparents above the parents and up to six
+  young in front (`creatures/family.ts`, `sitters`); a creature without young sits among its brothers and sisters. Each can also be seen
+  alone, and in other poses.
+- **The album is there**, the last part of the way: « Take a snapshot » sends a portrait to it, where it is opened, downloaded, shared or removed.
+  Portraits are kept on the server as they were taken, private to their owner, with the photos in backups, and go with the account
+  (`app/album.py`, migration 0018). « Coming next » is gone, since nothing is.
+- Two materials of an island that differ can no longer be drawn with each other's shader (`world/looks.ts`, `hazy`): gold and coral came out black.
 - **Ten more creatures, with a spine** (Harley): a deer, a long-neck, a great hunter, a tortoise, a frog, a lizard, a mammoth, a running bird,
   a prowler, and a snake that slithers. They stand beside the nine that were there, so that not all look like animals of the Cambrian seas.
 - **Legs carry their creature** (Harley): they have firm bones, and bend only at the hip and at the knees, instead of all along. Everyone

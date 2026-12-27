@@ -84,6 +84,18 @@ class Photo(Base):
     created: Mapped[datetime] = _now()
 
 
+class Snapshot(Base):
+    """A picture in someone's album: a portrait of their creatures. It stays as it was taken, whatever becomes of them."""
+
+    __tablename__ = "snapshot"
+    id: Mapped[UUID] = _id()
+    person_id: Mapped[UUID] = mapped_column(ForeignKey("person.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str]
+    width: Mapped[int]
+    height: Mapped[int]
+    created: Mapped[datetime] = _now()
+
+
 class Asking(Base):
     """What someone asked Claude and the formulas it wrote. It also counts what each person asks in a day, and its cost."""
 

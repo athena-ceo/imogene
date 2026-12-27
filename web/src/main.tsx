@@ -11,6 +11,7 @@ import { Link, MeContext } from './pieces';
 import { Path } from './journey/Path';
 import { MineProvider } from './journey/mine';
 import { go, invitation, usePlace } from './place';
+import { Album } from './screens/Album';
 import { About, Guide, Ideas } from './screens/Guide';
 import { Garden } from './screens/Garden';
 import { Genes } from './screens/Genes';
@@ -23,6 +24,7 @@ import { OwnLife } from './screens/OwnLife';
 import { NewPassword } from './screens/NewPassword';
 import { People } from './screens/People';
 import { Playground } from './screens/Playground';
+import { Portrait } from './screens/Portrait';
 import { Pool } from './screens/Pool';
 import { SignIn } from './screens/SignIn';
 import { CHANCE, Start } from './screens/Start';
@@ -82,7 +84,7 @@ function App() {
         <div className="ends">
           {me?.admin && place.screen !== 'people' && <Link to={{ screen: 'people' }}>{t.people}</Link>}
           {me?.admitted && !['about', 'guide', 'ideas'].includes(place.screen) && <Link to={{ screen: 'about' }}>{t.guide.link}</Link>}
-          {me?.admitted && !me.email && !['garden', 'island', 'life', 'menagerie', 'descent'].includes(place.screen) && <Link to={{ screen: 'garden', kept: false }}>{t.signIn}</Link>}
+          {me?.admitted && !me.email && !['garden', 'island', 'life', 'menagerie', 'descent', 'portrait', 'album'].includes(place.screen) && <Link to={{ screen: 'garden', kept: false }}>{t.signIn}</Link>}
           <div className="tongues" role="group" aria-label={t.language}>
             {(Object.keys(TONGUES) as Language[]).map((l) => (
               <button key={l} lang={l} title={TONGUES[l]} aria-label={TONGUES[l]} aria-pressed={l === language} onClick={() => setLanguage(l)}>
@@ -109,6 +111,8 @@ function App() {
           {place.screen === 'life' && <OwnLife creature={place.creature} />}
           {place.screen === 'menagerie' && <Menagerie {...place} />}
           {place.screen === 'descent' && <Descent creature={place.creature} />}
+          {place.screen === 'portrait' && <Portrait key={place.creature} creature={place.creature} alone={place.alone} />}
+          {place.screen === 'album' && <Album open={place.portrait} />}
           {place.screen === 'keep' && <Keep key={place.image} image={place.image} />}
           {place.screen === 'genes' && <Genes gene={place.gene} />}
           {place.screen === 'playground' && <Playground />}

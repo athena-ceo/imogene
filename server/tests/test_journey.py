@@ -18,7 +18,7 @@ def keep(browser, image, name="Low tide"):
     return browser.put("/api/kept", json={"image": image, "name": name}).json()["kept"]
 
 
-NOTHING = {"kept": 0, "shaped": False, "alive": False}
+NOTHING = {"kept": 0, "shaped": False, "alive": False, "portraits": 0}
 
 
 def test_nothing_is_there_before_anything_is_made(browser, member):

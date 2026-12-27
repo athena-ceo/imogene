@@ -134,17 +134,19 @@ def test_the_server_makes_a_link_for_an_admin_who_is_locked_out(app, admin, brow
 
 
 @pytest.mark.usefixtures("closed")
-def test_someone_leaves_with_everything_they_made(lou, browser):  # noqa: F811
+def test_someone_leaves_with_everything_they_made(lou, browser, picture):  # noqa: F811
     from app.settings import settings
 
-    assert lou.get("/api/account/leave").json() == {"evolutions": 2, "kept": 1, "photos": 1, "creatures": 0}
+    portrait = lou.post("/api/album", files={"file": picture()}, data={"name": "Pip"}).json()["id"]
+    assert lou.get("/api/account/leave").json() == {"evolutions": 2, "kept": 1, "photos": 1, "creatures": 0, "portraits": 1}
     assert lou.put("/api/island/sky", json={"kept": lou.get("/api/kept").json()[0]["kept"]}).status_code == 204
     assert code(lou.post("/api/account/leave", json={"password": "not this one"})) == (401, "password_wrong")
-    assert (settings.photos / f"{lou.photo}.jpg").exists()
+    files = [settings.photos / f"{id}.jpg" for id in (lou.photo, portrait)]
+    assert all(f.exists() for f in files)
     id = execute("select id from person where email = :email", email=lou.email).scalar_one()
     assert lou.post("/api/account/leave", json={"password": WHO["password"]}).status_code == 204
-    assert not (settings.photos / f"{lou.photo}.jpg").exists()
-    for table in ("evolution", "photo", "kept", "choice", "sign_in", "invitation", "asking", "draft", "worn"):
+    assert not any(f.exists() for f in files)
+    for table in ("evolution", "photo", "kept", "choice", "sign_in", "invitation", "asking", "draft", "worn", "snapshot"):
         assert execute(f"select count(*) from {table} where person_id = :id", id=id).scalar_one() == 0
     assert lou.get("/api/account").json()["admitted"] is False
     assert code(browser().post("/api/account/sign-in", json={"email": lou.email, **WHO})) == (401, "wrong_password")

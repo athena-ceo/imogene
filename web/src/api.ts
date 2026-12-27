@@ -19,7 +19,7 @@ export type Photo = { id: string; width: number; height: number };
 export type Me = { email: string | null; name: string; admitted: boolean; admin: boolean; words: boolean; door: Door; contact: string };
 /** Whether anyone may open an account: full when every place of the public beta is taken. */
 export type Door = 'open' | 'full' | 'closed';
-export type Belongings = { evolutions: number; kept: number; photos: number; creatures: number };
+export type Belongings = { evolutions: number; kept: number; photos: number; creatures: number; portraits: number };
 export type Member = { id: string; name: string; email: string; joined: string; suspended: boolean; you: boolean };
 export type Invited = { id: string; name: string; created: string; came: boolean };
 /** The public beta, and what Claude has cost everyone together over the last day, in dollars. */
@@ -75,6 +75,12 @@ async function ask<T>(method: string, path: string, body?: unknown): Promise<T> 
   return json;
 }
 
+const form = (parts: Record<string, string | Blob>): FormData => {
+  const f = new FormData();
+  for (const [name, part] of Object.entries(parts)) f.append(name, part);
+  return f;
+};
+
 export const photoUrl = (id: string): string => `${import.meta.env.BASE_URL}api/photos/${id}`;
 
 /** What a creature wears: an image the person grew, or one of Imogene's own, by its name. */
@@ -85,7 +91,11 @@ export type Newborn = Omit<Beast, 'id'>;
 export type Beasts = { creatures: Beast[]; images: Record<string, Picture & { name: string; photos: Pair }> };
 
 /** The latest of each thing someone has made, as far as they have come. `wears` is what the image a creature wears is called, if it is not a photo as it is. */
-export type Journey = { image?: Living & { id: string; evolution: string; photos: Pair }; kept: number; creature?: Beast & { wears: string; photo: boolean }; shaped: boolean; alive: boolean };
+export type Journey = { image?: Living & { id: string; evolution: string; photos: Pair }; kept: number; creature?: Beast & { wears: string; photo: boolean }; shaped: boolean; alive: boolean; portrait?: string; portraits: number };
+
+/** A portrait in the album. */
+export type Snapshot = { id: string; name: string; width: number; height: number };
+export const portraitUrl = (id: string): string => `${import.meta.env.BASE_URL}api/album/${id}`;
 
 /** What a place of the island wears: a kept image, or one of Imogene's own, by its name. */
 export type Wearing = { kept: string } | { own: string };
@@ -158,11 +168,10 @@ export const api = {
   creatures: () => ask<Beasts>('GET', '/creatures'),
   bear: (n: Newborn) => ask<Beast>('POST', '/creatures', n),
   changeCreature: (id: string, c: Partial<Pick<Beast, 'name' | 'skin' | 'kept'>>) => ask<void>('PATCH', `/creatures/${id}`, c),
-  addPhoto: (file: File) => {
-    const form = new FormData();
-    form.append('file', file);
-    return ask<Photo>('POST', '/photos', form);
-  },
+  addPhoto: (file: File) => ask<Photo>('POST', '/photos', form({ file })),
+  album: () => ask<Snapshot[]>('GET', '/album'),
+  hang: (file: Blob, name: string) => ask<Snapshot>('POST', '/album', form({ file, name })),
+  takeDown: (id: string) => ask<void>('DELETE', `/album/${id}`),
   photos: () => ask<Photo[]>('GET', '/photos'),
   /** A photo as it is, among what is kept, to be worn. */
   keepPhoto: (id: string) => ask<Kept>('PUT', `/photos/${id}/kept`),

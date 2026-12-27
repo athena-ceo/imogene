@@ -10,7 +10,7 @@ import type { Menagerie as Stage, Shown } from '../creatures/menagerie';
 import type { Born } from '../creatures/nursery';
 import { SKINS } from '../creatures/wardrobe';
 import { Link, Picture, Trouble, Waiting, useMe, useGathered, useWork } from '../pieces';
-import { type Brood, type Place, descent, go, life, menagerie } from '../place';
+import { type Brood, type Place, descent, go, life, menagerie, portrait } from '../place';
 import { type Words, useWords } from '../words';
 import { anySeed } from '../world/land';
 import { Outside } from './Garden';
@@ -141,6 +141,7 @@ function Beach({ creature, young, wear }: At) {
   }, []);
 
   const card = !crossing && open;
+  const sitter = card && all.find((k) => k.key === (card.beast ? keyOf(card.beast) : card.key))?.key; // young have no portrait before they are kept
   const away = young ? [] : (home?.beasts.filter((b) => b.founder && !b.kept) ?? []);
   const nameOf = (b: Beast): string => (b.founder && say.names[b.founder]) || b.name;
   const parents = young && home ? young.of.map((key) => everyone(home, t, true).find((k) => k.key === key)?.name ?? '') : [];
@@ -199,6 +200,11 @@ function Beach({ creature, young, wear }: At) {
           {!young && (
             <Link className="quiet" to={life(card.key)}>
               {say.settle}
+            </Link>
+          )}
+          {sitter && (
+            <Link className="quiet" to={portrait(sitter, sitter)}>
+              {t.portrait.take}
             </Link>
           )}
           {card.beast && relatives(card.key, home, t).length > 1 && (

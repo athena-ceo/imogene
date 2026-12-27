@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from . import photos
 from .account import COOKIE, Admitted, Database, Member, prove
-from .models import Creature, Evolution, Invitation, Kept, Person, Photo
+from .models import Creature, Evolution, Invitation, Kept, Person, Photo, Snapshot
 from .refusals import refuse
 
 router = APIRouter(prefix="/api/account/leave", tags=["account"], dependencies=[Admitted])
@@ -16,7 +16,7 @@ router = APIRouter(prefix="/api/account/leave", tags=["account"], dependencies=[
 
 def erase(db: Session, person: Person) -> None:
     """The person and everything they made. Their invitation goes too, or its link would let them in again."""
-    files = db.scalars(select(Photo.id).where(Photo.person_id == person.id)).all()
+    files = [id for table in (Photo, Snapshot) for id in db.scalars(select(table.id).where(table.person_id == person.id))]
     db.execute(delete(Invitation).where(Invitation.person_id == person.id))
     db.execute(delete(Person).where(Person.id == person.id))
     db.commit()
@@ -30,14 +30,15 @@ class Belongings(BaseModel):
     kept: int
     photos: int
     creatures: int
+    portraits: int
 
 
 @router.get("")
 def belongings(db: Database, person: Member) -> Belongings:
-    def count(table: type[Evolution | Kept | Photo | Creature], *which: object) -> int:
+    def count(table: type[Evolution | Kept | Photo | Creature | Snapshot], *which: object) -> int:
         return db.scalar(select(func.count()).select_from(table).where(table.person_id == person.id, *which)) or 0
 
-    return Belongings(evolutions=count(Evolution, Evolution.removed.is_(None)), kept=count(Kept), photos=count(Photo), creatures=count(Creature, Creature.kept.is_not(None)))
+    return Belongings(evolutions=count(Evolution, Evolution.removed.is_(None)), kept=count(Kept), photos=count(Photo), creatures=count(Creature, Creature.kept.is_not(None)), portraits=count(Snapshot))
 
 
 class Goodbye(BaseModel):

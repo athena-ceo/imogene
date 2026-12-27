@@ -21,15 +21,15 @@ a:is(:hover,:focus-visible) .organ,button:is(:hover,:focus-visible) .organ{trans
 .ways path{fill:none;stroke:var(--resting);stroke-width:5;stroke-linecap:round;opacity:.8}.ways path.alive{stroke:var(--kelp);opacity:1}
 .home .way{position:absolute;translate:-50% 0;display:grid;justify-items:center;gap:16px;animation:unfold .8s cubic-bezier(.2,1.2,.4,1) backwards}
 @keyframes unfold{from{transform:scale(.3);opacity:0}}
-.way>:is(a:not(.go),div){display:grid;justify-items:center;gap:12px;text-align:center}
+.way>a:not(.go){display:grid;justify-items:center;gap:12px;text-align:center}
 .way span:not(.organ){max-width:min(230px,16.5vw);color:var(--mist);line-height:1.3;text-wrap:balance}.way b{display:block;color:var(--shell);font:400 30px/1.15 Federo,serif;margin-bottom:3px}
 .way .organ{box-shadow:var(--rim),var(--under)}.way .organ.closed{box-shadow:0 0 0 2px var(--deeper),0 0 0 3px var(--resting),var(--under)}
 .home .way.here .organ{box-shadow:0 0 0 3px var(--deeper),0 0 0 8px var(--coral),var(--under)}.way.here .organ.closed :is(img,canvas){filter:none}
-.way .go{font-size:21px;padding:17px 26px;text-wrap:balance;line-height:1.15;max-width:min(270px,23vw)}.way .soon{font-style:normal;margin:0;font-size:15px;padding:4px 14px 5px;background:var(--resting);color:var(--shell)}
+.way .go{font-size:21px;padding:17px 26px;text-wrap:balance;line-height:1.15;max-width:min(270px,23vw)}
 .narrowed{min-height:0;flex:none;padding-bottom:110px}
-.narrowed .way{translate:none}.narrowed .way>:is(a:not(.go),div){grid-template-columns:auto auto;align-items:center;justify-items:start;gap:0 16px;text-align:left}
-.narrowed .way span:not(.organ){max-width:calc(100vw - 222px)}.narrowed .way b{font-size:25px}.narrowed .organ{grid-row:1/3}.narrowed .way .soon{align-self:start;margin-top:6px}.narrowed .way div>span:not(.organ){align-self:end}
-.narrowed .way.left>:is(a:not(.go),div){direction:rtl;text-align:right}.narrowed .left :is(span,i){direction:ltr}
+.narrowed .way{translate:none}.narrowed .way>a:not(.go){grid-template-columns:auto auto;align-items:center;justify-items:start;gap:0 16px;text-align:left}
+.narrowed .way span:not(.organ){max-width:calc(100vw - 222px)}.narrowed .way b{font-size:25px}.narrowed .organ{grid-row:1/3}
+.narrowed .way.left>a:not(.go){direction:rtl;text-align:right}.narrowed .left span{direction:ltr}
 .home .onward{position:fixed;z-index:4;bottom:max(18px,env(safe-area-inset-bottom));left:50%;translate:-50% 0;margin:0;font-size:20px;line-height:1.15;padding:15px 26px;width:max-content;max-width:300px;text-wrap:balance;box-shadow:0 8px 30px var(--deeper)}
 
 /* an image that was just kept */

@@ -15,6 +15,8 @@ export type Place =
   | { screen: 'menagerie'; creature: string | null; young: Brood | null; wear?: string } // the creature that is open, among all or among young, or the image that one of them is to wear
   | { screen: 'life'; creature: string | null } // what lives on the island, and the creature that is about to
   | { screen: 'descent'; creature: string } // where a creature comes from
+  | { screen: 'portrait'; creature: string; alone: string | null } // of a creature's family, or of one of them alone
+  | { screen: 'album'; portrait: string | null } // the one that is open
   | { screen: 'keep'; image: string }
   | { screen: 'genes'; gene: string | null }
   | { screen: 'playground' }
@@ -43,6 +45,8 @@ export function read(path: string, search = ''): Place {
   if (kind === 'garden' && id === 'island' && more === 'life') return { screen: 'life', creature: query.get('creature') };
   if (kind === 'garden' && id === 'island') return { screen: 'island', ashore: more === 'ashore', image: query.get('image'), place: query.get('place'), reshape: more === 'reshape' ? shaping(query) : null };
   if (kind === 'garden' && id === 'descent' && query.get('creature')) return { screen: 'descent', creature: query.get('creature')! };
+  if (kind === 'garden' && id === 'portrait' && query.get('creature')) return { screen: 'portrait', creature: query.get('creature')!, alone: query.get('alone') };
+  if (kind === 'garden' && id === 'album') return { screen: 'album', portrait: query.get('portrait') };
   if (kind === 'garden' && id === 'menagerie') {
     const [of, seed] = [query.get('young'), Number(query.get('seed'))];
     const wear = query.get('wear');
@@ -73,6 +77,8 @@ export function write(p: Place): string {
   }
   if (p.screen === 'life') return `${BASE}garden/island/life${p.creature ? `?${new URLSearchParams({ creature: p.creature })}` : ''}`;
   if (p.screen === 'descent') return `${BASE}garden/descent?${new URLSearchParams({ creature: p.creature })}`;
+  if (p.screen === 'portrait') return `${BASE}garden/portrait?${new URLSearchParams({ creature: p.creature, ...(p.alone && { alone: p.alone }) })}`;
+  if (p.screen === 'album') return `${BASE}garden/album${p.portrait ? `?${new URLSearchParams({ portrait: p.portrait })}` : ''}`;
   if (p.screen === 'menagerie') {
     if (p.young) query.set('young', p.young.of.join()), query.set('seed', String(p.young.seed));
     if (p.creature) query.set('creature', p.creature);
@@ -99,6 +105,12 @@ export const menagerie = (creature: string | null = null, young: Brood | null = 
 
 /** Where a creature comes from. */
 export const descent = (creature: string): Place => ({ screen: 'descent', creature });
+
+/** The portrait of a creature's family, or of one of them alone. */
+export const portrait = (creature: string, alone: string | null = null): Place => ({ screen: 'portrait', creature, alone });
+
+/** The album, with a portrait open if one is said. */
+export const album = (open: string | null = null): Place & { screen: 'album' } => ({ screen: 'album', portrait: open });
 
 /** Life on the island, where a creature goes ashore if one is said. */
 export const life = (creature: string | null = null): Place => ({ screen: 'life', creature });

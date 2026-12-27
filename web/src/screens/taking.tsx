@@ -6,7 +6,7 @@ import { Offers } from '../journey/Offers';
 import { type Tone, propose, tone } from '../naming';
 import { Link, PhotoButton, Switch, Trouble, Waiting, useMe, useWork } from '../pieces';
 import { island, menagerie } from '../place';
-import { ShareButton, canShare, onIphone, rememberSigns, signs } from '../sharing';
+import { ShareButton, canShare, downloads, rememberSigns, sharing, signs } from '../sharing';
 import { file, load, picture, pixels } from '../studio';
 import { type Language, languageOf, useWords } from '../words';
 import { SignIn } from './SignIn';
@@ -55,7 +55,6 @@ export function useTaking(subject: Subject | null): { bar: ReactNode; signIn: Re
 
   const photos = subject ? (s.photo ? subject.photos.with(0, s.photo.url) : subject.photos) : [];
   const filter = photos.length > 0;
-  const touch = matchMedia('(pointer: coarse)').matches;
 
   useEffect(() => {
     if (!subject) return;
@@ -127,7 +126,7 @@ export function useTaking(subject: Subject | null): { bar: ReactNode; signIn: Re
       {label}
     </button>
   );
-  const shares = touch ? t.saveOrShare : t.share;
+  const shares = sharing(t);
   const bar = (
     <>
       <input
@@ -149,7 +148,7 @@ export function useTaking(subject: Subject | null): { bar: ReactNode; signIn: Re
           {filter ? t.keepFilter : t.keepIt}
         </button>
       )}
-      {!(canShare() && onIphone()) && opens('download', t.download)}
+      {downloads() && opens('download', t.download)}
       {canShare() && opens('share', shares)}
       {filter && <PhotoButton label={t.another} onPhoto={another} />}
       <Trouble with={trouble} />

@@ -16,18 +16,16 @@ async function endSeen(page: Page, last: ReturnType<Page['locator']>): Promise<v
   }).toPass({ timeout: 15_000 }); // what is above may still be taking its place
 }
 
-test('a newcomer sees the whole way, and what is still to come leads nowhere', async ({ page }) => {
+test('a newcomer sees the whole way, and every part of it opens', async ({ page }) => {
   await page.goto('/');
   await expect(step(page, 'Grow your first image')).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole('main').getByRole('region')).toHaveCount(5);
-  for (const name of ['Images', 'Creatures', 'Island', 'Life']) await expect(bud(page, name).getByText('Coming next')).toHaveCount(0);
-  await expect(bud(page, 'Album').getByText('Coming next')).toBeVisible();
-  await expect(bud(page, 'Album').getByRole('link')).toHaveCount(0);
+  for (const name of ['Images', 'Creatures', 'Island', 'Life', 'Album']) await expect(bud(page, name).getByRole('link').first()).toBeVisible();
   await expect(way(page)).toHaveCount(0); // the page is the way itself
   await noSideways(page);
   await step(page, 'Grow your first image').click();
   await expect(page).toHaveURL(/new$/);
-  await expect(way(page).getByRole('link')).toHaveText(['Images', 'Creatures', 'Island', 'Life']);
+  await expect(way(page).getByRole('link')).toHaveText(['Images', 'Creatures', 'Island', 'Life', 'Album']);
   await expect(part(page, 'Images')).toHaveAttribute('aria-current', 'page');
   await noSideways(page);
   await page.getByRole('link', { name: 'Imogene', exact: true }).click();
@@ -44,7 +42,7 @@ test('a visitor goes on from the images they grew, and is asked for an account b
   await step(page, 'Choose an image to keep').click();
   await expect(page.getByRole('region', { name: 'Generation 1' }).locator('.cell')).toHaveCount(12);
   expect(new URL(page.url()).pathname).toBe(new URL(grown).pathname);
-  for (const name of ['Island', 'Life', 'Creatures']) {
+  for (const name of ['Island', 'Life', 'Creatures', 'Album']) {
     await part(page, name).click();
     await expect(page.getByLabel('Password')).toBeVisible();
     await expect(part(page, name)).toHaveAttribute('aria-current', 'page');
@@ -137,11 +135,11 @@ test.describe('in French', () => {
     await keeper(page, 'Marée basse');
     await page.goto('/');
     await expect(page.getByRole('main').getByRole('region').locator('b')).toHaveText(['Images', 'Créatures', 'Île', 'Vie', 'Album']);
-    await expect(page.getByText('Bientôt')).toHaveCount(1);
+    await expect(bud(page, 'Album')).toContainText('Les portraits de vos créatures y prendront place');
     await noSideways(page);
     await step(page, 'Habiller une créature d’une image').click();
     await expect(page.getByRole('region', { name: 'Que pourrait-elle devenir ?' }).getByRole('button', { name: /^La peau de/ })).toHaveCount(2, { timeout: 45_000 });
-    await expect(way(page).getByRole('link')).toHaveText(['Images', 'Créatures', 'Île', 'Vie']);
+    await expect(way(page).getByRole('link')).toHaveText(['Images', 'Créatures', 'Île', 'Vie', 'Album']);
     await noSideways(page);
   });
 });

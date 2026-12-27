@@ -125,6 +125,9 @@ void main(){vec3 d=normalize(way);float up=max(d.y,0.);vec2 q=d.xz/(up+.32)*.34;
 /** Haze for every ordinary material, the same as in the sea. */
 export function hazy<M extends THREE.Material>(m: M): M {
   const before = m.onBeforeCompile.bind(m);
+  // shaders are shared by this key, which by default would be the text of the function below: the same for every material
+  const key = `hazy ${m.customProgramCacheKey()}`;
+  m.customProgramCacheKey = () => key;
   m.onBeforeCompile = (s, r) => {
     before(s, r);
     Object.assign(s.uniforms, air);

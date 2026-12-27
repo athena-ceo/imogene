@@ -1,5 +1,6 @@
 # Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
-"""Photos. Each is redrawn on arrival, which leaves behind its location and everything else hidden in the file."""
+"""Photos. Each is redrawn on arrival, which leaves behind its location and everything else hidden in the file. The pictures
+of the album arrive and are kept the same way."""
 
 from collections.abc import Iterable
 from io import BytesIO
@@ -54,8 +55,8 @@ def mine(db: Session, person: Person, id: UUID) -> Photo:
     return photo
 
 
-@router.post("", status_code=201)
-def add(file: UploadFile, db: Database, person: Welcome) -> PhotoOut:
+def received(file: UploadFile, longest: int = LONGEST) -> Image.Image:
+    """The picture in a file that was sent, and nothing else of it."""
     data = file.file.read(MOST_BYTES + 1)
     if len(data) > MOST_BYTES:
         raise refuse(413, "photo_large")
@@ -66,13 +67,28 @@ def add(file: UploadFile, db: Database, person: Welcome) -> PhotoOut:
             image = ImageOps.exif_transpose(source).convert("RGB")
     except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
         raise refuse(415, "photo_unreadable") from None
-    image.thumbnail((LONGEST, LONGEST), Image.Resampling.LANCZOS)
+    image.thumbnail((longest, longest), Image.Resampling.LANCZOS)
     image.info.clear()
+    return image
+
+
+def store(id: UUID, image: Image.Image) -> None:
+    settings.photos.mkdir(parents=True, exist_ok=True)
+    image.save(_file(id), quality=92)
+
+
+def sent(id: UUID) -> FileResponse:
+    """What is kept under an id never changes; only its owner's browser may keep it."""
+    return FileResponse(_file(id), headers={"Cache-Control": "private, max-age=86400"})
+
+
+@router.post("", status_code=201)
+def add(file: UploadFile, db: Database, person: Welcome) -> PhotoOut:
+    image = received(file)
     photo = Photo(person_id=person.id, width=image.width, height=image.height)
     db.add(photo)
     db.flush()
-    settings.photos.mkdir(parents=True, exist_ok=True)
-    image.save(_file(photo.id), quality=92)
+    store(photo.id, image)
     db.commit()
     return PhotoOut.model_validate(photo, from_attributes=True)
 
@@ -86,7 +102,7 @@ def list_photos(db: Database, person: Known) -> list[PhotoOut]:
 @router.get("/{id}")
 def show(id: UUID, db: Database, person: Known) -> FileResponse:
     mine(db, person, id)
-    return FileResponse(_file(id), headers={"Cache-Control": "private, max-age=86400"})
+    return sent(id)
 
 
 @router.delete("/{id}", status_code=204)

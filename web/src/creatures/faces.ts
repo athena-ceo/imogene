@@ -10,6 +10,11 @@ const faceOf = (k: Kind): string => `${k.key} ${k.skin.id}`;
 export const landOf = ({ land, worn }: Beach): string =>
   JSON.stringify([land.seed, land.relief?.reduce((sum, v) => (sum * 31 + v) | 0, 7), Object.values(worn).map((w) => w.worn.formula)]);
 
+/** The picture of one, if it was taken. */
+export const pictureOf = (k: Kind): string | undefined => taken.get(faceOf(k));
+/** Another screen took it, in a place that was there. */
+export const pictured = (k: Kind, url: string): void => void taken.set(faceOf(k), url);
+
 let turn = Promise.resolve(); // one after the other: each holds the graphics card
 
 /** Take the pictures that are missing, and say when each is there. */

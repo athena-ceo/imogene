@@ -22,6 +22,39 @@ export function line<K extends Kin>(key: string, all: readonly K[]): Set<string>
   return found;
 }
 
+/** Who sits where in a family portrait. */
+export type Rows<T> = { grand: T[]; parents: T[]; young: T[] };
+export const MOST = { grand: 4, young: 6 } as const;
+
+/** The portrait of a family, around one of them: with the other parent of most of its young, or else, if it has none, with
+ * its parents, its brothers and its sisters. Nobody sits twice. Nothing if there is nobody to sit with. */
+export function sitters<K extends Kin>(key: string, all: readonly K[]): Rows<K> | null {
+  const by = new Map(all.map((k) => [k.key, k]));
+  const known = (keys: readonly string[]): K[] => [...new Set(keys)].flatMap((k) => by.get(k) ?? []);
+  const one = by.get(key);
+  if (!one) return null;
+  const born = all.filter((k) => k.parents.includes(key));
+  const times = new Map<string, number>();
+  for (const { parents } of born) for (const p of parents) if (p !== key && by.has(p)) times.set(p, (times.get(p) ?? 0) + 1);
+  const [other] = [...times].sort((a, b) => b[1] - a[1]).map(([p]) => p);
+  const parents = born.length ? known([key, ...(other ? [other] : [])]) : known(one.parents);
+  if (!parents.length) return null;
+  const seated = new Set(parents.map((k) => k.key));
+  // the young of the one it is about, or its brothers and sisters; those of both parents come first, then the latest
+  const both = (k: K): number => (born.length && !born.includes(k) ? 0 : parents.filter((p) => k.parents.includes(p.key)).length);
+  const young = all
+    .map((k, i) => ({ k, first: k === one ? Infinity : both(k), i }))
+    .filter(({ k, first }) => first && !seated.has(k.key))
+    .sort((a, b) => b.first - a.first || b.i - a.i)
+    .slice(0, MOST.young)
+    .sort((a, b) => a.i - b.i)
+    .map(({ k }) => k);
+  if (!young.length) return null;
+  for (const k of young) seated.add(k.key);
+  const grand = known(parents.flatMap((p) => p.parents)).filter((k) => !seated.has(k.key));
+  return { grand: grand.slice(0, MOST.grand), parents, young };
+}
+
 const middle = (of: number[]): number => of.reduce((a, b) => a + b, 0) / of.length;
 
 /** From a parent to its young, by way of a free place in each generation between them. */

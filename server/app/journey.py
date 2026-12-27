@@ -12,7 +12,7 @@ from . import photos
 from .account import Admitted, Database, Visitor
 from .creatures import CreatureOut, creature_out
 from .evolutions import ImageOut, Photos, expression, image_out, photos_of
-from .models import Creature, Evolution, Generation, Individual, Island, Kept, Life
+from .models import Creature, Evolution, Generation, Individual, Island, Kept, Life, Snapshot
 
 router = APIRouter(prefix="/api/journey", tags=["journey"], dependencies=[Admitted])
 
@@ -34,6 +34,8 @@ class Journey(BaseModel):
     creature: LatestCreature | None = None  # the last one that is theirs: dressed in an image of their own, or else bred
     shaped: bool = False  # whether they chose the land of their island
     alive: bool = False  # whether creatures of theirs went to live on it
+    portrait: UUID | None = None  # the last one in their album
+    portraits: int = 0
 
 
 @router.get("", response_model_exclude_none=True)
@@ -52,10 +54,13 @@ def journey(db: Database, person: Visitor) -> Journey:
     creature = db.scalar(theirs.order_by(Creature.skin_id.is_(None), Creature.created.desc(), Creature.id).limit(1))
     skin = creature and creature.skin_id and db.get(Individual, creature.skin_id)
     worn = creature and creature.skin_id and db.scalar(select(Kept.name).where(Kept.person_id == person.id, Kept.individual_id == creature.skin_id))
+    portraits = select(Snapshot.id).where(Snapshot.person_id == person.id)
     return Journey(
         image=image and LatestImage(**image_out(expression(image)).model_dump(), id=image.id, evolution=image.generation.evolution_id, photos=photos_of(image.generation.evolution)),
         kept=db.scalar(select(func.count()).select_from(mine.subquery())) or 0,
         creature=creature and LatestCreature(**creature_out(creature).model_dump(), wears=worn or "", photo=bool(skin) and skin.formula == photos.PLAIN),
         shaped=db.get(Island, person.id) is not None,
         alive=db.get(Life, person.id) is not None,
+        portrait=db.scalar(portraits.order_by(Snapshot.created.desc()).limit(1)),
+        portraits=db.scalar(select(func.count()).select_from(portraits.subquery())) or 0,
     )

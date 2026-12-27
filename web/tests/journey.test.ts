@@ -4,18 +4,18 @@ import { describe, expect, test } from 'vitest';
 import type { Journey } from '../src/api';
 import founders from '../src/creatures/founders.json';
 import { BEST } from '../src/journey/Offers';
-import { STAGES, has, isHere, next, opens, stageOf } from '../src/journey/stages';
+import { STAGES, has, next, opens, stageOf } from '../src/journey/stages';
 import { spots, stem } from '../src/journey/stem';
 import { read, write } from '../src/place';
 import { LANGUAGES } from '../src/words';
 
 const image = { id: 'i', evolution: 'e' } as NonNullable<Journey['image']>;
 const creature = { id: 'c' } as NonNullable<Journey['creature']>;
-const EVERY: Journey[] = [undefined, image].flatMap((i) => [0, 1, 3].flatMap((kept) => [undefined, creature].flatMap((c) => [false, true].flatMap((shaped) => [false, true].map((alive) => ({ ...(i && { image: i }), kept, ...(c && { creature: c }), shaped, alive }))))));
+const EVERY: Journey[] = [undefined, image].flatMap((i) => [0, 1, 3].flatMap((kept) => [undefined, creature].flatMap((c) => [false, true].flatMap((shaped) => [false, true].flatMap((alive) => [0, 2].map((portraits) => ({ ...(i && { image: i }), kept, ...(c && { creature: c }), shaped, alive, portraits })))))));
 
 test('each step leads to the one after, with the image just made', () => {
   const step = (j: Partial<Journey>) => {
-    const { on, say, to } = next({ kept: 0, shaped: false, alive: false, ...j });
+    const { on, say, to } = next({ kept: 0, shaped: false, alive: false, portraits: 0, ...j });
     return [on, say, write(to)];
   };
   expect(step({})).toEqual(['images', 'images', write({ screen: 'start' })]);
@@ -30,7 +30,7 @@ test('each step leads to the one after, with the image just made', () => {
 
 test.each(EVERY)('whatever someone has, every way leads to a page there is: %o', (j) => {
   const { on, to } = next(j);
-  expect(isHere(on)).toBe(true);
+  expect(STAGES).toContain(on);
   for (const p of [to, ...Object.values(opens(j, true)), ...Object.values(opens(j, false))]) {
     const [path, search] = write(p).split('?');
     expect(read(path!, search ?? '')).toEqual(p);
@@ -38,7 +38,7 @@ test.each(EVERY)('whatever someone has, every way leads to a page there is: %o',
   }
   // a part opens on a screen that belongs to it
   for (const account of [true, false]) for (const [s, p] of Object.entries(opens(j, account))) expect(stageOf(p)).toBe(s);
-  expect(Object.keys(has(j))).toEqual(STAGES.filter(isHere));
+  expect(Object.keys(has(j))).toEqual(STAGES);
 });
 
 test.each(Object.entries(LANGUAGES))('every part and every step has its words in %s', (_, t) => {

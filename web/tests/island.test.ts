@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { chance, HALF, type Obstacle, settle, type Spot } from '../src/world/land';
+import { hazy } from '../src/world/looks';
 import { nature } from '../src/world/nature';
 import * as grow from '../src/world/plants';
 import { homeland } from '../src/world/terrain';
@@ -65,4 +66,12 @@ describe('what grows', () => {
       expect(g.boundingSphere!.radius).toBeLessThan(12);
     }
   });
+});
+
+it('two materials that differ are never drawn as one of them, once both are in the haze', () => {
+  const plain = hazy(new THREE.MeshStandardMaterial());
+  const own = new THREE.MeshStandardMaterial();
+  own.onBeforeCompile = (s) => void (s.fragmentShader = '');
+  expect(hazy(own).customProgramCacheKey()).not.toBe(plain.customProgramCacheKey());
+  expect(hazy(new THREE.MeshStandardMaterial()).customProgramCacheKey()).toBe(plain.customProgramCacheKey());
 });

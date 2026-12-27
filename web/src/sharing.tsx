@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Tree } from './drawing/plan';
 import { useWork } from './pieces';
 import { file } from './studio';
-import { useWords } from './words';
+import { type Words, useWords } from './words';
 
 const TYPE = 'image/jpeg'; // what every application takes
 
@@ -12,7 +12,12 @@ const TYPE = 'image/jpeg'; // what every application takes
 export const canShare = (): boolean => !!navigator.canShare?.({ files: [new File(['.'], 'a.jpg', { type: TYPE })] });
 
 /** On an iPhone or an iPad, a download goes to a folder, and only the sheet saves to the photos. An iPad says it is a Mac. */
-export const onIphone = (): boolean => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1);
+const onIphone = (): boolean => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1);
+
+/** What the button says: a phone's sheet also saves to its photos. */
+export const sharing = (t: Words): string => (matchMedia('(pointer: coarse)').matches ? t.saveOrShare : t.share);
+/** Whether a download is offered besides. */
+export const downloads = (): boolean => !(canShare() && onIphone());
 
 const UNSIGNED = 'imogene.unsigned';
 
@@ -20,42 +25,40 @@ const UNSIGNED = 'imogene.unsigned';
 export const signs = (): boolean => localStorage.getItem(UNSIGNED) === null;
 export const rememberSigns = (on: boolean): void => (on ? localStorage.removeItem(UNSIGNED) : localStorage.setItem(UNSIGNED, 'yes'));
 
-type Props = {
-  tree: Tree;
-  photos: string[];
-  size: [number, number];
-  name: string;
-  label: string;
-  className?: string;
-};
+type Said = { name: string; label: string; className?: string };
 
-export function ShareButton({ tree, photos, size: [w, h], name, label, className }: Props) {
+/** An image, drawn at a size. */
+export function ShareButton({ tree, photos, size: [w, h], ...said }: Said & { tree: Tree; photos: string[]; size: [number, number] }) {
+  const signed = !photos.length && signs(); // never on what is made from someone's photo
+  return <SharePicture what={JSON.stringify([tree, photos, w, h, signed])} make={() => file(tree, w, h, photos, TYPE, signed)} {...said} />;
+}
+
+/** Any picture: `what` tells one from another, and `make` gives it as a file. */
+export function SharePicture({ what, make, name, label, className }: Said & { what: string; make: () => Promise<Blob> }) {
   const t = useWords();
   const { busy, trouble, work } = useWork();
-  const [ready, setReady] = useState(''); // drawn, but too late: the browser wants to be asked again
-  const drawn = useRef<{ what: string; image: Promise<Blob>; done?: Blob }>(null);
-  const signed = !photos.length && signs(); // never on what is made from someone's photo
-  const what = JSON.stringify([tree, photos, w, h, signed]);
+  const [ready, setReady] = useState(''); // made, but too late: the browser wants to be asked again
+  const made = useRef<{ what: string; image: Promise<Blob>; done?: Blob }>(null);
 
-  const draw = (): NonNullable<typeof drawn.current> => {
-    if (drawn.current?.what === what) return drawn.current;
-    const mine: NonNullable<typeof drawn.current> = { what, image: file(tree, w, h, photos, TYPE, signed) };
+  const get = (): NonNullable<typeof made.current> => {
+    if (made.current?.what === what) return made.current;
+    const mine: NonNullable<typeof made.current> = { what, image: make() };
     mine.image.then(
       (image) => void (mine.done = image),
-      () => drawn.current === mine && (drawn.current = null),
+      () => made.current === mine && (made.current = null),
     );
-    return (drawn.current = mine);
+    return (made.current = mine);
   };
-  // drawn before it is asked for, so that the sheet opens at once
+  // made before it is asked for, so that the sheet opens at once
   useEffect(() => {
-    const soon = setTimeout(draw, 600);
+    const soon = setTimeout(get, 600);
     return () => clearTimeout(soon);
     // eslint-disable-next-line
   }, [what]);
 
   const share = (): void =>
     void work(async () => {
-      const mine = draw();
+      const mine = get();
       // nothing may wait before the sheet when the image is there: the browser opens it only just after a touch
       const image = mine.done ?? (await mine.image);
       try {
@@ -68,7 +71,7 @@ export function ShareButton({ tree, photos, size: [w, h], name, label, className
       }
     });
 
-  const says = busy && !drawn.current?.done ? t.working : trouble ? t.errors[trouble.code] : ready === what ? t.shareReady : label;
+  const says = busy && !made.current?.done ? t.working : trouble ? t.errors[trouble.code] : ready === what ? t.shareReady : label;
   return (
     <button type="button" className={className} disabled={busy} onClick={share}>
       {says}

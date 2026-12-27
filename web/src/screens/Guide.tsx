@@ -20,6 +20,7 @@ import home from './story/home.webp';
 import hunt from './story/hunt.webp';
 import land from './story/land.webp';
 import meet from './story/meet.webp';
+import portrait from './story/portrait.webp';
 import reshape from './story/reshape.webp';
 import settle from './story/settle.webp';
 import watch from './story/watch.webp';
@@ -201,6 +202,7 @@ export function Guide() {
     young: seen(young),
     dress: seen(dress),
     family: seen(lineage),
+    portrait: seen(portrait),
     ashore: seen(ashore),
     grows: seen(grows),
     reshape: seen(reshape),
