@@ -8,8 +8,8 @@
 
 - **Imogene opens on the way from an image to a living island** (Harley): images, creatures, the island, then life and the album, on one
   stem that grows with what the person has made. Each part shows their latest: the last image kept, the creature that wears one, their
-  island from the air. One button holds out the next step, with the image just kept. Life and the album are marked « Coming next » and
-  lead nowhere until they are there.
+  island from the air. One button holds out the next step, with the image just kept. The album is marked « Coming next » and
+  leads nowhere until it is there.
 - **The way is the menu**, at the top of every page and at the foot of a phone. Evolutions, kept images, genes and the playground are side by
   side under Images, with « New evolution »; the menagerie is « Creatures ». The first images have an address of their own (`/new`).
 - **« What could it become? »**: an image that is kept is shown at once on two creatures and as the form of the island; a touch does it.
@@ -17,9 +17,24 @@
   it leads: « See it from the air ».
 - How far someone has come is read from what they made (`GET /api/journey`); nothing is stored about it. Portraits of creatures are taken
   once for the whole visit, by one module (`creatures/faces.ts`), which the family tree uses too.
+- **Life is a step of the way**, on the page where Imogene opens and in the menu, after the island. Once someone has a creature and an
+  island of their own, « Bring your island to life » is what comes next. Another island is never held out to someone whose own is
+  alive, since it would end the life there.
 
 ### 2026-12-26
 
+- **Life on the island** (Harley): up to eight creatures of the menagerie go to live on one's own island, from the island or from a
+  creature's card. One says who grazes and who hunts, and more can be put ashore later. Their descendants graze, hunt, flee, keep
+  together, breed and change into new kinds, each with a body bred from its ancestor's. Nothing holds their numbers up: matter
+  goes round between soil, plants and animals, and that is all.
+- **One comes down among them at any moment of their history**, by touching the island or with « See a hunt » and « See a birth »,
+  follows an animal, its young, its prey or its hunter, goes back to its birth, and slows time. Any animal unlike its ancestor
+  can be kept in the menagerie, with the line it comes from.
+- The history is kept with the account (migration 0016) and goes on from where it was left, only while someone watches. When life
+  went on differently on another screen, the page shows it as it stands. « Reshape my island » says that the life there ends
+  with the land.
+- The guide has the three steps of it, and « Ideas behind it » credits each idea that the life of the island rests on (Harley),
+  with what to read. The title of John Koza's book there was a link to nowhere.
 - **Images made from photos are easy to wear** (Harley), by creatures and by the things of the island. A kept image has « Dress a creature
   in it », beside « Put it on the island », and wherever one chooses what a creature or a thing wears there is « Make one from a photo »,
   even before anything is kept.

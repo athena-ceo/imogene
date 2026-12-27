@@ -12,7 +12,7 @@ from . import photos
 from .account import Admitted, Database, Visitor
 from .creatures import CreatureOut, creature_out
 from .evolutions import ImageOut, Photos, expression, image_out, photos_of
-from .models import Creature, Evolution, Generation, Individual, Island, Kept
+from .models import Creature, Evolution, Generation, Individual, Island, Kept, Life
 
 router = APIRouter(prefix="/api/journey", tags=["journey"], dependencies=[Admitted])
 
@@ -33,6 +33,7 @@ class Journey(BaseModel):
     kept: int = 0
     creature: LatestCreature | None = None  # the last one that is theirs: dressed in an image of their own, or else bred
     shaped: bool = False  # whether they chose the land of their island
+    alive: bool = False  # whether creatures of theirs went to live on it
 
 
 @router.get("", response_model_exclude_none=True)
@@ -56,4 +57,5 @@ def journey(db: Database, person: Visitor) -> Journey:
         kept=db.scalar(select(func.count()).select_from(mine.subquery())) or 0,
         creature=creature and LatestCreature(**creature_out(creature).model_dump(), wears=worn or "", photo=bool(skin) and skin.formula == photos.PLAIN),
         shaped=db.get(Island, person.id) is not None,
+        alive=db.get(Life, person.id) is not None,
     )

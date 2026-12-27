@@ -9,11 +9,11 @@ import { LANGUAGES } from '../src/words';
 
 const image = { id: 'i', evolution: 'e' } as NonNullable<Journey['image']>;
 const creature = { id: 'c' } as NonNullable<Journey['creature']>;
-const EVERY: Journey[] = [undefined, image].flatMap((i) => [0, 1, 3].flatMap((kept) => [undefined, creature].flatMap((c) => [false, true].map((shaped) => ({ ...(i && { image: i }), kept, ...(c && { creature: c }), shaped })))));
+const EVERY: Journey[] = [undefined, image].flatMap((i) => [0, 1, 3].flatMap((kept) => [undefined, creature].flatMap((c) => [false, true].flatMap((shaped) => [false, true].map((alive) => ({ ...(i && { image: i }), kept, ...(c && { creature: c }), shaped, alive }))))));
 
 test('each step leads to the one after, with the image just made', () => {
   const step = (j: Partial<Journey>) => {
-    const { on, say, to } = next({ kept: 0, shaped: false, ...j });
+    const { on, say, to } = next({ kept: 0, shaped: false, alive: false, ...j });
     return [on, say, write(to)];
   };
   expect(step({})).toEqual(['images', 'images', write({ screen: 'start' })]);
@@ -21,7 +21,9 @@ test('each step leads to the one after, with the image just made', () => {
   expect(step({ image, kept: 1 })).toEqual(['creatures', 'creatures', write({ screen: 'keep', image: 'i' })]);
   expect(step({ image, kept: 1, creature })).toEqual(['island', 'island', expect.stringMatching(/reshape\?from=i$/)]);
   expect(step({ image, kept: 1, shaped: true })[0]).toBe('creatures'); // the island may well come first
-  expect(step({ image, kept: 1, creature, shaped: true })).toEqual(['images', 'more', write({ screen: 'start' })]);
+  expect(step({ image, kept: 1, creature, shaped: true })).toEqual(['life', 'life', '/garden/island/life']);
+  for (const shaped of [true, false]) // another island would end the life on this one: it is not held out
+    expect(step({ image, kept: 1, creature, shaped, alive: true })).toEqual(['images', 'more', write({ screen: 'start' })]);
 });
 
 test.each(EVERY)('whatever someone has, every way leads to a page there is: %o', (j) => {
@@ -43,7 +45,7 @@ test.each(Object.entries(LANGUAGES))('every part and every step has its words in
 });
 
 describe.each([[1440, 830], [1920, 1010], [1100, 610], [768, 950], [390, 780], [340, 600]])('on a page of %i by %i', (width, height) => {
-  test.each([0, 1, 2])('the parts are whole and apart, whichever comes next (%i)', (on) => {
+  test.each([0, 1, 2, 3])('the parts are whole and apart, whichever comes next (%i)', (on) => {
     const { at, tall, narrow } = spots(width, height, on);
     expect(at).toHaveLength(STAGES.length);
     at.forEach((a, k) => {

@@ -225,7 +225,6 @@ test('one reads what Imogene is and how to use it, then begins', async ({ page }
   await page.getByRole('link', { name: 'Guide' }).click();
   await expect(page).toHaveURL(/about$/);
   await expect(page.locator('main h2')).toHaveText(['Images are bred, not drawn', 'An image becomes a skin', 'Creatures have young', 'The island takes shape', 'Then the island comes alive', 'Change a gene, change the image']);
-  await expect(page.locator('.stage-of').filter({ hasText: 'Coming next' })).toHaveCount(1);
   await pictured(page, 5);
   const shown = (): Promise<string> => page.locator('.genes canvas').evaluate((c: HTMLCanvasElement) => c.toDataURL());
   const blank = await page.evaluate(() => document.createElement('canvas').toDataURL());
@@ -238,9 +237,9 @@ test('one reads what Imogene is and how to use it, then begins', async ({ page }
   await noSideways(page);
   await page.getByRole('link', { name: 'How to use it' }).last().click();
   await expect(page.locator('.part')).toHaveCount(3);
-  await expect(page.locator('.step')).toHaveCount(13);
+  await expect(page.locator('.step')).toHaveCount(16);
   expect(await page.evaluate(() => scrollY)).toBe(0);
-  await pictured(page, 7);
+  await pictured(page, 10);
   await words(page, 'Your island').click();
   await expect(page.getByRole('heading', { name: 'Your island' })).toBeInViewport();
   await noSideways(page);
@@ -250,6 +249,8 @@ test('one reads what Imogene is and how to use it, then begins', async ({ page }
   await page.getByRole('link', { name: 'Les idées derrière' }).click();
   await expect(page.locator('main h2').first()).toHaveText('Qu’est-ce que l’évolution ?');
   await expect(page.locator('.idea .mark').first()).toBeVisible();
+  await pictured(page, 1);
+  await expect(page.locator('.reading li')).toHaveCount(19);
   expect((await page.locator('.idea .mark').allTextContents()).join('')).toBe('(veins 3 7)');
   await noSideways(page);
   await page.getByRole('link', { name: 'Comment s’en servir' }).click();

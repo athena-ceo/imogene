@@ -14,6 +14,7 @@ function told(stage: Stage, j: Journey, t: Words): string {
   if (!isHere(stage) || !has(j)[stage]) return say.waiting[stage];
   if (stage === 'images') return say.kept(j.kept);
   if (stage === 'island') return say.yours;
+  if (stage === 'life') return say.alive;
   const { name, founder, skin, wears, photo } = j.creature!;
   const who = (founder && t.menagerie.names[founder]) || name;
   if (photo) return say.wearsPhoto(who);

@@ -34,6 +34,7 @@ export class Island {
   readonly obstacles: Obstacle[] = [];
   /** What can be looked at, each knowing the image it wears. */
   readonly wearing: THREE.Object3D[] = [];
+  private shaded = 0;
   private wind: Swaying = { value: 0 };
   private times: { value: number }[];
   private moving: { every: number; last: number; draw: (t: number) => void }[] = [];
@@ -63,14 +64,24 @@ export class Island {
 
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(this.sun.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 1, far: 260 });
-    this.sun.shadow.bias = -0.0006;
-    this.sun.shadow.normalBias = 0.12;
+    Object.assign(this.sun.shadow.camera, { near: 1, far: 260 });
+    this.shade(48);
     this.sun.shadow.intensity = 0.86;
     scene.add(this.sun, this.sun.target, new THREE.HemisphereLight(climate.above, climate.below, climate.fill));
 
     this.plant(random);
     this.motes = this.drift(random);
+  }
+
+  /** How far around the eye there are shadows, in metres. The nearer, the smaller the things that have one. */
+  shade(reach: number): void {
+    if (reach === this.shaded) return;
+    this.shaded = reach;
+    const { shadow } = this.sun;
+    Object.assign(shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach });
+    shadow.camera.updateProjectionMatrix();
+    shadow.bias = -0.0000125 * reach;
+    shadow.normalBias = 0.0025 * reach;
   }
 
   // ---- wearing images
@@ -313,7 +324,7 @@ export class Island {
       due.last = t;
     }
     // the shadow follows, by whole steps of its own grain so that it does not shimmer
-    const grain = 96 / 2048;
+    const grain = (2 * this.shaded) / 2048;
     const right = new THREE.Vector3(0, 1, 0).cross(SUN).normalize();
     const over = SUN.clone().cross(right);
     const snap = (axis: THREE.Vector3): THREE.Vector3 => axis.clone().multiplyScalar(Math.round(eye.dot(axis) / grain) * grain);

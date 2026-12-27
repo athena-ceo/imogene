@@ -10,7 +10,7 @@ import type { Menagerie as Stage, Shown } from '../creatures/menagerie';
 import type { Born } from '../creatures/nursery';
 import { SKINS } from '../creatures/wardrobe';
 import { Link, Picture, Trouble, Waiting, useMe, useGathered, useWork } from '../pieces';
-import { type Brood, type Place, descent, go, menagerie } from '../place';
+import { type Brood, type Place, descent, go, life, menagerie } from '../place';
 import { type Words, useWords } from '../words';
 import { anySeed } from '../world/land';
 import { Outside } from './Garden';
@@ -196,6 +196,11 @@ function Beach({ creature, young, wear }: At) {
           <button className="quiet" onClick={() => setCrossing(card)}>
             {say.cross}
           </button>
+          {!young && (
+            <Link className="quiet" to={life(card.key)}>
+              {say.settle}
+            </Link>
+          )}
           {card.beast && relatives(card.key, home, t).length > 1 && (
             <Link className="quiet" to={descent(keyOf(card.beast))}>
               {say.origin}

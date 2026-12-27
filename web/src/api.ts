@@ -85,10 +85,26 @@ export type Newborn = Omit<Beast, 'id'>;
 export type Beasts = { creatures: Beast[]; images: Record<string, Picture & { name: string; photos: Pair }> };
 
 /** The latest of each thing someone has made, as far as they have come. `wears` is what the image a creature wears is called, if it is not a photo as it is. */
-export type Journey = { image?: Living & { id: string; evolution: string; photos: Pair }; kept: number; creature?: Beast & { wears: string; photo: boolean }; shaped: boolean };
+export type Journey = { image?: Living & { id: string; evolution: string; photos: Pair }; kept: number; creature?: Beast & { wears: string; photo: boolean }; shaped: boolean; alive: boolean };
 
 /** What a place of the island wears: a kept image, or one of Imogene's own, by its name. */
 export type Wearing = { kept: string } | { own: string };
+
+/** A creature that came ashore: `line` is the family it began. */
+export type Ashore = { creature: string; line: number; at: number; x: number; y: number; many: number; genes: number[] };
+/** What is remembered of the life on the person's island. */
+export type Lives = { land?: { seed: number; country: Bytes }; landings: Ashore[]; chapters: { tick: number; page: object }[]; moments: number[]; last?: Whole };
+type Bytes = Uint8Array<ArrayBuffer>;
+type Whole = { tick: number; state: Bytes };
+type Sent<T> = { [K in keyof T]: T[K] extends Bytes ? string : T[K] };
+
+/** Bytes go to the server as text, and come back so. */
+const bytes = (text: string): Bytes => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+function text(all: Uint8Array): string {
+  let s = '';
+  for (let k = 0; k < all.length; k += 0x8000) s += String.fromCharCode(...all.subarray(k, k + 0x8000));
+  return btoa(s);
+}
 
 export const api = {
   /** Has formulas written for some words: to begin, or to change some images. */
@@ -123,15 +139,22 @@ export const api = {
   /** What an image evokes, to propose as its name. */
   evoke: (image: string, language: string, picture: string) => ask<{ name: string }>('POST', `/images/${image}/name`, { language, picture }),
   /** The person's island: its land, the image chosen for each place where one was, and the kept images that Imogene may place. */
-  island: async (): Promise<{ land: Seedling; worn: Record<string, Wearing>; free: string[] }> => {
-    const { land, ...rest } = await ask<{ land: { seed: number; relief?: string }; worn: Record<string, Wearing>; free: string[] }>('GET', '/island');
-    return { land: { seed: land.seed, ...(land.relief && { relief: Uint8Array.from(atob(land.relief), (c) => c.charCodeAt(0)) }) }, ...rest };
+  island: async (): Promise<{ land: Seedling; worn: Record<string, Wearing>; free: string[]; alive: boolean }> => {
+    const { land, ...rest } = await ask<{ land: { seed: number; relief?: string }; worn: Record<string, Wearing>; free: string[]; alive: boolean }>('GET', '/island');
+    return { land: { seed: land.seed, ...(land.relief && { relief: bytes(land.relief) }) }, ...rest };
   },
   /** Another land in place of the person's, which is gone. */
-  reshape: ({ seed, relief }: Seedling) => ask<void>('PUT', '/island', { seed, ...(relief && { relief: btoa(Array.from(relief, (v) => String.fromCharCode(v)).join('')) }) }),
+  reshape: ({ seed, relief }: Seedling) => ask<void>('PUT', '/island', { seed, ...(relief && { relief: text(relief) }) }),
   wear: (place: string, image: Wearing) => ask<void>('PUT', `/island/${place}`, image),
   asProposed: (place: string) => ask<void>('DELETE', `/island/${place}`),
   journey: () => ask<Journey>('GET', '/journey'),
+  life: async (): Promise<Lives> => {
+    const { land, last, ...rest } = await ask<Omit<Lives, 'land' | 'last'> & { land?: Sent<NonNullable<Lives['land']>>; last?: Sent<Whole> }>('GET', '/life');
+    return { ...rest, ...(land && { land: { ...land, country: bytes(land.country) } }), ...(last && { last: { ...last, state: bytes(last.state) } }) };
+  },
+  landed: ({ land, ...c }: { known: number; land?: { seed: number; country: Bytes }; landings: Ashore[] }) => ask<void>('POST', '/life/landings', { ...c, ...(land && { land: { ...land, country: text(land.country) } }) }),
+  lived: ({ last, ...l }: { known: number; chapters: Lives['chapters']; last: Whole; moments: number[] }) => ask<void>('POST', '/life/chapters', { ...l, last: { ...last, state: text(last.state) } }),
+  moment: async (tick: number): Promise<Bytes> => bytes((await ask<Sent<Whole>>('GET', `/life/moments/${tick}`)).state),
   creatures: () => ask<Beasts>('GET', '/creatures'),
   bear: (n: Newborn) => ask<Beast>('POST', '/creatures', n),
   changeCreature: (id: string, c: Partial<Pick<Beast, 'name' | 'skin' | 'kept'>>) => ask<void>('PATCH', `/creatures/${id}`, c),

@@ -234,6 +234,49 @@ class Creature(Base):
     skin: Mapped[Individual | None] = relationship()
 
 
+class Life(Base):
+    """The life on someone's island, from the first who came ashore. It goes when the island is reshaped."""
+
+    __tablename__ = "life"
+    person_id: Mapped[UUID] = mapped_column(ForeignKey("person.id", ondelete="CASCADE"), primary_key=True)
+    seed: Mapped[int]
+    country: Mapped[bytes] = mapped_column(LargeBinary)  # as the browser that began it read the island
+    begun: Mapped[datetime] = _now()
+
+
+class Landing(Base):
+    """A creature that came ashore. All its descendants are of its line."""
+
+    __tablename__ = "landing"
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    person_id: Mapped[UUID] = mapped_column(ForeignKey("life.person_id", ondelete="CASCADE"), index=True)
+    creature_id: Mapped[UUID] = mapped_column(ForeignKey("creature.id", deferrable=True, initially="DEFERRED"), index=True)
+    line: Mapped[int]
+    at: Mapped[int]
+    x: Mapped[float]
+    y: Mapped[float]
+    many: Mapped[int]
+    genes: Mapped[list]
+
+
+class Chapter(Base):
+    """What is remembered of some steps of a life: how many there were, and what is worth seeing again."""
+
+    __tablename__ = "chapter"
+    person_id: Mapped[UUID] = mapped_column(ForeignKey("life.person_id", ondelete="CASCADE"), primary_key=True)
+    tick: Mapped[int] = mapped_column(primary_key=True)
+    page: Mapped[dict]
+
+
+class Moment(Base):
+    """A whole moment of a life, from which any later one can be lived again. Fewer are kept of long ago."""
+
+    __tablename__ = "moment"
+    person_id: Mapped[UUID] = mapped_column(ForeignKey("life.person_id", ondelete="CASCADE"), primary_key=True)
+    tick: Mapped[int] = mapped_column(primary_key=True)
+    state: Mapped[bytes] = mapped_column(LargeBinary)
+
+
 class Draft(Base):
     """A step of what someone writes in the playground. The latest is what it says now, readable or not."""
 

@@ -11,14 +11,18 @@ import { type Words, useWords } from '../words';
 import family from './family.json';
 import { PHOTO } from '../photo';
 import ashore from './story/ashore.webp';
+import alive from './story/alive.webp';
 import dress from './story/dress.webp';
 import lineage from './story/family.webp';
 import grows from './story/grows.webp';
 import hero from './story/hero.webp';
+import home from './story/home.webp';
 import hunt from './story/hunt.webp';
 import land from './story/land.webp';
 import meet from './story/meet.webp';
 import reshape from './story/reshape.webp';
+import settle from './story/settle.webp';
+import watch from './story/watch.webp';
 import worn from './story/worn.webp';
 import young from './story/young.webp';
 
@@ -29,7 +33,6 @@ const NONE: string[] = [];
 const OWN = [SAMPLE];
 const TURNS: Name[] = ['flower', 'eleven', 'warm', 'carved'];
 const STORY = { worn, young, land, hunt };
-const NEXT = 'hunt'; // what is not there yet
 
 /** One of the family, or the photo, as wide as it is told and room allows. */
 function Organism({ name, width, label, className = '', style }: { name: Name | 'photo'; width?: number; label?: string; className?: string; style?: CSSProperties }) {
@@ -93,7 +96,6 @@ export function About() {
             )}
             <section className="stage-of">
               <div>
-                {key === NEXT && <span className="soon">{t.guide.soon}</span>}
                 <h2>{title}</h2>
                 {text.map((p) => (
                   <p key={p}>{p}</p>
@@ -202,6 +204,9 @@ export function Guide() {
     ashore: seen(ashore),
     grows: seen(grows),
     reshape: seen(reshape),
+    settle: seen(settle),
+    watch: seen(watch),
+    home: seen(home),
   } satisfies Record<Step, ReactNode>;
   const parts = Object.keys(t.guide.steps) as Part[];
   return (
@@ -262,6 +267,7 @@ function Drawn({ text, label }: { text: string; label: string }) {
 const SITES: Record<string, string> = {
   'Karl Sims': 'https://www.karlsims.com/',
   'Genetic Images': 'https://www.karlsims.com/genetic-images.html',
+  'Evolved Virtual Creatures': 'https://www.karlsims.com/evolved-virtual-creatures.html',
   'Connection Machine': 'https://tamikothiel.com/cm/', // by its designer
 };
 
@@ -283,7 +289,8 @@ const Said = ({ text }: { text: string[] }) =>
     </p>
   ));
 
-const READING = [
+type Book = readonly [who: string, title: string, year: number, site: string];
+const GROWTH: Book[] = [
   ['D’Arcy Wentworth Thompson', 'On Growth and Form', 1917, 'https://www.gutenberg.org/ebooks/55264'],
   ['Alan Turing', 'The Chemical Basis of Morphogenesis', 1952, 'https://doi.org/10.1098/rstb.1952.0012'],
   ['Alfred Gierer, Hans Meinhardt', 'A Theory of Biological Pattern Formation', 1972, 'https://doi.org/10.1007/BF00289234'],
@@ -291,7 +298,38 @@ const READING = [
   ['John R. Koza', 'Genetic Programming: On the Programming of Computers by Means of Natural Selection', 1992, 'https://mitpress.mit.edu/9780262527910/genetic-programming/'],
   ['Hans Meinhardt', 'The Algorithmic Beauty of Sea Shells', 1995, 'https://doi.org/10.1007/978-3-662-13135-0'],
   ['Shigeru Kondo, Rihito Asai', 'A Reaction–Diffusion Wave on the Skin of the Marine Angelfish Pomacanthus', 1995, 'https://doi.org/10.1038/376765a0'],
-] as const;
+];
+/** Each idea that the life of the island rests on (Harley, 2026-12-25). One that is no longer used there leaves the list. */
+const LIFE: Book[] = [
+  ['Max Kleiber', 'Body Size and Metabolism', 1932, 'https://doi.org/10.3733/hilg.v06n11p315'],
+  ['Georgy Gause', 'The Struggle for Existence', 1934, 'https://archive.org/details/struggleforexist00gauz'],
+  ['Raymond Lindeman', 'The Trophic-Dynamic Aspect of Ecology', 1942, 'https://doi.org/10.2307/1930126'],
+  ['Carl Huffaker', 'Experimental Studies on Predation', 1958, 'https://doi.org/10.3733/hilg.v27n14p343'],
+  ['C. S. Holling', 'Some Characteristics of Simple Types of Predation and Parasitism', 1959, 'https://doi.org/10.4039/Ent91385-7'],
+  ['Daniel Janzen', 'Herbivores and the Number of Tree Species in Tropical Forests', 1970, 'https://doi.org/10.1086/282687'],
+  ['W. D. Hamilton', 'Geometry for the Selfish Herd', 1971, 'https://doi.org/10.1016/0022-5193(71)90189-5'],
+  ['Craig Reynolds', 'Flocks, Herds and Schools: A Distributed Behavioral Model', 1987, 'https://doi.org/10.1145/37401.37406'],
+  ['Karl Sims', 'Evolving Virtual Creatures', 1994, 'https://doi.org/10.1145/192161.192167'],
+  ['Larry Yaeger', 'PolyWorld: Life in a New Context', 1994, 'https://shinyverse.org/larryy/Yaeger.ALife3.pdf'],
+  ['Alan Bond, Alan Kamil', 'Visual Predators Select for Crypticity and Polymorphism in Virtual Prey', 2002, 'https://doi.org/10.1038/415609a'],
+  ['Randal Olson, Arend Hintze, Fred Dyer, David Knoester, Christoph Adami', 'Predator Confusion Is Sufficient to Evolve Swarming Behaviour', 2013, 'https://doi.org/10.1098/rsif.2013.0305'],
+];
+
+function Reading({ books }: { books: Book[] }) {
+  const { ideas } = useWords().guide;
+  return (
+    <div className="reading">
+      <h3>{ideas.reading}</h3>
+      <ul>
+        {books.map(([who, title, year, site]) => (
+          <li key={title}>
+            {who}, <a href={site}>{title}</a>, {year}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 export function Ideas() {
   const { ideas } = useWords().guide;
@@ -361,16 +399,17 @@ export function Ideas() {
             <Organism key={name} name={name} label={ideas.grown[i]} />
           ))}
         </figure>
-        <div className="reading">
-          <h3>{ideas.reading}</h3>
-          <ul>
-            {READING.map(([who, title, year, site]) => (
-              <li key={title}>
-                {who}, <a href={site}>{title}</a>, {year}
-              </li>
-            ))}
-          </ul>
+        <Reading books={GROWTH} />
+      </section>
+      <section className="nature">
+        <div>
+          <h2>{ideas.life[0]}</h2>
+          <Said text={ideas.life.slice(1)} />
         </div>
+        <figure>
+          <img src={alive} alt={ideas.alive} loading="lazy" style={{ borderRadius: outline(membrane('alive')) }} />
+        </figure>
+        <Reading books={LIFE} />
       </section>
       <section className="past">
         <h2>{ideas.history[0]}</h2>

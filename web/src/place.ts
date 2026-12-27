@@ -13,6 +13,7 @@ export type Place =
   | { screen: 'garden'; kept: boolean }
   | { screen: 'island'; ashore: boolean; image: string | null; place: string | null; reshape: Shaping | null } // the image or the place that is open, or the land that is tried
   | { screen: 'menagerie'; creature: string | null; young: Brood | null; wear?: string } // the creature that is open, among all or among young, or the image that one of them is to wear
+  | { screen: 'life'; creature: string | null } // what lives on the island, and the creature that is about to
   | { screen: 'descent'; creature: string } // where a creature comes from
   | { screen: 'keep'; image: string }
   | { screen: 'genes'; gene: string | null }
@@ -39,6 +40,7 @@ export function read(path: string, search = ''): Place {
   if (kind === 'new') return { screen: 'start', ...(query.get('from') === 'photo' && { photo: true }) };
   if (kind === 'evolution' && id)
     return { screen: 'pool', evolution: id, generation: query.get('generation'), image: query.get('image'), ...(query.has('aside') && { aside: true }), ...(query.has('large') && { large: true }) };
+  if (kind === 'garden' && id === 'island' && more === 'life') return { screen: 'life', creature: query.get('creature') };
   if (kind === 'garden' && id === 'island') return { screen: 'island', ashore: more === 'ashore', image: query.get('image'), place: query.get('place'), reshape: more === 'reshape' ? shaping(query) : null };
   if (kind === 'garden' && id === 'descent' && query.get('creature')) return { screen: 'descent', creature: query.get('creature')! };
   if (kind === 'garden' && id === 'menagerie') {
@@ -69,6 +71,7 @@ export function write(p: Place): string {
     if (p.reshape && p.reshape !== 'nothing') for (const [k, v] of Object.entries(p.reshape)) query.set(k, String(v));
     return `${BASE}garden/island${p.reshape ? '/reshape' : p.ashore ? '/ashore' : ''}${query.size ? `?${query}` : ''}`;
   }
+  if (p.screen === 'life') return `${BASE}garden/island/life${p.creature ? `?${new URLSearchParams({ creature: p.creature })}` : ''}`;
   if (p.screen === 'descent') return `${BASE}garden/descent?${new URLSearchParams({ creature: p.creature })}`;
   if (p.screen === 'menagerie') {
     if (p.young) query.set('young', p.young.of.join()), query.set('seed', String(p.young.seed));
@@ -96,6 +99,9 @@ export const menagerie = (creature: string | null = null, young: Brood | null = 
 
 /** Where a creature comes from. */
 export const descent = (creature: string): Place => ({ screen: 'descent', creature });
+
+/** Life on the island, where a creature goes ashore if one is said. */
+export const life = (creature: string | null = null): Place => ({ screen: 'life', creature });
 
 const listeners = new Set<() => void>();
 

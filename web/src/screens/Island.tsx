@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Refusal, api } from '../api';
 import { Link, Trouble, Waiting, useMe, useGathered, useWork } from '../pieces';
 import { photoOf } from '../photo';
-import { type Place, type Shaping, go, island } from '../place';
+import { type Place, type Shaping, go, island, life } from '../place';
 import { useWords } from '../words';
 import { type Each, type Garden, type Keepsake, type Making, type Own, type Wearable, dress, each, gather, grownWild, isOwn, keepsakes } from '../world/garden';
 import { ROLES, type Role } from '../world/places';
@@ -83,7 +83,7 @@ function Grown({ ashore, image, place, reshape }: At) {
   const settle = (): void =>
     void work(async () => {
       await api.reshape(land!);
-      setGarden((g) => g && { ...g, land: land!, free: [] });
+      setGarden((g) => g && { ...g, land: land!, free: [], alive: false });
       go(island(), true);
     });
 
@@ -107,6 +107,9 @@ function Grown({ ashore, image, place, reshape }: At) {
           <div className="choices">
             <Link className="go" to={island({}, true)}>
               {t.island.ashore}
+            </Link>
+            <Link className="quiet" to={life()}>
+              {t.life.title}
             </Link>
             <Link className="quiet" to={island({ reshape: 'nothing' })}>
               {t.island.reshape.title}
@@ -135,7 +138,7 @@ function Grown({ ashore, image, place, reshape }: At) {
       )}
       {dressed && role && <PlaceCard key={role} role={role} on={dressed[role]} images={images} own={Object.values(own!)} chosen={!!chosen[role]} photos={photosFor(role)} onChoose={(image) => choose(role, image)} onShut={shut} />}
       {dressed && !role && open && <ImageCard key={open.id} image={open} places={ROLES.filter((r) => dressed[r] === open)} onChoose={(r) => choose(r, open)} onShut={shut} />}
-      {garden && reshape && <Reshape making={garden.making} mine={garden.land} shown={land} tried={tried} from={typeof reshape === 'object' && 'from' in reshape ? reshape.from : null} images={images.filter((k) => !photoOf(k))} onSettle={settle} onShut={shut} />}
+      {garden && reshape && <Reshape alive={garden.alive} making={garden.making} mine={garden.land} shown={land} tried={tried} from={typeof reshape === 'object' && 'from' in reshape ? reshape.from : null} images={images.filter((k) => !photoOf(k))} onSettle={settle} onShut={shut} />}
       <Waiting when={!world && !trouble && !unseen} />
     </main>
   );

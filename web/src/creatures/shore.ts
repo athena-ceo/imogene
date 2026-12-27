@@ -31,13 +31,13 @@ export function haunt(land: Land): Spot {
   return best;
 }
 
-class Shore implements Place {
-  private island: Island;
+export class Shore implements Place {
+  readonly island: Island;
   readonly far = 900;
   readonly facing: number;
   readonly home: THREE.Vector3;
 
-  constructor(skins: Skins<string>, { nature, land }: Isle) {
+  constructor(readonly skins: Skins<string>, { nature, land }: Isle) {
     this.island = new Island(skins, nature, land);
     const { x, z } = haunt(land);
     this.home = new THREE.Vector3(x, this.ground(x, z), z);

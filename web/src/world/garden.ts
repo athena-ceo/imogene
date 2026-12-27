@@ -19,8 +19,9 @@ export const isWild = (image: Wearable): image is Wild => 'wild' in image;
 export type Each<T> = Readonly<Record<Role, T>>;
 /** The code that makes islands, only fetched here. */
 export type Making = typeof import('./isle');
-/** A garden, from the oldest image, its island, what was chosen for it, and which of the images Imogene may place there. */
-export type Garden = { images: Keepsake[]; photos: Photo[]; land: Seedling; free: readonly string[]; chosen: Partial<Record<string, Wearing>>; own: Each<Own>; making: Making };
+/** A garden, from the oldest image, its island, what was chosen for it, and which of the images Imogene may place there, and whether
+ * animals live on it. */
+export type Garden = { images: Keepsake[]; photos: Photo[]; land: Seedling; free: readonly string[]; chosen: Partial<Record<string, Wearing>>; own: Each<Own>; making: Making; alive: boolean };
 
 /** Kept images, with what the island needs to know of them. */
 export async function keepsakes(kept: Kept[]): Promise<Keepsake[]> {
@@ -36,8 +37,8 @@ export async function keepsakes(kept: Kept[]): Promise<Keepsake[]> {
 
 /** `kept` is all that the person kept, the latest first. */
 export async function gather(kept: Kept[]): Promise<Garden> {
-  const [{ land, worn, free }, photos, images, { OWN }, making] = await Promise.all([api.island(), api.photos(), keepsakes(kept.toReversed()), import('./own'), import('./isle')]);
-  return { images, photos, land, free, chosen: worn, own: each((r) => ({ ...given(r, OWN[r]), own: r })), making };
+  const [{ land, worn, free, alive }, photos, images, { OWN }, making] = await Promise.all([api.island(), api.photos(), keepsakes(kept.toReversed()), import('./own'), import('./isle')]);
+  return { images, photos, land, free, chosen: worn, own: each((r) => ({ ...given(r, OWN[r]), own: r })), making, alive };
 }
 export const each = <T,>(of: (r: Role) => T): Each<T> => Object.fromEntries(ROLES.map((r) => [r, of(r)])) as Record<Role, T>;
 const given = (r: Role, worn: Image): Given => ({ ...PLACES[r], id: r, urls: [], formula: worn.formula, tree: worn.tree, worn });

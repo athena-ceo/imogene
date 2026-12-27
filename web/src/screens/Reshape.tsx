@@ -34,8 +34,8 @@ function Map({ of, making }: { of: Seedling; making: Making }) {
   return <canvas ref={canvas} width={MAP} height={MAP} />;
 }
 
-/** `shown` is the land on the screen, none while it is read from an image; `from` is that image. */
-export function Reshape({ making, mine, shown, tried, from, images, onSettle, onShut }: { making: Making; mine: Seedling; shown: Seedling | null; tried: Seedling[]; from: string | null; images: Keepsake[]; onSettle: () => void; onShut: () => void }) {
+/** `alive` is whether animals live there now; `shown` is the land on the screen, none while it is read from an image; `from` is that image. */
+export function Reshape({ alive, making, mine, shown, tried, from, images, onSettle, onShut }: { alive: boolean; making: Making; mine: Seedling; shown: Seedling | null; tried: Seedling[]; from: string | null; images: Keepsake[]; onSettle: () => void; onShut: () => void }) {
   const t = useWords();
   const say = t.island.reshape;
   const [side, setSide] = useState<Side>(from ? 'image' : 'chance'); // the one that a phone shows: it has room for one
@@ -102,6 +102,7 @@ export function Reshape({ making, mine, shown, tried, from, images, onSettle, on
       </div>
       {shown && shown !== mine && (
         <div className="foot">
+          {alive && <p>{say.ends}</p>}
           <button className="go" onClick={onSettle}>
             {say.make}
           </button>

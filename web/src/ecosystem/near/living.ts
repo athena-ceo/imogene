@@ -1,0 +1,302 @@
+// Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
+// The living island as a screen shows it: where and when one is, who lives there, and what is worth seeing. It goes on by
+// itself only while someone watches. view.ts draws it, visit.ts lives a moment of it again.
+import type { Creature } from '../../creatures/genes';
+import { grow } from '../../creatures/growth';
+import type { Sitter } from '../../creatures/portraits';
+import type { Named } from '../../creatures/wardrobe';
+import { type Living as Diet, living } from '../census';
+import { Chronicle, EACH, type Lived, type Page, type Scene } from '../chronicle';
+import { ashore, type Country } from '../country';
+import { Ecosystem, type Landing, type Moment, type Mood } from '../ecosystem';
+import type { Asked, Told } from '../life.worker';
+import LifeWorker from '../life.worker?worker';
+import { Bodies, traits } from './bodies';
+import { View, type Where } from './view';
+import { type Seen, Visit } from './visit';
+
+const AHEAD = 600; // steps lived before they are shown
+const BACK = 25; // steps
+const BIRTH = 5; // steps before a birth
+const AFTER = 60; // steps after a scene, to look for the next
+const TENSE = 0.4; // time slows by itself around a strike
+const MANY = 16; // of each creature that comes ashore
+const LATER = 2500; // steps that hunters come after the others, when there are no animals yet: they need prey
+const SHOWS = 150; // milliseconds between two times that what is written changes
+const RECALLS = 3000; // steps whose sights are found again at once
+
+/** A creature whose descendants live here. */
+export type Settler = { line: number; key: string; name: string; creature: Creature; skin: Named };
+export type Coming = Settler & { hunts: boolean };
+/** What an animal is doing, for whoever watches. */
+export type Doing = Mood | 'strike' | 'caught' | 'died';
+/** The animal that is followed. */
+export type One = { id: number; diet: Diet; doing: Doing; lived: number; line: number; generation: number; other: 'prey' | 'hunter' | null; young: boolean; parent: boolean; kind: number; branched: boolean };
+/** What the screen says, a few times a second. */
+export type Look = { tick: number; now: number; page?: Page; there: 'above' | 'coming' | 'below'; playing: boolean; hunt: boolean; birth: boolean; one: One | null };
+/** All that is kept of a life. `pages` and `moments` only go as far as `last`, from which it goes on. */
+export type Past = { landings: Landing[]; pages: Page[]; moments: number[]; last: Moment | null };
+export type Heard = { onLook: (l: Look) => void; onLost: () => void; onLived?: (l: Lived) => void; fetch?: (tick: number) => Promise<Moment> };
+
+export class Living {
+  readonly chronicle: Chronicle;
+  private settlers = new Map<number, Settler>();
+  private visit: Visit | null = null;
+  private coming: { visit: Visit | null; who: number | null; spot: { x: number; y: number } | null } | null = null;
+  private asked = 0; // times one has asked to be somewhere: only the last counts
+  private at: number;
+  private worker = new LifeWorker();
+  private recalled: ((m: Moment) => void) | null = null;
+  private recalling = 0;
+  private until = 0;
+  private landed: ((l: Landing[]) => void) | null = null;
+  private frame = 0;
+  private last = 0;
+  private shown = 0;
+  private bodies: Bodies;
+  private view!: View;
+  playing = true;
+  /** The timeline is being moved. */
+  holding = false;
+  /** Steps in a second: from the air, and among them. */
+  pace = { above: 200, below: 2 };
+
+  static async open(stage: HTMLElement, seed: number, where: Where, settlers: readonly Settler[], past: Past, heard: Heard): Promise<Living> {
+    const l = new Living(seed, settlers, past, heard);
+    const looks = { bodies: l.bodies, ancestor: (line: number) => ({ skin: l.settlers.get(line)!.skin, grain: l.settlers.get(line)!.creature.grain, genes: Float64Array.from(l.landings.find((x) => x.line === line)!.genes) }) };
+    l.view = await View.open(stage, where, looks, {
+      onPick: (id, spot) => {
+        if (l.visit && id !== null) l.follow(id);
+        else if (!l.visit && spot && l.landings.length) void l.come(l.at, null, spot);
+      },
+      onRise: l.rise,
+      onFall: (spot) => void (!l.coming && l.landings.length && l.come(l.at, null, spot)),
+      onLost: heard.onLost,
+    });
+    l.begin(past.last);
+    return l;
+  }
+
+  private constructor(private seed: number, settlers: readonly Settler[], past: Past, private heard: Heard) {
+    this.landings = [...past.landings];
+    for (const s of settlers) this.settlers.set(s.line, s);
+    this.bodies = new Bodies(seed, (line) => this.settlers.get(line)!.creature);
+    this.chronicle = new Chronicle(heard.fetch);
+    for (const page of past.pages) this.chronicle.add({ page });
+    for (const m of past.moments) this.chronicle.has(m);
+    if (past.last) this.chronicle.has(past.last.tick, past.last);
+    this.at = this.chronicle.now;
+  }
+  private landings: Landing[];
+
+  get country(): Country {
+    return this.view.country;
+  }
+
+  private begin(from: Moment | null): void {
+    this.worker.onmessage = ({ data }: MessageEvent<Told>) => {
+      if ('lived' in data) {
+        this.chronicle.add(data.lived);
+        this.heard.onLived?.(data.lived);
+      } else if ('landed' in data) {
+        this.landings.push(...data.landed);
+        this.landed?.(data.landed);
+      } else if ('seen' in data) this.chronicle.see(data.seen);
+      else this.recalled?.(data.recalled);
+    };
+    this.tell({ do: 'begin', seed: this.seed, country: this.country, landings: this.landings, from });
+    this.view.sow(this.empty().ground.thicket);
+    this.last = performance.now();
+    this.frame = requestAnimationFrame(this.next);
+  }
+  private tell = (a: Asked): void => this.worker.postMessage(a);
+  private empty = (): Ecosystem => new Ecosystem(this.seed, this.country, this.landings);
+
+  // ---- who lives here
+
+  portrait = (s: Sitter): Promise<string | null> => this.view.portrait(s);
+
+  /** They come ashore now, each where the ground suits it. */
+  async land(coming: readonly Coming[]): Promise<Landing[]> {
+    const first = !this.landings.length;
+    this.rise();
+    this.at = this.chronicle.now;
+    this.playing = true;
+    const landings = coming.map(({ hunts, ...s }) => {
+      this.settlers.set(s.line, s);
+      const genes = traits(grow(s.creature), this.view.light(s.skin), hunts);
+      return { line: s.line, genes, ...ashore(this.country, genes, this.view.landing), many: MANY };
+    });
+    const done = new Promise<Landing[]>((yes) => (this.landed = yes));
+    this.tell({ do: 'land', landings, after: coming.map(({ hunts }) => (first && hunts ? LATER : 1)) });
+    return done;
+  }
+
+  // ---- coming and going
+
+  /** The nearest moment before a step is lived again up to it, away from the page. */
+  private async recall(until: number): Promise<Moment | null> {
+    const from = await this.chronicle.before(until);
+    if (until < 1 || from?.tick === until) return from;
+    return new Promise((yes) => {
+      this.recalled = yes;
+      this.tell({ do: 'recall', from, until });
+    });
+  }
+
+  /** Be there at a step: beside someone, or at a place. */
+  async come(tick: number, who: number | null, spot: { x: number; y: number } | null): Promise<void> {
+    const wanted = Math.max(1, Math.min(this.chronicle.now - 3, Math.floor(tick)));
+    const asked = ++this.asked;
+    const coming = (this.coming = { visit: null as Visit | null, who, spot });
+    if (!this.visit) this.at = wanted;
+    if (spot) {
+      this.view.followed = null;
+      this.view.fly(spot, this.visit ? undefined : 16);
+    }
+    this.look();
+    const from = await this.recall(wanted - 2);
+    if (asked !== this.asked) return;
+    const island = this.empty();
+    if (from) island.restore(from);
+    // whoever is there needs a body
+    await Promise.all([...new Set(island.animals.map((a) => a.line))].map((line) => this.bodies.body([...island.kinds.values()].find((k) => k.line === line && !k.of)!.id, island.kinds)));
+    if (asked === this.asked) coming.visit = new Visit(island, wanted, this.view.stride, this.chronicle.keep);
+  }
+
+  private arrive(): void {
+    if (!this.coming?.visit?.arrive(() => performance.now(), 9)) return;
+    const { who, spot, visit } = this.coming;
+    this.visit = visit;
+    this.coming = null;
+    const near = spot && [...visit.seen.values()].map((s) => ({ s, d: Math.hypot(s.x - spot.x, s.y - spot.y) })).filter(({ d }) => d < 7).sort((a, b) => a.d - b.d)[0]?.s;
+    const found = (who !== null && visit.seen.get(who)) || near;
+    this.playing = true;
+    if (found) this.follow(found.animal.id);
+    this.look();
+  }
+
+  follow = (id: number): void => {
+    const s = this.visit?.seen.get(id);
+    if (!s) return;
+    this.view.followed = id;
+    this.view.fly(s);
+    this.look();
+  };
+  leave = (): void => void ((this.view.followed = null), this.look());
+
+  rise = (): void => {
+    if (!this.visit && !this.coming) return;
+    this.at = Math.min(this.chronicle.now, this.tick);
+    this.asked++;
+    this.visit = this.coming = null;
+    this.playing = false;
+    this.view.fly(null);
+    this.look();
+  };
+
+  scene = (what: Scene['what']): void => {
+    const next = this.chronicle.scene(what, this.tick + (this.visit ? AFTER : 1));
+    if (next) void this.come(next.tick - next.lead, next.who, next);
+  };
+  earlier = (): void => void (this.visit && this.come(this.visit.tick - BACK, this.view.followed, null));
+  /** Come down to one of a family, wherever one is, or go on to the next of them. */
+  meet = (line: number): void => {
+    const all = this.chronicle.sight(Math.floor(this.at / EACH) * EACH);
+    if (this.visit) {
+      const ids = [...this.visit.seen.values()].filter((x) => x.animal.line === line && x.fallen < 0).map((x) => x.animal.id).sort((a, b) => a - b);
+      const next = ids.find((id) => id > (this.view.followed ?? 0)) ?? ids[0];
+      return void (next && this.follow(next));
+    }
+    for (let k = 0; all && k < all.all.length; k += 5) if (all.all[k + 4] === line) return void this.come(all.tick, all.all[k]!, { x: all.all[k + 1]!, y: all.all[k + 2]! });
+  };
+  play = (): void => {
+    this.playing = !this.playing;
+    this.look();
+  };
+  /** Go to another moment, in the same place. */
+  move = (tick: number, settled: boolean): void => {
+    this.holding = !settled;
+    if (!this.visit) this.at = Math.min(this.chronicle.now, tick);
+    else if (settled) void this.come(tick, null, this.view.middle());
+    this.look();
+  };
+
+  about = (): void => void (this.visit && this.follow(this.visit.seen.get(this.view.followed!)!.about));
+  young = (): void => void this.follow(this.youngest(this.view.followed!)!);
+  parent = (): void => {
+    const { born, parent } = this.visit!.seen.get(this.view.followed!)!.animal;
+    void this.come(born - BIRTH, parent, null);
+  };
+  /** From the first kind that branched off the creature that came ashore to this one. */
+  line = async (kind: number): Promise<{ kind: number; creature: Creature }[]> => {
+    const { kinds } = this.visit!;
+    const all: { kind: number; creature: Creature }[] = [];
+    for (let k = kinds.get(kind)!; k.of; k = kinds.get(k.of)!) all.unshift({ kind: k.id, creature: (await this.bodies.body(k.id, kinds)).creature });
+    return all;
+  };
+  private youngest = (id: number): number | undefined => [...this.visit!.seen.values()].filter((s) => s.animal.parent === id && s.fallen < 0).sort((a, b) => b.animal.born - a.animal.born)[0]?.animal.id;
+
+  // ---- time
+
+  /** The moment shown, wherever one is. */
+  get tick(): number {
+    return this.visit?.tick ?? this.at;
+  }
+
+  private next = (time: number): void => {
+    this.frame = requestAnimationFrame(this.next);
+    if (document.visibilityState !== 'visible') return;
+    const dt = Math.min(0.05, Math.max(0, time - this.last) / 1000);
+    this.last = time;
+    const until = this.landings.length ? Math.ceil((this.tick + AHEAD) / EACH) * EACH : 0;
+    if (until > this.until) this.tell({ do: 'until', tick: (this.until = until) });
+    if (this.coming) this.arrive();
+    const { visit, view } = this;
+    if (visit) {
+      if (this.playing && !this.coming && visit.tick < this.chronicle.now - 4) {
+        const tense = view.followed !== null && visit.tense(view.followed);
+        visit.advance(Math.min(1, dt * this.pace.below * (tense ? TENSE : 1)));
+      }
+      visit.events.length = 0;
+      view.below(visit);
+    } else {
+      if (this.playing && !this.holding && !this.coming) this.at = Math.min(this.chronicle.now, this.at + dt * this.pace.above);
+      this.above();
+    }
+    view.moment(dt);
+    if (time - this.shown > SHOWS) {
+      this.shown = time;
+      this.look();
+    }
+  };
+
+  private above(): void {
+    const tick = Math.max(EACH, Math.floor(this.at / EACH) * EACH);
+    const here = this.chronicle.sight(tick);
+    if (here) return this.view.above(here, this.chronicle.sight(tick + EACH) ?? here, Math.min(1, Math.max(0, this.at - tick) / EACH));
+    if (!this.landings.length || tick > this.chronicle.now || this.coming || this.holding || tick === this.recalling) return;
+    this.recalling = tick; // it was lived too long ago to be remembered, so it is lived again
+    void this.recall(Math.min(this.chronicle.now, tick + RECALLS));
+  }
+
+  private look(): void {
+    const { chronicle, tick } = this;
+    const s = this.view.followed === null ? undefined : this.visit?.seen.get(this.view.followed);
+    const has = (what: Scene['what']): boolean => chronicle.scenes.some((x) => x.what === what);
+    this.heard.onLook({ tick, now: chronicle.now, page: chronicle.page(tick), there: this.coming ? 'coming' : this.visit ? 'below' : 'above', playing: this.playing, hunt: has('hunt'), birth: has('birth'), one: s ? this.one(s) : null });
+  }
+
+  private one(s: Seen): One {
+    const { id, age, span, store, line, kind, generation, parent } = s.animal;
+    const doing: Doing = s.fallen >= 0 ? (age < span && store > 0 ? 'caught' : 'died') : s.up > 0 ? 'strike' : s.mood;
+    const other = (s.mood === 'hunt' || s.mood === 'flee') && this.visit!.seen.has(s.about) ? (s.mood === 'flee' ? 'hunter' : 'prey') : null;
+    return { id, diet: living(s.animal), doing, lived: Math.min(100, Math.round((age / span) * 100)), line, generation, other, young: this.youngest(id) !== undefined, parent: parent > 0, kind, branched: !!this.visit!.kinds.get(kind)!.of };
+  }
+
+  close(): void {
+    cancelAnimationFrame(this.frame);
+    this.worker.terminate();
+    this.view.close();
+  }
+}

@@ -2,6 +2,7 @@
 // Where creatures are bred and given their flesh, away from the page, which goes on moving meanwhile.
 import { chance } from './exact';
 import { type Flesh, flesh } from './flesh';
+import { Hands } from './hands';
 import { type Creature, mate, mutate, unlike } from './genes';
 import { grow } from './growth';
 import type { Level } from './life';
@@ -34,71 +35,8 @@ export function serve(wish: Wish): Born {
   return { creature: best.creature, flesh: flesh(grow(best.creature)), way: best.way, tried };
 }
 
-type Hand = { worker: Worker; busy: ((born: Born) => void) | null };
-
-/** Several hands at once, or none where a page may not have them: then it does the work itself, between two moments. */
-export class Nursery {
-  private hands: Hand[] = [];
-  private waiting: { wish: Wish; done: (born: Born) => void }[] = [];
-  private alone = false;
-
-  constructor(make: () => Worker, many = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 2))) {
-    const surrender = (): void => {
-      if (this.alone) return;
-      this.alone = true;
-      for (const h of this.hands) h.worker.terminate();
-      this.hands = [];
-      void this.byItself();
-    };
-    try {
-      for (let i = 0; i < many; i++) {
-        const hand: Hand = { worker: make(), busy: null };
-        hand.worker.onmessage = ({ data }: MessageEvent<Born>) => {
-          const done = hand.busy;
-          hand.busy = null;
-          this.next();
-          done?.(data);
-        };
-        hand.worker.onerror = surrender;
-        this.hands.push(hand);
-      }
-    } catch {
-      surrender();
-    }
-  }
-
-  ask(wish: Wish): Promise<Born> {
-    return new Promise((done) => {
-      this.waiting.push({ wish, done });
-      if (this.alone) void this.byItself();
-      else this.next();
-    });
-  }
-
-  private given: { wish: Wish; done: (born: Born) => void }[] = [];
-  private next(): void {
-    for (const h of this.hands) {
-      if (h.busy) continue;
-      const job = this.waiting.shift();
-      if (!job) return;
-      this.given.push(job);
-      h.busy = (born) => {
-        this.given.splice(this.given.indexOf(job), 1);
-        job.done(born);
-      };
-      h.worker.postMessage(job.wish);
-    }
-  }
-
-  private working = false;
-  private async byItself(): Promise<void> {
-    this.waiting.unshift(...this.given.splice(0));
-    if (this.working) return;
-    this.working = true;
-    for (let job = this.waiting.shift(); job; job = this.waiting.shift()) {
-      await new Promise((r) => setTimeout(r, 30));
-      job.done(serve(job.wish));
-    }
-    this.working = false;
+export class Nursery extends Hands<Wish, Born> {
+  constructor(make: () => Worker) {
+    super(make, serve);
   }
 }

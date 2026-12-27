@@ -40,9 +40,9 @@ def test_an_island_is_reshaped_and_what_was_put_on_it_stays(member, browser):
     member.put("/api/island/sky", json={"kept": mine})
     for land in ({"seed": 7}, {"seed": 7, "relief": HILLS}, {"seed": 999_999_999}):  # a land by chance is no longer that of an image
         assert member.put("/api/island", json=land).status_code == 204
-        assert island(member) == {"land": land, "worn": {"sky": {"kept": mine}}, "free": []}
+        assert island(member) == {"land": land, "worn": {"sky": {"kept": mine}}, "free": [], "alive": False}
     assert member.delete("/api/kept/" + mine).status_code == 204
-    assert island(member) == {"land": {"seed": 999_999_999}, "worn": {}, "free": []}
+    assert island(member) == {"land": {"seed": 999_999_999}, "worn": {}, "free": [], "alive": False}
 
 
 def test_on_another_land_imogene_places_only_what_is_kept_from_then_on(member):

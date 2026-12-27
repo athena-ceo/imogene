@@ -5,6 +5,7 @@ from uuid import uuid4
 
 from test_creatures import born, change, first_image
 from test_evolutions import begin
+from test_life import come
 
 
 def journey(browser):
@@ -17,7 +18,7 @@ def keep(browser, image, name="Low tide"):
     return browser.put("/api/kept", json={"image": image, "name": name}).json()["kept"]
 
 
-NOTHING = {"kept": 0, "shaped": False}
+NOTHING = {"kept": 0, "shaped": False, "alive": False}
 
 
 def test_nothing_is_there_before_anything_is_made(browser, member):
@@ -73,7 +74,9 @@ def test_an_island_counts_once_its_land_was_chosen(member):
     member.put("/api/island/sky", json={"own": "shell"})
     assert not journey(member)["shaped"]
     member.put("/api/island", json={"seed": 7})
-    assert journey(member)["shaped"]
+    assert journey(member)["shaped"] and not journey(member)["alive"]
+    come(member, [born(member)])
+    assert journey(member)["alive"]
 
 
 def test_what_someone_made_is_nobody_elses(member, browser):

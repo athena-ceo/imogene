@@ -5,7 +5,7 @@ import type { Body } from './growth';
 export type Flesh = { position: Float32Array; index: Uint32Array; rings: Uint16Array; weights: Float32Array };
 type Bone = { a: number; b: number; limb: number; from: number[]; way: number[]; long: number; r: number[]; u: number[]; wa: number; wb: number; ha: number; hb: number };
 
-const CELLS = 92; // along the longest side
+const CELLS = 92; // along the longest side, unless fewer will do from afar
 const SMOOTH = 0.55; // how much of a limb's thickness goes into its joint
 
 const middle = (p: Float64Array, ring: number): number[] => [0, 1, 2].map((k) => (p[ring * 12 + k]! + p[ring * 12 + 3 + k]! + p[ring * 12 + 6 + k]! + p[ring * 12 + 9 + k]!) / 4);
@@ -44,7 +44,7 @@ function far(o: Bone, x: number, y: number, z: number, along: { t: number }): nu
   return (near * (near - 1)) / slope;
 }
 
-export function flesh(body: Body): Flesh {
+export function flesh(body: Body, fine = CELLS): Flesh {
   const all = bones(body);
   const { points, rings } = body;
   const low = [Infinity, Infinity, Infinity];
@@ -55,7 +55,7 @@ export function flesh(body: Body): Flesh {
     high[i % 3] = Math.max(high[i % 3]!, points[i]!);
   }
   const span = Math.max(...high.map((v, i) => v - low[i]!)) + widest;
-  const cell = Math.max(span / CELLS, 0.014);
+  const cell = Math.max(span / fine, 0.014);
   const pad = widest * 0.7 + cell * 3;
   const n = high.map((v, i) => Math.ceil((v - low[i]! + 2 * pad) / cell) + 1) as [number, number, number];
   const start = low.map((v) => v - pad);

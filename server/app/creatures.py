@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from .account import Admitted, Database, Member, Visitor
 from .evolutions import ImageOut, Photos, expression, image_out, my_individual, photos_of
-from .models import Creature, Individual, Kept, Person
+from .models import Creature, Individual, Kept, Landing, Person
 from .refusals import refuse
 
 router = APIRouter(prefix="/api/creatures", tags=["creatures"], dependencies=[Admitted])
@@ -95,7 +95,7 @@ def creature_out(c: Creature) -> CreatureOut:
     )
 
 
-def _mine(db: Session, person: Person, id: UUID) -> Creature:
+def mine(db: Session, person: Person, id: UUID) -> Creature:
     found = db.get(Creature, id)
     if found is None or found.person_id != person.id:
         raise refuse(404, "creature_missing")
@@ -110,6 +110,8 @@ def _forget(db: Session, c: Creature | None) -> None:
     """Take away what nothing needs any more: the creature, then those of its ancestors that were there only for it."""
     while c and c.kept is None and c.founder is None:
         if db.scalar(select(Creature.id).where(or_(Creature.parent_id == c.id, Creature.other_id == c.id)).limit(1)):
+            return
+        if db.scalar(select(Landing.id).where(Landing.creature_id == c.id).limit(1)):  # its descendants live on the island
             return
         above = [db.get(Creature, p) for p in {c.parent_id, c.other_id} if p]
         db.delete(c)
@@ -143,7 +145,7 @@ def menagerie(db: Database, person: Visitor) -> Menagerie:
 @router.post("", status_code=201, response_model_exclude_none=True)
 def born(n: Newborn, db: Database, person: Member) -> CreatureOut:
     """Remember a creature: one that is kept, or one that is bred from. One that everyone begins with is there once."""
-    parents = [_mine(db, person, p).id for p in dict.fromkeys(n.parents)]
+    parents = [mine(db, person, p).id for p in dict.fromkeys(n.parents)]
     row = insert(Creature).values(
         person_id=person.id, genes=n.genes, name=n.name, founder=n.founder, **_worn(db, person, n.skin),
         parent_id=parents[0] if parents else None, other_id=parents[1] if len(parents) > 1 else None,
@@ -159,7 +161,7 @@ def born(n: Newborn, db: Database, person: Member) -> CreatureOut:
 @router.patch("/{id}", status_code=204)
 def change(id: UUID, change: Change, db: Database, person: Member) -> None:
     """Rename a creature, dress it, let it go or have it back."""
-    c = _mine(db, person, id)
+    c = mine(db, person, id)
     if change.name:
         c.name = change.name
     if change.skin:

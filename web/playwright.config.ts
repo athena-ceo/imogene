@@ -8,7 +8,7 @@ export default defineConfig({
   // which would show where drawing.spec.ts compares images dot by dot
   projects: [
     { name: 'images', testMatch: 'drawing.spec.ts' },
-    { name: 'worlds', testMatch: ['island.spec.ts', 'creatures.spec.ts'] },
+    { name: 'worlds', testMatch: ['island.spec.ts', 'creatures.spec.ts', 'near.spec.ts'] },
   ],
   fullyParallel: true,
   workers: 3,

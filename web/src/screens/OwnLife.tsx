@@ -1,0 +1,95 @@
+// Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
+// What lives on someone's own island: their creatures come ashore, and all of it is remembered.
+import { useEffect, useRef, useState } from 'react';
+import { type Beast, Refusal, api } from '../api';
+import { type Home, everyone, gather, keyOf, remember, whole, wornBy } from '../creatures/home';
+import { keepLine } from '../ecosystem/near/descent';
+import { Keeper, type Kept, fetched, recall } from '../ecosystem/near/keeper';
+import { useMine } from '../journey/mine';
+import { Trouble, useMe, useWork } from '../pieces';
+import { descent, go, life } from '../place';
+import { type Words, useWords } from '../words';
+import { each } from '../world/garden';
+import { Outside } from './Garden';
+import { type Alive, Life } from './Life';
+
+/** It needs an account, as the garden does. */
+export function OwnLife({ creature }: { creature: string | null }) {
+  const { me } = useMe();
+  if (!me) return <main />;
+  return me.email ? <Remembered creature={creature} /> : <Outside />;
+}
+
+function Remembered({ creature }: { creature: string | null }) {
+  const t = useWords();
+  const { trouble, work } = useWork();
+  const { again: grown } = useMine(); // the menu, with the first who come ashore
+  const [alive, setAlive] = useState<Alive | null>(null);
+  const [unsaved, setUnsaved] = useState<Refusal | null>(null);
+  const [times, setTimes] = useState(0); // more than once if life went on elsewhere, or if the graphics card was taken back
+  const words = useRef(t);
+  words.current = t;
+  useEffect(() => {
+    let gone = false;
+    let keeper: Keeper | undefined;
+    void work(async () => {
+      const [home, kept, { isle }] = await Promise.all([gather(), api.life().then(recall), import('../world/isle')]);
+      if (gone) return;
+      const again = (): void => void (gone || setTimes((n) => n + 1));
+      keeper = new Keeper(kept, home.beach.land.seed, (r) => {
+        if (gone) return;
+        setUnsaved(r);
+        if (r?.code === 'life_elsewhere') again();
+      });
+      setAlive(living(home, kept, isle(home.beach.land), keeper, again, grown, words.current));
+    });
+    const away = (): void => void (document.visibilityState === 'hidden' && keeper?.flush());
+    document.addEventListener('visibilitychange', away);
+    return () => {
+      gone = true;
+      document.removeEventListener('visibilitychange', away);
+      void keeper?.flush();
+    };
+  }, [times]); // eslint-disable-line
+  return (
+    <Life alive={alive} first={creature} onChosen={() => creature && go(life(), true)}>
+      <Trouble with={trouble ?? unsaved} />
+    </Life>
+  );
+}
+
+function living(home: Home, kept: Kept, isle: Alive['where']['isle'], keeper: Keeper, again: () => void, grown: () => void, t: Words): Alive {
+  const { beach, wardrobe } = home;
+  let { beasts } = home;
+  const put = (b: Beast): Beast => {
+    beasts = [...beasts.filter((x) => x.id !== b.id), b];
+    return b;
+  };
+  const nameOf = (b: Beast): string => (b.founder && t.menagerie.names[b.founder]) || b.name;
+  const settlers = [...new Map(kept.landings.map((l) => [l.line, l.creature]))].map(([line, id]) => {
+    const b = beasts.find((x) => x.id === id)!;
+    const skin = wornBy(wardrobe, b.skin);
+    return { line, key: keyOf(b), name: nameOf(b), skin, creature: whole({ genes: b.genes, skin }, wardrobe) };
+  });
+  const kinds = everyone(home, t);
+  const beastOf = (key: string): Beast | undefined => beasts.find((b) => keyOf(b) === key);
+  return {
+    seed: beach.land.seed,
+    where: { isle, worn: each((r) => beach.worn[r].worn), country: kept.country },
+    past: kept,
+    settlers,
+    kinds,
+    wardrobe,
+    keeping: {
+      again: () => void keeper.flush().then(again),
+      fetch: fetched,
+      onLived: (l) => keeper.lived(l),
+      // the server has to know of those who come
+      invite: async (keys) => {
+        for (const key of keys) if (!beastOf(key)) put(await remember(kinds.find((k) => k.key === key)!, {}));
+      },
+      onLanded: (landings, country) => void keeper.landed(landings.map(({ key, ...l }) => ({ ...l, creature: beastOf(key)!.id })), country).then(grown),
+      keep: async (key, line) => descent(keyOf(put(await keepLine(beastOf(key)!, line, beasts)))),
+    },
+  };
+}

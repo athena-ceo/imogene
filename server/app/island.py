@@ -14,7 +14,8 @@ from sqlalchemy.orm import Session
 from . import photos
 from .account import Admitted, Database, Member
 from .evolutions import my_kept
-from .models import Individual, Island, Kept, Person, Worn
+from .life import end
+from .models import Individual, Island, Kept, Life, Person, Worn
 
 router = APIRouter(prefix="/api/island", tags=["island"], dependencies=[Admitted])
 PLAIN = r"^[a-z]{1,20}$"
@@ -53,6 +54,7 @@ class IslandOut(BaseModel):
     land: Land
     worn: dict[str, Wearing]
     free: list[UUID]  # the kept images that Imogene may place: no photo as it is, and on another land, only those kept since
+    alive: bool  # animals live there
 
 
 def _land(its: Island | None, person: Person) -> Land:
@@ -72,13 +74,15 @@ def island(db: Database, person: Member) -> IslandOut:
         land=_land(its, person),
         worn={w.place: Wearing(kept=w.kept_id, own=w.own) for w in worn},
         free=list(db.scalars(free.where(Kept.created > its.made) if its else free)),
+        alive=db.get(Life, person.id) is not None,
     )
 
 
 @router.put("", status_code=204)
 def reshape(land: Land, db: Database, person: Member) -> None:
     """Another land in place of theirs, which is gone. What was chosen for its places stays; what Imogene
-    had placed does not."""
+    had placed does not, and neither does the life on it."""
+    end(db, person)
     chosen = {"seed": land.seed, "relief": land.relief, "made": func.now()}
     row = insert(Island).values(person_id=person.id, **chosen)
     db.execute(row.on_conflict_do_update(index_elements=["person_id"], set_=chosen))

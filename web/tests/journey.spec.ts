@@ -20,16 +20,14 @@ test('a newcomer sees the whole way, and what is still to come leads nowhere', a
   await page.goto('/');
   await expect(step(page, 'Grow your first image')).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole('main').getByRole('region')).toHaveCount(5);
-  for (const name of ['Images', 'Creatures', 'Island']) await expect(bud(page, name).getByText('Coming next')).toHaveCount(0);
-  for (const name of ['Life', 'Album']) {
-    await expect(bud(page, name).getByText('Coming next')).toBeVisible();
-    await expect(bud(page, name).getByRole('link')).toHaveCount(0);
-  }
+  for (const name of ['Images', 'Creatures', 'Island', 'Life']) await expect(bud(page, name).getByText('Coming next')).toHaveCount(0);
+  await expect(bud(page, 'Album').getByText('Coming next')).toBeVisible();
+  await expect(bud(page, 'Album').getByRole('link')).toHaveCount(0);
   await expect(way(page)).toHaveCount(0); // the page is the way itself
   await noSideways(page);
   await step(page, 'Grow your first image').click();
   await expect(page).toHaveURL(/new$/);
-  await expect(way(page).getByRole('link')).toHaveText(['Images', 'Creatures', 'Island']);
+  await expect(way(page).getByRole('link')).toHaveText(['Images', 'Creatures', 'Island', 'Life']);
   await expect(part(page, 'Images')).toHaveAttribute('aria-current', 'page');
   await noSideways(page);
   await page.getByRole('link', { name: 'Imogene', exact: true }).click();
@@ -46,7 +44,7 @@ test('a visitor goes on from the images they grew, and is asked for an account b
   await step(page, 'Choose an image to keep').click();
   await expect(page.getByRole('region', { name: 'Generation 1' }).locator('.cell')).toHaveCount(12);
   expect(new URL(page.url()).pathname).toBe(new URL(grown).pathname);
-  for (const name of ['Island', 'Creatures']) {
+  for (const name of ['Island', 'Life', 'Creatures']) {
     await part(page, name).click();
     await expect(page.getByLabel('Password')).toBeVisible();
     await expect(part(page, name)).toHaveAttribute('aria-current', 'page');
@@ -80,13 +78,21 @@ test('the way grows with what one makes, one step after the other', async ({ pag
 
   await page.getByRole('link', { name: 'Imogene', exact: true }).click();
   await expect(bud(page, 'Island')).toContainText('In the shape you gave it');
-  await expect(step(page, 'Grow another image')).toBeInViewport({ ratio: 1 });
+  await expect(step(page, 'Bring your island to life')).toBeInViewport({ ratio: 1 });
   // its own portrait, and its own island, take the place of the pictures of what there will be
   for (const name of ['Creatures', 'Island']) await expect(bud(page, name).locator('img')).toHaveAttribute('src', /^(data|blob):/, { timeout: 45_000 });
   await noSideways(page);
+  await step(page, 'Bring your island to life').click();
+  const told = page.waitForResponse('**/api/life/landings');
+  await words(page.getByRole('dialog') as unknown as Page, 'Put them ashore').click({ timeout: 45_000 });
+  await told;
+  await expect(way(page).locator('.leg.alive')).toHaveCount(4);
+  await page.getByRole('link', { name: 'Imogene', exact: true }).click();
+  await expect(bud(page, 'Life')).toContainText('Your creatures live there');
+  await expect(step(page, 'Grow another image')).toBeInViewport({ ratio: 1 });
   await bud(page, 'Images').getByRole('link').first().click();
   await expect(page.getByRole('link', { name: 'Kept', exact: true })).toHaveAttribute('aria-current', 'page');
-  await expect(way(page).locator('.leg.alive')).toHaveCount(3);
+  await expect(way(page).locator('.leg.alive')).toHaveCount(4);
 });
 
 test('an image is offered other lives as soon as it is kept, and the menu knows it', async ({ page }) => {
@@ -131,11 +137,11 @@ test.describe('in French', () => {
     await keeper(page, 'Marée basse');
     await page.goto('/');
     await expect(page.getByRole('main').getByRole('region').locator('b')).toHaveText(['Images', 'Créatures', 'Île', 'Vie', 'Album']);
-    await expect(page.getByText('Bientôt')).toHaveCount(2);
+    await expect(page.getByText('Bientôt')).toHaveCount(1);
     await noSideways(page);
     await step(page, 'Habiller une créature d’une image').click();
     await expect(page.getByRole('region', { name: 'Que pourrait-elle devenir ?' }).getByRole('button', { name: /^La peau de/ })).toHaveCount(2, { timeout: 45_000 });
-    await expect(way(page).getByRole('link')).toHaveText(['Images', 'Créatures', 'Île']);
+    await expect(way(page).getByRole('link')).toHaveText(['Images', 'Créatures', 'Île', 'Vie']);
     await noSideways(page);
   });
 });

@@ -20,8 +20,38 @@ const FOLDS = 0.42; // how far the form of an image pushes the skin, against how
 
 /** An image laid over a body from the side, from above and from the front, each where it is seen best. Both flanks are
  * alike, as an animal's are. */
-const LAID = `vec3 laid_t(vec3 n){vec3 t=pow(abs(n),vec3(5.));return t/(t.x+t.y+t.z);}
+export const LAID = `vec3 laid_t(vec3 n){vec3 t=pow(abs(n),vec3(5.));return t/(t.x+t.y+t.z);}
 vec3 laid_p(vec3 p){return vec3(abs(p.x),p.y,p.z)*laid+.5;}`;
+
+/** An eye, its pole looking away from its stalk. */
+export function eyeball(round = 28): THREE.BufferGeometry {
+  const g = new THREE.SphereGeometry(1, round, Math.round(round * 0.7)).rotateX(-Math.PI / 2);
+  const p = g.getAttribute('position');
+  const colours = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const z = -p.getZ(i);
+    const c = new THREE.Color(z > 0.8 ? '#0b0a18' : z > 0.52 ? '#e9a13b' : z > 0.44 ? '#1a1230' : '#f6e3c8');
+    c.toArray(colours, i * 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+  return g;
+}
+
+/** Where the eyes of a body at rest are, and the ring that carries each. */
+export function sockets({ eyes, points }: Body): { ring: number; home: THREE.Matrix4 }[] {
+  return eyes.map(({ ring, size }) => {
+    const v = (k: number): THREE.Vector3 => new THREE.Vector3().fromArray(points, ring * 12 + k * 3);
+    const middle = v(0).add(v(2)).multiplyScalar(0.5);
+    const right = v(0).sub(v(2)).normalize();
+    const up = v(1).sub(v(3)).normalize();
+    const out = up.clone().cross(right);
+    // it looks along its stalk, and a little ahead
+    const ahead = out.clone().add(new THREE.Vector3(0, 0, 0.7)).normalize();
+    const home = new THREE.Matrix4().lookAt(new THREE.Vector3(), ahead, new THREE.Vector3(0, 1, 0));
+    home.scale(new THREE.Vector3().setScalar(size * 1.35)).setPosition(middle.addScaledVector(out, size * 0.35));
+    return { ring, home };
+  });
+}
 
 export class Animal {
   readonly group = new THREE.Group();
@@ -137,29 +167,10 @@ normal=normalize(abs(d)*normal-sign(d)*bumps*(dFdx(h)*r1+dFdy(h)*r2));}`,
 
   private look(): void {
     if (!this.body.eyes.length) return;
-    const g = new THREE.SphereGeometry(1, 28, 20).rotateX(-Math.PI / 2); // its pole looks along the stalk
-    const p = g.getAttribute('position');
-    const colours = new Float32Array(p.count * 3);
-    for (let i = 0; i < p.count; i++) {
-      const z = -p.getZ(i);
-      const c = new THREE.Color(z > 0.8 ? '#0b0a18' : z > 0.52 ? '#e9a13b' : z > 0.44 ? '#1a1230' : '#f6e3c8');
-      c.toArray(colours, i * 3);
-    }
-    g.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+    const g = eyeball();
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.12 });
     this.place.dressed(m);
-    const { points } = this.body;
-    for (const { ring, size } of this.body.eyes) {
-      const c = ring * 12;
-      const v = (k: number): THREE.Vector3 => new THREE.Vector3().fromArray(points, c + k * 3);
-      const middle = v(0).add(v(2)).multiplyScalar(0.5);
-      const right = v(0).sub(v(2)).normalize();
-      const up = v(1).sub(v(3)).normalize();
-      const out = up.clone().cross(right);
-      // it looks along its stalk, and a little ahead
-      const ahead = out.clone().add(new THREE.Vector3(0, 0, 0.7)).normalize();
-      const home = new THREE.Matrix4().lookAt(new THREE.Vector3(), ahead, new THREE.Vector3(0, 1, 0));
-      home.scale(new THREE.Vector3().setScalar(size * 1.35)).setPosition(middle.addScaledVector(out, size * 0.35));
+    for (const { ring, home } of sockets(this.body)) {
       const mesh = new THREE.Mesh(g, m);
       mesh.matrixAutoUpdate = false;
       mesh.castShadow = true;
