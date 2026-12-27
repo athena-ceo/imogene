@@ -5,7 +5,7 @@ import type { Chance } from './exact';
 /** Every number a part can carry, with its range and how far one mutation usually moves it. One table, so that chance,
  * mutation and what is written of a creature cannot disagree. */
 const NUMBERS = {
-  length: [0.15, 3.2, 0.25],
+  length: [0.08, 3.2, 0.25],
   radius: [0.035, 0.6, 0.05],
   taper: [0.05, 1.1, 0.15], // how thick the end is, against the start
   bulge: [-0.4, 1.1, 0.2], // how much thicker the middle is
@@ -14,8 +14,10 @@ const NUMBERS = {
   ribbing: [0, 0.3, 0.06],
   curl: [-14, 14, 0.8], // how far it bends up from start to end, in radians: tighter where it is thinner, as a shell grows
   veer: [-1.2, 1.2, 0.3], // the same, sideways
+  joints: [0, 3, 0.3], // knees and hocks, where a part bends all at once
+  bend: [-2.6, 2.6, 0.25], // how far at the first of them, in radians, the others going back and forth
   // the muscles: how far each wave bends, thins or shortens the part
-  sway: [-2.2, 2.2, 0.4],
+  sway: [-6, 6, 0.4],
   lift: [-2.2, 2.2, 0.4],
   squeeze: [-0.35, 0.35, 0.08],
   reach: [-0.4, 0.4, 0.08],
@@ -41,8 +43,13 @@ export type Place = keyof typeof PLACES;
 /** What is `hard`, as a shell is, has no muscle. */
 export type Part = Record<Trait, number> & { eye: boolean; hard: boolean; limbs: Limb[] };
 export type Limb = Record<Place, number> & { part: Part };
-/** `pace` is in beats a second, `poise` how far it stands up from lying flat, in radians, `snap` how sudden each beat is, `afloat` whether it lives in open water. */
-export type Creature = { trunk: Part; poise: number; pace: number; snap: number; afloat: boolean; skin: number; grain: number };
+/** `wide` is how far back it goes, `round` whether it is a slit or a ring, and `bite` what is in it, from the flat teeth of
+ * one who grazes to the points of one who hunts. */
+const MOUTH = { wide: [0, 1, 0.2], round: [0, 1, 0.15], bite: [0, 1, 0.2] } as const;
+export type Mouth = Record<keyof typeof MOUTH, number>;
+/** `pace` is in beats a second, `poise` how far it stands up from lying flat, in radians, `snap` how sudden each beat is, `balance` how firmly it keeps itself upright, as those with a spine do, `afloat` whether it lives in open water,
+ * `pupil` which of its kinds an eye has (`drawn.ts`). */
+export type Creature = { trunk: Part; mouth: Mouth; poise: number; pace: number; snap: number; balance: number; afloat: boolean; skin: number; grain: number; pupil: number };
 
 /** What is inherited but the skin, which is an image and is kept as one. */
 export type Genes = Omit<Creature, 'skin'>;
@@ -51,20 +58,21 @@ const sorted = (_: string, v: unknown): unknown => (v && typeof v === 'object' &
 /** Whether two have the same genes, in whatever order these were written: a database keeps its own. */
 export const same = (a: Genes, b: Genes): boolean => JSON.stringify(a, sorted) === JSON.stringify(b, sorted);
 
-const WHOLE = { poise: [-1.571, 1.571, 0.25], pace: [0.25, 1.5, 0.15], snap: [0, 1, 0.25], grain: [0.35, 3, 0.3] } as const;
+const PUPILS = 3;
+const WHOLE = { poise: [-1.571, 1.571, 0.25], pace: [0.25, 1.5, 0.15], snap: [0, 1, 0.25], balance: [0, 1, 0.15], grain: [0.35, 3, 0.3], pupil: [0, PUPILS - 1, 0] } as const; // a pupil changes all at once, as a skin does
 const DEEPEST = 2; // a limb may carry limbs, whose own carry none
 const MOST = 30; // parts in one creature, or it is slow to live and unpleasant to look at
 
 type Range = readonly [number, number, number];
 const within = ([low, high]: Range, v: number): number => Math.min(high, Math.max(low, v));
-const COUNTED = new Set(['ribs', 'rows', 'around']);
+const COUNTED = new Set(['ribs', 'rows', 'around', 'joints', 'pupil']);
 const tidy = (name: string, range: Range, v: number): number => (COUNTED.has(name) ? Math.round(within(range, v)) : Math.round(within(range, v) * 1000) / 1000);
 const between = (c: Chance, low: number, high: number): number => low + (high - low) * c();
 /** Mostly small, sometimes large. */
 const nudge = (c: Chance): number => (c() + c() + c() - 1.5) * 1.6;
 
 const part = (some: Partial<Part>): Part => ({
-  length: 1, radius: 0.15, taper: 0.4, bulge: 0.2, flat: 1, ribs: 0, ribbing: 0, curl: 0, veer: 0,
+  length: 1, radius: 0.15, taper: 0.4, bulge: 0.2, flat: 1, ribs: 0, ribbing: 0, curl: 0, veer: 0, joints: 0, bend: 0,
   sway: 0, lift: 0, squeeze: 0, reach: 0, waves: 0, turn: 0, apart: 1.57, eye: false, hard: false, limbs: [], ...some,
 });
 const limb = (some: Partial<Record<Place, number>>, p: Part): Limb => ({ from: 0.5, to: 0.5, rows: 1, around: 2, out: 0, lean: 0, shrink: 1, follow: 0, against: 0, ...some, part: p });
@@ -107,7 +115,7 @@ export function random(c: Chance, skins: number): Creature {
     );
   }
   if (c() < 0.7) trunk.limbs.push(eyes(c, radius));
-  return settle({ trunk, poise: c() < 0.3 ? between(c, -1.57, 1.57) : 0, pace: between(c, 0.4, 1.2), snap: c(), afloat, skin: Math.floor(c() * skins), grain: between(c, 0.8, 2.2) });
+  return settle({ trunk, mouth: { wide: c(), round: c() < 0.2 ? 1 : 0, bite: c() }, poise: c() < 0.3 ? between(c, -1.57, 1.57) : 0, pace: between(c, 0.4, 1.2), snap: c(), balance: 0, afloat, skin: Math.floor(c() * skins), grain: between(c, 0.8, 2.2), pupil: Math.floor(c() * PUPILS) });
 }
 
 const parts = (p: Part, depth = 0): { p: Part; depth: number }[] => [{ p, depth }, ...p.limbs.flatMap((l) => parts(l.part, depth + 1))];
@@ -119,6 +127,7 @@ function settle(k: Creature): Creature {
   for (const { p } of parts(k.trunk)) for (const [n, r] of Object.entries(NUMBERS) as [Trait, Range][]) p[n] = tidy(n, r, p[n]);
   for (const l of limbs(k.trunk)) for (const [n, r] of Object.entries(PLACES) as [Place, Range][]) l[n] = tidy(n, r, l[n]);
   for (const [n, r] of Object.entries(WHOLE) as [keyof typeof WHOLE, Range][]) k[n] = tidy(n, r, k[n]);
+  for (const [n, r] of Object.entries(MOUTH) as [keyof Mouth, Range][]) k.mouth[n] = tidy(n, r, k.mouth[n]);
   while (count(k.trunk) > MOST) {
     const [widest] = limbs(k.trunk).sort((a, b) => b.rows * b.around * count(b.part) - a.rows * a.around * count(a.part));
     if (widest!.rows > 1) widest!.rows--;
@@ -142,6 +151,7 @@ export function mutate(parent: Creature, c: Chance, skins: number, much = 0.4, b
   for (const [n, [, , step]] of Object.entries(WHOLE) as [keyof typeof WHOLE, Range][]) if (c() < often && free(n)) k[n] += nudge(c) * step * far;
   if (body === 'kept') return settle(k);
   if (c() < 0.35 * much) k.skin = Math.floor(c() * skins);
+  if (c() < 0.45 * much) k.pupil = Math.floor(c() * PUPILS);
   if (c() < 0.45 * much) {
     // the body plan itself: a limb more, one less, or one that grows somewhere else too
     const all = parts(k.trunk);
@@ -156,6 +166,7 @@ export function mutate(parent: Creature, c: Chance, skins: number, much = 0.4, b
       at.p.limbs.push(l);
     }
   }
+  for (const [n, [, , step]] of Object.entries(MOUTH) as [keyof Mouth, Range][]) if (c() < 2 * often) k.mouth[n] += nudge(c) * step * far;
   return settle(k);
 }
 
@@ -165,7 +176,8 @@ export function mate(a: Creature, b: Creature, c: Chance): Creature {
   const [mine, theirs] = [k.trunk.limbs, copy(b.trunk.limbs)];
   k.trunk.limbs = Array.from({ length: Math.max(mine.length, theirs.length) }, (_, i) => (c() < 0.5 ? mine[i] : theirs[i])).filter((l) => l !== undefined);
   for (const n of Object.keys(NUMBERS) as Trait[]) if (c() < 0.35) k.trunk[n] = b.trunk[n];
-  for (const n of ['pace', 'snap', 'grain', 'skin'] as const) if (c() < 0.5) k[n] = b[n];
+  for (const n of ['pace', 'snap', 'balance', 'grain', 'skin', 'pupil'] as const) if (c() < 0.5) k[n] = b[n];
+  for (const n of Object.keys(MOUTH) as (keyof Mouth)[]) if (c() < 0.5) k.mouth[n] = b.mouth[n];
   return settle(k);
 }
 

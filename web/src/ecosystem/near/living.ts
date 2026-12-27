@@ -63,7 +63,7 @@ export class Living {
 
   static async open(stage: HTMLElement, seed: number, where: Where, settlers: readonly Settler[], past: Past, heard: Heard): Promise<Living> {
     const l = new Living(seed, settlers, past, heard);
-    const looks = { bodies: l.bodies, ancestor: (line: number) => ({ skin: l.settlers.get(line)!.skin, grain: l.settlers.get(line)!.creature.grain, genes: Float64Array.from(l.landings.find((x) => x.line === line)!.genes) }) };
+    const looks = { bodies: l.bodies, ancestor: (line: number) => ({ skin: l.settlers.get(line)!.skin, genes: Float64Array.from(l.landings.find((x) => x.line === line)!.genes) }) };
     l.view = await View.open(stage, where, looks, {
       onPick: (id, spot) => {
         if (l.visit && id !== null) l.follow(id);

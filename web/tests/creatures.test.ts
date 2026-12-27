@@ -7,7 +7,7 @@ import born from '../src/creatures/founders.json';
 import { count, type Creature, mate, mutate, random, unlike, written, type Genes, genesOf, same } from '../src/creatures/genes';
 import { type Body, grow } from '../src/creatures/growth';
 import { Life } from '../src/creatures/life';
-import { serve } from '../src/creatures/nursery';
+import { conceive, serve } from '../src/creatures/nursery';
 import { type Mover, steer, tempo } from '../src/creatures/steer';
 import { ahead, gaze, trial } from '../src/creatures/trial';
 
@@ -109,9 +109,12 @@ describe('flesh', () => {
   });
 });
 
-test('young wear the skin of their parent, but for one now and then', () => {
-  const worn = land.flatMap(({ creature }) => [0.25, 0.6, 0.95].map((much, i) => serve({ kind: 'child', parents: [creature], seed: 70 + i, much, skins: 60 }).creature.skin === creature.skin));
-  expect(worn.filter(Boolean).length / worn.length).toBeGreaterThan(0.65);
+test.each([0.25, 0.6, 0.95])('young wear the skin of their parent, but for one now and then, changed by %s', (much) => {
+  const c = chance(70);
+  const young = land.flatMap(({ creature }) => Array.from({ length: 60 }, () => ({ creature, child: conceive({ parents: [creature], much, skins: 60 }, c) }))).filter(({ child }) => child);
+  expect(young.length).toBeGreaterThan(200);
+  const worn = young.filter(({ creature, child }) => child!.skin === creature.skin).length / young.length;
+  expect(Math.abs(worn - (1 - 0.35 * much))).toBeLessThan(0.08); // as often as it should, but for chance
 });
 
 test('a child asked for can move, and is not its parent again', () => {

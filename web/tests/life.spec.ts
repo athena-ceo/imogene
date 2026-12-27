@@ -32,7 +32,7 @@ test('creatures go ashore from the island, live there, and are found again where
   await page.goto('/garden/island');
   await page.getByRole('link', { name: 'Life on the island' }).click();
   await expect(who(page).getByRole('heading', { name: 'Who will live here?' })).toBeVisible({ timeout: 45_000 });
-  await expect(who(page).locator('.choices button[aria-pressed]').filter({ hasText: 'Pip' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(who(page).locator('.choices button[aria-pressed]').filter({ hasText: 'Slither' })).toHaveAttribute('aria-pressed', 'true');
   await noSideways(page);
   const told = page.waitForResponse('**/api/life/landings');
   await words(who(page), 'Put them ashore').click();

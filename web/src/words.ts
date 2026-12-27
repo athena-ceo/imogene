@@ -50,7 +50,7 @@ const en = {
     /** What there will be, while someone has nothing of their own there. */
     waiting: {
       images: 'Grow one from chance or a photo',
-      creatures: 'Nine are waiting for a skin',
+      creatures: 'Nineteen are waiting for a skin',
       island: 'It can take the shape of an image',
       life: 'Your creatures can live and evolve there',
       album: 'You will keep moments from the island',
@@ -172,7 +172,7 @@ const en = {
     bringBack: 'Bring it back',
     nobody: 'Nobody lives here any more.',
     firstBack: 'Bring the first ones back',
-    names: { 'Reverie': 'Reverie', 'Quintet': 'Quintet', 'Halberd': 'Halberd', 'Hundred': 'Hundred', 'Strider': 'Strider', 'Carrier': 'Carrier', 'Sail': 'Sail', 'Wader': 'Wader', 'Pip': 'Pip' } as Record<string, string>,
+    names: { 'Reverie': 'Reverie', 'Quintet': 'Quintet', 'Halberd': 'Halberd', 'Hundred': 'Hundred', 'Strider': 'Strider', 'Carrier': 'Carrier', 'Sail': 'Sail', 'Wader': 'Wader', 'Pip': 'Pip', 'Antler': 'Antler', 'Longneck': 'Longneck', 'Stalker': 'Stalker', 'Dome': 'Dome', 'Hopper': 'Hopper', 'Basker': 'Basker', 'Tusker': 'Tusker', 'Strutter': 'Strutter', 'Prowler': 'Prowler', 'Slither': 'Slither' } as Record<string, string>,
     /** Imogene's own images, by their names in the wardrobe. */
     skins: {} as Record<string, string>,
   },
@@ -418,7 +418,7 @@ const en = {
       land: ['The island takes shape', 'You have an island of your own, where the images you keep grow on the trees, the shells and the hills. One of them can also shape the land: what is light rises, what is dark lies under the sea. This coast has the petals of the same image.'],
       hunt: ['Then the island comes alive', 'Send your creatures ashore. Their descendants graze, hunt, escape and have young, and they change as they do. Come down at any moment of their history to see how they live.'],
     },
-    seen: { worn: 'A creature with a green and blue skin on a beach', young: 'Six young creatures on a beach', land: 'An island seen from the air, its coast in lobes', hunt: 'A hunter with a tall back runs after its prey' },
+    seen: { worn: 'A creature with a green and blue skin on a beach', young: 'Six young creatures on a beach', land: 'An island seen from the air, its coast in lobes', hunt: 'A red hunter runs after its prey' },
     parts: { images: 'Images', creatures: 'Creatures', island: 'Your island' },
     /** A step is a title and a text, then the text for when Imogene can be asked in words. */
     steps: {
@@ -431,7 +431,7 @@ const en = {
         back: ['Come back to your garden', 'Your garden holds every lineage you have guided. Touch any of its generations to go on from there.'],
       },
       creatures: {
-        meet: ['Meet them', '*Creatures*, in the menu, starts with nine of them, on the beach of your island. Six of them are inspired by real prehistoric animals. Choose one to follow it.'],
+        meet: ['Meet them', '*Creatures*, in the menu, starts with nineteen of them, on the beach of your island. Some have a spine and four legs or two, some have many legs, and one slithers. Ten are inspired by real prehistoric animals. Twelve at most are out at once: choose any other by its name and it comes.'],
         young: ['Breed them', '*See its young* shows six, each a little different. *Cross it with another* mixes two creatures. Keep the young you like, and breed from them in turn.'],
         dress: ['Change their skin', '*Change its skin* offers every image you have kept, your photos as they are, and some of Imogene’s own. To grow a skin out of a photo, *Make one from a photo*, keep the image you like, then *Dress a creature in it*.'],
         family: ['Follow the family', '*Where it comes from* draws its family tree, back to the first ancestors.'],
@@ -577,7 +577,7 @@ const fr: typeof en = {
     stages: { images: 'Images', creatures: 'Créatures', island: 'Île', life: 'Vie', album: 'Album' },
     waiting: {
       images: 'Faites-en pousser une, du hasard ou d’une photo',
-      creatures: 'Neuf d’entre elles attendent une peau',
+      creatures: 'Dix-neuf d’entre elles attendent une peau',
       island: 'Elle peut prendre la forme d’une image',
       life: 'Vos créatures peuvent y vivre et y évoluer',
       album: 'Vous garderez des moments de l’île',
@@ -697,7 +697,7 @@ const fr: typeof en = {
     bringBack: 'La faire revenir',
     nobody: 'Plus personne ne vit ici.',
     firstBack: 'Faire revenir les premières',
-    names: { 'Reverie': 'Rêverie', 'Quintet': 'Quintette', 'Halberd': 'Hallebarde', 'Hundred': 'Centaine', 'Strider': 'Arpenteur', 'Carrier': 'Porteur', 'Sail': 'Voile', 'Wader': 'Échassier', 'Pip': 'Pip' },
+    names: { 'Reverie': 'Rêverie', 'Quintet': 'Quintette', 'Halberd': 'Hallebarde', 'Hundred': 'Centaine', 'Strider': 'Arpenteur', 'Carrier': 'Porteur', 'Sail': 'Voile', 'Wader': 'Échassier', 'Pip': 'Pip', 'Antler': 'Ramure', 'Longneck': 'Long-Cou', 'Stalker': 'Traqueur', 'Dome': 'Dôme', 'Hopper': 'Sauteur', 'Basker': 'Lézardeur', 'Tusker': 'Défenses', 'Strutter': 'Fanfaron', 'Prowler': 'Rôdeur', 'Slither': 'Serpentin' },
     skins: { 'Blue cells': 'Cellules bleues', 'Amber rosette': 'Rosette d’ambre', 'Green stripes': 'Rayures vertes', 'Sea spiral': 'Spirale marine', 'Teal labyrinth': 'Labyrinthe turquoise', 'Red and blue maze': 'Dédale rouge et bleu', 'Overlapping scales': 'Écailles', 'Turquoise pavement': 'Pavage turquoise', 'Violet barnacles': 'Balanes violettes', 'Copper current': 'Courant de cuivre', 'Mint and rust': 'Menthe et rouille', 'Seed spirals': 'Spirales de graines', 'Violet rings': 'Anneaux violets', 'Blue nautilus': 'Nautile bleu', 'Coral cells': 'Cellules corail', 'Lagoon stripes': 'Rayures du lagon', 'Peach mosaic': 'Mosaïque pêche', 'Dusk cells': 'Cellules du crépuscule', 'Lilac net': 'Filet lilas', 'Rose maze': 'Dédale rose', 'Slate and rose': 'Ardoise et rose', 'Polyps': 'Polypes', 'Lamplight': 'Lueur de lampe', 'Red maze': 'Dédale rouge', 'Meadow stripes': 'Rayures des prés', 'Violet marble': 'Marbre violet' },
   },
   nothingGrows: 'Rien ne pousse encore ici.',
@@ -1025,7 +1025,7 @@ const fr: typeof en = {
       land: ['L’île prend forme', 'Vous avez une île à vous, où les images que vous gardez poussent sur les arbres, les coquilles et les collines. L’une d’elles peut aussi donner sa forme à la terre : ce qui est clair s’élève, ce qui est sombre passe sous la mer. Cette côte a les pétales de la même image.'],
       hunt: ['Puis l’île prend vie', 'Débarquez-y vos créatures. Leurs descendants broutent, chassent, s’échappent et font des petits, et changent ainsi peu à peu. Descendez à n’importe quel moment de leur histoire pour voir comment ils vivent.'],
     },
-    seen: { worn: 'Une créature à la peau verte et bleue sur une plage', young: 'Six petites créatures', land: 'Une île vue du ciel, à la côte en lobes', hunt: 'Un chasseur au dos dressé court après sa proie' },
+    seen: { worn: 'Une créature à la peau verte et bleue sur une plage', young: 'Six petites créatures', land: 'Une île vue du ciel, à la côte en lobes', hunt: 'Un chasseur rouge court après sa proie' },
     parts: { images: 'Les images', creatures: 'Les créatures', island: 'Votre île' },
     /** A step is a title and a text, then the text for when Imogene can be asked in words. */
     steps: {
@@ -1038,7 +1038,7 @@ const fr: typeof en = {
         back: ['Retrouver votre jardin', 'Votre jardin réunit toutes les lignées que vous avez guidées. Touchez l’une de leurs générations pour repartir de là.'],
       },
       creatures: {
-        meet: ['Faites leur connaissance', '*Créatures*, dans le menu, en compte neuf au départ, sur la plage de votre île. Six s’inspirent de vrais animaux préhistoriques. Choisissez-en une pour la suivre.'],
+        meet: ['Faites leur connaissance', '*Créatures*, dans le menu, en compte dix-neuf au départ, sur la plage de votre île. Certaines ont une colonne vertébrale et quatre pattes ou deux, d’autres des pattes par dizaines, et l’une d’elles rampe. Dix s’inspirent de vrais animaux préhistoriques. Douze au plus sortent à la fois : choisissez une autre par son nom et elle arrive.'],
         young: ['Faites-les se reproduire', '*Voir ses petits* en montre six, chacun un peu différent. *Croiser avec une autre* mêle deux créatures. Gardez les petits qui vous plaisent, et repartez d’eux.'],
         dress: ['Changez leur peau', '*Changer sa peau* propose toutes les images que vous avez gardées, vos photos telles quelles, et quelques-unes d’Imogene. Pour faire pousser une peau à partir d’une photo, choisissez *En faire une à partir d’une photo*, gardez l’image qui vous plaît, puis *En habiller une créature*.'],
         family: ['Remontez la famille', '*D’où elle vient* dessine son arbre généalogique, jusqu’aux premiers ancêtres.'],

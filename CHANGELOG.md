@@ -6,6 +6,21 @@
 
 ### 2026-12-27
 
+- **Ten more creatures, with a spine** (Harley): a deer, a long-neck, a great hunter, a tortoise, a frog, a lizard, a mammoth, a running bird,
+  a prowler, and a snake that slithers. They stand beside the nine that were there, so that not all look like animals of the Cambrian seas.
+- **Legs carry their creature** (Harley): they have firm bones, and bend only at the hip and at the knees, instead of all along. Everyone
+  learned to walk again, and evolution now rewards feet that stay where they are put, a level back and a still head, not only speed
+  (`trial.ts`, `tools/creatures/raise.mjs`). Knees and feet can be seen.
+- **Creatures look drawn** (Harley, 2026-12-27), and no longer like modelling clay: light falls on them in three flat tones, with light pen lines in
+  the shade, and nothing on them shines (`creatures/drawn.ts`). Their eyes are smaller and have no whites: an amber eye with an upright slit, a
+  green one with a level bar, or a dark bead in a thin ring. The pupil is a gene. The form of a skin no longer covers the eyes.
+- A snake's scales slide along its belly and catch across it, which is how it moves forwards by winding.
+- **Creatures have a mouth** (Harley), which their young inherit: flat teeth for those that graze, points for those that hunt. They open it now and then.
+- Those with a spine have a sense of balance, a gene that keeps their back up and cannot push them along.
+- Creatures kept before are given the new genes by a migration (0017). One of the first creatures always has the body it has today.
+- The pictures of the guide show the creatures as they are now.
+- The test of how often a skin is inherited asks chance alone, without teaching each child to walk: it had become too slow for GitHub's machines.
+- The animals of a living island have the same legs, mouths, eyes and drawn look, and a new kind may have another pupil or mouth than its ancestor.
 - **Imogene opens on the way from an image to a living island** (Harley): images, creatures, the island, then life and the album, on one
   stem that grows with what the person has made. Each part shows their latest: the last image kept, the creature that wears one, their
   island from the air. One button holds out the next step, with the image just kept. The album is marked « Coming next » and

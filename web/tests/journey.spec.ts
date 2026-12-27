@@ -59,7 +59,7 @@ test('the way grows with what one makes, one step after the other', async ({ pag
   await keeper(page, 'Low tide');
   await page.goto('/');
   await expect(bud(page, 'Images')).toContainText('1 image kept');
-  await expect(bud(page, 'Creatures')).toContainText('Nine are waiting for a skin');
+  await expect(bud(page, 'Creatures')).toContainText('Nineteen are waiting for a skin');
 
   await step(page, 'Dress a creature in an image').click();
   await expect(offers(page).getByRole('button')).toHaveCount(2, { timeout: 45_000 });

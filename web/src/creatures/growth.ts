@@ -6,18 +6,24 @@ import type { Creature, Part } from './genes';
 type V = [number, number, number];
 /** Three directions: to the right, up, and along the part. */
 type Frame = { r: V; u: V; f: V };
-export type Eye = { ring: number; size: number };
-/** `rings` holds, for each: its half width, its half height, and the ring before it on its part, or -1. */
+/** `on` is the ring its stalk grows from. */
+export type Eye = { ring: number; on: number; size: number };
+/** `rings` holds, for each: its half width, its half height, the ring before it on its part, or -1, the ring of another part it grows from, or -1, and how much thicker its skin is there than the part it is of, as at a knee. */
 export type Body = {
   /** Four points to a ring: right, up, left, down. */
   points: Float64Array;
-  rings: { w: number; h: number; before: number; limb: number }[];
+  rings: { w: number; h: number; before: number; on: number; limb: number; knob: number }[];
   /** Two points, the length between them at rest, how soft it is, and what the rhythm does to it. */
   springs: { a: Int32Array; b: Int32Array; rest: Float64Array; soft: Float64Array; beat: Float64Array };
   eyes: Eye[];
+  /** The last ring of each leg. */
+  feet: number[];
+  /** Whether it has the belly of a snake: long, and without legs. */
+  scales: boolean;
   trunk: number; // how many rings the trunk has
   size: number;
   pace: number;
+  balance: number;
   afloat: boolean;
 };
 
@@ -32,9 +38,19 @@ const apart = (p: Float64Array, i: number, j: number): number => Math.sqrt((p[i 
 
 /** The corners of a ring, as where they are across it and up it. */
 const CORNERS = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
-const SKIN = 5e-6; // how softly flesh gives
+const FLESH = 5e-6; // how softly it gives
+const BONE = 5e-7; // how softly a leg does, whoever's it is
+const BONES = 0.9; // how much less of it, in one with a spine
+const SLENDER = 18; // how many times as long as it is thick a body is that needs more rings to wind along
+const slender = (p: Part): boolean => p.length > SLENDER * p.radius;
 const TIP = 0.03;
 const STOUT = { water: 0.3, land: 0.45 }; // legs have to carry what fins do not
+/** Where the joints of a part are along it: a foot is shorter than a shin. */
+const JOINTS = [[], [0.5], [0.42, 0.76], [0.32, 0.62, 0.84]] as const;
+const REACHES = 0.35; // a leg comes down at least this near to the ground, of the way from its root
+const KNOB = 1.22; // a knee and a foot, against the leg
+const SHIN = 0.84; // and what is between them
+const PAST = 0.15; // how far a knee may go past straight, in radians
 const HARDEST = 0.42; // no muscle shortens or stretches more than this
 
 /** How thick a part is at `s`, from 0 at its start to 1 at its end. */
@@ -45,7 +61,24 @@ const thick = (p: Part, s: number, trunk: boolean): number => {
   return Math.max(TIP, p.radius * body * ribs * round);
 };
 
+/** A body, whose legs are known by where they reach: on land, what comes down to the ground has bones in it. */
 export function grow(k: Creature): Body {
+  const soft = build(k, new Set());
+  if (k.afloat) return soft;
+  const { rings, points } = soft;
+  const low = (ring: number): number => Math.min(...[1, 4, 7, 10].map((i) => points[ring * 12 + i]!));
+  const floor = rings.reduce((least, _, i) => Math.min(least, low(i)), Infinity);
+  const legs = new Set<number>();
+  rings.forEach(({ limb }, tip) => {
+    if (!limb || rings[tip + 1]?.limb === limb) return;
+    const root = rings.findIndex((o) => o.limb === limb);
+    if (low(tip) - floor < REACHES * (low(root) - floor)) legs.add(limb);
+  });
+  return legs.size ? build(k, legs) : soft;
+}
+
+function build(k: Creature, legs: ReadonlySet<number>): Body {
+  const SKIN = FLESH * (1 - BONES * k.balance);
   const at: V[] = [];
   const rings: Body['rings'] = [];
   const a: number[] = [];
@@ -73,31 +106,44 @@ export function grow(k: Creature): Body {
   const raise = (p: Part, start: V, frame: Frame, scale: number, late: number, hold: number[], side: number, trunk: boolean): void => {
     const long = p.length * scale;
     const limb = made++;
+    const leg = legs.has(limb) && !p.hard;
+    const give = leg ? BONE : SKIN;
     const wound = Math.min(1, Math.abs(p.curl) / 9); // what winds needs more rings to stay round
-    const n = Math.max(3, Math.min((trunk ? 12 : p.hard ? 4 : 7) + Math.round(wound * (p.hard ? 12 : 9)), Math.round(long / Math.max(0.12, p.radius * scale * 1.3 * (1 - 0.6 * wound))) + 1));
+    const n = Math.max(p.joints ? 5 + p.joints : 3, Math.min((trunk ? (slender(p) ? 20 : 12) : p.hard ? 4 : 7) + Math.round(wound * (p.hard ? 12 : 9)), Math.round(long / Math.max(0.12, p.radius * scale * 1.3 * (1 - 0.6 * wound))) + 1));
     const first = rings.length;
     let [place, f] = [start, frame];
     const thin = Array.from({ length: n - 1 }, (_, i) => 1 / Math.max(TIP, 1 + (p.taper - 1) * ((i + 1) / (n - 1))));
     const bends = thin.reduce((a, b) => a + b, 0);
+    const knees = new Map(JOINTS[p.joints]!.map((s, j) => [Math.round(s * (n - 1)), j % 2 ? -p.bend : p.bend]));
+    /** What moves a leg: its hip, which swings it, and its knees, which fold to lift the foot. One without knees is lifted whole. */
+    const hinge = (i: number, across: number, up: number, straight: number, wide: number, tall: number, step: number): { much: number; when: number }[] => {
+      const swing = p.turn + late;
+      if (i === 1) return [{ much: ((p.sway * side * across * wide) / step) * straight, when: swing }, { much: knees.size ? 0 : ((-p.lift * up * tall) / step) * straight, when: swing + p.apart }];
+      const knee = knees.get(i - 1);
+      if (!knee) return [];
+      const fold = Math.min(Math.abs(p.lift), Math.abs(knee) + PAST) * Math.sign(knee);
+      return [{ much: ((-fold * side * across * wide) / step) * straight, when: swing + p.apart }];
+    };
     for (let i = 0; i < n; i++) {
       const s = i / (n - 1);
       if (i) {
         const step = long / (n - 1);
+        f = yaw(f, (knees.get(i - 1) ?? 0) * side);
         f = yaw(pitch(f, (p.curl * thin[i - 1]!) / bends), (p.veer * side) / (n - 1));
         place = add(place, f.f, step);
       }
       const w = thick(p, s, trunk) * scale;
       const h = Math.max(TIP, w * p.flat);
       const ring = rings.length;
-      rings.push({ w, h, before: i ? ring - 1 : -1, limb });
+      rings.push({ w, h, before: i ? ring - 1 : -1, on: i ? -1 : (hold[0] ?? -1), limb, knob: !leg || !knees.size || !i ? 1 : knees.has(i) || i === n - 1 ? KNOB : SHIN });
       // the frame inside a thread is wider than the thread: one too slender for its length quivers by itself
       const stout = ((k.afloat ? STOUT.water : STOUT.land) * long) / (n - 1);
       const [wide, tall] = [Math.max(w, stout), Math.max(h, stout)];
       for (const [x, y] of CORNERS) at.push(add(add(place, f.r, x * wide), f.u, y * tall));
       const when = p.turn + late - s * p.waves * 6.2832;
-      const narrow = p.hard ? [] : [{ much: p.squeeze - p.reach * 0.5, when }];
+      const narrow = p.hard || leg ? [] : [{ much: p.squeeze - p.reach * 0.5, when }];
       const c = ring * 4;
-      for (let x = 0; x < 4; x++) for (let y = x + 1; y < 4; y++) join(c + x, c + y, SKIN, narrow);
+      for (let x = 0; x < 4; x++) for (let y = x + 1; y < 4; y++) join(c + x, c + y, give, narrow);
       if (i)
         for (let x = 0; x < 4; x++)
           for (let y = 0; y < 4; y++) {
@@ -105,7 +151,7 @@ export function grow(k: Creature): Body {
             const across = (CORNERS[x]![0] + CORNERS[y]![0]) / 2;
             const up = (CORNERS[x]![1] + CORNERS[y]![1]) / 2;
             const straight = x === y ? 1 : 0.6;
-            join(c - 4 + x, c + y, p.hard ? SKIN / 4 : SKIN, p.hard ? [] : [
+            join(c - 4 + x, c + y, p.hard ? SKIN * 2 : give, p.hard ? [] : leg ? hinge(i, across, up, straight, wide, tall, long / (n - 1)) : [
               { much: ((p.sway * side * across * wide) / long) * straight, when },
               { much: ((-p.lift * up * tall) / long) * straight, when: when + p.apart },
               { much: p.reach * straight, when },
@@ -115,9 +161,9 @@ export function grow(k: Creature): Body {
     // the root of a limb is held by the flesh around it
     hold.forEach((h, k) => {
       for (let x = 0; x < 4; x++) for (let y = 0; y < 4; y++) if (k === 0 || x === y) join(h * 4 + y, first * 4 + x, SKIN);
-      if (k === 0) for (let x = 0; x < 4; x++) join(h * 4 + x, (first + 1) * 4 + x, SKIN * 3);
+      if (k === 0 && !(leg && knees.size)) for (let x = 0; x < 4; x++) join(h * 4 + x, (first + 1) * 4 + x, SKIN * 3);
     });
-    if (p.eye) eyes.push({ ring: rings.length - 1, size: rings.at(-1)!.w });
+    if (p.eye) eyes.push({ ring: rings.length - 1, on: hold[0] ?? 0, size: rings.at(-1)!.w });
 
     for (const l of p.limbs)
       for (let row = 0; row < l.rows; row++) {
@@ -155,7 +201,7 @@ export function grow(k: Creature): Body {
   let size = 0;
   for (let i = 0; i < points.length; i += 3) size = Math.max(size, 2 * Math.sqrt((points[i]! - middle[0]!) ** 2 + (points[i + 1]! - middle[1]!) ** 2 + (points[i + 2]! - middle[2]!) ** 2));
   return {
-    points, rings, eyes, size, pace: k.pace, afloat: k.afloat,
+    points, rings, eyes, size, scales: !k.afloat && !legs.size && slender(k.trunk), feet: rings.flatMap(({ limb }, i) => (legs.has(limb) && rings[i + 1]?.limb !== limb ? [i] : [])), pace: k.pace, balance: k.balance, afloat: k.afloat,
     trunk: rings.filter((r) => r.limb === 0).length,
     springs: { a: Int32Array.from(a), b: Int32Array.from(b), rest, soft: Float64Array.from(soft), beat: Float64Array.from(beat) },
   };

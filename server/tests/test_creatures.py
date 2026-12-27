@@ -1,6 +1,8 @@
 # Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 """A menagerie stays with its owner's account, and remembers what each creature descends from."""
 
+from pathlib import Path
+from runpy import run_path
 from uuid import uuid4
 
 import pytest
@@ -127,3 +129,13 @@ def test_a_menagerie_goes_with_whoever_leaves(member):
     born(member, "Child", parents=[a["id"]])
     assert member.post("/api/account/leave", json={"password": "correct horse"}).status_code == 204
     assert there(member) == {"creatures": [], "images": {}}
+
+
+def test_a_creature_kept_before_there_were_knees_is_given_what_it_lacks_and_nothing_else():
+    complete = run_path(str(Path(__file__).parents[1] / "alembic/versions/0017_bones.py"))["complete"]
+    old = {"pace": 0.7, "trunk": {"length": 1.2, "limbs": [{"rows": 2, "part": {"length": 1, "limbs": []}}]}}
+    new = complete(old)
+    assert new["pace"] == 0.7 and new["balance"] == new["pupil"] == 0 and set(new["mouth"]) == {"wide", "round", "bite"}
+    leg = new["trunk"]["limbs"][0]
+    assert leg["rows"] == 2 and leg["part"] == {"length": 1, "joints": 0, "bend": 0, "limbs": []}
+    assert complete(new) == new

@@ -12,7 +12,7 @@ import { useMine } from './mine';
 
 const [SHOWN, MAP] = [2, 240];
 /** Those that show a skin best come first: large flanks before many legs. */
-const BEST = ['Reverie', 'Sail', 'Hundred', 'Quintet', 'Halberd', 'Carrier', 'Wader', 'Strider', 'Pip'];
+export const BEST = ['Longneck', 'Dome', 'Tusker', 'Reverie', 'Antler', 'Sail', 'Stalker', 'Hundred', 'Hopper', 'Quintet', 'Prowler', 'Halberd', 'Strutter', 'Carrier', 'Basker', 'Wader', 'Slither', 'Strider', 'Pip'];
 const rank = (k: Kind): number => (BEST.indexOf(k.founder ?? '') + BEST.length + 1) % (BEST.length + 1); // those of the person's own last
 
 /** Who could wear an image: first those that wear nothing of the person's yet, and not the same two for every image. */

@@ -3,6 +3,8 @@
 import type { Page } from '@playwright/test';
 import { expect, keeper, noSideways, part, test, words } from './watched';
 
+const FIRST = 19; // creatures that everyone begins with
+
 const card = (page: Page) => page.getByRole('dialog');
 const creatures = (page: Page) => page.getByRole('group', { name: 'Creatures' }).getByRole('button');
 const open = async (page: Page, path = '/garden/menagerie'): Promise<void> => {
@@ -21,7 +23,7 @@ test('the menagerie is on the way, and has creatures from the start', async ({ p
   await page.goto('/garden');
   await part(page, 'Creatures').click();
   await expect(page).toHaveURL(/garden\/menagerie$/);
-  await expect(creatures(page)).toHaveCount(9, { timeout: 45_000 });
+  await expect(creatures(page)).toHaveCount(FIRST, { timeout: 45_000 });
   await noSideways(page);
   await choose(page, 'Quintet');
   await expect(card(page).getByRole('link', { name: 'After Opabinia' })).toBeVisible();
@@ -125,7 +127,7 @@ test('young are bred, are the same when the page is loaded again, and one is kep
   await words(card(page), 'Keep it in the menagerie').click();
   await expect(words(card(page), 'Keep it in the menagerie')).toHaveCount(0);
   await page.getByRole('link', { name: 'Back to the menagerie' }).click();
-  await expect(creatures(page)).toHaveCount(10, { timeout: 45_000 });
+  await expect(creatures(page)).toHaveCount(FIRST + 1, { timeout: 45_000 });
   await choose(page, 'Pip 3');
   await expect(card(page).locator('pre')).toHaveText(genes!);
   const { creatures: all } = await (await page.request.get('/api/creatures')).json();
@@ -148,7 +150,7 @@ test('young that nobody has parents for lead back to the menagerie', async ({ pa
   await keeper(page);
   await open(page, '/garden/menagerie?young=nobody&seed=4');
   await expect(page).toHaveURL(/garden\/menagerie$/);
-  await expect(creatures(page)).toHaveCount(9);
+  await expect(creatures(page)).toHaveCount(FIRST);
 });
 
 const relatives = (page: Page) => page.locator('.lineal').getByRole('button');
@@ -189,7 +191,7 @@ test('one is let go and brought back, and so are the first ones', async ({ page 
   await choose(page, 'Sail');
   await words(card(page), 'Let it go').click();
   await expect(page.getByText('Sail is no longer in the menagerie.')).toBeVisible();
-  await expect(creatures(page)).toHaveCount(8);
+  await expect(creatures(page)).toHaveCount(FIRST - 1);
   await page.getByRole('button', { name: 'Bring it back' }).click();
   await expect(card(page).getByRole('heading', { level: 2 })).toHaveText('Sail');
   await words(card(page), 'Let it go').click();
@@ -197,5 +199,5 @@ test('one is let go and brought back, and so are the first ones', async ({ page 
   await page.reload();
   await page.getByRole('button', { name: 'Bring the first ones back' }).click({ timeout: 45_000 });
   await words(card(page), 'Close').click();
-  await expect(creatures(page)).toHaveCount(9);
+  await expect(creatures(page)).toHaveCount(FIRST);
 });

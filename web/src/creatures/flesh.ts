@@ -22,7 +22,8 @@ function bones({ points, rings }: Body): Bone[] {
       const n = Math.hypot(...v);
       return v.map((x) => x / n);
     };
-    all.push({ a: before, b, limb, from, way: way.map((v) => v / long), long, r: side(0), u: side(1), wa: rings[before]!.w, wb: w, ha: rings[before]!.h, hb: h });
+    const [p, q] = [rings[before]!.knob, rings[b]!.knob];
+    all.push({ a: before, b, limb, from, way: way.map((v) => v / long), long, r: side(0), u: side(1), wa: rings[before]!.w * p, wb: w * q, ha: rings[before]!.h * p, hb: h * q });
   });
   return all;
 }

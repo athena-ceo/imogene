@@ -34,7 +34,7 @@ type Flight = { far: number; polar: number; turn: number | null };
 /** Someone's island: its land, what it wears, and what its animals know of it if they have lived here before. */
 export type Where = { isle: Isle; worn: Readonly<Record<Role, Image>>; country?: Country };
 /** The creature that a line descends from, and the genes with which it came ashore. */
-export type Ancestor = { skin: Named; grain: number; genes: Genome };
+export type Ancestor = { skin: Named; genes: Genome };
 /** How everyone looks. */
 export type Looks = { bodies: Bodies; ancestor: (line: number) => Ancestor };
 export type Asked = { onPick: (id: number | null, spot: { x: number; y: number } | null) => void; onRise: () => void; onFall: (spot: { x: number; y: number }) => void; onLost: () => void };
@@ -66,8 +66,8 @@ export class View {
   private constructor(stage: HTMLElement, private setting: Setting, private range: Range, private looks: Looks, asked: Asked) {
     const { scene } = range;
     this.herd = new Herd(scene, (kind) => {
-      const { skin, grain } = this.dressed(this.lineOf.get(kind)!);
-      return { gait: looks.bodies.gait(kind)!, skin: setting.skins.skin(skin.id), grain };
+      const { gait, creature } = looks.bodies.made(kind)!;
+      return { gait, skin: setting.skins.skin(this.dressed(this.lineOf.get(kind)!).skin.id), looks: creature };
     });
     this.marks = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 7), new THREE.MeshBasicMaterial(), MARKS);
     this.marks.setColorAt(0, PREY);
@@ -132,7 +132,7 @@ export class View {
   stride = (a: Animal, kinds: ReadonlyMap<number, Kind>): number => {
     const kind = this.wears(a, kinds);
     if (!kind) return 1;
-    const gait = this.looks.bodies.gait(kind)!;
+    const { gait } = this.looks.bodies.made(kind)!;
     return (gait.stride * lengthOf(a.mass, 1)) / gait.body.size;
   };
   /** How pale an image is on average, from 0. */

@@ -6,13 +6,15 @@ import { grow } from './growth';
 import { type Level, Life, STEP } from './life';
 
 /** `way` is where it goes in a second, seen from its own body: forwards, backwards, or like a crab. */
-export type Ability = { able: number; far: number; way: Level; fault?: 'large' | 'restless' | 'broken' | 'torn' | 'shaking' | 'rolling' | 'blind' | 'still' };
-const NONE: Ability = { able: 0, far: 0, way: [1, 0] };
+/** `grace` is 1 for one who sets its feet down where they stay, with its back level and its head still, and less for one who scrambles. */
+export type Ability = { able: number; grace: number; far: number; way: Level; fault?: 'large' | 'restless' | 'broken' | 'torn' | 'shaking' | 'rolling' | 'blind' | 'still' };
+const NONE: Ability = { able: 0, grace: 0, far: 0, way: [1, 0] };
 const POINTS = 720;
 const OPEN = 40; // metres above the ground, where a swimmer cannot push on it
 const STEADY = 0.75; // how upright one who walks has to stay, from 1: what tumbles along goes fast, and nowhere it wants
 const AHEAD = 0.5; // how nearly one who walks has to go where its eyes are, from 1: straight at it
 const CREEPS = 0.05; // what only sinks or settles goes nowhere
+const BRISK = 3; // times its own size in ten seconds: going faster than this is hardly better
 const TORN = 1.1; // flesh stretched to more than twice its length
 
 /** Where its eyes are from its middle, seen from its own body, or nothing if it has none, or has them all round. */
@@ -50,8 +52,10 @@ export function trial(k: Creature, seconds = 9): Ability {
   let last: number[] = [];
   let path = 0;
   let way: Level = [0, 0];
+  const manner = body.afloat ? null : new Manner(life);
   for (let i = 0; i <= all; i++) {
     life.step();
+    if (i >= settled) manner?.watch();
     if (i < settled || (i - settled) % mark) continue;
     const c = [...life.centre()];
     if (!c.every((v) => Math.abs(v) < 100)) return { ...NONE, fault: 'broken' };
@@ -75,10 +79,55 @@ export function trial(k: Creature, seconds = 9): Ability {
   const able = ((far / body.size) * 10 * (0.4 + 0.6 * straight)) / span;
   if (able < CREEPS) return { ...NONE, fault: 'still' };
   if (seen < AHEAD) return { ...NONE, fault: 'blind' };
-  return { able: able * seen, far, way: [way[0] / span, way[1] / span] };
+  return { able: able * seen, grace: manner?.grace() ?? 1, far, way: [way[0] / span, way[1] / span] };
+}
+
+/** How it carries itself as it goes. */
+class Manner {
+  private slid = 0;
+  private gone = 0;
+  private many = 0;
+  private feet: Level[] = [];
+  private was: Level | null = null;
+  private heights: [number, number][]; // of its back and of its head: their sum, and that of their squares
+
+  constructor(private life: Life) {
+    this.heights = [[0, 0], [0, 0]];
+  }
+
+  watch(): void {
+    const { life } = this;
+    const { feet, eyes } = life.body;
+    const [x, y, z] = life.centre() as unknown as [number, number, number];
+    const now = feet.map((r): Level => [life.at[r * 12]!, life.at[r * 12 + 2]!]);
+    if (this.was) {
+      this.gone += Math.hypot(x - this.was[0], z - this.was[1]);
+      now.forEach(([a, b], i) => {
+        if (life.down(feet[i]!)) this.slid += Math.hypot(a - this.feet[i]![0], b - this.feet[i]![1]) / feet.length;
+      });
+    }
+    [this.was, this.feet] = [[x, z], now];
+    this.many++;
+    const head = eyes.length ? life.at[eyes[0]!.ring * 12 + 1]! : y;
+    [y, head].forEach((h, i) => {
+      this.heights[i]![0] += h;
+      this.heights[i]![1] += h * h;
+    });
+  }
+
+  grace(): number {
+    const [back, head] = this.heights.map(([sum, squares]) => Math.sqrt(Math.max(0, squares / this.many - (sum / this.many) ** 2)) / this.life.body.size) as [number, number];
+    return 1 / (1 + 2 * (this.slid / (this.gone + 1e-6)) + 25 * back + 8 * head);
+  }
 }
 
 export type Known = { creature: Creature; able: number };
+
+/** What evolution looks for: one who gets somewhere, and carries itself well. */
+export function judge(creature: Creature): Known {
+  const { able, grace } = trial(creature);
+  return { creature, able: (able / (1 + able / BRISK)) * grace };
+}
 
 /** A population that learns to move, as in Karl Sims' work of 1994: a fifth survive, and breed the rest. */
 export function* evolve(seed: number, skins: number, size: number, generations: number, wanted: (k: Creature) => boolean = () => true, first?: Creature, body: 'kept' | 'free' = 'free'): Generator<Known[]> {
@@ -89,7 +138,6 @@ export function* evolve(seed: number, skins: number, size: number, generations: 
       if (wanted(k)) return k;
     }
   };
-  const judge = (creature: Creature): Known => ({ creature, able: trial(creature).able });
   let all = Array.from({ length: size }, () => judge(fresh()));
   for (let g = 0; g < generations; g++) {
     all.sort((x, y) => y.able - x.able);

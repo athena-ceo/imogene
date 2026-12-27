@@ -2,8 +2,11 @@
 // Every animal in sight, drawn a kind of body at a time: the graphics card itself bends each one as it walks, grazes,
 // strikes or falls, so that their number costs little. Those further away have a coarser skin.
 import * as THREE from 'three';
-import { eyeball, LAID, sockets } from '../../creatures/animal';
+import { ball, LAID, sockets } from '../../creatures/animal';
+import { drawn, IRIS, PEN } from '../../creatures/drawn';
 import { flesh } from '../../creatures/flesh';
+import type { Creature } from '../../creatures/genes';
+import { lips, MOUTHED } from '../../creatures/mouth';
 import { hazy } from '../../world/looks';
 import type { Skin } from '../../world/skins';
 import { FRAMES, type Gait } from './gait';
@@ -31,6 +34,9 @@ const bend = (s: THREE.WebGLProgramParametersWithUniforms, more: Record<string, 
     .replace('#include <begin_vertex>', `${normals ? '' : 'mat4 posed=bent();'}vec3 transformed=max(bowed((posed*vec4(position,1.)).xyz),vec3(-1e3,.0,-1e3));`);
 };
 
+/** What its body does not say of how a creature looks. */
+type Looks = Pick<Creature, 'grain' | 'pupil' | 'mouth'>;
+
 class Kind {
   readonly long: number;
   readonly stride: number;
@@ -38,7 +44,7 @@ class Kind {
   private manners: THREE.InstancedBufferAttribute[];
   private pose: THREE.DataTexture;
 
-  constructor(gait: Gait, skin: Skin, grain: number, scene: THREE.Scene) {
+  constructor(gait: Gait, skin: Skin, { grain, pupil, mouth }: Looks, scene: THREE.Scene) {
     const { body, poses, rings } = gait;
     this.long = body.size;
     this.stride = gait.stride;
@@ -52,22 +58,26 @@ class Kind {
       high += row(1) / rings;
       front = Math.max(front, row(2));
     });
-    const uniforms = { poses: { value: this.pose }, shape: { value: new THREE.Vector3(high, front, 0) }, worn: { value: skin.map }, high: { value: skin.bumpMap }, laid: { value: grain / (1.1 * body.size) }, bumps: { value: 0.035 } };
+    const uniforms = { poses: { value: this.pose }, shape: { value: new THREE.Vector3(high, front, 0) }, worn: { value: skin.map }, laid: { value: grain / (1.1 * body.size) }, whole: { value: body.size }, pupil: { value: pupil }, bite: { value: mouth.bite } };
+    const mouths = Object.fromEntries(Object.entries(lips(body, mouth)).map(([n, value]) => [n, { value }]));
 
-    const cloth = new THREE.MeshStandardMaterial({ roughness: 0.58 });
+    const cloth = new THREE.MeshStandardMaterial({ roughness: 1 });
     cloth.onBeforeCompile = (s) => {
-      bend(s, uniforms, true);
+      bend(s, { ...uniforms, ...mouths }, true);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 eye;varying vec3 rest_p,rest_n;varying vec4 eyed;').replace('vec3 transformed=', 'rest_p=position;rest_n=normal;eyed=eye;vec3 transformed=');
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', `#include <common>
-varying vec3 rest_p,rest_n;varying vec4 eyed;uniform sampler2D worn,high;uniform float laid,bumps;${LAID}
+varying vec3 rest_p,rest_n;varying vec4 eyed;uniform sampler2D worn;uniform float laid,whole,pupil,bite;${LAID}
+${MOUTHED}
+${IRIS}
 vec4 cloth(sampler2D m,vec3 p,vec3 t){vec3 q=laid_p(p);return texture2D(m,q.zy)*t.x+texture2D(m,q.xz)*t.y+texture2D(m,q.xy)*t.z;}`)
         // it wears the image its line came ashore with, paler or darker as its genes have made it since
         .replace('#include <color_fragment>', `vec3 rest=normalize(rest_n),laid_w=laid_t(rest),own=cloth(worn,rest_p,laid_w).rgb;
 diffuseColor.rgb=own*vColor.rgb;
 diffuseColor.rgb=mix(diffuseColor.rgb,mix(diffuseColor.rgb,vec3(1.,.9,.78),.4),smoothstep(-.25,-.95,rest.y)*.6);
-diffuseColor.rgb=mix(diffuseColor.rgb,eyed.rgb,eyed.a);`)
-        .replace('#include <emissivemap_fragment>', '{float rim=pow(1.-abs(dot(normal,normalize(vViewPosition))),2.6);totalEmissiveRadiance+=(diffuseColor.rgb*.75+vec3(.1,.16,.17))*rim*.5+eyed.rgb*eyed.a*.12;}');
+float lip;diffuseColor.rgb=mouthed(rest_p,diffuseColor.rgb,.05,.25,bite,lip);
+if(eyed.a>.5)diffuseColor.rgb=iris(normalize(eyed.xyz),pupil);`);
+      drawn(s, PEN);
     };
     hazy(cloth);
     const shade = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
@@ -134,17 +144,17 @@ diffuseColor.rgb=mix(diffuseColor.rgb,eyed.rgb,eyed.a);`)
 function skinned({ body }: Gait, fine: number, round: number): THREE.BufferGeometry {
   const { position, index, rings, weights } = flesh(body, fine);
   const [p, i, ring, share, eye] = [Array.from(position), Array.from(index), Array.from(rings), Array.from(weights), new Array((position.length / 3) * 4).fill(0) as number[]];
-  const ball = eyeball(round);
-  const colour = ball.getAttribute('color');
+  const eyeball = ball(round);
+  const looks = eyeball.getAttribute('position'); // where each point of an eye is on its ball
   for (const { ring: r, home } of sockets(body)) {
-    const placed = ball.clone().applyMatrix4(home).getAttribute('position');
+    const placed = eyeball.clone().applyMatrix4(home).getAttribute('position');
     const first = p.length / 3;
-    i.push(...Array.from(ball.index!.array, (v) => v + first));
+    i.push(...Array.from(eyeball.index!.array, (v) => v + first));
     for (let k = 0; k < placed.count; k++) {
       p.push(placed.getX(k), placed.getY(k), placed.getZ(k));
       ring.push(r, 0, 0, 0);
       share.push(1, 0, 0, 0);
-      eye.push(colour.getX(k), colour.getY(k), colour.getZ(k), 1);
+      eye.push(looks.getX(k), looks.getY(k), looks.getZ(k), 1);
     }
   }
   const g = new THREE.BufferGeometry();
@@ -154,7 +164,7 @@ function skinned({ body }: Gait, fine: number, round: number): THREE.BufferGeome
   return g;
 }
 
-export type Dressed = { gait: Gait; skin: Skin; grain: number };
+export type Dressed = { gait: Gait; skin: Skin; looks: Looks };
 
 const MANY = 24; // kinds ready to be drawn at once
 
@@ -172,8 +182,8 @@ export class Herd {
       if (!there.has(f.kind)) {
         there.add(f.kind);
         if (!kind) {
-          const { gait, skin, grain } = this.dressed(f.kind);
-          kind = new Kind(gait, skin, grain, this.scene);
+          const { gait, skin, looks } = this.dressed(f.kind);
+          kind = new Kind(gait, skin, looks, this.scene);
         }
         this.kinds.delete(f.kind);
         this.kinds.set(f.kind, kind);

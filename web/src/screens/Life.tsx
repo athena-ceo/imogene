@@ -204,12 +204,14 @@ function Face({ name, url }: { name: string; url?: string }) {
   );
 }
 
-/** Which creatures come ashore. Some are proposed: the latest, one of which hunts. */
+/** Which creatures come ashore. Some are proposed: the latest, of which the one with the sharpest teeth hunts. */
 function Who({ kinds, faces, first, more, busy, onLand, onShut }: { kinds: Kind[]; faces: Record<string, string>; first: string | null; more: boolean; busy: boolean; onLand: (who: { kind: Kind; hunts: boolean }[]) => void; onShut: () => void }) {
   const say = useWords().life;
   const [chosen, setChosen] = useState<Record<string, 'grazes' | 'hunts'>>(() => {
-    const some = first ? [first] : more ? [] : kinds.slice(-PROPOSED).map((k) => k.key);
-    return Object.fromEntries(some.map((key, i) => [key, !first && i === 0 ? 'hunts' : 'grazes']));
+    if (first) return { [first]: 'grazes' };
+    const some = more ? [] : kinds.slice(-PROPOSED);
+    const [hunter] = some.toSorted((a, b) => b.genes.mouth.bite - a.genes.mouth.bite);
+    return Object.fromEntries(some.map((k) => [k.key, k === hunter ? 'hunts' : 'grazes']));
   });
   const many = Object.keys(chosen).length;
   const turn = (key: string): void => setChosen(({ [key]: was, ...others }) => (was ? others : { ...others, [key]: 'grazes' }));

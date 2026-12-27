@@ -88,3 +88,33 @@ test('they walk, and are seen', async ({ page }) => {
   });
   for (const d of gone) expect(d).toBeGreaterThan(0.3);
 });
+
+test('no skin covers the eyes of any of the first creatures', async ({ page }) => {
+  const hidden = await page.evaluate(async () => {
+    const from = (name: string) => import(/* @vite-ignore */ `/src/${name}`);
+    const [{ serve }, founders] = await Promise.all(['creatures/nursery.ts', 'creatures/founders.json'].map(from));
+    const land = founders.default.filter((f: { creature: { afloat: boolean } }) => !f.creature.afloat);
+    const found: string[] = [];
+    for (const skin of ['Blue cells', 'Overlapping scales', 'flower', 'photo']) {
+      await window.world.show(land.map((f: { name: string; creature: object }) => ({ key: f.name, born: serve({ kind: 'flesh', creature: f.creature }), skin: window.skins[skin], many: 1 })), false);
+      window.world.wear(window.world.animals, window.skins[skin]!);
+      for (const a of window.world.animals) {
+        const at = a.skin.geometry.getAttribute('position').array;
+        for (const { home } of (a as unknown as { eyes: { home: { elements: number[] } }[] }).eyes) {
+          const e = home.elements;
+          const wide = Math.hypot(e[8]!, e[9]!, e[10]!);
+          const out = [8, 9, 10].map((k) => -e[k]! / wide);
+          let over = 0; // how far the skin in front of the middle of the eye reaches, in radii of the eye
+          for (let i = 0; i < at.length; i += 3) {
+            const d = [0, 1, 2].map((k) => at[i + k]! - e[12 + k]!);
+            const along = d[0]! * out[0]! + d[1]! * out[1]! + d[2]! * out[2]!;
+            if (Math.hypot(...d.map((v, k) => v - along * out[k]!)) < wide * 0.4 && along < wide * 3) over = Math.max(over, along / wide);
+          }
+          if (over > 0.9) found.push(`${window.world.keyOf(a)} in ${skin}: ${over.toFixed(2)}`);
+        }
+      }
+    }
+    return found;
+  });
+  expect(hidden).toEqual([]);
+});

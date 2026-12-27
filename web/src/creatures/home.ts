@@ -53,7 +53,7 @@ export function everyone({ beasts, founders, wardrobe }: Home, t: Words, also = 
   const first = founders.map(({ name, creature }): Kind => {
     const beast = beasts.find((b) => b.founder === name);
     const skin = wardrobe.all[creature.skin]!;
-    return { key: name, genes: genesOf(creature), skin, parents: [], ...(beast && known(beast)), name: t.menagerie.names[name] ?? name, founder: name, first: skin };
+    return { key: name, skin, parents: [], ...(beast && known(beast)), genes: genesOf(creature), name: t.menagerie.names[name] ?? name, founder: name, first: skin };
   });
   return [...first, ...beasts.filter((b) => !b.founder).map(known)].filter((k) => also || !k.beast || k.beast.kept);
 }

@@ -47,7 +47,7 @@ export class Bodies {
     }
     return asked;
   }
-  gait = (kind: number): Gait | undefined => this.ready.get(kind)?.gait;
+  made = (kind: number): Embodied | undefined => this.ready.get(kind);
 }
 
 /** Metres from end to end, for a mass and how much of its growth is done. */

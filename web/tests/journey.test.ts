@@ -2,6 +2,8 @@
 // The way from a first image to an island: what is held out to someone at each point of it, and how it is laid out.
 import { describe, expect, test } from 'vitest';
 import type { Journey } from '../src/api';
+import founders from '../src/creatures/founders.json';
+import { BEST } from '../src/journey/Offers';
 import { STAGES, has, isHere, next, opens, stageOf } from '../src/journey/stages';
 import { spots, stem } from '../src/journey/stem';
 import { read, write } from '../src/place';
@@ -58,4 +60,8 @@ describe.each([[1440, 830], [1920, 1010], [1100, 610], [768, 950], [390, 780], [
     });
     expect(stem(at[0]!, at[1]!, narrow)).toMatch(new RegExp(`^M${at[0]!.x} ${at[0]!.y}C.* ${at[1]!.x} ${at[1]!.y}$`));
   });
+});
+
+test('each of the first creatures has its turn at wearing an image that is kept', () => {
+  expect([...BEST].sort()).toEqual(founders.filter((f) => !f.creature.afloat).map((f) => f.name).sort());
 });

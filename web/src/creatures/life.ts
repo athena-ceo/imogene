@@ -6,17 +6,21 @@ import type { Body } from './growth';
 
 export const STEP = 1 / 60;
 /** A step is lived in parts: more of them on land, where legs need to be stiff enough to stand on. */
-const PARTS = { water: 4, land: 8 };
+const PARTS = { water: 4, land: 12 };
 const WEIGHT = 9.8;
 const AIR = 0.004; // how thick it is, against water
 const GRIP = 0.9;
+const GLIDE = 0.08; // the same along the belly of a snake, whose scales catch only what they cross
 const CALM = 0.4;
+const FIRM = 90; // how hard one with a sense of balance is turned back up, a second and a second, for each radian
+const STILL = 14; // and how hard its falling is stopped, a second
 const KNOCKED = 40; // metres above any ground
 const WAKING = 1.2; // seconds in which the muscles come to their full strength
 
 /** How high the ground is at a place. */
 export type Ground = (x: number, z: number) => number;
 const LEVEL: Ground = () => 0;
+const TOUCHES = 0.035; // metres from the ground at which a foot is on it
 const BESIDE = 0.3; // metres over which a slope is felt
 
 export type Level = [x: number, z: number];
@@ -33,6 +37,7 @@ export class Life {
   /** How fast its rhythm goes, against its usual one. */
   tempo = 1;
   private beat = 0;
+  private up: [number, number, number];
   private parts: number;
   /** Which direction of its middle ring is up when it is born: right, up or along; and whether that way or the other. */
   private stands: { axis: number; way: number };
@@ -62,18 +67,57 @@ export class Life {
     const ups = [0, 1, 2].map((axis) => this.across(axis)[1]);
     const axis = ups.reduce((best, v, i) => (Math.abs(v) > Math.abs(ups[best]!) ? i : best), 0);
     this.stands = { axis, way: ups[axis]! < 0 ? -1 : 1 };
+    this.up = this.upward();
     const [mx, , mz] = this.centre();
     this.stood = { from: this.at.map((v, i) => v - (i % 3 === 0 ? mx! : i % 3 === 2 ? mz! : ground(this.at[i - 1]!, this.at[i + 1]!))), facing: this.facing() };
     this.speed = new Float64Array(points.length);
     const heavy = rings.map((r) => r.w * r.h * Math.sqrt(r.w * r.h));
     const most = Math.max(...heavy);
-    this.light = Float64Array.from({ length: rings.length * 4 }, (_, i) => 1 / Math.max(heavy[i >> 2]! / most, 0.06));
+    this.light = Float64Array.from({ length: rings.length * 4 }, (_, i) => 1 / Math.max(heavy[i >> 2]! / most, body.afloat ? 0.06 : 0.25));
   }
 
   step(): void {
     if (!this.body.afloat && this.ground !== LEVEL) this.feel();
     for (let i = 0; i < this.parts; i++) this.part(STEP / this.parts);
     this.calm();
+    if (this.body.balance > 0) this.right();
+  }
+
+  /** One with a sense of balance keeps its back up. It is turned about the middle of its weight, and by what it takes to
+   * stop falling and no more: any other way, its feet would push it along without a muscle. */
+  private right(): void {
+    const { at, speed, light, up, body } = this;
+    const now = this.upward();
+    const [x, y, z] = now;
+    const [fx, fy, fz] = [0, 1, 2].map((k) => (now[k]! - up[k]!) / STEP) as [number, number, number];
+    this.up = now;
+    const [firm, still] = [FIRM * body.balance, STILL * body.balance];
+    const [ax, ay, az] = [(-z * firm - (y * fz - z * fy) * still) * STEP, -(z * fx - x * fz) * still * STEP, (x * firm - (x * fy - y * fx) * still) * STEP];
+    let [mx, my, mz, whole] = [0, 0, 0, 0];
+    for (let i = 0; i < at.length; i += 3) {
+      const m = 1 / light[i / 3]!;
+      [mx, my, mz, whole] = [mx + at[i]! * m, my + at[i + 1]! * m, mz + at[i + 2]! * m, whole + m];
+    }
+    [mx, my, mz] = [mx / whole, my / whole, mz / whole];
+    for (let i = 0; i < at.length; i += 3) {
+      const [px, py, pz] = [at[i]! - mx, at[i + 1]! - my, at[i + 2]! - mz];
+      speed[i] = speed[i]! + ay * pz - az * py;
+      speed[i + 1] = speed[i + 1]! + az * px - ax * pz;
+      speed[i + 2] = speed[i + 2]! + ax * py - ay * px;
+    }
+  }
+
+  /** Pull some of its rings upwards, by so many metres a second. */
+  lift(rings: readonly number[], much: number): void {
+    for (const r of rings) for (let i = r * 12 + 1; i < r * 12 + 12; i += 3) this.speed[i] = this.speed[i]! + much;
+  }
+
+  /** A push along the ground, in metres a second. */
+  push(x: number, z: number): void {
+    for (let i = 0; i < this.speed.length; i += 3) {
+      this.speed[i] = this.speed[i]! + x;
+      this.speed[i + 2] = this.speed[i + 2]! + z;
+    }
   }
 
   /** The ground is looked at once a step, which is often enough for something so slow. */
@@ -171,6 +215,19 @@ export class Life {
       let [x, y, z] = [at[i]! - was[i]!, at[i + 1]! - was[i + 1]!, at[i + 2]! - was[i + 2]!];
       const off = x * nx + y * up + z * nz;
       [x, y, z] = [x - nx * off, y - up * off, z - nz * off];
+      if (body.scales && i < body.trunk * 12) {
+        const c = Math.floor(i / 12) * 12;
+        const [p, q] = c ? [c - 12, c] : [c, c + 12];
+        const k = i - c;
+        const [fx, fy, fz] = [at[p + k]! - at[q + k]!, at[p + k + 1]! - at[q + k + 1]!, at[p + k + 2]! - at[q + k + 2]!];
+        const along = (x * fx + y * fy + z * fz) / (fx * fx + fy * fy + fz * fz + 1e-12);
+        const [ax, ay, az] = [fx * along, fy * along, fz * along];
+        [x, y, z] = [x - ax, y - ay, z - az];
+        const less = Math.min(1, (GLIDE * deep) / Math.sqrt(ax * ax + ay * ay + az * az + 1e-18));
+        at[i]! -= ax * less;
+        at[i + 1]! -= ay * less;
+        at[i + 2]! -= az * less;
+      }
       const slid = Math.sqrt(x * x + y * y + z * z);
       const held = slid > 0 ? Math.min(1, (GRIP * deep) / slid) : 0;
       at[i]! -= x * held;
@@ -222,6 +279,12 @@ export class Life {
         speed[c + i + 2]! += z;
       }
     }
+  }
+
+  /** Whether a ring is on the ground. */
+  down(ring: number): boolean {
+    for (let i = ring * 12; i < ring * 12 + 12; i += 3) if (this.at[i + 1]! - this.ground(this.at[i]!, this.at[i + 2]!) < TOUCHES) return true;
+    return false;
   }
 
   /** Where the trunk is. */
