@@ -8,10 +8,13 @@ import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { type Me, Refusal, api } from './api';
 import { Link, MeContext } from './pieces';
-import { go, invitation, island, usePlace } from './place';
+import { Path } from './journey/Path';
+import { MineProvider } from './journey/mine';
+import { go, invitation, usePlace } from './place';
 import { About, Guide, Ideas } from './screens/Guide';
 import { Garden } from './screens/Garden';
 import { Genes } from './screens/Genes';
+import { Home } from './screens/Home';
 import { Island } from './screens/Island';
 import { Keep } from './screens/Keep';
 import { Descent } from './screens/Descent';
@@ -25,7 +28,8 @@ import { CHANCE, Start } from './screens/Start';
 import { YourData } from './screens/YourData';
 import { ground } from './studio';
 import './style.css';
-import { LANGUAGES, WordsContext, firstLanguage, rememberLanguage, TONGUES, type Language } from './words';
+import './journey/journey.css';
+import { LANGUAGES, type Language, TONGUES, WordsContext, firstLanguage, rememberLanguage } from './words';
 
 const STRANGER: Me = { email: null, name: '', admitted: true, admin: false, words: false, door: 'closed', contact: '' };
 /** What everyone may read, and the way back in after losing a password. */
@@ -38,7 +42,7 @@ async function arrive(): Promise<{ me: Me; refused: Refusal | null }> {
   if (code) {
     try {
       const me = await api.accept(code);
-      go({ screen: 'start' }, true);
+      go({ screen: 'home' }, true);
       return { me, refused };
     } catch (e) {
       refused = e as Refusal;
@@ -68,23 +72,16 @@ function App() {
   return (
     <WordsContext value={t}>
     <MeContext value={{ me, setMe }}>
+    <MineProvider me={me} screen={place.screen}>
       <header>
         <h1>
-          <Link to={{ screen: 'start' }}>Imogene</Link>
+          <Link to={{ screen: 'home' }}>Imogene</Link>
         </h1>
-        <nav>
+        {me?.admitted && place.screen !== 'home' && <Path place={place} />}
+        <div className="ends">
           {me?.admin && place.screen !== 'people' && <Link to={{ screen: 'people' }}>{t.people}</Link>}
           {me?.admitted && !['about', 'guide', 'ideas'].includes(place.screen) && <Link to={{ screen: 'about' }}>{t.guide.link}</Link>}
-          {me?.admitted && !['garden', 'island', 'menagerie', 'descent'].includes(place.screen) && <Link to={{ screen: 'garden', kept: false }}>{t.garden}</Link>}
-          {me?.admitted && place.screen !== 'island' && <Link to={island()}>{t.island.title}</Link>}
-          {me?.admitted && <Link to={{ screen: 'genes', gene: null }}>{t.genes.title}</Link>}
-          {me?.admitted && <Link to={{ screen: 'playground' }}>{t.play.title}</Link>}
-          {me?.admitted && place.screen !== 'start' && (
-            <Link to={{ screen: 'start' }} aria-label={t.start}>
-              <span className="wide">{t.start}</span>
-              <span className="narrow">{t.startShort}</span>
-            </Link>
-          )}
+          {me?.admitted && !me.email && !['garden', 'island', 'menagerie', 'descent'].includes(place.screen) && <Link to={{ screen: 'garden', kept: false }}>{t.signIn}</Link>}
           <div className="tongues" role="group" aria-label={t.language}>
             {(Object.keys(TONGUES) as Language[]).map((l) => (
               <button key={l} lang={l} title={TONGUES[l]} aria-label={TONGUES[l]} aria-pressed={l === language} onClick={() => setLanguage(l)}>
@@ -92,7 +89,7 @@ function App() {
               </button>
             ))}
           </div>
-        </nav>
+        </div>
       </header>
       {!me && <main />}
       {/* what Imogene is, the ideas behind it and what it keeps are for everyone to read */}
@@ -100,9 +97,10 @@ function App() {
       {me && place.screen === 'ideas' && <Ideas />}
       {me && place.screen === 'data' && <YourData />}
       {me && place.screen === 'password' && <NewPassword key={place.code} code={place.code} />}
-      {me && !me.admitted && !FREE.includes(place.screen) && <SignIn beside={{ tree: CHANCE, formula: '' }} photos={[]} door={me.door} refused={refused} onDone={() => go({ screen: 'garden', kept: false })} />}
+      {me && !me.admitted && !FREE.includes(place.screen) && <SignIn beside={{ tree: CHANCE, formula: '' }} photos={[]} door={me.door} refused={refused} onDone={() => go({ screen: 'home' })} />}
       {me?.admitted && (
         <>
+          {place.screen === 'home' && <Home />}
           {place.screen === 'start' && <Start key={String(place.photo)} photo={place.photo} />}
           {place.screen === 'pool' && <Pool key={place.evolution} {...place} />}
           {place.screen === 'garden' && <Garden kept={place.kept} />}
@@ -116,6 +114,7 @@ function App() {
           {place.screen === 'guide' && <Guide />}
         </>
       )}
+    </MineProvider>
     </MeContext>
     </WordsContext>
   );

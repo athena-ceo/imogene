@@ -27,6 +27,7 @@ test('a branch leaves from the generation it was bred from', () => {
 });
 
 test.each<Place>([
+  { screen: 'home' },
   { screen: 'start' },
   { screen: 'garden', kept: false },
   { screen: 'garden', kept: true },

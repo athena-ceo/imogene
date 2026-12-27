@@ -1,16 +1,15 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // Where a creature comes from: its family as a tree, from the first ancestors to the youngest.
-import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useMemo, useRef } from 'react';
+import { useFaces } from '../creatures/faces';
 import { type Stand, line, stand } from '../creatures/family';
-import { type Home, type Kind, gather, relatives, remember } from '../creatures/home';
-import type { Sitter } from '../creatures/portraits';
+import { type Kind, gather, relatives, remember } from '../creatures/home';
 import { membrane, outline } from '../membrane';
 import { Link, Trouble, Waiting, useMe, useSize, useGathered, useWork } from '../pieces';
 import { descent, go, menagerie } from '../place';
 import { useWords } from '../words';
 import { anySeed } from '../world/land';
 import { Outside } from './Garden';
-import { useBodies } from './Menagerie';
 
 const WIDE = 600; // from there the generations go from left to right, and below it from top to bottom
 const NAMED = 44; // the room a name takes under a portrait
@@ -32,7 +31,7 @@ function Family({ of }: { of: string }) {
   useEffect(() => {
     if (home && !chosen) go(menagerie(), true); // an address that leads nowhere, or no longer
   }, [home, chosen]);
-  const faces = useFaces(all, home);
+  const { of: faces } = useFaces(all, home);
 
   if (!home || !chosen)
     return (
@@ -149,25 +148,4 @@ function Tree({ all, chosen, faces }: { all: Kind[]; chosen: Kind; faces: Record
       )}
     </div>
   );
-}
-
-const taken = new Map<string, string>(); // portraits, for as long as the page is open: a creature never changes but for its skin
-
-/** The portraits of these creatures, as they are taken. */
-function useFaces(all: Kind[], home: Home | null): Record<string, string> {
-  const [, setCount] = useState(0);
-  const as = (k: Kind): string => `${k.key} ${k.skin.id}`;
-  const missing = useMemo(() => all.filter((k) => !taken.has(as(k))), [all]);
-  const bodies = useBodies(missing, null, home?.wardrobe);
-  const ready = missing.length > 0 && missing.every((k) => bodies[k.key]);
-  useEffect(() => {
-    if (!ready) return;
-    const gone = new AbortController();
-    const sitters = missing.filter((k) => !taken.has(as(k))).map((k): Sitter => ({ key: as(k), born: bodies[k.key]!, skin: k.skin }));
-    void Promise.all([import('../creatures/portraits'), import('../creatures/shore')])
-      .then(([{ portraits }, { shore }]) => portraits(shore(home!.beach), sitters, (key, url) => (taken.set(key, url), setCount((n) => n + 1)), gone.signal))
-      .catch((e: unknown) => console.error(e)); // the tree can be read without them
-    return () => gone.abort();
-  }, [ready, missing]); // eslint-disable-line
-  return Object.fromEntries(all.flatMap((k) => (taken.has(as(k)) ? [[k.key, taken.get(as(k))!]] : [])));
 }

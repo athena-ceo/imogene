@@ -3,6 +3,7 @@
 import { createContext, useContext } from 'react';
 import type { Belongings, Refusal } from './api';
 import { GENES } from './drawing/catalogue';
+import type { Stage, Step } from './journey/stages';
 import type { Naming } from './naming';
 import type { Role } from './world/places';
 
@@ -38,15 +39,34 @@ const en = {
   hideFormula: 'Hide formula',
   firstImages: 'First images',
   start: 'New evolution',
-  startShort: 'New',
   garden: 'My garden',
   backTo: { evolution: 'Back to the evolution', garden: 'Back to my garden', playground: 'Back to the playground' },
   evolutions: 'Evolutions',
   keptOnes: 'Kept',
+  journey: {
+    path: 'From an image to a living island',
+    stages: { images: 'Images', creatures: 'Creatures', island: 'Island', life: 'Life', album: 'Album' } as Record<Stage, string>,
+    /** What there will be, while someone has nothing of their own there. */
+    waiting: {
+      images: 'Grow one from chance or a photo',
+      creatures: 'Nine are waiting for a skin',
+      island: 'It can take the shape of an image',
+      life: 'Creatures will live and evolve on your island',
+      album: 'You will keep moments from the island',
+    } as Record<Stage, string>,
+    kept: (n: number) => (n === 1 ? '1 image kept' : `${n} images kept`),
+    wears: (who: string, what: string) => `${who} wears ${what}`,
+    wearsPhoto: (who: string) => `${who} wears one of your photos`,
+    yours: 'In the shape you gave it',
+    next: { images: 'Grow your first image', choose: 'Choose an image to keep', creatures: 'Dress a creature in an image', island: 'Shape your island with an image', more: 'Grow another image' } as Record<Step, string>,
+    become: 'What could it become?',
+    skinOf: (who: string) => `${who}’s skin`,
+    shape: 'The shape of your island',
+  },
   island: {
-    title: 'Island',
     put: 'Put it on the island',
     ashore: 'Go ashore',
+    aloft: 'See it from the air',
     wild: 'This island still grows wild. The images you keep will grow on it.',
     yours: 'Yours',
     imogenes: 'Imogene’s own',
@@ -72,7 +92,6 @@ const en = {
     } as Record<Role, string>,
     reshape: {
       title: 'Reshape my island',
-      with: 'Reshape my island with it',
       about: 'The new land replaces this one. The images you placed stay on it.',
       photo: 'Its filter shapes the land through the sample picture, so your photo stays private.',
       chance: 'By chance',
@@ -93,7 +112,6 @@ const en = {
     } as Record<Role, string>,
   },
   menagerie: {
-    title: 'Menagerie',
     back: 'Back to the menagerie',
     choose: 'Choose a creature to follow it.',
     chooseYoung: 'Choose one to keep it, or to breed from it.',
@@ -384,7 +402,7 @@ const en = {
         back: ['Come back to your garden', 'Your garden holds every lineage you have guided. Touch any of its generations to go on from there.'],
       },
       creatures: {
-        meet: ['Meet them', 'The *Menagerie*, in your garden, starts with nine creatures, on the beach of your island. Six of them are inspired by real prehistoric animals. Choose one to follow it.'],
+        meet: ['Meet them', '*Creatures*, in the menu, starts with nine of them, on the beach of your island. Six of them are inspired by real prehistoric animals. Choose one to follow it.'],
         young: ['Breed them', '*See its young* shows six, each a little different. *Cross it with another* mixes two creatures. Keep the young you like, and breed from them in turn.'],
         dress: ['Change their skin', '*Change its skin* offers every image you have kept, your photos as they are, and some of Imogene’s own. To grow a skin out of a photo, *Make one from a photo*, keep the image you like, then *Dress a creature in it*.'],
         family: ['Follow the family', '*Where it comes from* draws its family tree, back to the first ancestors.'],
@@ -509,15 +527,33 @@ const fr: typeof en = {
   hideFormula: 'Masquer la formule',
   firstImages: 'Premières images',
   start: 'Nouvelle évolution',
-  startShort: 'Nouvelle',
   garden: 'Mon jardin',
   backTo: { evolution: 'Retour à l’évolution', garden: 'Retour à mon jardin', playground: 'Retour à l’atelier' },
   evolutions: 'Évolutions',
   keptOnes: 'Gardées',
+  journey: {
+    path: 'D’une image à une île vivante',
+    stages: { images: 'Images', creatures: 'Créatures', island: 'Île', life: 'Vie', album: 'Album' },
+    waiting: {
+      images: 'Faites-en pousser une, du hasard ou d’une photo',
+      creatures: 'Neuf d’entre elles attendent une peau',
+      island: 'Elle peut prendre la forme d’une image',
+      life: 'Des créatures vivront et évolueront sur votre île',
+      album: 'Vous garderez des moments de l’île',
+    },
+    kept: (n) => (n === 1 ? '1 image gardée' : `${n} images gardées`),
+    wears: (who, what) => `${who} porte ${what}`,
+    wearsPhoto: (who) => `${who} porte une de vos photos`,
+    yours: 'À la forme que vous lui avez donnée',
+    next: { images: 'Faire pousser une première image', choose: 'Choisir une image à garder', creatures: 'Habiller une créature d’une image', island: 'Donner à votre île la forme d’une image', more: 'Faire pousser une autre image' },
+    become: 'Que pourrait-elle devenir ?',
+    skinOf: (who) => `La peau de ${who}`,
+    shape: 'La forme de votre île',
+  },
   island: {
-    title: 'Île',
     put: 'La mettre sur l’île',
     ashore: 'Débarquer',
+    aloft: 'La voir du ciel',
     wild: 'Cette île est encore sauvage. Les images que vous garderez y pousseront.',
     yours: 'Les vôtres',
     imogenes: 'Celles d’Imogene',
@@ -543,7 +579,6 @@ const fr: typeof en = {
     },
     reshape: {
       title: 'Remodeler mon île',
-      with: 'Remodeler mon île avec elle',
       about: 'La nouvelle terre remplace celle-ci. Les images que vous avez placées y restent.',
       photo: 'Son filtre façonne la terre à travers l’image d’exemple : votre photo reste privée.',
       chance: 'Au hasard',
@@ -562,7 +597,6 @@ const fr: typeof en = {
     },
   },
   menagerie: {
-    title: 'Ménagerie',
     back: 'Retour à la ménagerie',
     choose: 'Choisissez une créature pour la suivre.',
     chooseYoung: 'Choisissez un petit pour le garder, ou pour en faire naître d’autres.',
@@ -935,7 +969,7 @@ const fr: typeof en = {
         back: ['Retrouver votre jardin', 'Votre jardin réunit toutes les lignées que vous avez guidées. Touchez l’une de leurs générations pour repartir de là.'],
       },
       creatures: {
-        meet: ['Faites leur connaissance', 'La *Ménagerie*, dans votre jardin, compte neuf créatures au départ, sur la plage de votre île. Six s’inspirent de vrais animaux préhistoriques. Choisissez-en une pour la suivre.'],
+        meet: ['Faites leur connaissance', '*Créatures*, dans le menu, en compte neuf au départ, sur la plage de votre île. Six s’inspirent de vrais animaux préhistoriques. Choisissez-en une pour la suivre.'],
         young: ['Faites-les se reproduire', '*Voir ses petits* en montre six, chacun un peu différent. *Croiser avec une autre* mêle deux créatures. Gardez les petits qui vous plaisent, et repartez d’eux.'],
         dress: ['Changez leur peau', '*Changer sa peau* propose toutes les images que vous avez gardées, vos photos telles quelles, et quelques-unes d’Imogene. Pour faire pousser une peau à partir d’une photo, choisissez *En faire une à partir d’une photo*, gardez l’image qui vous plaît, puis *En habiller une créature*.'],
         family: ['Remontez la famille', '*D’où elle vient* dessine son arbre généalogique, jusqu’aux premiers ancêtres.'],

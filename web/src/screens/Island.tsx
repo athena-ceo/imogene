@@ -10,7 +10,7 @@ import { type Each, type Garden, type Keepsake, type Making, type Own, type Wear
 import { ROLES, type Role } from '../world/places';
 import type { Seedling } from '../world/terrain';
 import type { Hint, World } from '../world/world';
-import { Outside, Sides } from './Garden';
+import { Outside } from './Garden';
 import { ImageCard, PlaceCard, type Photos } from './IslandCard';
 import { photosOf } from './Pool';
 import { Reshape } from './Reshape';
@@ -90,14 +90,10 @@ function Grown({ ashore, image, place, reshape }: At) {
   return (
     <main className={`isle${ashore ? ' ashore' : ''}${world ? '' : ' rising'}`}>
       <div className="sea" ref={stage} />
-      {ashore ? (
+      {ashore && (
         <Link className="back" to={island()}>
-          {t.backTo.garden}
+          {t.island.aloft}
         </Link>
-      ) : (
-        <nav className="tabs">
-          <Sides at="island" />
-        </nav>
       )}
       <Trouble with={trouble ?? unseen} />
       {world && !ashore && !covered && (
@@ -108,12 +104,14 @@ function Grown({ ashore, image, place, reshape }: At) {
               <Told {...t.island.fly} />
             </p>
           )}
-          <Link className="go" to={island({}, true)}>
-            {t.island.ashore}
-          </Link>
-          <Link className="quiet" to={island({ reshape: 'nothing' })}>
-            {t.island.reshape.title}
-          </Link>
+          <div className="choices">
+            <Link className="go" to={island({}, true)}>
+              {t.island.ashore}
+            </Link>
+            <Link className="quiet" to={island({ reshape: 'nothing' })}>
+              {t.island.reshape.title}
+            </Link>
+          </div>
         </div>
       )}
       {world && ashore && !covered && (

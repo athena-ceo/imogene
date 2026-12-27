@@ -4,6 +4,20 @@
 
 ## [Unreleased]
 
+### 2026-12-27
+
+- **Imogene opens on the way from an image to a living island** (Harley): images, creatures, the island, then life and the album, on one
+  stem that grows with what the person has made. Each part shows their latest: the last image kept, the creature that wears one, their
+  island from the air. One button holds out the next step, with the image just kept. Life and the album are marked « Coming next » and
+  lead nowhere until they are there.
+- **The way is the menu**, at the top of every page and at the foot of a phone. Evolutions, kept images, genes and the playground are side by
+  side under Images, with « New evolution »; the menagerie is « Creatures ». The first images have an address of their own (`/new`).
+- **« What could it become? »**: an image that is kept is shown at once on two creatures and as the form of the island; a touch does it.
+- « Sign out » is beside the name, in the garden. From ashore, the way back says where
+  it leads: « See it from the air ».
+- How far someone has come is read from what they made (`GET /api/journey`); nothing is stored about it. Portraits of creatures are taken
+  once for the whole visit, by one module (`creatures/faces.ts`), which the family tree uses too.
+
 ### 2026-12-26
 
 - **Images made from photos are easy to wear** (Harley), by creatures and by the things of the island. A kept image has « Dress a creature

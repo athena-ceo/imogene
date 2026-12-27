@@ -88,7 +88,7 @@ class Change(BaseModel):
     kept: bool | None = None
 
 
-def _out(c: Creature) -> CreatureOut:
+def creature_out(c: Creature) -> CreatureOut:
     return CreatureOut(
         id=c.id, genes=c.genes, name=c.name, founder=c.founder, skin=Skin(image=c.skin_id, own=c.own),
         parents=[p for p in (c.parent_id, c.other_id) if p], kept=c.kept is not None,
@@ -137,7 +137,7 @@ def menagerie(db: Database, person: Visitor) -> Menagerie:
         id: Worn(**image_out(expression(i)).model_dump(), name=names.get(id, ""), photos=photos_of(i.generation.evolution))
         for id, i in worn.items()
     }
-    return Menagerie(creatures=[_out(c) for c in found], images=images)
+    return Menagerie(creatures=[creature_out(c) for c in found], images=images)
 
 
 @router.post("", status_code=201, response_model_exclude_none=True)
@@ -153,7 +153,7 @@ def born(n: Newborn, db: Database, person: Member) -> CreatureOut:
     c = db.get(Creature, id) if id else db.scalar(select(Creature).where(Creature.person_id == person.id, Creature.founder == n.founder))
     assert c
     db.commit()
-    return _out(c)
+    return creature_out(c)
 
 
 @router.patch("/{id}", status_code=204)

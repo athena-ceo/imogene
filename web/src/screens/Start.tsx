@@ -7,6 +7,7 @@ import { rest, stirring } from '../mover';
 import { FormulaField, Picture, PhotoButton, SAMPLE, Saying, Switch, Trouble, Waiting, useMe, useSize, useWork } from '../pieces';
 import { PHOTO, photoOf } from '../photo';
 import { go } from '../place';
+import { Sides } from './Garden';
 import { photosOf } from './Pool';
 import { type Sorted, fill, ratio, sort } from '../studio';
 import { explain, useWords } from '../words';
@@ -130,6 +131,7 @@ export function Start({ photo }: { photo?: true }) {
         if (file) add(file);
       }}
     >
+      <Sides at="start" />
       <Stem to={origin} />
       <section className="origins">
         <h2>{t.growFrom}</h2>

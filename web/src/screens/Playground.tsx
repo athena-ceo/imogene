@@ -8,6 +8,7 @@ import { carry, flat, spoken } from '../formula';
 import { membrane, outline } from '../membrane';
 import { FormulaField, Picture, PhotoButton, Trouble, Waiting, useSize, useWork } from '../pieces';
 import { go } from '../place';
+import { Sides } from './Garden';
 import { explain, useWords } from '../words';
 import { Settings } from './Genes';
 import { photosOf } from './Pool';
@@ -126,6 +127,7 @@ export function Playground() {
   const usable = !!reading && !wrong && !busy;
   return (
     <main className="playground" data-see={see}>
+      <Sides at="playground" />
       <div className="whole" ref={stage}>
         {reading && (
           <div className="organism" style={{ borderRadius: outline(membrane('playground'), 0.5) }}>

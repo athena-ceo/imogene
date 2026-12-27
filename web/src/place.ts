@@ -7,6 +7,7 @@ export type Brood = { of: string[]; seed: number };
 /** What a land is tried from: chance, by its seed, an image, or nothing yet. */
 export type Shaping = { seed: number } | { from: string } | 'nothing';
 export type Place =
+  | { screen: 'home' }
   | { screen: 'start'; photo?: true } // from a photo, where that is asked
   | { screen: 'pool'; evolution: string; generation: string | null; image: string | null; aside?: boolean; large?: boolean } // the image that is looked at, and whether it is alone
   | { screen: 'garden'; kept: boolean }
@@ -35,6 +36,7 @@ export function read(path: string, search = ''): Place {
   const query = new URLSearchParams(search);
   if (!kind && query.get('password')) return { screen: 'password', code: query.get('password')! };
   if (kind === 'your-data') return { screen: 'data' };
+  if (kind === 'new') return { screen: 'start', ...(query.get('from') === 'photo' && { photo: true }) };
   if (kind === 'evolution' && id)
     return { screen: 'pool', evolution: id, generation: query.get('generation'), image: query.get('image'), ...(query.has('aside') && { aside: true }), ...(query.has('large') && { large: true }) };
   if (kind === 'garden' && id === 'island') return { screen: 'island', ashore: more === 'ashore', image: query.get('image'), place: query.get('place'), reshape: more === 'reshape' ? shaping(query) : null };
@@ -48,11 +50,12 @@ export function read(path: string, search = ''): Place {
   if (kind === 'genes') return { screen: 'genes', gene: id || null };
   if (kind === 'playground' || kind === 'people' || kind === 'about' || kind === 'guide' || kind === 'ideas') return { screen: kind };
   if (kind === 'keep' && id) return { screen: 'keep', image: id };
-  return { screen: 'start', ...(query.get('from') === 'photo' && { photo: true }) };
+  return { screen: 'home' };
 }
 
 export function write(p: Place): string {
-  if (p.screen === 'start') return BASE + (p.photo ? '?from=photo' : '');
+  if (p.screen === 'home') return BASE;
+  if (p.screen === 'start') return `${BASE}new${p.photo ? '?from=photo' : ''}`;
   if (p.screen === 'password') return `${BASE}?password=${p.code}`;
   if (p.screen === 'data') return `${BASE}your-data`;
   if (p.screen === 'genes') return `${BASE}genes${p.gene ? `/${p.gene}` : ''}`;

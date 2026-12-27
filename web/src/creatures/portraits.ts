@@ -3,18 +3,22 @@
 import * as THREE from 'three';
 import { Animal } from './animal';
 import type { Living } from './menagerie';
+import { thin } from '../world/looks';
 import { Setting, type Somewhere } from './setting';
 import type { Named } from './wardrobe';
 
 export type Sitter = { key: string; born: Living; skin: Named };
 const DOTS = 400;
+/** The island itself, seen from the air: its key, how far from, and its dots. */
+export const LAND = 'land';
+const [HIGH, WIDE] = [250, 1200];
 const SETTLING = 2; // seconds on its feet before it is taken
 const TIGHT = 0.86; // of the distance from which all of it would fit in a circle
 const BESIDE = 0.75; // radians between where it goes and where it is seen from
 const ANGLE = 36;
 
 /** Taken somewhere. `taken` is told of each portrait as it comes, by its address in the page. */
-export async function portraits(where: Somewhere, sitters: readonly Sitter[], taken: (key: string, url: string) => void, gone: AbortSignal): Promise<void> {
+export async function portraits(where: Somewhere, sitters: readonly Sitter[], taken: (key: string, url: string) => void, gone: AbortSignal, land = false): Promise<void> {
   const setting = await Setting.open(where, sitters.map((s) => s.skin), 512);
   try {
     setting.resize(DOTS, DOTS, 1);
@@ -36,7 +40,18 @@ export async function portraits(where: Somewhere, sitters: readonly Sitter[], ta
       a.close();
       if (blob) taken(key, URL.createObjectURL(blob));
     }
+    if (land && !gone.aborted) {
+      setting.resize(WIDE, WIDE, 1);
+      camera.position.setFromSphericalCoords(HIGH, 0.98, place.facing + 0.5);
+      camera.lookAt(0, -2, 0);
+      thin(0.45);
+      place.moment(0, new THREE.Vector3());
+      setting.draw(camera);
+      const blob = await new Promise<Blob | null>((done) => renderer.domElement.toBlob(done, 'image/jpeg', 0.88));
+      if (blob) taken(LAND, URL.createObjectURL(blob));
+    }
   } finally {
+    thin(1);
     setting.close();
   }
 }

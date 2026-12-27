@@ -26,7 +26,7 @@ async function show(page: Page, what: 'Tree' | 'Formula'): Promise<void> {
 const saved = (page: Page) => page.waitForResponse((r) => r.url().endsWith('/api/playground') && r.request().method() === 'PUT');
 
 test('every gene is in the library, and one is taken to the playground as it was set', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/new');
   await page.getByRole('link', { name: 'Genes' }).click();
   await expect(page.locator('.sample').first()).toBeVisible();
   const shown = await page.locator('.sample').allInnerTexts();
@@ -156,7 +156,7 @@ test('a formula is laid out as it is typed, wherever one writes', async ({ page 
       await play(page);
       await show(page, 'Formula');
     } else {
-      await page.goto('/');
+      await page.goto('/new');
       await words(page, 'A formula').click();
     }
     const field = formula(page);

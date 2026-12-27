@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // The menagerie in someone's garden: creatures are dressed, bred and kept, and are still there on return.
 import type { Page } from '@playwright/test';
-import { expect, keeper, noSideways, test, words } from './watched';
+import { expect, keeper, noSideways, part, test, words } from './watched';
 
 const card = (page: Page) => page.getByRole('dialog');
 const creatures = (page: Page) => page.getByRole('group', { name: 'Creatures' }).getByRole('button');
@@ -16,10 +16,10 @@ const choose = async (page: Page, name: string): Promise<void> => {
   await expect(card(page).getByRole('heading', { level: 2 })).toHaveText(name);
 };
 
-test('the menagerie is a side of the garden, and has creatures from the start', async ({ page }) => {
+test('the menagerie is on the way, and has creatures from the start', async ({ page }) => {
   await keeper(page);
   await page.goto('/garden');
-  await page.getByRole('link', { name: 'Menagerie', exact: true }).click();
+  await part(page, 'Creatures').click();
   await expect(page).toHaveURL(/garden\/menagerie$/);
   await expect(creatures(page)).toHaveCount(9, { timeout: 45_000 });
   await noSideways(page);

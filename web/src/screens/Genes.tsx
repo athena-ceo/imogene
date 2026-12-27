@@ -8,6 +8,7 @@ import type { Tree } from '../drawing/plan';
 import { membrane, outline } from '../membrane';
 import { Formula, Link, Picture, SAMPLE, Trouble, useSize, useWork } from '../pieces';
 import { go } from '../place';
+import { Sides } from './Garden';
 import { useWords } from '../words';
 
 const SMALL = { width: 132, height: 102 };
@@ -53,6 +54,7 @@ export function Genes({ gene }: { gene: string | null }) {
   const open = families.flatMap((f) => f.genes).find((g) => g.gene === gene);
   return (
     <main className="library">
+      <Sides at="genes" />
       <Trouble with={trouble} />
       {open && <Open key={open.gene} sample={open} />}
       {families.map((f) => (

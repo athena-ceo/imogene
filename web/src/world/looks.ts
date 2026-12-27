@@ -6,7 +6,7 @@ import { HALF, type Land } from './land';
 import type { Skin } from './skins';
 
 /** One air for all that is in it. */
-const air = { haze: { value: new THREE.Color() }, glare: { value: new THREE.Color() }, sun: { value: new THREE.Vector3(0, 1, 0) }, thick: { value: 0.004 }, stars: { value: 0 } };
+const air = { haze: { value: new THREE.Color() }, glare: { value: new THREE.Color() }, sun: { value: new THREE.Vector3(0, 1, 0) }, thick: { value: 0.004 }, stars: { value: 0 }, part: { value: 1 } };
 export const [SUN, HAZE] = [air.sun.value, air.haze.value];
 /** From here on, everything is seen in this climate. */
 export function weather({ sun: [turn, high], light, haze, thick, stars }: Climate): void {
@@ -16,8 +16,10 @@ export function weather({ sun: [turn, high], light, haze, thick, stars }: Climat
   air.thick.value = thick;
   air.stars.value = stars;
 }
-const AIR = `uniform vec3 haze,sun,glare;uniform float thick;
-vec3 air(vec3 c,vec3 from,vec3 to){vec3 way=to-from;float far=length(way),much=1.-exp(-pow(far*thick,1.6));vec3 tint=mix(haze,glare,pow(max(dot(way/far,sun),0.),6.)*.6);return mix(c,tint,much);}`;
+const AIR = `uniform vec3 haze,sun,glare;uniform float thick,part;
+vec3 air(vec3 c,vec3 from,vec3 to){vec3 way=to-from;float far=length(way),much=1.-exp(-pow(far*thick*part,1.6));vec3 tint=mix(haze,glare,pow(max(dot(way/far,sun),0.),6.)*.6);return mix(c,tint,much);}`;
+/** From high above, one looks through less of the air than its thickness says. */
+export const thin = (part: number): void => void (air.part.value = part);
 
 /** Three images share the ground: one near the water, one on the level, one where it is steep. */
 export function ground(land: Land, skins: { sand: Skin; moss: Skin; cliff: Skin }): THREE.Mesh {

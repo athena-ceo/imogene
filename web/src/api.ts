@@ -84,6 +84,9 @@ export type Beast = { id: string; genes: Genes; name: string; founder?: string; 
 export type Newborn = Omit<Beast, 'id'>;
 export type Beasts = { creatures: Beast[]; images: Record<string, Picture & { name: string; photos: Pair }> };
 
+/** The latest of each thing someone has made, as far as they have come. `wears` is what the image a creature wears is called, if it is not a photo as it is. */
+export type Journey = { image?: Living & { id: string; evolution: string; photos: Pair }; kept: number; creature?: Beast & { wears: string; photo: boolean }; shaped: boolean };
+
 /** What a place of the island wears: a kept image, or one of Imogene's own, by its name. */
 export type Wearing = { kept: string } | { own: string };
 
@@ -128,6 +131,7 @@ export const api = {
   reshape: ({ seed, relief }: Seedling) => ask<void>('PUT', '/island', { seed, ...(relief && { relief: btoa(Array.from(relief, (v) => String.fromCharCode(v)).join('')) }) }),
   wear: (place: string, image: Wearing) => ask<void>('PUT', `/island/${place}`, image),
   asProposed: (place: string) => ask<void>('DELETE', `/island/${place}`),
+  journey: () => ask<Journey>('GET', '/journey'),
   creatures: () => ask<Beasts>('GET', '/creatures'),
   bear: (n: Newborn) => ask<Beast>('POST', '/creatures', n),
   changeCreature: (id: string, c: Partial<Pick<Beast, 'name' | 'skin' | 'kept'>>) => ask<void>('PATCH', `/creatures/${id}`, c),

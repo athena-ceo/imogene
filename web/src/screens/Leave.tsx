@@ -23,7 +23,7 @@ export function Leave({ onStay }: { onStay: () => void }) {
     void work(async () => {
       await api.leave(password);
       setMe(await api.me());
-      go({ screen: 'start' });
+      go({ screen: 'home' });
     });
   };
   return (

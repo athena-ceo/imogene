@@ -13,7 +13,7 @@ import { Link, Picture, Trouble, Waiting, useMe, useGathered, useWork } from '..
 import { type Brood, type Place, descent, go, menagerie } from '../place';
 import { type Words, useWords } from '../words';
 import { anySeed } from '../world/land';
-import { Outside, Sides } from './Garden';
+import { Outside } from './Garden';
 import { Card, FromPhoto, PhotoRow, type Photos, SWATCH } from './IslandCard';
 
 type At = Omit<Place & { screen: 'menagerie' }, 'screen'>;
@@ -147,10 +147,14 @@ function Beach({ creature, young, wear }: At) {
   return (
     <main className="isle beach">
       <div className="sea" ref={stage} />
-      <nav className="tabs">
-        {young ? <Link to={menagerie()}>{say.back}</Link> : <Sides at="menagerie" />}
-      </nav>
-      {young && <h2>{say.youngOf(parents)}</h2>}
+      {young && (
+        <>
+          <nav className="tabs">
+            <Link to={menagerie()}>{say.back}</Link>
+          </nav>
+          <h2>{say.youngOf(parents)}</h2>
+        </>
+      )}
       <Trouble with={trouble ?? unseen} />
       <div className="shore">
         {left && !card ? (
@@ -306,7 +310,7 @@ function useBrood(home: Home | null, young: Brood | null, t: Words): [(Kind & { 
 }
 
 /** The flesh of creatures, given once to each. */
-export function useBodies(there: Kind[], brood: (Kind & { born: Born })[] | null, wardrobe: Wardrobe | undefined): Record<string, Born> {
+function useBodies(there: Kind[], brood: (Kind & { born: Born })[] | null, wardrobe: Wardrobe | undefined): Record<string, Born> {
   const [bodies, setBodies] = useState<Record<string, Born>>({});
   const asked = useRef(new Set<string>());
   useEffect(() => {

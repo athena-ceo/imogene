@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // Coming in by invitation, and looking after the people, on a server closed to strangers.
 import type { Browser, Page } from '@playwright/test';
-import { command, expect, noSideways, test, words } from './watched';
+import { command, expect, greeted, noSideways, part, test, way, words } from './watched';
 
 const PASSWORD = 'correct horse';
 test.use({ baseURL: 'http://localhost:3075', permissions: ['clipboard-read', 'clipboard-write'] });
@@ -11,7 +11,7 @@ const address = (): string => `${test.info().project.name}-${test.info().workerI
 
 /** Open the garden of whoever has just come in. */
 async function openGarden(page: Page, email: string): Promise<void> {
-  await page.getByRole('link', { name: 'My garden', exact: true }).click();
+  await page.getByRole('link', { name: 'Sign in' }).click();
   await page.getByRole('textbox', { name: 'Your name' }).fill('Ada');
   await page.getByRole('textbox', { name: 'E-mail' }).fill(email);
   await page.getByLabel('Password').fill(PASSWORD);
@@ -38,7 +38,7 @@ test('a stranger finds the door closed, whatever the address', async ({ page, re
   for (const path of ['/', '/garden', '/people', '/evolution/00000000-0000-0000-0000-000000000000']) {
     await page.goto(path);
     await expect(page.getByRole('heading', { name: 'Imogene is open by invitation for now' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'My garden', exact: true })).toHaveCount(0);
+    await expect(way(page)).toHaveCount(0);
   }
   await noSideways(page);
   // what Imogene is, is for everyone to read; how to use it is for those who can
@@ -99,7 +99,7 @@ test('an admin invites someone, who comes in, is suspended, let back in and remo
   await noSideways(page);
   // the longest header there is: every link, in French
   await words(page, 'Français').click();
-  await page.getByRole('link', { name: 'Mon jardin' }).click();
+  await part(page, 'Images').click();
   await expect(page.getByRole('link', { name: 'Personnes' })).toBeInViewport({ ratio: 1 });
   await expect(words(page, 'English')).toBeInViewport({ ratio: 1 });
   await noSideways(page);
@@ -108,7 +108,7 @@ test('an admin invites someone, who comes in, is suspended, let back in and remo
 
   const mei = await stranger(browser);
   await mei.goto(link);
-  await expect(mei.locator('.pool .cell')).toHaveCount(12);
+  await expect(mei.getByRole('link', { name: 'Grow your first image' })).toBeVisible();
   expect(new URL(mei.url()).search).toBe(''); // the invitation does not stay in the address
   await page.reload();
   await expect(row).toContainText('Came in, no account yet');
@@ -126,7 +126,7 @@ test('an admin invites someone, who comes in, is suspended, let back in and remo
   await row.getByRole('button', { name: 'Let back in' }).click();
   await expect(row).toContainText('joined');
   await words(mei, 'Sign in').click();
-  await expect(mei.getByRole('heading', { name: 'Welcome back Ada' })).toBeVisible();
+  await greeted(mei, 'Ada');
 
   await row.getByRole('button', { name: 'Remove' }).click();
   await row.getByRole('button', { name: 'Remove, with everything they made?' }).click();
@@ -143,7 +143,7 @@ test('a withdrawn invitation is gone, and signing out closes the door again', as
   await words(page, 'Make a link').click();
   await row.getByRole('button', { name: 'Withdraw' }).click();
   await expect(row).toHaveCount(0);
-  await page.getByRole('link', { name: 'My garden', exact: true }).click();
+  await part(page, 'Images').click();
   await expect(page.getByText('Nothing grows here yet.')).toBeVisible(); // or its list would be asked for by nobody
   await words(page, 'Sign out').click();
   await expect(page.getByRole('heading', { name: 'Imogene is open by invitation for now' })).toBeVisible();
@@ -201,7 +201,7 @@ test('a lost password is replaced by a link, and one leaves with everything', as
   await expect(page.getByText('you', { exact: true })).toBeVisible();
   await expect(row).toHaveCount(0);
   // whoever looks after the people is not offered to leave
-  await page.getByRole('link', { name: 'My garden', exact: true }).click();
+  await part(page, 'Images').click();
   await expect(words(page, 'Sign out')).toBeVisible();
   await expect(words(page, 'Delete my account')).toHaveCount(0);
 });

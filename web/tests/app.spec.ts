@@ -2,12 +2,12 @@
 // What a person does, from the first image to the one they take away.
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { expect, noSideways, test, words } from './watched';
+import { expect, noSideways, part, test, words } from './watched';
 
 const PHOTO = 'public/sample.jpg';
 
 async function begin(page: Page): Promise<void> {
-  await page.goto('/');
+  await page.goto('/new');
   await expect(page.locator('.pool .cell')).toHaveCount(12);
   await words(page, 'Begin').click();
   await expect(page.getByRole('region', { name: 'Generation 1' }).locator('.cell')).toHaveCount(12);
@@ -197,7 +197,7 @@ test('when nothing pleases, other images take the place of these', async ({ page
     await expect.poll(async () => (await shapes()).filter((s) => before.includes(s)).length).toBe(0);
     await expect(page.locator('.pool .cell')).toHaveCount(12);
   };
-  await page.goto('/');
+  await page.goto('/new');
   await fresh('Throw again');
   await words(page, 'A photo').click();
   await page.waitForResponse('**/api/first');
@@ -369,7 +369,7 @@ test('an image is alone, as large as the screen, and one goes from it to the nex
 });
 
 test('two photos grow into one image', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/new');
   await words(page, 'A photo').click();
   const input = page.locator('input[type=file]');
   await Promise.all([page.waitForResponse('**/api/photos'), input.setInputFiles(PHOTO)]);
@@ -395,7 +395,7 @@ test('two photos grow into one image', async ({ page }) => {
 });
 
 test('a second photo can be taken away', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/new');
   await words(page, 'A photo').click();
   const input = page.locator('input[type=file]');
   await Promise.all([page.waitForResponse('**/api/photos'), input.setInputFiles(PHOTO)]);
@@ -408,7 +408,7 @@ test('a second photo can be taken away', async ({ page }) => {
 });
 
 test('a photo grows into filters, and one is taken away', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/new');
   await words(page, 'A photo').click();
   const asked: string[] = []; // of Claude, for a name: never for an image made from a photo
   page.on('request', (r) => void (r.url().endsWith('/name') && asked.push(r.url())));
@@ -485,12 +485,12 @@ test('an image is kept by opening a garden, and a new evolution grows from it', 
   await expect(page.getByText('It is in your garden.')).toBeVisible();
   await page.reload();
   await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Tide');
-  await page.goto('/');
+  await page.goto('/new');
   await words(page, 'An image I kept').click();
   await expect(words(page, 'Tide')).toHaveAttribute('aria-pressed', 'true');
   // and it hangs in the garden
-  await page.getByRole('link', { name: 'My garden', exact: true }).click();
-  await page.getByRole('link', { name: 'Kept' }).click();
+  await part(page, 'Images').click();
+  await expect(page.getByRole('link', { name: 'Kept' })).toHaveAttribute('aria-current', 'page');
   await noSideways(page);
   await words(page, 'Tide').click();
   await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Tide');
@@ -500,7 +500,7 @@ test('evolutions grow in the garden, are named there, and are continued', async 
   await begin(page);
   await breed(page, 2, 5);
   await expect(page.getByRole('region', { name: 'Generation 2' }).locator('.cell')).toHaveCount(12);
-  await page.getByRole('link', { name: 'My garden', exact: true }).click();
+  await page.getByRole('link', { name: 'Sign in' }).click();
   await openGarden(page);
   const plant = page.getByRole('region', { name: 'Untitled' });
   await expect(plant).toContainText('2 generations');
@@ -530,8 +530,8 @@ test('one leaves the garden and comes back to it', async ({ page, refusals }) =>
   const email = await openGarden(page);
   await expect(page.getByText('Nothing grows here yet.')).toBeVisible();
   await words(page, 'Sign out').click();
-  await expect(page.locator('.pool .cell')).toHaveCount(12);
-  await page.getByRole('link', { name: 'My garden', exact: true }).click();
+  await expect(page.getByRole('link', { name: 'Grow your first image' })).toBeVisible();
+  await page.getByRole('link', { name: 'Sign in' }).click();
   await words(page, 'I already have one').click();
   await mail.fill(email);
   const typed = page.getByLabel('Password');
@@ -613,7 +613,7 @@ test.describe('on a screen with fine pixels', () => {
 
 test('a formula is drawn as it is typed, and a mistake is explained', async ({ page, refusals }) => {
   refusals.push('422 ');
-  await page.goto('/');
+  await page.goto('/new');
   await words(page, 'A formula').click();
   await expect(page.locator('.pool .cell')).toHaveCount(1);
   await page.getByRole('textbox', { name: 'Formula' }).fill('(free (rigde x))');
@@ -642,7 +642,7 @@ test('what cannot be shown says why', async ({ page, refusals }) => {
 test.describe('in French', () => {
   test.use({ locale: 'fr-FR' });
   test('the words are French, and the choice of language lasts', async ({ page, refusals }) => {
-    await page.goto('/');
+    await page.goto('/new');
     await expect(words(page, 'Commencer')).toBeVisible();
     await noSideways(page);
     refusals.push('422 ');
@@ -674,7 +674,7 @@ test('a flower that changes size keeps its heart, and stays closed once closed',
 });
 
 test('what is selected in a formula stays selected when it is laid out again', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/new');
   await words(page, 'A formula').click();
   const field = page.getByRole('textbox', { name: 'Formula' });
   const long = '(free (dissolve (warp (noise 2.4 31) (veins 2.4 88) 0.3) (shell 3.2 24 3) 0.4))';
@@ -690,7 +690,7 @@ test('what is selected in a formula stays selected when it is laid out again', a
 
 test('images are imagined from words, and an evolution begins with them', async ({ page, refusals }) => {
   refusals.push('/api/words');
-  await page.goto('/');
+  await page.goto('/new');
   await words(page, 'Words').click();
   await expect(page.locator('.pool .cell')).toHaveCount(0);
   await expect(words(page, 'Begin')).toBeDisabled();
@@ -723,7 +723,7 @@ test('images are imagined from words, and an evolution begins with them', async 
 
 test('what one looks for is said in words, corrected, and sorts the next generation', async ({ page, refusals }) => {
   refusals.push('/look-for');
-  await page.goto('/');
+  await page.goto('/new');
   await words(page, 'Words').click();
   await page.getByLabel('Describe what you would like to see').fill('bronze coral at dusk');
   await words(page, 'Imagine it').click();
@@ -767,7 +767,7 @@ test('what one looks for is said in words, corrected, and sorts the next generat
 });
 
 test('images made from a photo are judged by Claude only once one agrees', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/new');
   await words(page, 'A photo').click();
   await Promise.all([page.waitForResponse('**/api/photos'), page.locator('input[type=file]').setInputFiles(PHOTO)]);
   await expect(words(page, 'Begin')).toBeEnabled();
@@ -853,7 +853,7 @@ test('a browser that cannot share offers the download alone', async ({ page }) =
 
 test('an image made from a photo says that it shows it before it is shared', async ({ page }) => {
   await sheet(page);
-  await page.goto('/');
+  await page.goto('/new');
   await words(page, 'A photo').click();
   await Promise.all([page.waitForResponse('**/api/photos'), page.locator('input[type=file]').setInputFiles(PHOTO)]);
   await page.waitForResponse('**/api/first');
@@ -918,15 +918,6 @@ test('one goes back from an image that is kept to where it was opened', async ({
   // it went back, and did not add a page: the one after is still there
   await page.goForward();
   await expect(back).toBeVisible();
-  await noSideways(page);
-});
-
-test('the island is in the menu, and asks a visitor for an account', async ({ page }) => {
-  await page.goto('/');
-  await page.getByRole('banner').getByRole('link', { name: 'Island', exact: true }).click();
-  await expect(page).toHaveURL(/garden\/island$/);
-  await expect(page.getByLabel('Password')).toBeVisible();
-  await expect(page.getByRole('banner').getByRole('link', { name: 'Island', exact: true })).toHaveCount(0);
   await noSideways(page);
 });
 

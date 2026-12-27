@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // The public beta: people open an account without an invitation, while there are places.
 import type { Page } from '@playwright/test';
-import { command, expect, noSideways, test, words } from './watched';
+import { command, expect, greeted, noSideways, test, words } from './watched';
 
 test.use({ baseURL: 'http://localhost:3079' });
 
@@ -35,7 +35,7 @@ test('people come in while there are places, and the admin adds some or ends it'
   await page.getByRole('link', { name: 'Open my garden' }).click();
   await fill(page, 'Grace');
   await words(page, 'Open my garden').click();
-  await expect(page.getByRole('heading', { name: 'Welcome back Grace' })).toBeVisible();
+  await greeted(page, 'Grace');
 
   command('beta', 'admin', 'grace@example.com');
   await page.reload();
@@ -59,7 +59,7 @@ test('people come in while there are places, and the admin adds some or ends it'
   await ada.goto('/');
   await fill(ada, 'Ada');
   await words(ada, 'Open my garden').click();
-  await expect(ada.getByRole('heading', { name: 'Welcome back Ada' })).toBeVisible();
+  await greeted(ada, 'Ada');
   await words(late, 'Open my garden').click();
   await expect(late.getByRole('heading', { name: 'The beta is full for now' })).toBeVisible();
   await expect(late.getByRole('alert')).toHaveText('The last place has just been taken.');
@@ -68,7 +68,7 @@ test('people come in while there are places, and the admin adds some or ends it'
   await late.getByRole('textbox', { name: 'E-mail' }).fill('ada@example.com');
   await late.getByLabel('Password').fill('8 chars!');
   await words(late, 'Sign in').click();
-  await expect(late.getByRole('heading', { name: 'Welcome back Ada' })).toBeVisible();
+  await greeted(late, 'Ada');
 
   await page.reload();
   await expect(page.getByText('0 places left of 2')).toBeVisible();

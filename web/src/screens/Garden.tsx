@@ -4,7 +4,7 @@ import { type Glimpse, type Kept, type Photo, api, photoUrl } from '../api';
 import { membrane, outline } from '../membrane';
 import { Link, Picture, Trouble, Waiting, useMe, useSize, useWork, SureButton } from '../pieces';
 import { photoOf } from '../photo';
-import { type Place, go, island, menagerie } from '../place';
+import { type Place, go } from '../place';
 import { type Spot, plant } from '../plant';
 import { useWords } from '../words';
 import { Leave } from './Leave';
@@ -14,42 +14,36 @@ import { CHANCE } from './Start';
 
 /** Everything a person has grown and kept. It needs an account. */
 export function Garden({ kept }: { kept: boolean }) {
-  const t = useWords();
-  const { me, setMe } = useMe();
-  const { trouble, work } = useWork();
+  const { me } = useMe();
   if (!me) return <main />;
   if (!me.email) return <Outside />;
-  const leave = (): void =>
-    void work(async () => {
-      await api.signOut();
-      const next = await api.me();
-      setMe(next); // together, so that no page loads for someone who may no longer see it
-      go({ screen: 'start' });
-    });
   return (
     <main className="garden">
       <Greeting />
-      <nav className="tabs">
-        <Sides at={kept ? 'kept' : 'evolutions'} />
-        <button className="leave" onClick={leave}>
-          {t.signOut}
-        </button>
-      </nav>
-      <Trouble with={trouble} />
+      <Sides at={kept ? 'kept' : 'evolutions'} />
       {kept ? <Shelf /> : <Plants />}
     </main>
   );
 }
 
-/** The sides of a garden. */
-export function Sides({ at }: { at: 'evolutions' | 'kept' | 'island' | 'menagerie' }) {
+/** Everything there is about images: what one grew, what one kept, and what they are made of. */
+export function Sides({ at }: { at: 'evolutions' | 'kept' | 'genes' | 'playground' | 'start' }) {
   const t = useWords();
-  const sides = { evolutions: [{ screen: 'garden', kept: false }, t.evolutions], kept: [{ screen: 'garden', kept: true }, t.keptOnes], island: [island(), t.island.title], menagerie: [menagerie(), t.menagerie.title] } satisfies Record<typeof at, [Place, string]>;
-  return Object.entries(sides).map(([side, [to, name]]) => (
-    <Link key={side} to={to} aria-current={side === at ? 'page' : undefined}>
-      {name}
-    </Link>
-  ));
+  const sides = { evolutions: [{ screen: 'garden', kept: false }, t.evolutions], kept: [{ screen: 'garden', kept: true }, t.keptOnes], genes: [{ screen: 'genes', gene: null }, t.genes.title], playground: [{ screen: 'playground' }, t.play.title] } satisfies Record<Exclude<typeof at, 'start'>, [Place, string]>;
+  return (
+    <nav className="tabs sides-of">
+      {Object.entries(sides).map(([side, [to, name]]) => (
+        <Link key={side} to={to} aria-current={side === at ? 'page' : undefined}>
+          {name}
+        </Link>
+      ))}
+      {at !== 'start' && at !== 'playground' && (
+        <Link className="go fresh" to={{ screen: 'start' }}>
+          {t.start}
+        </Link>
+      )}
+    </nav>
+  );
 }
 
 /** Whoever has no garden yet sees the last image they grew beside the way in. */
@@ -81,9 +75,6 @@ function Plants() {
       {found && !found.length && (
         <div className="empty">
           <p>{t.nothingGrows}</p>
-          <Link className="quiet" to={{ screen: 'start' }}>
-            {t.start}
-          </Link>
         </div>
       )}
       {!!plot && height > 0 && <div className="plots">{found!.map((e) => <Plant key={e.id} e={e} width={plot} height={height} />)}</div>}
@@ -212,6 +203,13 @@ function Greeting() {
   const [name, setName] = useState<string | null>(null); // while it is being changed
   const [leaving, setLeaving] = useState(false);
   const { busy, trouble, work } = useWork();
+  const signOut = (): void =>
+    void work(async () => {
+      await api.signOut();
+      const next = await api.me();
+      setMe(next); // together, so that no page loads for someone who may no longer see it
+      go({ screen: 'home' });
+    });
   const change = (e: FormEvent): void => {
     e.preventDefault();
     void work(async () => {
@@ -244,6 +242,10 @@ function Greeting() {
           {t.leaveForGood}
         </button>
       )}
+      <button className="leave" onClick={signOut}>
+        {t.signOut}
+      </button>
+      <Trouble with={trouble} />
       {leaving && <Leave onStay={() => setLeaving(false)} />}
     </div>
   );

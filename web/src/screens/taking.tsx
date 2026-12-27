@@ -2,6 +2,7 @@
 // Naming an image, keeping it, and taking it away: under the image when it is alone in its flower, and on its own page.
 import { type ReactNode, useEffect, useState } from 'react';
 import { type Individual, Refusal, api, photoUrl } from '../api';
+import { Offers } from '../journey/Offers';
 import { type Tone, propose, tone } from '../naming';
 import { Link, PhotoButton, Switch, Trouble, Waiting, useMe, useWork } from '../pieces';
 import { island, menagerie } from '../place';
@@ -154,14 +155,12 @@ export function useTaking(subject: Subject | null): { bar: ReactNode; signIn: Re
       <Trouble with={trouble} />
       {s.kept && (
         <div className="onward">
-          <Link className="quiet" to={island({ image: image.id })}>
-            {t.island.put}
-          </Link>
-          <Link className="quiet" to={island({ reshape: { from: image.id } })}>
-            {t.island.reshape.with}
-          </Link>
+          <Offers key={image.id} image={image.id} />
           <Link className="quiet" to={{ ...menagerie(), wear: image.id }}>
             {t.menagerie.wearIt}
+          </Link>
+          <Link className="quiet" to={island({ image: image.id })}>
+            {t.island.put}
           </Link>
         </div>
       )}

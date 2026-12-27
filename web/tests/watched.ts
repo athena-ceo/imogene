@@ -24,6 +24,19 @@ export { expect };
 
 export const words = (page: Pick<Page, 'getByRole'>, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
 
+/** The way through Imogene, at the top of every page or at the foot of a phone. */
+export const way = (page: Page) => page.getByRole('banner').getByRole('navigation');
+/** One of its parts. */
+export const part = (page: Page, name: string) => way(page).getByRole('link', { name, exact: true });
+/** A part as it is shown where Imogene opens. */
+export const bud = (page: Page, name: string) => page.getByRole('main').getByRole('region', { name, exact: true });
+
+/** Whoever has just come in is where Imogene opens, and is greeted in their garden. */
+export async function greeted(page: Page, name: string): Promise<void> {
+  await bud(page, 'Images').getByRole('link').first().click();
+  await expect(page.getByRole('heading', { name: `Welcome back ${name}` })).toBeVisible();
+}
+
 /** What is done from the server's own computer. */
 export const command = (door: 'closed' | 'beta', ...args: string[]): string =>
   execFileSync('.venv/bin/python', ['-m', 'app.command', ...args], {

@@ -10,7 +10,7 @@ const look = (page: Page, n: number) => words(page, `Look closer at image ${n}`)
 const onPhone = (): boolean => test.info().project.name === 'phone';
 
 async function begin(page: Page, moves: boolean): Promise<void> {
-  await page.goto('/');
+  await page.goto('/new');
   await expect(page.locator('.pool .cell')).toHaveCount(12);
   await expect(turn(page)).not.toBeChecked();
   if (moves) await turn(page).click();
@@ -32,7 +32,7 @@ const changes = (page: Page): Promise<boolean> =>
   });
 
 test('the first images show how they would move, and the evolution begins as it was seen', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/new');
   await expect(page.locator('.pool .cell')).toHaveCount(12);
   const first = page.locator('.pool .cell').first();
   if (!onPhone()) {
@@ -155,7 +155,7 @@ test.describe('where the device asks for less motion', () => {
 test.describe('in French', () => {
   test.use({ locale: 'fr-FR' });
   test('motion is said in French', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/new');
     await expect(page.locator('.pool .cell')).toHaveCount(12);
     await turn(page, 'Images en mouvement').click();
     await noSideways(page);
