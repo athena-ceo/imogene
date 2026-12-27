@@ -1,53 +1,134 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
-// Where relatives sit around an image in the close-up and in the family tree. Nothing here draws or moves.
+// Where the images of a generation sit: together, as a flower around one of them, behind one alone, or as the family
+// tree of one. Nothing here draws or moves.
 
-export type Kin = {
-  parents: (id: string) => string[];
-  children: (id: string) => string[];
-  /** The images shown together with this one, itself included, in their order. */
-  brood: (id: string) => string[];
-};
-export type View = { image: string; tree: boolean };
+export type Kin = { parents: (id: string) => string[] };
+/** Who descends from whom among these images; a parent that is not one of them is left out. */
+export function kinOf(images: { id: string; parents: string[] }[]): Kin {
+  const known = new Map(images.map((i) => [i.id, i.parents]));
+  return { parents: (id) => (known.get(id) ?? []).filter((p) => known.has(p)) };
+}
+
 /** A centre, a size, how much of the membrane is seen (0 is a full rectangle) and which lies on top. */
 export type Spot = { x: number; y: number; w: number; h: number; k: number; z: number };
-type Field = { width: number; height: number; shape: number };
+export type Spots = Map<string, Spot>;
+export type Field = { width: number; height: number; shape: number };
 
-const NARROW = 620;
-const GAP = 12;
+const NARROW = 560;
+const LOW = 340;
+const GAP = 9;
+const GOLD = Math.PI * (3 - Math.sqrt(5));
+const HEART = 200; // on top of every other
 
-/** The image in the middle, its brood at the sides, its children above and its parents below, shrinking with distance. */
-export function around(id: string, kin: Kin, { width: W, height: H, shape }: Field): Map<string, Spot> {
-  const narrow = W < NARROW;
-  const h = narrow ? Math.min((W * 0.68) / Math.min(1, shape), H * 0.46) : Math.min(H * 0.54, (W * 0.52) / shape);
-  const w = Math.min(h * shape, W * (narrow ? 0.68 : 0.52));
-  const spots = new Map<string, Spot>([[id, { x: W / 2, y: H / 2, w, h: w / shape, k: 0.04, z: 50 }]]);
-  const brood = kin.brood(id);
-  const at = brood.indexOf(id);
-  const first = Math.min(Math.max((W - w) / 4, narrow ? 84 : 0), h * 0.66);
-  for (const d of [-1, 1]) {
-    let [edge, size] = [w / 2 + 16, first];
-    for (let j = 1; at >= 0 && brood[at + d * j]; j++) {
-      spots.set(brood[at + d * j]!, { x: W / 2 + d * (edge + size / 2), y: H / 2 + j * j * 5, w: size, h: size, k: 1, z: 40 - j });
-      edge += size + GAP * 0.8 ** j;
-      size *= 0.6;
-    }
-  }
-  const row = (ids: string[], y: number, size: number): void => {
-    const middle = (ids.length - 1) / 2;
-    const sizes = ids.map((_, j) => size * 0.78 ** Math.floor(Math.abs(j - middle)));
-    const sum = sizes.reduce((a, b) => a + b + GAP, -GAP);
-    const fit = Math.min(1, (W * 0.94) / sum);
-    let x = W / 2 - (sum * fit) / 2;
-    ids.forEach((n, j) => {
-      const m = sizes[j]! * fit;
-      if (!spots.has(n)) spots.set(n, { x: x + m / 2, y, w: m, h: m, k: 1, z: 20 });
-      x += m + GAP * fit;
+/** Layouts are made where images are round: there, what is across is divided by the shape of an image. */
+type Disc = { x: number; y: number; r: number };
+const spot = ({ x, y, r }: Disc, shape: number, k: number, z = Math.round(r)): Spot => ({ x: x * shape, y, w: r * 2 * shape, h: r * 2, k, z });
+
+/** Nobody lies on anybody: what would is moved, and made a little smaller. */
+function fit(discs: Disc[], V: number, H: number): Disc[] {
+  for (let round = 0; round < 40; round++)
+    discs.forEach((a, i) => {
+      for (const b of discs.slice(0, i)) {
+        const [dx, dy] = [a.x - b.x, a.y - b.y];
+        const d = Math.hypot(dx, dy) || 1;
+        const over = (a.r + b.r + GAP - d) * 0.35;
+        if (over <= 0) continue;
+        const [px, py] = [((dx / d) * over) / 2, ((dy / d) * over) / 2];
+        Object.assign(a, { x: a.x + px, y: a.y + py, r: Math.max(14, a.r - over * 0.12) });
+        Object.assign(b, { x: b.x - px, y: b.y - py, r: Math.max(14, b.r - over * 0.12) });
+      }
+      a.x = Math.min(V - a.r - 5, Math.max(a.r + 5, a.x));
+      a.y = Math.min(H - a.r - 5, Math.max(a.r + 5, a.y));
     });
-  };
-  const free = (H - w / shape) / 2;
-  row(kin.children(id), free * 0.5, free * 0.7);
-  row(kin.parents(id), H - free * 0.5, free * 0.7);
+  return discs;
+}
+
+/** All of them together, as the seeds of a sunflower: a golden angle apart. */
+export function head(ids: string[], { width, height: H, shape }: Field): Spots {
+  const V = width / shape;
+  const seeds = ids.map((_, i) => {
+    const far = 0.86 * Math.sqrt((i + 0.45) / (ids.length + 0.2));
+    return { x: (V / 2) * (1 + far * Math.cos(i * GOLD)), y: (H / 2) * (1 + far * Math.sin(i * GOLD)), r: Math.min(H * 0.21, V * 0.21) };
+  });
+  return new Map(fit(seeds, V, H).map((s, i) => [ids[i]!, spot(s, shape, 1)]));
+}
+
+/** The others, in the order in which they stand around one, so that each becomes the petal nearest to where it was. */
+export function petalsOf(ids: string[], heart: string, f: Field): string[] {
+  const at = head(ids, f);
+  const angle = (id: string): number => Math.atan2(at.get(id)!.y - f.height / 2, (at.get(id)!.x - f.width / 2) / f.shape);
+  return ids.filter((id) => id !== heart).sort((a, b) => angle(a) - angle(b));
+}
+
+/** Where the petals can be, from the middle, and the size of the heart. */
+function calyx(n: number, turn: number, V: number, H: number, W: number): { places: [number, number][]; heart: number; petal: number } {
+  const low = H < LOW;
+  if (W < NARROW || low) {
+    // two rows of petals in zigzag, on both sides of the heart; `along` the rows, and across them
+    const [along, across] = low ? [H, V] : [V, H];
+    const petal = Math.min(along * 0.1, across * 0.062);
+    const heart = Math.min(along * (low ? 0.48 : 0.4), across / 2 - petal * 4 - 14);
+    const first = Math.ceil(n / 2);
+    const places = Array.from({ length: n }, (_, i): [number, number] => {
+      const before = i < first;
+      const many = before ? first : n - first;
+      const j = before ? i : n - 1 - i;
+      const a = petal + 6 + (along - 2 * petal - 12) * (many > 1 ? j / (many - 1) : 0.5) - along / 2;
+      const b = (Math.min(across / 2, heart + petal * 4 + 22) - petal - 5 - (j % 2 ? petal * 1.72 : 0)) * (before ? -1 : 1);
+      return low ? [b, a] : [a, b];
+    });
+    const by = Math.round(turn * n);
+    return { places: places.map((_, i) => places[(((i + by) % n) + n) % n]!), heart, petal };
+  }
+  const petal = Math.min(H * 0.11, V * 0.075);
+  const heart = Math.min(H / 2 - petal * 2 - 24, V * 0.3);
+  // evenly along a rounded rectangle, which leaves the corners of the screen less empty than an ellipse
+  const bend = (v: number): number => Math.sign(v) * Math.abs(v) ** 0.75;
+  const STEPS = 720;
+  const line = Array.from({ length: STEPS + 1 }, (_, i): [number, number] => {
+    const a = (i / STEPS) * 2 * Math.PI - Math.PI;
+    return [bend(Math.cos(a)) * (V / 2 - petal - 6), bend(Math.sin(a)) * (H / 2 - petal - 6)];
+  });
+  const far = [0];
+  line.slice(1).forEach(([x, y], i) => far.push(far[i]! + Math.hypot(x - line[i]![0], y - line[i]![1])));
+  const places = Array.from({ length: n }, (_, i) => {
+    const want = ((((i / n + turn) % 1) + 1) % 1) * far[STEPS]!;
+    return line[Math.max(0, far.findIndex((l) => l >= want))]!;
+  });
+  return { places, heart, petal };
+}
+
+/** One image at the heart, the others its petals, which `turn` by a part of a whole turn. */
+export function flower(heart: string, petals: string[], turn: number, { width, height: H, shape }: Field): Spots {
+  const V = width / shape;
+  const { places, ...size } = calyx(petals.length, turn, V, H, width);
+  const spots: Spots = new Map([[heart, spot({ x: V / 2, y: H / 2, r: size.heart }, shape, 0.5, HEART)]]);
+  petals.forEach((id, i) => spots.set(id, spot({ x: V / 2 + places[i]![0], y: H / 2 + places[i]![1], r: size.petal * (0.93 + ((i * 7) % 5) * 0.035) }, shape, 1)));
   return spots;
+}
+
+/** The heart alone, in a shape of its own, as large as it can be with nothing cut off. The petals wait beyond the edges. */
+export function alone(heart: string, petals: string[], turn: number, f: Field, as = f.shape): Spots {
+  const { width: W, height: H } = f;
+  const w = Math.min(W - (W < NARROW ? 8 : 26), (H - 16) * as);
+  return new Map(
+    [...flower(heart, petals, turn, f)].map(([id, s]) => {
+      if (id === heart) return [id, { x: W / 2, y: H / 2, w, h: w / as, k: 0.05, z: HEART }];
+      const a = Math.atan2(s.y - H / 2, s.x - W / 2);
+      return [id, { ...s, x: W / 2 + Math.cos(a) * (W * 0.62 + s.w), y: H / 2 + Math.sin(a) * (H * 0.75 + s.h) }];
+    }),
+  );
+}
+
+/** The nearest image in a direction, straight ahead rather than aside. */
+export function neighbour(spots: Spots, from: string, [x, y]: [number, number]): string | undefined {
+  const here = spots.get(from)!;
+  const cost = (s: Spot): number => {
+    const [dx, dy] = [s.x - here.x, s.y - here.y];
+    const ahead = dx * x + dy * y;
+    return ahead > 4 ? ahead + 1.6 * Math.abs(dx * y - dy * x) : Infinity;
+  };
+  return [...spots].filter(([id, s]) => id !== from && cost(s) < Infinity).sort((a, b) => cost(a[1]) - cost(b[1]))[0]?.[0];
 }
 
 /** Every ancestor, a row for each generation back. One that is reached by two ways sits in the farther row. */
@@ -66,12 +147,12 @@ export function ancestry(id: string, kin: Kin): string[][] {
 const SHRINK = 0.84;
 
 /** The family tree: the image on top, its ancestors below, smaller the further back. */
-export function descent(id: string, kin: Kin, { width: W, height: H, shape }: Field): Map<string, Spot> {
+export function descent(id: string, kin: Kin, { width: W, height: H, shape }: Field): Spots {
   const rows = ancestry(id, kin);
   const n = rows.length - 1;
   const top = Math.min(H * 0.4, (W * 0.6) / shape);
   const unit = (H - top - 24) / (n ? (1 - SHRINK ** n) / (1 - SHRINK) : 1);
-  const spots = new Map<string, Spot>([[id, { x: W / 2, y: 12 + top / 2, w: top * shape, h: top, k: 0.04, z: 50 }]]);
+  const spots: Spots = new Map([[id, { x: W / 2, y: 12 + top / 2, w: top * shape, h: top, k: 0.04, z: HEART }]]);
   let y = 12 + top;
   rows.slice(1).forEach((row, d) => {
     const band = Math.min(unit, H * 0.3) * SHRINK ** d;
@@ -93,20 +174,4 @@ export function descent(id: string, kin: Kin, { width: W, height: H, shape }: Fi
     y += band;
   });
   return spots;
-}
-
-export const arrange = (v: View, kin: Kin, f: Field): Map<string, Spot> => (v.tree ? descent(v.image, kin, f) : around(v.image, kin, f));
-
-/** Between two arrangements. What belongs to one only grows from, or shrinks to, a point nearby. */
-export function between(a: Map<string, Spot>, b: Map<string, Spot>, t: number): Map<string, Spot & { seen: number }> {
-  const mix = (p: number, q: number): number => p + (q - p) * t;
-  const small = (s: Spot): Spot => ({ ...s, w: s.w * 0.2, h: s.h * 0.2 });
-  return new Map(
-    [...new Set([...a.keys(), ...b.keys()])].map((id) => {
-      const [p, q] = [a.get(id), b.get(id)];
-      const [u, v] = [p ?? small(q!), q ?? small(p!)];
-      const spot = { x: mix(u.x, v.x), y: mix(u.y, v.y), w: mix(u.w, v.w), h: mix(u.h, v.h), k: mix(u.k, v.k), z: Math.round(mix(u.z, v.z)) };
-      return [id, { ...spot, seen: p && q ? 1 : p ? 1 - t : t }];
-    }),
-  );
 }

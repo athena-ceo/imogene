@@ -119,7 +119,7 @@ test('one breeds from what was written, and goes on from an image of the brood',
   await expect(brood.locator('.cell')).toHaveCount(12);
   await words(page, 'Look closer at image 3').click();
   await words(page, 'Formula').click();
-  const seen = (await page.locator('dialog .formula').innerText()).replace(/\s+/g, ' ');
+  const seen = (await page.locator('.formula').innerText()).replace(/\s+/g, ' ');
   await words(page, 'Open in the playground').click();
   await expect(page).toHaveURL(/playground$/);
   await expect.poll(() => written(page)).toBe(seen);

@@ -1,0 +1,235 @@
+// Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
+// The images of a generation: all together, then as a flower around the one that was touched. The same view shows that
+// one alone, as large as it can be, and the family tree it comes from. Images are never taken away and put back: they move.
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { Individual } from '../api';
+import { type Spots, alone, descent, flower, head, kinOf, neighbour, petalsOf } from '../arrange';
+import { Drift } from '../drift';
+import { move, rest, stirring } from '../mover';
+import { Picture, useSize } from '../pieces';
+import { useWords } from '../words';
+
+export type Way = 'flower' | 'alone' | 'tree';
+
+type Props = {
+  name: string;
+  images: Individual[];
+  photos: string[];
+  shape: number;
+  heart: string | null; // the image that was touched, while there is one
+  way: Way;
+  family: { images: Individual[]; photos: string[] } | null; // of the heart, itself first
+  as: { shape: number; photos: string[] } | null; // how the image that is alone is shown
+  chosen: string[];
+  moving: boolean; // whether the images of this evolution move
+  lively: boolean; // whether the heart does
+  onLook: (id: string) => void;
+  onChoose: (id: string) => void;
+  onLarger: () => void;
+  onLess: () => void; // one step back
+};
+
+const NOWHERE: Spots = new Map();
+const TURNED = 8; // dots a finger may slip without meaning to drag
+const SWIPED = 40;
+const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+
+/** Whether what is typed goes to a field, which has its own use for the arrows. */
+const writing = (e: Event): boolean => (e.target as Element | null)?.matches?.('input,textarea,select,.formula') ?? false;
+
+export function Flower({ name, images, photos, shape, heart, way, family, as, chosen, moving, lively, onLook, onChoose, onLarger, onLess }: Props) {
+  const t = useWords();
+  const [ref, size] = useSize<HTMLElement>();
+  const links = useRef<SVGSVGElement>(null);
+  const [calmed, settle] = useState(0); // how many times everything came to rest
+  const [fine, setFine] = useState<ReadonlyMap<string, [number, number]>>(new Map()); // the size each image is drawn at
+  const petals = useRef<{ heart: string; around: string[]; turn: number } | null>(null);
+  const goal = useRef<Spots>(NOWHERE);
+  const joined = useRef<[string, string][]>([]);
+  const field = { ...size, shape };
+
+  const [drift] = useState(
+    () =>
+      new Drift(
+        (at) => {
+          const lines = joined.current.flatMap(([child, parent]) => {
+            const [c, p] = [at.get(child), at.get(parent)];
+            if (!c || !p) return [];
+            const y = (c.y + p.y) / 2;
+            return `<path d="M${c.x} ${c.y}C${c.x} ${y} ${p.x} ${y} ${p.x} ${p.y}" stroke-width="${Math.max(2, Math.min(4, p.w / 26))}" opacity="${p.seen}"/>`;
+          });
+          if (links.current) links.current.innerHTML = lines.join('');
+        },
+        (at) => {
+          settle((n) => n + 1);
+          // drawn again where it has become much larger or smaller, or of another shape
+          setFine(
+            (was) =>
+              new Map(
+                [...at].map(([id, s]): [string, [number, number]] => {
+                  const [w, h] = was.get(id) ?? [0, 0];
+                  const good = w > s.w * 0.9 && w < s.w * 2.5 && Math.abs(w / h / (s.w / s.h) - 1) < 0.02;
+                  return [id, good ? [w, h] : [s.w, s.h]];
+                }),
+              ),
+          );
+        },
+      ),
+  );
+  useEffect(() => () => drift.end(), [drift]);
+
+  const ids = images.map((i) => i.id);
+  const everyone = useRef(new Map<string, [Individual, string[]]>()); // also those that are leaving
+  for (const i of family?.images ?? []) everyone.current.set(i.id, [i, family!.photos]);
+  for (const i of images) everyone.current.set(i.id, [i, photos]);
+  const kin = kinOf(family?.images ?? []);
+
+  const layOut = (): Spots => {
+    if (!heart) return head(ids, field);
+    if (way === 'tree') return descent(heart, kin, field);
+    const { around, turn } = petals.current!;
+    return way === 'alone' ? alone(heart, around, turn, field, as?.shape) : flower(heart, around, turn, field);
+  };
+  const aim = useMemo((): Spots => {
+    if (!size.width || !size.height || !images.length) return NOWHERE;
+    const was = petals.current;
+    if (!heart) petals.current = null;
+    else if (!was || was.around.length !== ids.length - 1 || !ids.every((id) => id === was.heart || was.around.includes(id)))
+      petals.current = { heart, around: petalsOf(ids, heart, field), turn: 0 };
+    // the one that was the heart takes the place of the one that is, and nobody else moves
+    else if (was.heart !== heart) petals.current = { ...was, heart, around: was.around.map((id) => (id === heart ? was.heart : id)) };
+    return layOut();
+    // eslint-disable-next-line
+  }, [size.width, size.height, shape, ids.join(), heart, way, as?.shape, way === 'tree' && family]);
+
+  const before = ref.current?.getBoundingClientRect(); // an open flower may have more of the screen, and starts from where it was
+  useLayoutEffect(() => {
+    const after = ref.current!.getBoundingClientRect();
+    if (before) drift.shift(before.left - after.left, before.top - after.top);
+  }, [!heart]); // eslint-disable-line
+  const send = (spots: Spots): void => {
+    goal.current = spots;
+    joined.current = way === 'tree' ? [...spots.keys()].flatMap((c) => kin.parents(c).map((p): [string, string] => [c, p])) : [];
+    drift.aim(spots, { x: size.width / 2, y: size.height / 2 }, way === 'tree' ? null : heart);
+  };
+  useLayoutEffect(() => {
+    if (aim !== NOWHERE) send(aim);
+    // the keyboard follows the heart, unless it is somewhere else in the page
+    const held = document.activeElement;
+    if (heart && (!held || held === document.body || ref.current!.contains(held))) ref.current!.querySelector<HTMLElement>('.heart .look')?.focus({ preventScroll: true });
+  }, [aim]); // eslint-disable-line
+
+  useEffect(() => {
+    if (!heart || way === 'tree' || !moving || !lively || drift.moving()) return;
+    const [image, own] = everyone.current.get(heart)!;
+    const at = ref.current!.querySelector<HTMLElement>('.heart .look');
+    if (at) return move(at, image, as?.photos ?? own);
+  }, [calmed, heart, way, moving, lively, as?.photos.join()]); // eslint-disable-line
+
+  // ---- by finger, mouse and key
+
+  const held = useRef<{ x: number; y: number; turn: number } | null>(null);
+  const dragged = useRef(false);
+  const angle = (x: number, y: number): number => {
+    const box = ref.current!.getBoundingClientRect();
+    return Math.atan2(y - box.top - box.height / 2, x - box.left - box.width / 2) / (2 * Math.PI);
+  };
+  const next = (by: number): void => onLook(ids[(ids.indexOf(heart!) + by + ids.length) % ids.length]!);
+  const latest = useRef({ drag: (_: PointerEvent): void => undefined, drop: (_: PointerEvent): void => undefined, key: (_: KeyboardEvent): void => undefined });
+  latest.current = {
+    drag: (e) => {
+      const from = held.current;
+      if (!from || (!dragged.current && Math.hypot(e.clientX - from.x, e.clientY - from.y) < TURNED)) return;
+      dragged.current = true;
+      if (way !== 'flower' || !petals.current) return;
+      const by = angle(e.clientX, e.clientY) - angle(from.x, from.y);
+      petals.current.turn = from.turn + by - Math.round(by);
+      send(layOut());
+    },
+    drop: (e) => {
+      const from = held.current;
+      held.current = null;
+      if (from && way === 'alone' && e.type === 'pointerup' && Math.abs(e.clientX - from.x) > SWIPED) next(e.clientX < from.x ? 1 : -1);
+    },
+    key: (e) => {
+      if (!heart || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === 'Escape') return onLess();
+      const to = ARROWS[e.key];
+      if (!to || writing(e) || way === 'tree') return;
+      e.preventDefault();
+      if (way === 'alone') return void (to[0] && next(to[0]));
+      const found = neighbour(goal.current, heart, to);
+      if (found) onLook(found);
+    },
+  };
+  useEffect(() => {
+    const stop = new AbortController();
+    const { signal } = stop;
+    addEventListener('pointermove', (e) => latest.current.drag(e), { signal });
+    for (const end of ['pointerup', 'pointercancel'] as const) addEventListener(end, (e) => latest.current.drop(e), { signal });
+    addEventListener('keydown', (e) => latest.current.key(e), { signal });
+    return () => stop.abort();
+  }, []);
+
+  /** What a press does, unless it was the end of a drag, or the second of two that were quick: that one was meant for what was there before. */
+  const press = (what: () => void) => (e: React.MouseEvent): void => {
+    e.stopPropagation();
+    if (e.detail > 1 || (e.detail && dragged.current)) return;
+    what();
+  };
+
+  const there = [...new Set([...ids, ...aim.keys(), ...drift.seen()])].filter((id) => everyone.current.has(id) && (aim.has(id) || drift.seen().includes(id)));
+  return (
+    <section
+      className={`pool ${heart ? way : 'together'}`}
+      ref={ref}
+      aria-label={name}
+      onPointerDown={(e) => {
+        dragged.current = false;
+        held.current = heart ? { x: e.clientX, y: e.clientY, turn: petals.current?.turn ?? 0 } : null;
+      }}
+      onClick={press(() => heart && way !== 'alone' && onLess())}
+    >
+      <svg ref={links} aria-hidden="true" />
+      {there.map((id) => {
+        const [image, own] = everyone.current.get(id)!;
+        const [here, large] = [id === heart, way === 'alone'];
+        const n = (image.shown ?? 0) + 1;
+        const mine = ids.includes(id);
+        const picked = mine && chosen.includes(id);
+        const chooses = here && way === 'flower';
+        const [w, h] = fine.get(id) ?? [aim.get(id)?.w ?? 0, aim.get(id)?.h ?? 0];
+        const look = image.shown === null ? t.lookCloser : t.look(n);
+        const choose = image.shown === null ? t.chooseThis : t.choose(n);
+        return (
+          <div key={id} ref={(e) => drift.hold(id, e)} className={['cell living', here && 'heart', picked && 'chosen'].filter(Boolean).join(' ')} inert={!aim.has(id) || (large && !here)}>
+            <button
+              className="look"
+              aria-label={chooses ? choose : look}
+              aria-pressed={chooses ? picked : undefined}
+              aria-disabled={here && large ? true : undefined}
+              {...stirring(moving && !heart, image, own)}
+              onClick={press(() => {
+                if (here && large) return; // it is there to be looked at
+                if (chooses) return onChoose(id);
+                rest();
+                onLook(id);
+              })}
+            >
+              <Picture tree={image.tree} width={w} height={h} photos={(here && large && as?.photos) || own} />
+            </button>
+            {/* on the heart, which chooses too, it only shows whether it is chosen */}
+            {mine && <button className="bud" aria-label={choose} aria-pressed={picked} aria-hidden={here || undefined} tabIndex={here ? -1 : undefined} onClick={(e) => (e.stopPropagation(), onChoose(id))} />}
+            {here && way !== 'tree' && (
+              <button className="larger" aria-label={large ? t.toFlower : t.larger} title={large ? t.toFlower : t.larger} onClick={press(large ? onLess : onLarger)}>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d={large ? 'M19 10h-5V5M14 10l7-7M5 14h5v5M10 14l-7 7' : 'M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7'} />
+                </svg>
+              </button>
+            )}
+          </div>
+        );
+      })}
+    </section>
+  );
+}

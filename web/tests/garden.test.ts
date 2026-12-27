@@ -31,6 +31,7 @@ test.each<Place>([
   { screen: 'garden', kept: false },
   { screen: 'garden', kept: true },
   { screen: 'pool', evolution: 'e', generation: 'g', image: null, aside: true },
+  { screen: 'pool', evolution: 'e', generation: 'g', image: 'i', large: true },
   { screen: 'pool', evolution: 'e', generation: null, image: 'i' },
   { screen: 'keep', image: 'i' },
 ])('the address of %o leads back to it', (place) => {

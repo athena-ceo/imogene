@@ -1,16 +1,16 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 import { useEffect, useRef, useState } from 'react';
-import { type Evolution, type Generation, type Pair, type Part, Refusal, api, photoUrl } from '../api';
-import { membrane, outline } from '../membrane';
-import { rest, stirring } from '../mover';
-import { Link, Picture, SAMPLE, Switch, Trouble, Waiting, useMe, useSize, useWork } from '../pieces';
+import { type Evolution, type Family, type Generation, type Individual, type Pair, type Part, Refusal, api, photoUrl } from '../api';
+import { ancestry, kinOf } from '../arrange';
+import { calm, rest } from '../mover';
+import { Formula, Link, Picture, SAMPLE, Switch, Trouble, Waiting, useMe, useSize, useWork } from '../pieces';
 import { go } from '../place';
 import { POOL, fill, ratio, sort } from '../studio';
 import { useWords } from '../words';
 import type { Marks } from '../drawing/wishes';
 import { Aside, needsEye, setAside } from './Aside';
-import { CloseUp } from './CloseUp';
-import { scatter } from './Start';
+import { Flower, type Way } from './Flower';
+import { useTaking } from './taking';
 
 const ROUNDS = 3; // how many times more candidates are asked for before the pool is filled with the nearest
 
@@ -55,18 +55,34 @@ async function settle(e: Evolution, photos: string[]): Promise<[Evolution, Short
 export const photosOf = ([one, two]: Pair, images: { formula: string }[]): string[] =>
   images.some((i) => /\bphoto2?\b/.test(i.formula)) ? [one ? photoUrl(one) : SAMPLE, ...(two ? [photoUrl(two)] : [])] : [];
 
-export function Pool({ evolution, generation, image, aside }: { evolution: string; generation: string | null; image: string | null; aside?: boolean }) {
+/** The family of an image, once it is known. */
+function useFamily(image: string | null): Family | null {
+  const [family, setFamily] = useState<Family | null>(null);
+  useEffect(() => {
+    if (!image) return;
+    let gone = false;
+    api.family(image).then((f) => gone || setFamily(f), () => undefined); // without it, the image is seen all the same
+    return () => void (gone = true);
+  }, [image]);
+  return family?.images[0]?.id === image ? family : null;
+}
+
+type Props = { evolution: string; generation: string | null; image: string | null; aside?: boolean; large?: boolean };
+
+export function Pool({ evolution, generation, image, aside, large }: Props) {
   const t = useWords();
   const [e, setE] = useState<Evolution | null>(null);
   const [shape, setShape] = useState(1.3);
-  const [chosen, setChosen] = useState<string[]>([]);
+  const [choices, setChoices] = useState<Record<string, string[]>>({}); // in each generation: one may go to a parent and come back
   const [keep, setKeep] = useState<Part[]>([]);
   const [change, setChange] = useState('');
   const [short, setShort] = useState<Short>({});
   const { me } = useMe();
   const [boldness, setBoldness] = useState(0.4);
   const { busy, trouble, work } = useWork();
-  const [ref, size] = useSize<HTMLElement>();
+  const [tree, setTree] = useState(false);
+  const [reading, setReading] = useState(false);
+  const [lively, setLively] = useState(() => !calm()); // whether the image one looks at may move
 
   const latest = useRef(0);
 
@@ -82,7 +98,6 @@ export function Pool({ evolution, generation, image, aside }: { evolution: strin
     setShape(shape);
     setE(settled);
     setShort(short);
-    setChosen([]);
     setChange('');
     return true;
   };
@@ -94,11 +109,39 @@ export function Pool({ evolution, generation, image, aside }: { evolution: strin
     // eslint-disable-next-line
   }, [evolution, generation]);
 
-  const toggle = (id: string): void => setChosen((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]));
+  const here = e?.generation.id ?? '';
+  const chosen = choices[here] ?? [];
+  const toggle = (id: string): void => setChoices((all) => ({ ...all, [here]: chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id] }));
+
+  // the image that is looked at. While another generation is on its way, the one before stays
+  const all = e?.generation.images;
+  const heart = useRef<string | null>(null);
+  if (!image) heart.current = null;
+  else if (all?.some((i) => i.id === image)) heart.current = image;
+  const looked = all?.find((i) => i.id === heart.current) ?? null;
+  const family = useFamily(looked?.id ?? null);
+  useEffect(() => {
+    setTree(false);
+    if (!image) setReading(false);
+  }, [image]);
+  useEffect(() => {
+    // an image has a generation, whatever the address says
+    if (!e || !image || busy || (generation && generation !== here) || all!.some((i) => i.id === image)) return;
+    let gone = false;
+    api.family(image).then((f) => gone || visit(f.images[0]!, true), () => undefined); // of one that is not there, all are shown
+    return () => void (gone = true);
+    // eslint-disable-next-line
+  }, [image, generation, here, busy]);
+
+  /** Look at an image where it grew. */
+  const visit = (i: Individual, replace = false): void => go({ screen: 'pool', evolution: i.evolution, generation: i.generation, image: i.id }, replace);
+  const at = { screen: 'pool', evolution, generation } as const;
 
   const grow = (asked: Promise<Evolution>): void =>
     void work(async () => {
-      if (await receive(asked)) go({ screen: 'pool', evolution, generation: null, image: null });
+      if (!(await receive(asked))) return;
+      setChoices((all) => ({ ...all, [here]: [] }));
+      go({ screen: 'pool', evolution, generation: null, image: null });
     });
 
   /** The form or the colours, and with either, the motion where there is one. */
@@ -113,10 +156,15 @@ export function Pool({ evolution, generation, image, aside }: { evolution: strin
     grow(children());
   };
 
-  const shown = e ? e.generation.images.filter((i) => i.shown !== null).sort((a, b) => a.shown! - b.shown!) : [];
+  const shown = e ? e.generation.images.filter((i) => i.shown !== null || i === looked).sort((a, b) => (a.shown ?? POOL * 9) - (b.shown ?? POOL * 9)) : [];
   const photos = e ? photosOf(e.photos, shown) : [];
-  const { at } = scatter(size.width, size.height, shape, shown.length);
   const away = e ? setAside(e.generation) : [];
+  const alone = !!large && !!looked;
+  const taking = useTaking(alone ? { image: looked, photos: photosOf(e!.photos, [looked]), shape } : null);
+  const way: Way = alone ? 'alone' : tree && family ? 'tree' : 'flower';
+  const theirs = family ? photosOf(family.photos, family.images) : [];
+  const parents = family ? family.images.filter((i) => looked!.parents.includes(i.id)) : [];
+  const line = looked && family ? ancestry(looked.id, kinOf(family.images)) : [];
   const turn = (): void =>
     void work(async () => {
       const moving = !e!.moving;
@@ -126,6 +174,7 @@ export function Pool({ evolution, generation, image, aside }: { evolution: strin
     });
   const update = (generation: Generation): void => setE((now) => now && { ...now, generation });
 
+  if (taking.signIn) return taking.signIn;
   if (e && aside)
     return (
       <Aside
@@ -135,87 +184,137 @@ export function Pool({ evolution, generation, image, aside }: { evolution: strin
         words={!!me?.words}
         onPutBack={update}
         onChange={(c) => setE((now) => now && { ...now, ...c })}
-        back={{ screen: 'pool', evolution, generation, image: null }}
+        back={{ ...at, image: null }}
       />
     );
   return (
-    <main className="evolution">
-      {e && <Stem e={e} />}
-      <section className="pool" ref={ref} style={{ '--rows': Math.ceil(Math.max(shown.length, POOL) / 3) } as React.CSSProperties} aria-label={e ? t.generation(e.generation.place + 1) : t.pool}>
-        {size.width > 0 &&
-          shown.map((i, n) => {
-            const place = at(n);
-            return (
-              <div key={i.id} className={`cell living ${chosen.includes(i.id) ? 'chosen' : ''}`} style={{ ...place, animationDelay: `${n * 45}ms` }}>
-                <button
-                  className="look"
-                  aria-label={t.look(n + 1)}
-                  style={{ borderRadius: outline(membrane(i.id)) }}
-                  {...stirring(e!.moving && !image, i, photos)}
-                  onClick={() => {
-                    rest();
-                    go({ screen: 'pool', evolution, generation, image: i.id });
-                  }}
-                >
-                  <Picture tree={i.tree} width={place.width} height={place.height} photos={photos} />
-                </button>
-                <button className="bud" aria-label={t.choose(n + 1)} aria-pressed={chosen.includes(i.id)} onClick={() => toggle(i.id)} />
-              </div>
-            );
-          })}
-      </section>
-      <form
-        className="foot"
-        onSubmit={(x) => {
-          x.preventDefault();
-          if (chosen.length && !busy) breed();
+    <main className={['evolution', looked && 'looking', looked && reading && !alone && 'spelt'].filter(Boolean).join(' ')}>
+      {e && !(looked && reading && !alone) && <Stem e={e} />}
+      {looked && reading && !alone && <Formula text={looked.formula} />}
+      <Flower
+        name={e ? t.generation(e.generation.place + 1) : t.pool}
+        images={shown}
+        photos={photos}
+        shape={shape}
+        heart={looked?.id ?? null}
+        way={way}
+        family={family && { images: family.images, photos: theirs }}
+        as={alone ? taking : null}
+        chosen={chosen}
+        moving={!!e?.moving}
+        lively={lively}
+        onLook={(id) => {
+          const relative = !shown.some((i) => i.id === id) && family?.images.find((i) => i.id === id);
+          if (relative) return visit(relative);
+          if (id === looked?.id) return setTree(false);
+          go({ ...at, image: id, large }, !!looked);
         }}
-      >
-        {e && (me?.words || away.length > 0) && (
-          <Link className="quiet" to={{ screen: 'pool', evolution, generation, image: null, aside: true }}>
-            {me?.words ? t.lookFor : t.setAsideCount(away.length)}
-          </Link>
-        )}
-        <Trouble with={trouble ?? short.unseen ?? null} />
-        {!trouble && !short.unseen && short.few && !chosen.length && <p className="few">{t.few}</p>}
-        {chosen.length > 0 && (
-          <div className="how">
-            {parts.map((p) => (
-              <button type="button" key={p} aria-pressed={keep.includes(p)} onClick={() => hold(p)}>
-                {t.keepPart[p]}
-              </button>
-            ))}
-            <label>
-              {t.close}
-              <input type="range" min={0} max={1} step={0.05} value={boldness} aria-label={t.surprise} onChange={(x) => setBoldness(Number(x.target.value))} />
-              {t.surprise}
-            </label>
-          </div>
-        )}
-        {chosen.length > 0 && me?.words && (
-          <input className="tell" aria-label={t.change} placeholder={t.changeFor} maxLength={300} value={change} onChange={(x) => setChange(x.target.value)} />
-        )}
-        {e && !chosen.length && <Switch on={e.moving} says={t.moving} disabled={busy} onTurn={turn} />}
-        {e && !chosen.length && (
-          <button type="button" className="quiet afresh" disabled={busy} onClick={() => grow(api.again(e.generation.id))}>
-            {t.others}
+        onChoose={toggle}
+        onLarger={() => go({ ...at, image, large: true })}
+        onLess={() => (way === 'tree' ? setTree(false) : go({ ...at, image: alone ? image : null }))}
+      />
+      {alone ? (
+        <div className="foot take">
+          <button className="quiet" onClick={() => go({ ...at, image })}>
+            {t.toFlower}
           </button>
-        )}
-        <button className="go" disabled={!chosen.length || busy}>
-          {chosen.length ? t.breed(chosen.length) : t.pick}
-        </button>
-      </form>
-      {image && e && (
-        <CloseUp
-          key={evolution}
-          image={image}
-          pool={e.generation.id}
-          chosen={chosen}
-          moving={e.moving}
-          onChoose={toggle}
-          onMove={(i) => go({ screen: 'pool', evolution, generation, image: i }, true)}
-          onClose={(i) => go({ screen: 'pool', evolution: i.evolution, generation: i.generation, image: null })}
-        />
+          {taking.bar}
+        </div>
+      ) : (
+        <form
+          className="foot"
+          onSubmit={(x) => {
+            x.preventDefault();
+            if (chosen.length && !busy) breed();
+          }}
+        >
+          {looked ? (
+            <div className="steps">
+              <button type="button" className="quiet" onClick={() => (way === 'tree' ? setTree(false) : go({ ...at, image: null }))}>
+                {way === 'tree' ? t.toFlower : t.stepBack}
+              </button>
+              {way === 'tree' ? (
+                <span className="count">{t.ancestors(line.flat().length - 1, line.length - 1)}</span>
+              ) : (
+                <>
+                  {parents.length > 0 && (
+                    <span className="parents">
+                      {t.parentsOf(parents.length)}
+                      {parents.map((p, n) => (
+                        <button type="button" key={p.id} aria-label={t.toParent(n + 1)} onClick={() => visit(p)}>
+                          <Picture tree={p.tree} width={44} height={44} photos={theirs} />
+                        </button>
+                      ))}
+                    </span>
+                  )}
+                  {parents.length > 0 && (
+                    <button type="button" className="quiet" onClick={() => setTree(true)}>
+                      {t.tree}
+                    </button>
+                  )}
+                  <button type="button" className="quiet" aria-pressed={reading} onClick={() => setReading(!reading)}>
+                    {reading ? t.hideFormula : t.formula}
+                  </button>
+                  {reading && (
+                    <button
+                      type="button"
+                      className="quiet"
+                      onClick={() =>
+                        void work(async () => {
+                          await api.take(looked.id);
+                          go({ screen: 'playground' });
+                        })
+                      }
+                    >
+                      {t.genes.open}
+                    </button>
+                  )}
+                  {e!.moving && (
+                    <button type="button" className="quiet" onClick={() => setLively(!lively)}>
+                      {lively ? t.holdStill : t.letMove}
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          ) : (
+            <>
+            {e && (me?.words || away.length > 0) && (
+              <Link className="quiet" to={{ ...at, image: null, aside: true }}>
+                {me?.words ? t.lookFor : t.setAsideCount(away.length)}
+              </Link>
+            )}
+            {!trouble && !short.unseen && short.few && !chosen.length && <p className="few">{t.few}</p>}
+            {chosen.length > 0 && (
+              <div className="how">
+                {parts.map((p) => (
+                  <button type="button" key={p} aria-pressed={keep.includes(p)} onClick={() => hold(p)}>
+                    {t.keepPart[p]}
+                  </button>
+                ))}
+                <label>
+                  {t.close}
+                  <input type="range" min={0} max={1} step={0.05} value={boldness} aria-label={t.surprise} onChange={(x) => setBoldness(Number(x.target.value))} />
+                  {t.surprise}
+                </label>
+              </div>
+            )}
+            {chosen.length > 0 && me?.words && (
+              <input className="tell" aria-label={t.change} placeholder={t.changeFor} maxLength={300} value={change} onChange={(x) => setChange(x.target.value)} />
+            )}
+            {e && !chosen.length && <Switch on={e.moving} says={t.moving} disabled={busy} onTurn={turn} />}
+            {e && !chosen.length && (
+              <button type="button" className="quiet afresh" disabled={busy} onClick={() => grow(api.again(e.generation.id))}>
+                {t.others}
+              </button>
+            )}
+            </>
+          )}
+          <Trouble with={trouble ?? short.unseen ?? null} />
+          <button className="go" disabled={!chosen.length || busy}>
+            {chosen.length ? t.breed(chosen.length) : t.pick}
+          </button>
+        </form>
       )}
       <Waiting when={busy} />
     </main>

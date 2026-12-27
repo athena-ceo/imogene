@@ -25,7 +25,7 @@ import { CHANCE, Start } from './screens/Start';
 import { YourData } from './screens/YourData';
 import { ground } from './studio';
 import './style.css';
-import { LANGUAGES, WordsContext, firstLanguage, rememberLanguage } from './words';
+import { LANGUAGES, WordsContext, firstLanguage, rememberLanguage, TONGUES, type Language } from './words';
 
 const STRANGER: Me = { email: null, name: '', admitted: true, admin: false, words: false, door: 'closed', contact: '' };
 /** What everyone may read, and the way back in after losing a password. */
@@ -85,9 +85,13 @@ function App() {
               <span className="narrow">{t.startShort}</span>
             </Link>
           )}
-          <button lang={language === 'en' ? 'fr' : 'en'} onClick={() => setLanguage(language === 'en' ? 'fr' : 'en')}>
-            {t.other}
-          </button>
+          <div className="tongues" role="group" aria-label={t.language}>
+            {(Object.keys(TONGUES) as Language[]).map((l) => (
+              <button key={l} lang={l} title={TONGUES[l]} aria-label={TONGUES[l]} aria-pressed={l === language} onClick={() => setLanguage(l)}>
+                <span>{l.toUpperCase()}</span>
+              </button>
+            ))}
+          </div>
         </nav>
       </header>
       {!me && <main />}

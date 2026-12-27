@@ -53,31 +53,139 @@ test('one can go back and take another way', async ({ page }) => {
   await noSideways(page);
 });
 
+test('the bud of every image is within reach, whatever is beside it', async ({ page }) => {
+  await begin(page);
+  await calm(page);
+  for (let n = 1; n <= 12; n++) await words(page, `Choose image ${n}`).click();
+  await expect(words(page, 'Breed these 12')).toBeVisible();
+});
+
+test('a name that is written before the garden has answered stays', async ({ page }) => {
+  let answer = (): void => undefined;
+  const waits = new Promise<void>((done) => (answer = done));
+  await page.route(/\/api\/kept$/, async (route) => {
+    await waits;
+    await route.continue();
+  });
+  await begin(page);
+  await enlarge(page, 2);
+  const name = page.getByRole('textbox', { name: 'Name' });
+  await name.fill('Tide pool');
+  const answered = page.waitForResponse(/\/api\/kept$/);
+  answer();
+  await answered;
+  await expect(page.locator('.waiting')).toHaveCount(0);
+  await expect(name).toHaveValue('Tide pool');
+});
+
+/** The image in the middle of the flower. Pressing it chooses it. */
+const heart = (page: Page, n: number) => page.locator('.heart').getByRole('button', { name: `Choose image ${n}`, exact: true });
+/** Every image is where it goes. */
+async function calm(page: Page): Promise<void> {
+  const at = (): Promise<string> => page.locator('.pool .cell').evaluateAll((all) => all.map((c) => c.getAttribute('style')).join());
+  await expect(async () => {
+    const before = await at();
+    await page.waitForTimeout(120);
+    expect(await at()).toBe(before);
+  }).toPass();
+}
+/** The page of an image alone, as one comes to it from the garden. */
+async function onItsPage(page: Page, n: number): Promise<void> {
+  await words(page, `Look closer at image ${n}`).click();
+  await expect(page).toHaveURL(/image=/);
+  await page.goto(`/keep/${new URL(page.url()).searchParams.get('image')}`);
+}
+/** Look at an image as large as it can be. */
+async function enlarge(page: Page, n: number): Promise<void> {
+  await words(page, `Look closer at image ${n}`).click();
+  await words(page, 'Larger, to keep or share it').click();
+  await expect(page.getByRole('textbox', { name: 'Name' })).toBeVisible();
+}
+
 test('an image is looked at closely, with its family and its formula', async ({ page }) => {
   await begin(page);
   await breed(page, 1, 2);
-  await expect(page.getByRole('region', { name: 'Generation 2' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Generation 2' }).locator('.cell')).toHaveCount(12);
   await words(page, 'Look closer at image 5').click();
-  const closeUp = page.getByRole('dialog', { name: 'Look closer' });
-  await expect(closeUp.locator('.tile').first()).toBeVisible();
+  await expect(heart(page, 5)).toBeFocused();
   await expect(page).toHaveURL(/image=/);
+  await expect(page.locator('.pool .cell')).toHaveCount(12); // the others are its petals
   const first = page.url();
   await page.keyboard.press('ArrowRight');
   await expect(page).not.toHaveURL(first);
-  await page.keyboard.press('ArrowLeft');
-  await expect(page).toHaveURL(first);
+  await page.goBack(); // to all of them: going from one to the next adds no page
+  await expect(page.locator('.heart')).toHaveCount(0);
+  await words(page, 'Look closer at image 5').click();
   // the family tree lists what the image came from
   await words(page, 'Family tree').click();
   await expect(page.getByText(/^\d ancestors? over 1 generation$/)).toBeVisible();
+  await expect.poll(() => page.locator('.pool path').count()).toBeGreaterThan(0);
+  await noSideways(page);
+  await words(page, 'Back to the flower').click();
   await words(page, 'Formula').click();
   await expect(page.locator('.formula')).toHaveText(/^\(image\s+\(form/);
   await noSideways(page);
-  // down to a parent, which belongs to the first generation
-  await words(page, 'Close-up').click();
-  await page.keyboard.press('ArrowDown');
-  await expect(words(page, 'Choose this one')).toHaveCount(0);
-  await page.keyboard.press('Escape');
+  // to a parent, which belongs to the first generation, and stands among its own
+  await words(page, 'Go to parent 1').click();
   await expect(page.getByRole('region', { name: 'Generation 1' })).toBeVisible();
+  await expect(page.locator('.heart')).toHaveCount(1);
+  await expect(words(page, /^Go to parent/)).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.heart')).toHaveCount(0);
+  await expect(page.locator('.pool .cell')).toHaveCount(12);
+});
+
+test('an ancestor in the family tree leads to where it grew, and what was chosen is still so on return', async ({ page }) => {
+  await begin(page);
+  await breed(page, 1);
+  await expect(page.getByRole('region', { name: 'Generation 2' }).locator('.cell')).toHaveCount(12);
+  await words(page, 'Choose image 4').click();
+  await words(page, 'Look closer at image 5').click();
+  await words(page, 'Family tree').click();
+  await expect(page.locator('.pool .cell')).toHaveCount(2);
+  await calm(page);
+  await page.locator('.cell:not(.heart) .look').click();
+  await expect(page.getByRole('region', { name: 'Generation 1' })).toBeVisible();
+  await expect(heart(page, 1)).toBeVisible();
+  await expect(page.locator('.cell.chosen')).toHaveCount(0); // it was bred from already
+  await page.goBack();
+  await expect(page.getByRole('region', { name: 'Generation 2' })).toBeVisible();
+  await expect(page.locator('.cell.chosen')).toHaveCount(1);
+});
+
+test('one steps back from a parent at once, and nothing opens it again', async ({ page }) => {
+  await begin(page);
+  await breed(page, 1);
+  await expect(page.getByRole('region', { name: 'Generation 2' }).locator('.cell')).toHaveCount(12);
+  await words(page, 'Look closer at image 5').click();
+  // what is asked of a family from here on is answered late
+  let answered = 0;
+  await expect(words(page, 'Go to parent 1')).toBeVisible();
+  await page.route(/\/family$/, async (route) => {
+    await new Promise((r) => setTimeout(r, 1200));
+    await route.continue();
+    answered++;
+  });
+  await words(page, 'Go to parent 1').click();
+  await expect(page.getByRole('region', { name: 'Generation 1' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect.poll(() => answered).toBeGreaterThan(0);
+  await page.waitForTimeout(500);
+  await expect(page.locator('.heart')).toHaveCount(0);
+  expect(page.url()).not.toContain('image=');
+});
+
+test('an address that names only the image finds its generation', async ({ page }) => {
+  await begin(page);
+  await words(page, 'Look closer at image 3').click();
+  await expect(page).toHaveURL(/image=/);
+  const image = new URL(page.url()).searchParams.get('image')!;
+  await words(page, 'Step back').click();
+  await breed(page, 3);
+  await expect(page.getByRole('region', { name: 'Generation 2' }).locator('.cell')).toHaveCount(12);
+  await page.goto(`${new URL(page.url()).pathname}?image=${image}`);
+  await expect(page.getByRole('region', { name: 'Generation 1' })).toBeVisible();
+  await expect(heart(page, 3)).toBeVisible();
 });
 
 test('when nothing pleases, other images take the place of these', async ({ page }) => {
@@ -149,88 +257,115 @@ test('one reads what Imogene is and how to use it, then begins', async ({ page }
   await expect(page.locator('.pool .cell')).toHaveCount(12);
 });
 
-test('a close-up is dragged to its neighbour', async ({ page, viewport }) => {
+test('a petal that is touched changes places with the heart, and the others stay where they are', async ({ page }) => {
   await begin(page);
   await words(page, 'Look closer at image 5').click();
-  await expect(page).toHaveURL(/image=/);
-  await expect(page.locator('.tile').nth(2)).toBeVisible();
-  const first = page.url();
-  const [x, y] = [viewport!.width / 2, viewport!.height * 0.4];
-  // a neighbour can be pulled in once its own family is known
-  await expect(async () => {
-    await page.mouse.move(x, y);
-    await page.mouse.down();
-    await page.mouse.move(x - viewport!.width * 0.3, y, { steps: 8 });
-    await page.mouse.up();
-    await expect(page).not.toHaveURL(first, { timeout: 1500 });
-  }).toPass();
+  await calm(page);
+  const places = (): Promise<Record<string, string>> =>
+    page.locator('.cell:not(.heart)').evaluateAll((all) => Object.fromEntries(all.map((c) => [c.querySelector('.look')!.getAttribute('aria-label'), (c as HTMLElement).style.transform])));
+  const before = await places();
+  await words(page, 'Look closer at image 8').click();
+  await expect(heart(page, 8)).toBeVisible();
+  await calm(page);
+  const after = await places();
+  const [five, eight] = ['Look closer at image 5', 'Look closer at image 8'] as const;
+  delete before[eight];
+  expect(after[five]).toBeTruthy();
+  delete after[five];
+  expect(after).toEqual(before);
+  await noSideways(page);
 });
 
-test('a key pressed while an image springs back goes to its neighbour, not one further', async ({ page, viewport }) => {
+test('the flower turns under a drag, which chooses nothing and closes nothing', async ({ page }) => {
   await begin(page);
   await words(page, 'Look closer at image 5').click();
-  const closeUp = page.getByRole('dialog', { name: 'Look closer' });
-  await expect(closeUp.getByRole('button', { name: 'Choose image 5' })).toBeFocused();
-  const [x, y] = [viewport!.width / 2, viewport!.height * 0.4];
-  await expect(async () => {
-    // the neighbour can be pulled in as soon as it is known
-    await page.mouse.move(x, y);
-    await page.mouse.down();
-    await page.mouse.move(x - 30, y, { steps: 3 });
-    const moved = await closeUp.getByRole('button', { name: 'Choose image 5' }).evaluate((b) => b.style.transform);
-    await page.mouse.move(x - 20, y);
-    expect(await closeUp.getByRole('button', { name: 'Choose image 5' }).evaluate((b) => b.style.transform)).not.toBe(moved);
-  }).toPass();
-  // let go and press at once, before a frame can pass
-  await closeUp.evaluate((d) => {
-    dispatchEvent(new PointerEvent('pointerup'));
-    d.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-  });
-  await page.waitForTimeout(1200);
-  await expect(closeUp.getByRole('button', { name: 'Choose image 6' })).toHaveAttribute('aria-pressed', 'false');
+  await calm(page);
+  const petal = words(page, 'Look closer at image 1');
+  const from = (await petal.boundingBox())!;
+  const box = (await page.locator('.pool').boundingBox())!;
+  const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  // to the other side of the middle
+  await page.mouse.move(2 * middle.x - from.x - from.width / 2, 2 * middle.y - from.y - from.height / 2 + 20, { steps: 6 });
+  await page.mouse.up();
+  await calm(page);
+  await expect(heart(page, 5)).toHaveAttribute('aria-pressed', 'false');
+  const to = (await petal.boundingBox())!;
+  expect(Math.hypot(to.x - from.x, to.y - from.y)).toBeGreaterThan(60);
+  // beside the images, a touch steps back
+  await page.mouse.click(box.x + 3, middle.y + (test.info().project.name === 'phone' ? -box.height * 0.22 : 0));
+  await expect(page.locator('.heart')).toHaveCount(0);
 });
 
-test('touching the opened image chooses it, and touching it again takes that back', async ({ page, viewport }) => {
+test('touching the heart chooses it, and touching it again takes that back', async ({ page }) => {
   await begin(page);
   await words(page, 'Look closer at image 5').dblclick(); // the second click must not choose what the first one opened
-  const closeUp = page.getByRole('dialog', { name: 'Look closer' });
-  const middle = closeUp.getByRole('button', { name: 'Choose image 5' });
+  const middle = heart(page, 5);
   await expect(middle).toHaveAttribute('aria-pressed', 'false');
-  await expect(closeUp.locator('.tile[aria-pressed]')).toHaveCount(1); // the others come closer first
+  await calm(page);
   const touch = (): Promise<void> => (test.info().project.name === 'phone' ? middle.tap() : middle.click());
   await touch();
   await expect(middle).toHaveAttribute('aria-pressed', 'true');
-  await expect(middle).toHaveClass(/chosen/);
-  await expect(words(closeUp, 'Unchoose')).toBeVisible();
+  await expect(page.locator('.heart')).toHaveClass(/chosen/);
+  await expect(words(page, 'Breed this one')).toBeVisible();
   await noSideways(page);
   await page.waitForTimeout(600); // two quick ones would be a double click
   await touch();
   await expect(middle).toHaveAttribute('aria-pressed', 'false');
-  await expect(words(closeUp, 'Choose this one')).toBeVisible();
-  // a drag that comes back is no touch
-  const [x, y] = [viewport!.width / 2, viewport!.height * 0.4];
+  // another one comes to the middle, and is chosen there, also by the keyboard
+  await words(page, 'Look closer at image 6').focus();
+  await page.keyboard.press('Enter');
+  await expect(heart(page, 6)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(heart(page, 6)).toHaveAttribute('aria-pressed', 'true');
+  await words(page, 'Step back').click();
+  await expect(page.locator('.heart')).toHaveCount(0);
+  await expect(page.locator('.cell.chosen')).toHaveCount(1);
+  // and one breeds from within the flower
+  await words(page, 'Look closer at image 2').click();
+  await heart(page, 2).click();
+  await words(page, 'Breed these 2').click();
+  await expect(page.getByRole('region', { name: 'Generation 2' }).locator('.cell')).toHaveCount(12);
+  await expect(page.locator('.heart')).toHaveCount(0);
+});
+
+test('an image is alone, as large as the screen, and one goes from it to the next and back', async ({ page }) => {
+  await begin(page);
+  await words(page, 'Look closer at image 12').click();
+  await calm(page);
+  const before = (await page.locator('.heart').boundingBox())!;
+  await words(page, 'Larger, to keep or share it').click();
+  await expect(page).toHaveURL(/large=/);
+  await calm(page);
+  const after = (await page.locator('.heart').boundingBox())!;
+  expect(after.width).toBeGreaterThan(before.width * 1.15);
+  expect(after.x).toBeGreaterThanOrEqual(0);
+  await noSideways(page);
+  // it is there to be looked at: touching it changes nothing
+  await page.mouse.click(after.x + 40, after.y + 60);
+  await expect(words(page, 'Look closer at image 12')).toBeVisible();
+  await expect(page.locator('.cell.chosen')).toHaveCount(0);
+  // by a swipe, and by the keyboard
+  const [x, y] = [after.x + after.width * 0.7, after.y + after.height / 2];
   await page.mouse.move(x, y);
   await page.mouse.down();
-  await page.mouse.move(x - 40, y, { steps: 4 });
-  await page.mouse.move(x, y, { steps: 4 });
+  await page.mouse.move(x - 90, y, { steps: 4 });
   await page.mouse.up();
-  await expect(middle).toHaveAttribute('aria-pressed', 'false');
-  // a neighbour comes to the middle, and is chosen there, also by the keyboard
-  await page.keyboard.press('ArrowRight');
-  const next = closeUp.getByRole('button', { name: 'Choose image 6' });
-  await expect(next).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(next).toHaveAttribute('aria-pressed', 'true');
-  await words(closeUp, 'Pool').click();
-  await expect(page.locator('.cell.chosen')).toHaveCount(1);
-  // one that is not of this generation cannot be chosen
-  await words(page, /^Breed th/).click();
-  await expect(page.getByRole('region', { name: 'Generation 2' }).locator('.cell')).toHaveCount(12);
-  await words(page, 'Look closer at image 1').click();
-  await expect(closeUp.locator('.tile[aria-pressed]')).toHaveCount(1);
-  await page.keyboard.press('ArrowDown');
-  await expect(words(closeUp, 'Choose this one')).toHaveCount(0);
-  await expect(closeUp.locator('.tile[aria-pressed]')).toHaveCount(0);
+  await expect(words(page.locator('.heart'), 'Look closer at image 1')).toBeVisible(); // after the last one comes the first
+  await page.keyboard.press('ArrowLeft');
+  await expect(words(page.locator('.heart'), 'Look closer at image 12')).toBeVisible();
+  // a name being written keeps its arrows
+  const name = page.getByRole('textbox', { name: 'Name' });
+  await name.fill('Moss');
+  await name.press('ArrowLeft');
+  await expect(name).toHaveValue('Moss');
+  await expect(words(page.locator('.heart'), 'Look closer at image 12')).toBeVisible();
+  // one step back at a time
+  await page.keyboard.press('Escape');
+  await expect(heart(page, 12)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.heart')).toHaveCount(0);
 });
 
 test('two photos grow into one image', async ({ page }) => {
@@ -282,13 +417,13 @@ test('a photo grows into filters, and one is taken away', async ({ page }) => {
   await page.waitForResponse('**/api/first');
   await words(page, 'Begin').click();
   await expect(page.getByRole('region', { name: 'Generation 1' }).locator('.cell')).toHaveCount(12);
-  await words(page, 'Look closer at image 1').click();
-  await page.getByRole('link', { name: 'Keep' }).click();
-  await expect(page.locator('.frame canvas')).toBeVisible();
+  await enlarge(page, 1);
+  await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue(/./);
   const name = await page.getByRole('textbox', { name: 'Name' }).inputValue();
-  expect(name).not.toBe('');
   await expect(page.getByRole('group', { name: 'Choose a format' })).toHaveCount(0); // it is as large as the photo
-  const [file] = await Promise.all([page.waitForEvent('download'), words(page, 'Download').click()]);
+  await words(page, 'Download').click();
+  await expect(page.getByRole('group', { name: 'Choose a format' })).toHaveCount(0);
+  const [file] = await Promise.all([page.waitForEvent('download'), words(page, 'Download').last().click()]);
   expect(file.suggestedFilename()).toBe(`${name}.png`);
   expect(asked).toEqual([]);
 });
@@ -302,11 +437,11 @@ test('an image about to be kept has a name already, which is one’s own to chan
     await route.continue();
   });
   await begin(page);
-  await words(page, 'Look closer at image 2').click();
-  await page.getByRole('link', { name: 'Keep' }).click();
+  await onItsPage(page, 2);
   const name = page.getByRole('textbox', { name: 'Name' });
   await expect(name).toHaveValue(/^[A-Z][a-z]+( [a-z]+)+$/);
   await expect(words(page, 'Keep it')).toBeEnabled();
+  await words(page, 'Download').click();
   const formats = page.getByRole('group', { name: 'Choose a format' });
   await expect(formats.getByRole('button')).toHaveCount(5);
   await words(formats, 'Phone').click();
@@ -340,15 +475,14 @@ async function openGarden(page: Page): Promise<string> {
 test('an image is kept by opening a garden, and a new evolution grows from it', async ({ page, refusals }) => {
   refusals.push('403 ');
   await begin(page);
-  await words(page, 'Look closer at image 3').click();
-  await page.getByRole('link', { name: 'Keep' }).click();
+  await enlarge(page, 3);
   await page.getByRole('textbox', { name: 'Name' }).fill('Tide');
   await words(page, 'Keep it').click();
   await expect(page.getByRole('heading', { name: 'Keep it in a garden of your own' })).toBeVisible();
   await noSideways(page);
   await openGarden(page);
   // the image that was being kept is kept, without asking again
-  await expect(words(page, 'Kept')).toBeDisabled();
+  await expect(page.getByText('It is in your garden.')).toBeVisible();
   await page.reload();
   await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Tide');
   await page.goto('/');
@@ -521,27 +655,22 @@ test.describe('in French', () => {
   });
 });
 
-test('a close-up that changes size stays where it is, and stays closed once closed', async ({ page }) => {
+test('a flower that changes size keeps its heart, and stays closed once closed', async ({ page }) => {
   await begin(page);
   await words(page, 'Look closer at image 2').click();
-  const closeUp = page.getByRole('dialog', { name: 'Look closer' });
-  await expect(closeUp.getByRole('button', { name: 'Choose this one' })).toBeVisible();
-  // whoever writes the address during a change of size could open again what was just closed
-  await page.evaluate(() => {
-    const replace = history.replaceState;
-    history.replaceState = function (...a) {
-      document.title = 'address written';
-      return replace.apply(this, a);
-    };
-  });
+  await expect(heart(page, 2)).toBeVisible();
+  await calm(page);
   const { width, height } = page.viewportSize()!;
-  const before = await closeUp.locator('.field').boundingBox();
-  await page.setViewportSize({ width: width - 40, height: height - 60 });
-  await expect.poll(async () => (await closeUp.locator('.field').boundingBox())!.height).toBeLessThan(before!.height);
-  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-  expect(await page.title()).not.toBe('address written');
+  const before = (await page.locator('.heart').boundingBox())!;
+  await page.setViewportSize({ width: width - 40, height: height - 90 });
+  await expect.poll(async () => (await page.locator('.heart').boundingBox())!.height).toBeLessThan(before.height);
+  await calm(page);
+  await expect(heart(page, 2)).toBeVisible();
+  await noSideways(page);
   await page.keyboard.press('Escape');
-  await expect(closeUp).toHaveCount(0);
+  await page.setViewportSize({ width, height });
+  await calm(page);
+  await expect(page.locator('.heart')).toHaveCount(0);
 });
 
 test('what is selected in a formula stays selected when it is laid out again', async ({ page }) => {
@@ -680,38 +809,46 @@ const sheet = (page: Page, refusals = 0) =>
   }, refusals);
 const sharedFrom = (page: Page): Promise<string[]> => page.evaluate(() => (window as unknown as { shared: string[] }).shared);
 
-test('an image is handed to the device to be shared, from close up and when it is kept', async ({ page }) => {
+/** What opens the formats before sharing, and then what shares. A phone says that it saves too. */
+const share = (page: Page) => page.getByRole('button', { name: /^(Share|Save or share)$/ });
+
+test('an image is handed to the device to be shared, in the format one chooses', async ({ page }) => {
   await sheet(page);
   await begin(page);
-  await words(page, 'Look closer at image 2').click();
-  await words(page, 'Share').click();
-  await expect.poll(() => sharedFrom(page)).toEqual(['Imogene.jpg image/jpeg true']);
-  await noSideways(page);
-  await page.getByRole('link', { name: 'Keep' }).click();
+  await enlarge(page, 2);
   await page.getByRole('textbox', { name: 'Name' }).fill('Tide pool');
-  await page.getByRole('button', { name: /^(Share|Save or share)$/ }).click();
-  await expect.poll(async () => (await sharedFrom(page)).at(-1)).toBe('Tide pool.jpg image/jpeg true');
+  const shape = async (): Promise<number> => {
+    await calm(page);
+    const { width, height } = (await page.locator('.heart').boundingBox())!;
+    return width / height;
+  };
+  expect(await shape()).toBeCloseTo(1.3, 1);
+  await share(page).click();
+  await expect(share(page)).toHaveCount(2);
+  await words(page, 'Phone').click();
+  await expect.poll(shape).toBeCloseTo(1290 / 2796, 1); // one sees what it will be
+  await share(page).last().click();
+  await expect.poll(() => sharedFrom(page)).toEqual(['Tide pool.jpg image/jpeg true']);
   await noSideways(page);
 });
 
 test('when the image was not ready in time, one more touch shares it', async ({ page }) => {
   await sheet(page, 1);
   await begin(page);
-  await words(page, 'Look closer at image 2').click();
-  await words(page, 'Share').click();
+  await enlarge(page, 2);
+  await share(page).click();
+  await share(page).last().click();
   await words(page, 'Ready. Share it').click();
   await expect.poll(() => sharedFrom(page)).toHaveLength(1);
-  await expect(words(page, 'Share')).toBeVisible();
+  await expect(share(page)).toHaveCount(2);
 });
 
 test('a browser that cannot share offers the download alone', async ({ page }) => {
   await page.addInitScript(() => Object.assign(navigator, { canShare: undefined }));
   await begin(page);
-  await words(page, 'Look closer at image 2').click();
-  await expect(words(page, 'Share')).toHaveCount(0);
-  await page.getByRole('link', { name: 'Keep' }).click();
+  await enlarge(page, 2);
   await expect(words(page, 'Download')).toBeVisible();
-  await expect(page.getByRole('button', { name: /share/i })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /share$/i })).toHaveCount(0);
 });
 
 test('an image made from a photo says that it shows it before it is shared', async ({ page }) => {
@@ -722,18 +859,13 @@ test('an image made from a photo says that it shows it before it is shared', asy
   await page.waitForResponse('**/api/first');
   await words(page, 'Begin').click();
   await expect(page.getByRole('region', { name: 'Generation 1' }).locator('.cell')).toHaveCount(12);
-  await words(page, 'Look closer at image 1').click();
-  await words(page, 'Share').click();
-  await expect(words(page, 'It shows your photo. Share it?')).toBeVisible();
+  await enlarge(page, 1);
+  await share(page).click();
   expect(await sharedFrom(page)).toEqual([]);
-  await words(page, 'It shows your photo. Share it?').click();
-  await expect.poll(() => sharedFrom(page)).toHaveLength(1);
-  // it asks again each time, and what is pressed beside it is not lost
-  await words(page, 'Share').click();
-  await expect(words(page, 'It shows your photo. Share it?')).toBeVisible();
-  await page.getByRole('link', { name: 'Keep' }).click();
   await expect(page.getByText('It shows your photo to whoever you share it with.')).toBeVisible();
   await expect(page.getByRole('switch', { name: 'Add Imogene’s address when shared' })).toHaveCount(0);
+  await share(page).last().click();
+  await expect.poll(() => sharedFrom(page)).toHaveLength(1);
 });
 
 /** What was last shared, as the light of its points: those of the upper half, and those of the corner that is signed. */
@@ -751,52 +883,42 @@ const apart = (a: number[], b: number[]): number => a.filter((v, i) => Math.abs(
 test('a shared image carries our address, unless one turns that off', async ({ page }) => {
   await sheet(page);
   await begin(page);
-  await words(page, 'Look closer at image 2').click();
-  await page.getByRole('link', { name: 'Keep' }).click();
-  const share = page.getByRole('button', { name: /^(Share|Save or share)$/ });
+  await onItsPage(page, 2);
+  await share(page).click();
   const signs = page.getByRole('switch', { name: 'Add Imogene’s address when shared' });
   await expect(signs).toBeChecked();
-  await share.click();
+  await share(page).last().click();
   await expect.poll(() => sharedFrom(page)).toHaveLength(1);
   const signed = await lastShared(page);
   await signs.click();
-  await share.click();
+  await share(page).last().click();
   await expect.poll(() => sharedFrom(page)).toHaveLength(2);
   const plain = await lastShared(page);
   expect(apart(signed.above, plain.above)).toBe(0);
   expect(apart(signed.corner, plain.corner)).toBeGreaterThan(300);
   await page.reload();
+  await share(page).click();
   await expect(signs).not.toBeChecked();
   await noSideways(page);
 });
 
 test('one goes back from an image that is kept to where it was opened', async ({ page }) => {
+  // from its address alone, to the evolution
   await begin(page);
-  await words(page, 'Look closer at image 2').click();
-  const closeUp = page.getByRole('dialog', { name: 'Look closer' });
-  await expect(closeUp.getByRole('button', { name: 'Choose image 2' })).toBeVisible();
-  await expect(page).toHaveURL(/image=/);
-  const opened = page.url();
-  await page.getByRole('link', { name: 'Keep' }).click();
-  const back = page.getByRole('link', { name: 'Back to the evolution' });
+  await onItsPage(page, 2);
+  await page.getByRole('link', { name: 'Back to the evolution' }).click();
+  await expect(heart(page, 2)).toBeVisible();
+  await page.goto('/playground');
+  await words(page, 'Keep').click();
+  const back = page.getByRole('link', { name: 'Back to the playground' });
+  await expect(back).toBeVisible();
   await page.reload(); // which changes nothing to that
   await back.click();
-  await expect(page).toHaveURL(opened);
-  await expect(closeUp.getByRole('button', { name: 'Choose image 2' })).toBeVisible();
+  await expect(page).toHaveURL(/playground$/);
   // it went back, and did not add a page: the one after is still there
   await page.goForward();
   await expect(back).toBeVisible();
   await noSideways(page);
-  // from its address alone, to the evolution all the same
-  const alone = page.url();
-  await page.goto('about:blank');
-  await page.goto(alone);
-  await back.click();
-  await expect(closeUp.getByRole('button', { name: 'Choose image 2' })).toBeVisible();
-  await page.goto('/playground');
-  await words(page, 'Keep').click();
-  await page.getByRole('link', { name: 'Back to the playground' }).click();
-  await expect(page).toHaveURL(/playground$/);
 });
 
 test('the island is in the menu, and asks a visitor for an account', async ({ page }) => {
@@ -806,4 +928,20 @@ test('the island is in the menu, and asks a visitor for an account', async ({ pa
   await expect(page.getByLabel('Password')).toBeVisible();
   await expect(page.getByRole('banner').getByRole('link', { name: 'Island', exact: true })).toHaveCount(0);
   await noSideways(page);
+});
+
+test('both languages are shown, and which one is spoken', async ({ page }) => {
+  await page.goto('/');
+  const spoken = page.getByRole('banner').getByRole('group').getByRole('button', { pressed: true });
+  await expect(spoken).toHaveText('EN');
+  await words(page, 'Français').click();
+  await expect(spoken).toHaveText('FR');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+  await spoken.click(); // the one that is spoken already changes nothing
+  await expect(spoken).toHaveText('FR');
+  await page.reload();
+  await expect(spoken).toHaveText('FR');
+  await noSideways(page);
+  await words(page, 'English').click();
+  await expect(spoken).toHaveText('EN');
 });

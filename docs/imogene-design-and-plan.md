@@ -160,7 +160,7 @@ continues as in any pool.
 | Place | What a person does there |
 |---|---|
 | **Pool** | Sees a brood of 12, picks favourites with the bud on each image, breeds. Can keep the form or the colours. One of the twelve is a « stranger », the most different candidate. Chooses which checks apply, and looks at what was set aside. Goes back to any earlier generation and starts a new branch. |
-| **Look closer** | Clicks an image: it opens large and whole in the middle, with its relatives smaller towards the edges (Harley, 2026-12-22). Its brood is at the sides, its children above, its parents below. Clicking a relative, dragging, scrolling or the arrow keys glide to it. Saves, exports, applies to a photo, reads its genes. |
+| **Look closer** | Touches an image: it becomes the heart of a flower, large and whole, with the rest of its generation as petals (Harley, 2026-12-26). Touching a petal swaps the two; dragging turns the flower; touching the heart chooses it. Its parents, family tree and formula are at hand. A button makes the heart as large as the screen, to name, keep, download or share it. |
 | **Family tree** | From any image, sees every ancestor back to the first generation, smaller the further back (Harley, 2026-12-22). Opens any of them, and can continue breeding from it. |
 | **New evolution** | Starts from chance, a photo, a saved image (later, one from the gallery), a formula, or a sentence such as « bronze coral at dusk ». Chooses allowed genes, or accepts a ready-made set. |
 | **Public pools** (step 6) | Votes for as many images as they like; sees when the generation closes and what the last vote produced. |
@@ -213,7 +213,7 @@ shown.
 - `palette` takes the colours it runs through, so it reads in names too. In the mock-up its last two values are still
   numeric settings, and stay vectors.
 
-The pool shows no formulas; they are read in the close-up. All this except the playground is in the mock-up.
+The pool shows no formulas; they are read in the flower. All this except the playground is in the mock-up.
 
 **Every function says what it takes and what it gives** (Harley, 2026-12-22, from the Java version). A function can only
 feed one that expects its kind of value:

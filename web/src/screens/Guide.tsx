@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // What Imogene is, for everyone, and how to use it. Every image is really evolved: `child` was bred from `flower` and `maze`.
 // The pictures of `story` were taken in Imogene, where a creature wears that child and an island has its form.
-import { Fragment, type ReactNode, useEffect, useState } from 'react';
+import { type CSSProperties, Fragment, type ReactNode, useEffect, useState } from 'react';
+import { flower } from '../arrange';
 import type { Tree } from '../drawing/plan';
 import { type Branch, branches } from '../formula';
 import { membrane, outline } from '../membrane';
@@ -22,6 +23,8 @@ import worn from './story/worn.webp';
 import young from './story/young.webp';
 
 type Name = keyof typeof family;
+/** A flower as the images of a generation make one, in a field of 560 by 400. */
+const BLOOM = flower('child', ['maze', 'daisy', 'warm', 'reef', 'cells', 'whorl', 'coral', 'spots', 'carved', 'ten'] satisfies Name[], 0, { width: 560, height: 400, shape: 4 / 3 });
 const NONE: string[] = [];
 const OWN = [SAMPLE];
 const TURNS: Name[] = ['flower', 'eleven', 'warm', 'carved'];
@@ -29,11 +32,11 @@ const STORY = { worn, young, land, hunt };
 const NEXT = 'hunt'; // what is not there yet
 
 /** One of the family, or the photo, as wide as it is told and room allows. */
-function Organism({ name, width, label, className = '' }: { name: Name | 'photo'; width?: number; label?: string; className?: string }) {
+function Organism({ name, width, label, className = '', style }: { name: Name | 'photo'; width?: number; label?: string; className?: string; style?: CSSProperties }) {
   const [ref, size] = useSize<HTMLSpanElement>();
   const tree = name === 'photo' ? PHOTO : (family[name].tree as Tree);
   return (
-    <span ref={ref} className={`organism ${className}`} role={label ? 'img' : undefined} aria-label={label} aria-hidden={!label} style={{ width, borderRadius: outline(membrane(name)) }}>
+    <span ref={ref} className={`organism ${className}`} role={label ? 'img' : undefined} aria-label={label} aria-hidden={!label} style={{ width, borderRadius: outline(membrane(name)), ...style }}>
       <Picture tree={tree} width={size.width} height={size.height} photos={name === 'photo' ? OWN : NONE} />
     </span>
   );
@@ -170,11 +173,11 @@ export function Guide() {
       </>
     ),
     closer: (
-      <>
-        <Organism name="maze" width={96} />
-        <Organism name="child" width={236} />
-        <Organism name="cells" width={96} />
-      </>
+      <span className="bloom">
+        {[...BLOOM].map(([name, s]) => (
+          <Organism key={name} name={name as Name} style={{ left: `${(s.x - s.w / 2) / 5.6}%`, top: `${(s.y - s.h / 2) / 4}%`, width: `${s.w / 5.6}%`, borderRadius: outline(membrane(name), s.k) }} />
+        ))}
+      </span>
     ),
     keep: (
       <>

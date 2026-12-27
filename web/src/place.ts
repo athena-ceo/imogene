@@ -8,7 +8,7 @@ export type Brood = { of: string[]; seed: number };
 export type Shaping = { seed: number } | { from: string } | 'nothing';
 export type Place =
   | { screen: 'start'; photo?: true } // from a photo, where that is asked
-  | { screen: 'pool'; evolution: string; generation: string | null; image: string | null; aside?: boolean }
+  | { screen: 'pool'; evolution: string; generation: string | null; image: string | null; aside?: boolean; large?: boolean } // the image that is looked at, and whether it is alone
   | { screen: 'garden'; kept: boolean }
   | { screen: 'island'; ashore: boolean; image: string | null; place: string | null; reshape: Shaping | null } // the image or the place that is open, or the land that is tried
   | { screen: 'menagerie'; creature: string | null; young: Brood | null; wear?: string } // the creature that is open, among all or among young, or the image that one of them is to wear
@@ -36,7 +36,7 @@ export function read(path: string, search = ''): Place {
   if (!kind && query.get('password')) return { screen: 'password', code: query.get('password')! };
   if (kind === 'your-data') return { screen: 'data' };
   if (kind === 'evolution' && id)
-    return { screen: 'pool', evolution: id, generation: query.get('generation'), image: query.get('image'), ...(query.has('aside') && { aside: true }) };
+    return { screen: 'pool', evolution: id, generation: query.get('generation'), image: query.get('image'), ...(query.has('aside') && { aside: true }), ...(query.has('large') && { large: true }) };
   if (kind === 'garden' && id === 'island') return { screen: 'island', ashore: more === 'ashore', image: query.get('image'), place: query.get('place'), reshape: more === 'reshape' ? shaping(query) : null };
   if (kind === 'garden' && id === 'descent' && query.get('creature')) return { screen: 'descent', creature: query.get('creature')! };
   if (kind === 'garden' && id === 'menagerie') {
@@ -76,6 +76,7 @@ export function write(p: Place): string {
   if (p.generation) query.set('generation', p.generation);
   if (p.image) query.set('image', p.image);
   if (p.aside) query.set('aside', '');
+  if (p.large) query.set('large', '');
   return `${BASE}evolution/${p.evolution}${query.size ? `?${query}` : ''}`;
 }
 

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import { type Kin, type Spot, ancestry, around, between, descent } from '../src/arrange';
+import { type Kin, type Spot, type Spots, alone, ancestry, descent, flower, head, kinOf, neighbour, petalsOf } from '../src/arrange';
 import { type Look, measure } from '../src/drawing/checks';
 import { type Criterion, MEASURES, colours } from '../src/drawing/wishes';
 import { branches, changed, pretty, words } from '../src/formula';
@@ -16,31 +16,79 @@ const FIELDS = [
   { width: 1440, height: 800, shape: 1.6 },
   { width: 1000, height: 800, shape: 0.6 },
   { width: 390, height: 700, shape: 1 },
+  { width: 390, height: 500, shape: 1.3 },
   { width: 390, height: 700, shape: 1.8 },
+  { width: 812, height: 260, shape: 1.3 },
+  { width: 812, height: 260, shape: 0.66 },
 ];
 
-/** A family `deep` generations back; every image has two parents, and a brood of twelve around it. */
+/** A family `deep` generations back, where every image has two parents. */
 function family(deep: number, wide = 3): Kin {
   const parents = (id: string): string[] => {
     const [d, n] = id.split('.').map(Number) as [number, number];
     return d < deep ? [...new Set([n % wide, (n + 1) % wide])].map((k) => `${d + 1}.${k}`) : [];
   };
-  return { parents, children: () => ['c1', 'c2', 'c3'], brood: (id) => (id === '0.0' ? Array.from({ length: 12 }, (_, i) => (i === 4 ? id : `b${i}`)) : [id]) };
+  return { parents };
 }
+const brood = (n: number): string[] => Array.from({ length: n }, (_, i) => `b${i}`);
+/** Nobody lies on anybody by more than a sliver, as the ellipses that images are. */
+const apart = (spots: Spots, shape: number, sliver: number): void => {
+  const all = [...spots.values()];
+  all.forEach((a, i) => {
+    for (const b of all.slice(0, i)) expect(Math.hypot((a.x - b.x) / shape, a.y - b.y)).toBeGreaterThan((a.h + b.h) / 2 - sliver);
+  });
+};
 
 const inside = (s: Spot, f: { width: number; height: number }): boolean =>
   s.x - s.w / 2 >= -1 && s.x + s.w / 2 <= f.width + 1 && s.y - s.h / 2 >= -1 && s.y + s.h / 2 <= f.height + 1;
 
 describe.each(FIELDS)('the arrangements in %o', (f) => {
-  test('the image stands in the middle, larger than any relative', () => {
-    const spots = around('0.0', family(1), f);
-    const main = spots.get('0.0')!;
-    expect(inside(main, f)).toBe(true);
+  test.each([1, 2, 7, 12, 20])('%s images are together, all of them seen, and nobody lies on anybody', (n) => {
+    const spots = head(brood(n), f);
+    expect([...spots.keys()]).toEqual(brood(n));
+    for (const s of spots.values()) expect(inside(s, f)).toBe(true);
+    apart(spots, f.shape, 6);
+  });
+
+  test.each([1, 2, 7, 12, 20])('a flower of %s has the image in the middle, larger than its petals, which are all seen', (n) => {
+    const ids = brood(n);
+    const spots = flower('b0', petalsOf(ids, 'b0', f), 0, f);
+    const heart = spots.get('b0')!;
+    expect([...spots.keys()].sort()).toEqual([...ids].sort());
+    expect(heart.x).toBeCloseTo(f.width / 2);
+    expect(heart.y).toBeCloseTo(f.height / 2);
     for (const [id, s] of spots) {
-      if (id === '0.0') continue;
-      expect(s.w * s.h).toBeLessThan(main.w * main.h);
-      if (!id.startsWith('b')) expect(inside(s, f)).toBe(true); // the brood runs off the sides
+      expect(inside(s, f)).toBe(true);
+      if (id === 'b0') continue;
+      expect(s.w).toBeLessThan(heart.w);
+      expect(s.z).toBeLessThan(heart.z);
     }
+  });
+
+  test('a flower that turns once is as it was, and halfway it is not', () => {
+    const at = (turn: number): Spots => flower('b0', brood(12).slice(1), turn, f);
+    for (const [id, s] of at(1)) expect([s.x, s.y].map(Math.round)).toEqual([at(0).get(id)!.x, at(0).get(id)!.y].map(Math.round));
+    expect(at(0.5).get('b1')).not.toEqual(at(0).get('b1'));
+    expect(at(-0.5).size).toBe(12);
+  });
+
+  test.each([1.3, 1.6, 1, 0.46])('an image alone in the shape %s is seen whole, as large as it can be, and its petals are not', (as) => {
+    const spots = alone('b0', brood(12).slice(1), 0.2, f, as);
+    const { w, h } = spots.get('b0')!;
+    expect(w / h).toBeCloseTo(as);
+    expect(inside(spots.get('b0')!, f)).toBe(true);
+    expect(Math.min(f.width - w, f.height - h)).toBeLessThan(30);
+    for (const [id, s] of spots) if (id !== 'b0') expect(s.x + s.w / 2 < 0 || s.x - s.w / 2 > f.width || s.y + s.h / 2 < 0 || s.y - s.h / 2 > f.height).toBe(true);
+  });
+
+  test('the arrows lead from the heart to a petal on their side, whichever there is', () => {
+    const spots = flower('b0', brood(12).slice(1), 0, f);
+    const heart = spots.get('b0')!;
+    for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const to = spots.get(neighbour(spots, 'b0', [x, y])!)!;
+      expect((to.x - heart.x) * x + (to.y - heart.y) * y).toBeGreaterThan(0);
+    }
+    expect(neighbour(new Map([['b0', heart]]), 'b0', [1, 0])).toBeUndefined();
   });
 
   test.each([1, 3, 8, 20])('a family tree of %s generations fits, and nobody covers a sibling', (deep) => {
@@ -52,19 +100,10 @@ describe.each(FIELDS)('the arrangements in %o', (f) => {
       line.slice(1).forEach((s, i) => expect(s.x - line[i]!.x).toBeGreaterThanOrEqual((s.w + line[i]!.w) / 2 - 0.5));
     }
   });
-
-  test('halfway between two arrangements lies halfway', () => {
-    const [a, b] = [around('0.0', family(1), f), descent('0.0', family(1), f)];
-    const [p, q, m] = [a.get('0.0')!, b.get('0.0')!, between(a, b, 0.5).get('0.0')!];
-    expect(m.y).toBeCloseTo((p.y + q.y) / 2);
-    expect(between(a, b, 0).get('b3')!.seen).toBe(1);
-    expect(between(a, b, 1).get('b3')!.seen).toBe(0);
-  });
 });
 
 test('an ancestor reached by two ways is shown once, in the farther row', () => {
-  const parents: Record<string, string[]> = { a: ['b', 'c'], b: ['c'] };
-  const kin: Kin = { parents: (id) => parents[id] ?? [], children: () => [], brood: (id) => [id] };
+  const kin = kinOf([{ id: 'a', parents: ['b', 'c'] }, { id: 'b', parents: ['c', 'one that is not known'] }, { id: 'c', parents: [] }]);
   expect(ancestry('a', kin)).toEqual([['a'], ['b'], ['c']]);
 });
 
@@ -112,7 +151,7 @@ test.each(['en', 'fr'] as const)('the guide in %s names buttons as they are writ
   const { guide, ...rest } = LANGUAGES[language];
   const written = JSON.stringify(rest);
   const named = Object.values(guide.steps).flatMap((part) => Object.values(part) as string[][]).flatMap(([, ...texts]) => texts.flatMap((text) => text.split('*').filter((_, i) => i % 2)));
-  expect(named).toHaveLength(16);
+  expect(named).toHaveLength(19);
   for (const name of named) expect(written).toContain(`"${name}"`);
 });
 

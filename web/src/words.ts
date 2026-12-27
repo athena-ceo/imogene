@@ -238,9 +238,12 @@ const en = {
   look: (n: number) => `Look closer at image ${n}`,
   choose: (n: number) => `Choose image ${n}`,
   chooseThis: 'Choose this one',
-  unchoose: 'Unchoose',
   tree: 'Family tree',
-  closeUp: 'Close-up',
+  larger: 'Larger, to keep or share it',
+  toFlower: 'Back to the flower',
+  stepBack: 'Step back',
+  parentsOf: (n: number): string => (n === 1 ? 'Its parent' : 'Its parents'),
+  toParent: (n: number) => `Go to parent ${n}`,
   pool: 'Pool',
   ancestors: (n: number, g: number) => `${n} ${n === 1 ? 'ancestor' : 'ancestors'} over ${g} ${g === 1 ? 'generation' : 'generations'}`,
   lookCloser: 'Look closer',
@@ -267,7 +270,8 @@ const en = {
   keep: 'Keep',
   keepIt: 'Keep it',
   keepFilter: 'Keep the filter',
-  kept: 'Kept',
+  inGarden: 'It is in your garden.',
+  seeGarden: 'Open the garden',
   another: 'Try it on another photo',
   format: 'Choose a format',
   shapes: { screen: 'Screen', phone: 'Phone', square: 'Square', a4: 'A4', a3: 'A3' },
@@ -277,10 +281,9 @@ const en = {
   saveOrShare: 'Save or share',
   shareReady: 'Ready. Share it',
   signs: 'Add Imogene’s address when shared',
-  shareShows: 'It shows your photo. Share it?',
   showsPhoto: 'It shows your photo to whoever you share it with.',
   working: 'Working',
-  other: 'Français',
+  language: 'Language',
   genes: { title: 'Genes', open: 'Open in the playground', about: ABOUT },
   play: {
     title: 'Playground',
@@ -374,14 +377,14 @@ const en = {
     steps: {
       images: {
         begin: ['Begin', 'Start from chance, a photo or a formula. From a photo, every image is a filter of it. Your photos stay private.', 'Start from chance, from words, a photo or a formula. Describe what you would like to see, and Claude writes the first formulas. From a photo, every image is a filter of it. Your photos stay private.'],
-        pick: ['Pick your favourites', 'Touch the bud beside each image you like, then breed them. One alone gives close relatives; several mix. *Stay close* and *Surprise me* set how different the children are.'],
+        pick: ['Pick your favourites', 'Touch the bud on each image you like, then breed them. One alone gives close relatives; several mix. *Stay close* and *Surprise me* set how different the children are.'],
         none: ['None of them?', '*Other images* grows another set from the same parents. *Set aside* shows the ones Imogene held back, and why; put back any you like.', '*Other images* grows another set from the same parents. In *What I look for*, say what you like in your own words. The images Imogene held back are there too, each with the reason; put back any you like.'],
-        closer: ['Look closer', 'Touch an image to see it large, and again to choose it. Swipe, or use the arrow keys, to go to its neighbours, its parents and its children. Its *Family tree* goes back to the first generation.'],
-        keep: ['Keep it', 'Give it a name and a format, for a screen, a phone or a print, and download it or share it. On an iPhone, sharing also saves it to your photos. A filter can be tried on another photo.'],
+        closer: ['Look closer', 'Touch an image and it becomes the heart of a flower, with the others as its petals. Touch a petal to bring it to the heart, or the heart to choose it. *Step back* shows them all again. *Family tree* goes back to the first generation.'],
+        keep: ['Keep it', 'The arrows on the heart make it as large as the screen. Give it a name and keep it in your garden. *Download* and *Share* offer it in several formats, for a screen, a phone or a print. On an iPhone, sharing also saves it to your photos. A filter can be tried on another photo.'],
         back: ['Come back to your garden', 'Your garden holds every lineage you have guided. Touch any of its generations to go on from there.'],
       },
       creatures: {
-        meet: ['Meet them', 'The *Menagerie*, in your garden, starts with nine creatures. Six of them are inspired by real prehistoric animals. Choose one to follow it.'],
+        meet: ['Meet them', 'The *Menagerie*, in your garden, starts with nine creatures, on the beach of your island. Six of them are inspired by real prehistoric animals. Choose one to follow it.'],
         young: ['Breed them', '*See its young* shows six, each a little different. *Cross it with another* mixes two creatures. Keep the young you like, and breed from them in turn.'],
         dress: ['Change their skin', '*Change its skin* offers every image you have kept, your photos as they are, and some of Imogene’s own. To grow a skin out of a photo, *Make one from a photo*, keep the image you like, then *Dress a creature in it*.'],
         family: ['Follow the family', '*Where it comes from* draws its family tree, back to the first ancestors.'],
@@ -703,9 +706,12 @@ const fr: typeof en = {
   look: (n) => `Regarder l’image ${n} de près`,
   choose: (n) => `Choisir l’image ${n}`,
   chooseThis: 'Choisir celle-ci',
-  unchoose: 'Ne plus choisir',
   tree: 'Arbre généalogique',
-  closeUp: 'De près',
+  larger: 'En plus grand, pour la garder ou la partager',
+  toFlower: 'Revenir à la fleur',
+  stepBack: 'Prendre du recul',
+  parentsOf: (n) => (n === 1 ? 'Son parent' : 'Ses parents'),
+  toParent: (n) => `Aller au parent ${n}`,
   pool: 'Bassin',
   ancestors: (n, g) => `${n} ${n === 1 ? 'ancêtre' : 'ancêtres'} sur ${g} ${g === 1 ? 'génération' : 'générations'}`,
   lookCloser: 'Regarder de près',
@@ -732,7 +738,8 @@ const fr: typeof en = {
   keep: 'Garder',
   keepIt: 'La garder',
   keepFilter: 'Garder le filtre',
-  kept: 'Gardée',
+  inGarden: 'Elle est dans votre jardin.',
+  seeGarden: 'Ouvrir le jardin',
   another: 'L’essayer sur une autre photo',
   format: 'Choisissez un format',
   shapes: { screen: 'Écran', phone: 'Téléphone', square: 'Carré', a4: 'A4', a3: 'A3' },
@@ -742,10 +749,9 @@ const fr: typeof en = {
   saveOrShare: 'Enregistrer ou partager',
   shareReady: 'Prête. La partager',
   signs: 'Ajouter l’adresse d’Imogene au partage',
-  shareShows: 'On y voit votre photo. La partager ?',
   showsPhoto: 'Votre photo est visible par ceux avec qui vous la partagez.',
   working: 'En cours',
-  other: 'English',
+  language: 'Langue',
   genes: {
     title: 'Gènes',
     open: 'Ouvrir dans l’atelier',
@@ -922,14 +928,14 @@ const fr: typeof en = {
     steps: {
       images: {
         begin: ['Commencer', 'Partez du hasard, d’une photo ou d’une formule. À partir d’une photo, chaque image en est un filtre. Vos photos restent privées.', 'Partez du hasard, de mots, d’une photo ou d’une formule. Décrivez ce que vous aimeriez voir, et Claude écrit les premières formules. À partir d’une photo, chaque image en est un filtre. Vos photos restent privées.'],
-        pick: ['Choisissez vos préférées', 'Touchez le bourgeon à côté de chaque image qui vous plaît, puis croisez-les. Une seule donne des proches parentes ; plusieurs se mélangent. *Rester proche* et *Me surprendre* règlent l’écart entre parents et enfants.'],
+        pick: ['Choisissez vos préférées', 'Touchez le bourgeon de chaque image qui vous plaît, puis croisez-les. Une seule donne des proches parentes ; plusieurs se mélangent. *Rester proche* et *Me surprendre* règlent l’écart entre parents et enfants.'],
         none: ['Aucune ne vous plaît ?', '*D’autres images* en fait pousser de nouvelles, des mêmes parents. *Mises de côté* montre celles qu’Imogene a retenues, et pourquoi ; remettez celles que vous voulez.', '*D’autres images* en fait pousser de nouvelles, des mêmes parents. Dans *Ce que je cherche*, dites ce que vous aimez avec vos mots. Les images qu’Imogene a retenues y sont aussi, chacune avec la raison ; remettez celles que vous voulez.'],
-        closer: ['Regarder de près', 'Touchez une image pour la voir en grand, et encore une fois pour la choisir. Balayez, ou utilisez les flèches du clavier, pour aller à ses voisines, à ses parents et à ses enfants. Son *Arbre généalogique* remonte à la première génération.'],
-        keep: ['La garder', 'Donnez-lui un nom et un format, pour un écran, un téléphone ou une impression, puis téléchargez-la ou partagez-la. Sur un iPhone, le partage l’enregistre aussi dans vos photos. Un filtre peut s’essayer sur une autre photo.'],
+        closer: ['Regarder de près', 'Touchez une image : elle devient le cœur d’une fleur, dont les autres sont les pétales. Touchez un pétale pour l’amener au cœur, ou le cœur pour le choisir. *Prendre du recul* les montre toutes à nouveau. *Arbre généalogique* remonte à la première génération.'],
+        keep: ['La garder', 'Les flèches sur le cœur l’agrandissent à la taille de l’écran. Donnez-lui un nom et gardez-la dans votre jardin. *Télécharger* et *Partager* la proposent en plusieurs formats, pour un écran, un téléphone ou une impression. Sur un iPhone, le partage l’enregistre aussi dans vos photos. Un filtre peut s’essayer sur une autre photo.'],
         back: ['Retrouver votre jardin', 'Votre jardin réunit toutes les lignées que vous avez guidées. Touchez l’une de leurs générations pour repartir de là.'],
       },
       creatures: {
-        meet: ['Faites leur connaissance', 'La *Ménagerie*, dans votre jardin, compte neuf créatures au départ. Six s’inspirent de vrais animaux préhistoriques. Choisissez-en une pour la suivre.'],
+        meet: ['Faites leur connaissance', 'La *Ménagerie*, dans votre jardin, compte neuf créatures au départ, sur la plage de votre île. Six s’inspirent de vrais animaux préhistoriques. Choisissez-en une pour la suivre.'],
         young: ['Faites-les se reproduire', '*Voir ses petits* en montre six, chacun un peu différent. *Croiser avec une autre* mêle deux créatures. Gardez les petits qui vous plaisent, et repartez d’eux.'],
         dress: ['Changez leur peau', '*Changer sa peau* propose toutes les images que vous avez gardées, vos photos telles quelles, et quelques-unes d’Imogene. Pour faire pousser une peau à partir d’une photo, choisissez *En faire une à partir d’une photo*, gardez l’image qui vous plaît, puis *En habiller une créature*.'],
         family: ['Remontez la famille', '*D’où elle vient* dessine son arbre généalogique, jusqu’aux premiers ancêtres.'],
@@ -1059,6 +1065,8 @@ const fr: typeof en = {
 
 export const LANGUAGES = { en, fr };
 export type Language = keyof typeof LANGUAGES;
+/** What each language calls itself. */
+export const TONGUES: Record<Language, string> = { en: 'English', fr: 'Français' };
 export type Words = typeof en;
 export const languageOf = (t: Words): Language => (Object.keys(LANGUAGES) as Language[]).find((l) => LANGUAGES[l] === t)!;
 

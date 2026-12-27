@@ -1,13 +1,14 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 import { useEffect, useRef, useState } from 'react';
 import { type Beginning, type Kept, type Living, type Mistake, type Pair, type Picture as Img, Refusal, api, photoUrl } from '../api';
+import { head } from '../arrange';
 import { membrane, outline } from '../membrane';
 import { rest, stirring } from '../mover';
 import { FormulaField, Picture, PhotoButton, SAMPLE, Saying, Switch, Trouble, Waiting, useMe, useSize, useWork } from '../pieces';
 import { PHOTO, photoOf } from '../photo';
 import { go } from '../place';
 import { photosOf } from './Pool';
-import { POOL, type Sorted, fill, ratio, sort } from '../studio';
+import { type Sorted, fill, ratio, sort } from '../studio';
 import { explain, useWords } from '../words';
 
 type Origin = Beginning['origin'];
@@ -225,26 +226,11 @@ export function Start({ photo }: { photo?: true }) {
   );
 }
 
-/** Where each image of a pool sits: loosely in rows, like things in a rock pool. */
-export function scatter(width: number, height: number, shape: number, count = POOL): { columns: number; at: (i: number) => { width: number; height: number; left: number; top: number } } {
-  const columns = width < 560 ? 3 : 4;
-  const rows = Math.ceil(Math.max(count, POOL) / columns);
-  const [cw, ch] = [width / (columns + 0.35), height / (rows + 0.15)];
-  return {
-    columns,
-    at: (i) => {
-      const [c, r] = [i % columns, Math.floor(i / columns)];
-      const w = Math.min(cw, ch * shape) * (0.84 + ((i * 7) % 5) * 0.035);
-      return { width: w, height: w / shape, left: (c + 0.5 + (r % 2 ? 0.35 : 0)) * cw, top: (r + 0.55 + (c % 2 ? 0.07 : -0.03)) * ch };
-    },
-  };
-}
-
 function FirstImages({ first, moving }: { first: First | null; moving: boolean }) {
   const t = useWords();
   const [ref, { width, height }] = useSize<HTMLElement>();
   const single = first?.source && first.asked.origin === 'formula' ? first.source : null;
-  const { at } = scatter(width, height, first?.ratio ?? 1.3);
+  const at = head(first && width ? first.sorted.shown.map(String) : [], { width, height, shape: first?.ratio ?? 1 });
   const big = Math.min(width * 0.72, height * 1.05);
   return (
     <section className="pool" ref={ref} aria-label={t.firstImages}>
@@ -257,7 +243,9 @@ function FirstImages({ first, moving }: { first: First | null; moving: boolean }
         !single &&
         first.sorted.shown.map((k, i) => {
           const image = first.images[k]!;
-          const place = at(i);
+          const spot = at.get(String(k));
+          if (!spot) return null;
+          const place = { left: spot.x, top: spot.y, width: spot.w, height: spot.h };
           return (
             <div key={image.formula} className="cell" style={{ ...place, borderRadius: outline(membrane(image.formula)), animationDelay: `${i * 35}ms` }} {...stirring(moving, image, first.photos)}>
               <Picture tree={image.tree} width={place.width} height={place.height} photos={first.photos} />

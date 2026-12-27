@@ -2,7 +2,7 @@
 // Handing an image to the device's own sheet, which has the photo gallery, messages and whatever else is installed.
 import { useEffect, useRef, useState } from 'react';
 import type { Tree } from './drawing/plan';
-import { SureButton, useWork } from './pieces';
+import { useWork } from './pieces';
 import { file } from './studio';
 import { useWords } from './words';
 
@@ -27,11 +27,9 @@ type Props = {
   name: string;
   label: string;
   className?: string;
-  asks?: boolean; // an image made from a photo says so first, where nothing beside the button does
-  early?: boolean; // drawn before it is asked for, so that the sheet opens at once
 };
 
-export function ShareButton({ tree, photos, size: [w, h], name, label, className, asks, early }: Props) {
+export function ShareButton({ tree, photos, size: [w, h], name, label, className }: Props) {
   const t = useWords();
   const { busy, trouble, work } = useWork();
   const [ready, setReady] = useState(''); // drawn, but too late: the browser wants to be asked again
@@ -48,12 +46,12 @@ export function ShareButton({ tree, photos, size: [w, h], name, label, className
     );
     return (drawn.current = mine);
   };
+  // drawn before it is asked for, so that the sheet opens at once
   useEffect(() => {
-    if (!early) return;
     const soon = setTimeout(draw, 600);
     return () => clearTimeout(soon);
     // eslint-disable-next-line
-  }, [early, what]);
+  }, [what]);
 
   const share = (): void =>
     void work(async () => {
@@ -71,9 +69,8 @@ export function ShareButton({ tree, photos, size: [w, h], name, label, className
     });
 
   const says = busy && !drawn.current?.done ? t.working : trouble ? t.errors[trouble.code] : ready === what ? t.shareReady : label;
-  if (asks && ready !== what) return <SureButton className={className} label={says} sure={t.shareShows} disabled={busy} onAsk={() => void draw()} onSure={share} />;
   return (
-    <button className={className} disabled={busy} onClick={share}>
+    <button type="button" className={className} disabled={busy} onClick={share}>
       {says}
     </button>
   );

@@ -16,6 +16,17 @@
   opens on the creatures' beach, then follows one image: bred from its two parents, worn by a creature, inherited by some of its
   young, and giving an island its form. The living island is there as what comes next. The pictures were taken in Imogene
   (mock-up: `docs/mockups/story.html`).
+- The guide says where the menagerie is (Harley).
+- **One view of an evolution** (Harley): the images rest together like seeds in a flower head. Touching one makes it the heart of a
+  flower, whole, with the others as its petals; touching a petal swaps the two, dragging turns the flower, and the arrow keys go
+  to a neighbour. The heart is chosen by touching it. It replaces the close-up, which was another screen with another order.
+- **The heart grows as large as the screen** (Harley), from a button on it, with its name, *Keep it*, *Download* and *Share* below;
+  *Download* and *Share* ask for the format, and the image takes that shape first. A swipe or an arrow goes to the next image. The
+  page of a kept image has the same controls.
+- An image's parents are beside it, and lead to the generation they grew in; what was chosen in a generation is remembered on return.
+- Images swell very slightly under the mouse (Harley), also in the garden and the wardrobes; not where the device wants less motion.
+- **The language is clear** (Harley): the menu shows EN and FR, the one that is spoken filled in, where « Français » alone could be read
+  as the language of the page.
 - « How to use it » has three parts, images, creatures and the island, with a way to go straight to each.
 - « Ideas behind it » opens with « What is evolution? » (Harley); what Imogene makes of it follows.
 
