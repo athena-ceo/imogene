@@ -28,6 +28,7 @@ export type Subject = { image: Individual; photos: string[]; shape: number };
 type State = {
   of: string | null;
   typed: string | null; // the name, once it is the person's own
+  begun: boolean; // the person is in the field, which was empty: no name comes into it under their hands
   seen: { tone: Tone; taken: string[] } | null; // what a name is proposed from, once the person's own names are known
   evoked: Partial<Record<Language, string>>;
   kept: boolean;
@@ -36,7 +37,7 @@ type State = {
   taking: 'download' | 'share' | null;
   asked: boolean; // to sign in, before the image can be kept
 };
-const fresh = (of: string | null): State => ({ of, typed: null, seen: null, evoked: {}, kept: false, photo: null, size: null, taking: null, asked: false });
+const fresh = (of: string | null): State => ({ of, typed: null, begun: false, seen: null, evoked: {}, kept: false, photo: null, size: null, taking: null, asked: false });
 
 /** What stands under the image, how the image is to be shown meanwhile, and the way into a garden when keeping needs one. */
 export function useTaking(subject: Subject | null): { bar: ReactNode; signIn: ReactNode; shape: number; photos: string[] } {
@@ -75,7 +76,7 @@ export function useTaking(subject: Subject | null): { bar: ReactNode; signIn: Re
   const language = languageOf(t);
   const evokes = s.evoked[language];
   const proposed = !s.seen || !subject ? '' : evokes && !s.seen.taken.includes(evokes) ? evokes : propose(t.naming, subject.image.tree, s.seen.tone, subject.image.id, s.seen.taken);
-  const name = s.typed ?? proposed;
+  const name = s.begun ? '' : (s.typed ?? proposed);
 
   // Claude looks at it for a better name. Nothing waits for that, and an image made from a photo is not shown
   const wanted = !!subject && !!s.seen && !filter && !!me?.words && s.typed === null && evokes === undefined;
@@ -135,8 +136,9 @@ export function useTaking(subject: Subject | null): { bar: ReactNode; signIn: Re
         placeholder={t.untitled}
         maxLength={60}
         value={name}
-        onFocus={() => name && set({ typed: name })} // it changes no more under the person's hands
-        onChange={(e) => set({ typed: e.target.value, kept: false })}
+        onFocus={() => set(name ? { typed: name } : { begun: true })} // it changes no more under the person's hands
+        onBlur={() => set({ begun: false })}
+        onChange={(e) => set({ typed: e.target.value, begun: false, kept: false })}
         onKeyDown={(e) => e.key === 'Enter' && !s.kept && !busy && save()}
       />
       {s.kept ? (

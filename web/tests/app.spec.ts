@@ -2,7 +2,7 @@
 // What a person does, from the first image to the one they take away.
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { expect, noSideways, part, test, words } from './watched';
+import { expect, keeper, noSideways, part, test, words } from './watched';
 
 const PHOTO = 'public/sample.jpg';
 
@@ -60,23 +60,56 @@ test('the bud of every image is within reach, whatever is beside it', async ({ p
   await expect(words(page, 'Breed these 12')).toBeVisible();
 });
 
-test('a name that is written before the garden has answered stays', async ({ page }) => {
+/** The garden does not answer until it is told to. What is given back lets it, and waits until the page has heard. */
+async function silent(page: Page): Promise<() => Promise<void>> {
   let answer = (): void => undefined;
   const waits = new Promise<void>((done) => (answer = done));
   await page.route(/\/api\/kept$/, async (route) => {
     await waits;
     await route.continue();
   });
+  return async () => {
+    const answered = page.waitForResponse(/\/api\/kept$/);
+    answer();
+    await answered;
+    await expect(page.locator('.waiting')).toHaveCount(0);
+  };
+}
+
+test('a name that is written before the garden has answered stays', async ({ page }) => {
+  const answer = await silent(page);
   await begin(page);
   await enlarge(page, 2);
   const name = page.getByRole('textbox', { name: 'Name' });
   await name.fill('Tide pool');
-  const answered = page.waitForResponse(/\/api\/kept$/);
-  answer();
-  await answered;
-  await expect(page.locator('.waiting')).toHaveCount(0);
+  await answer();
   await expect(name).toHaveValue('Tide pool');
 });
+
+for (const kept of [false, true])
+  test(`no name comes into the field once one is in it, for an image that is ${kept ? 'kept' : 'new'}`, async ({ page }) => {
+    const [image] = await keeper(page, 'Old moss');
+    if (!kept) for (const k of await (await page.request.get('/api/kept')).json()) await page.request.delete(`/api/kept/${k.kept}`);
+    const answer = await silent(page);
+    await page.goto(`/keep/${image}`);
+    const name = page.getByRole('textbox', { name: 'Name' });
+    await name.focus();
+    await answer();
+    if (kept) await expect(page.getByText('It is in your garden.')).toBeVisible();
+    await page.waitForTimeout(300); // time for a name to come
+    await expect(name).toHaveValue('');
+    // it was only waiting for the person to leave
+    await name.blur();
+    await expect(name).toHaveValue(kept ? 'Old moss' : /./);
+    // and what is there when one begins to write is one's own to change
+    await page.reload();
+    await expect(name).toHaveValue(/./);
+    await name.fill('Tabby');
+    await words(page, 'Keep it').click();
+    await expect(page.getByText('It is in your garden.')).toBeVisible();
+    await page.reload();
+    await expect(name).toHaveValue('Tabby');
+  });
 
 /** The image in the middle of the flower. Pressing it chooses it. */
 const heart = (page: Page, n: number) => page.locator('.heart').getByRole('button', { name: `Choose image ${n}`, exact: true });

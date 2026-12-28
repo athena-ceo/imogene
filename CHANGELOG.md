@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+### 2026-12-28
+
+- **A name never comes into the field under one's hands** (`screens/taking.tsx`): whoever was in the empty name of an image before it had been
+  proposed, or read from the garden, had it mixed with what they wrote (« EmbersTabby »). It now waits until they leave the field. This
+  is what made a test of the menagerie fail on GitHub on 2026-12-27.
+
 ### 2026-12-27
 
 - **The animals of an island have patterned coats** (Harley): two more genes say how coarse and how strong the pattern of a coat is, and the
