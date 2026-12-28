@@ -12,6 +12,7 @@ import family from './family.json';
 import { PHOTO } from '../photo';
 import ashore from './story/ashore.webp';
 import alive from './story/alive.webp';
+import described from './story/described.webp';
 import dress from './story/dress.webp';
 import lineage from './story/family.webp';
 import grows from './story/grows.webp';
@@ -206,6 +207,7 @@ export function Guide() {
     ashore: seen(ashore),
     grows: seen(grows),
     reshape: seen(reshape),
+    words: seen(described),
     settle: seen(settle),
     watch: seen(watch),
     home: seen(home),
@@ -223,7 +225,7 @@ export function Guide() {
       {parts.map((part) => (
         <section className="part" id={part} key={part}>
           <h2>{t.guide.parts[part]}</h2>
-          {(Object.entries(t.guide.steps[part]) as [Step, string[]][]).map(([key, [title, text, withWords]]) => (
+          {(Object.entries(t.guide.steps[part]) as [Step, string[]][]).filter(([, [, text]]) => text || me?.words).map(([key, [title, text, withWords]]) => (
             <section className="step" key={key}>
               <div>
                 <h3>{title}</h3>

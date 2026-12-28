@@ -1,43 +1,13 @@
 # Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
-import socket
-import threading
-import time
 
 import claude
 import pytest
-import uvicorn
 from claude import CORAL, SHELL, VEINS
-from fastapi import FastAPI
 from test_evolutions import begin, breed, show
 
 from imogene_genome import COLOURS, GENES, read
 
-
-@pytest.fixture(scope="module")
-def address():
-    app = FastAPI()
-    app.include_router(claude.router)
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        port = s.getsockname()[1]
-    server = uvicorn.Server(uvicorn.Config(app, port=port, log_level="error"))
-    threading.Thread(target=server.run, daemon=True).start()
-    until = time.monotonic() + 10
-    while not server.started:
-        assert time.monotonic() < until, "The stand-in for Claude did not start"
-        time.sleep(0.02)
-    yield f"http://127.0.0.1:{port}"
-    server.should_exit = True
-
-
-@pytest.fixture(autouse=True)
-def words(app, address, monkeypatch):
-    from app.settings import settings
-
-    monkeypatch.setenv("ANTHROPIC_BASE_URL", address)
-    monkeypatch.setattr(settings, "anthropic_api_key", "test")
-    claude.asked.clear()
-    return settings
+pytestmark = pytest.mark.usefixtures("words")
 
 
 def describe(browser, text="bronze coral at dusk"):

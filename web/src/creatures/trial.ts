@@ -7,7 +7,7 @@ import { type Level, Life, STEP } from './life';
 
 /** `way` is where it goes in a second, seen from its own body: forwards, backwards, or like a crab. */
 /** `grace` is 1 for one who sets its feet down where they stay, with its back level and its head still, and less for one who scrambles. */
-export type Ability = { able: number; grace: number; far: number; way: Level; fault?: 'large' | 'restless' | 'broken' | 'torn' | 'shaking' | 'rolling' | 'blind' | 'still' };
+export type Ability = { able: number; grace: number; far: number; way: Level; fault?: 'slow' | 'large' | 'restless' | 'broken' | 'torn' | 'shaking' | 'rolling' | 'blind' | 'still' };
 const NONE: Ability = { able: 0, grace: 0, far: 0, way: [1, 0] };
 const POINTS = 720;
 const OPEN = 40; // metres above the ground, where a swimmer cannot push on it
@@ -15,6 +15,7 @@ const STEADY = 0.75; // how upright one who walks has to stay, from 1: what tumb
 const AHEAD = 0.5; // how nearly one who walks has to go where its eyes are, from 1: straight at it
 const CREEPS = 0.05; // what only sinks or settles goes nowhere
 const BRISK = 3; // times its own size in ten seconds: going faster than this is hardly better
+const HOPE = 0.7; // of what is asked, in the first moments
 const TORN = 1.1; // flesh stretched to more than twice its length
 
 /** Where its eyes are from its middle, seen from its own body, or nothing if it has none, or has them all round. */
@@ -37,8 +38,8 @@ export function gaze(life: Life): Level | null {
 export const ahead = (way: Level, look: Level): number => (way[0] * look[0] + way[1] * look[1]) / (Math.hypot(...way) * Math.hypot(...look) + 1e-9);
 
 /** Let it live for a while, alone. `able` is how many times its own size it travels in ten seconds, less if it only circles
- * or shakes, or does not go quite where its eyes are. */
-export function trial(k: Creature, seconds = 9): Ability {
+ * or shakes, or does not go quite where its eyes are. One that is far from being as able as `least` is not watched to the end. */
+export function trial(k: Creature, seconds = 9, least = 0): Ability {
   if (count(k.trunk) < 2) return { ...NONE, fault: 'still' };
   const body = grow(k);
   if (body.points.length > POINTS * 3 || body.size > 8) return { ...NONE, fault: 'large' };
@@ -70,6 +71,10 @@ export function trial(k: Creature, seconds = 9): Ability {
     if (!body.afloat && life.upward()[1] < STEADY) return { ...NONE, fault: 'rolling' };
     if (life.strain() > TORN) return { ...NONE, fault: 'torn' };
     if (i === settled + mark * 4 && path < 0.02 * body.size) return { ...NONE, fault: 'still' };
+    if (least && i === settled + mark * 5) {
+      const pace = (Math.hypot(c[0]! - from[0]!, c[2]! - from[2]!) / body.size) * (10 / (mark * 5 * STEP));
+      if (pace < least * HOPE || (look && ahead(way, look) < 0)) return { ...NONE, fault: 'slow' };
+    }
   }
   const far = Math.sqrt((last[0]! - from[0]!) ** 2 + (last[1]! - from[1]!) ** 2 + (last[2]! - from[2]!) ** 2);
   const straight = far / (path + 1e-6);
@@ -78,8 +83,9 @@ export function trial(k: Creature, seconds = 9): Ability {
   const seen = look ? ahead(way, look) : 1;
   const able = ((far / body.size) * 10 * (0.4 + 0.6 * straight)) / span;
   if (able < CREEPS) return { ...NONE, fault: 'still' };
-  if (seen < AHEAD) return { ...NONE, fault: 'blind' };
-  return { able: able * seen, grace: manner?.grace() ?? 1, far, way: [way[0] / span, way[1] / span] };
+  way = [way[0] / span, way[1] / span];
+  if (seen < AHEAD) return { ...NONE, way, fault: 'blind' };
+  return { able: able * seen, grace: manner?.grace() ?? 1, far, way };
 }
 
 /** How it carries itself as it goes. */
@@ -123,9 +129,9 @@ class Manner {
 
 export type Known = { creature: Creature; able: number };
 
-/** What evolution looks for: one who gets somewhere, and carries itself well. */
-export function judge(creature: Creature): Known {
-  const { able, grace } = trial(creature);
+/** What evolution looks for: one who gets somewhere, and carries itself well. At `least` so well, or it need not be known how well. */
+export function judge(creature: Creature, least = 0): Known {
+  const { able, grace } = trial(creature, 9, least);
   return { creature, able: (able / (1 + able / BRISK)) * grace };
 }
 

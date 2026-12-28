@@ -2,11 +2,17 @@
 """The tests use a database of their own, built by the migrations as the real one is."""
 
 import os
+import socket
+import threading
+import time
 from io import BytesIO
 
+import claude
 import psycopg
 import pytest
+import uvicorn
 from database import fresh, url
+from fastapi import FastAPI
 
 NAME = "imogene_test" + os.environ.get("TEST_PART", "")  # parts of the tests can run side by side
 os.environ["DATABASE_URL"] = url(NAME)
@@ -70,3 +76,31 @@ def picture():
         return out.getvalue()
 
     return make
+
+
+@pytest.fixture(scope="session")
+def address():
+    """Where the stand-in for Claude answers."""
+    app = FastAPI()
+    app.include_router(claude.router)
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    server = uvicorn.Server(uvicorn.Config(app, port=port, log_level="error"))
+    threading.Thread(target=server.run, daemon=True).start()
+    until = time.monotonic() + 10
+    while not server.started:
+        assert time.monotonic() < until, "The stand-in for Claude did not start"
+        time.sleep(0.02)
+    yield f"http://127.0.0.1:{port}"
+    server.should_exit = True
+
+
+@pytest.fixture
+def words(app, address, monkeypatch):
+    from app.settings import settings
+
+    monkeypatch.setenv("ANTHROPIC_BASE_URL", address)
+    monkeypatch.setattr(settings, "anthropic_api_key", "test")
+    claude.asked.clear()
+    return settings

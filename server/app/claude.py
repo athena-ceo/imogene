@@ -2,11 +2,14 @@
 """Asking Claude: one way to call it, to say it cannot be reached, and to count what each person asks."""
 
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any, Literal
 
 import anthropic
+import httpx2  # what anthropic calls with
+from fastapi import HTTPException
 from pydantic import BaseModel, ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -16,7 +19,7 @@ from .refusals import refuse
 from .settings import settings
 
 log = logging.getLogger("uvicorn.error")
-Kind = Literal["formulas", "criteria", "eye", "name"]
+Kind = Literal["formulas", "criteria", "creatures", "eye", "name"]
 
 
 @dataclass
@@ -37,34 +40,58 @@ def _price(model: str, *tokens: int) -> float:
     return sum(n * p for n, p in zip(tokens, PRICES.get(model, DEAR), strict=True)) / 1_000_000
 
 
-def ask[T: BaseModel](
-    model: str, content: str | list[dict], shape: type[T], system: str = "", effort: str = "medium", fallback: bool = False
-) -> Said[T]:
-    claude = anthropic.Anthropic(api_key=settings.anthropic_api_key, timeout=90, max_retries=1)
-    more: dict[str, Any] = {}
+def _request(model: str, content: str | list[dict], system: str, effort: str, fallback: bool) -> dict[str, Any]:
+    r: dict[str, Any] = {"model": model, "max_tokens": 16_000, "messages": [{"role": "user", "content": content}], "output_config": {"effort": effort}}
     if system:
-        more["system"] = [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}]
+        r["system"] = [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}]
     if fallback:
         # what is refused by mistake is tried once more, by the model Anthropic advises
-        more |= {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
-    try:
-        r = claude.beta.messages.parse(
-            model=model,
-            max_tokens=16_000,
-            messages=[{"role": "user", "content": content}],
-            output_format=shape,
-            output_config={"effort": effort},
-            **more,
-        )
-    except (anthropic.APIError, ValidationError) as e:
-        log.error("Claude did not answer: %s", e)
-        raise refuse(503, "words_unavailable") from None
-    answer = r.parsed_output if r.stop_reason == "end_turn" else None
+        r |= {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
+    return r
+
+
+def _claude() -> anthropic.Anthropic:
+    return anthropic.Anthropic(api_key=settings.anthropic_api_key, timeout=90, max_retries=1)
+
+
+def _said[T](answer: T | None, r: Any) -> Said[T]:
     if answer is None:
         log.warning("Claude wrote nothing: %s", r.stop_reason)
     u = r.usage
     tokens = u.input_tokens, u.cache_read_input_tokens or 0, u.cache_creation_input_tokens or 0
     return Said(answer, r.model, sum(tokens), u.output_tokens, _price(r.model, *tokens, u.output_tokens))
+
+
+def _unavailable(e: Exception) -> HTTPException:
+    log.error("Claude did not answer: %s", e)
+    return refuse(503, "words_unavailable")
+
+
+def ask[T: BaseModel](
+    model: str, content: str | list[dict], shape: type[T], system: str = "", effort: str = "medium", fallback: bool = False
+) -> Said[T]:
+    try:
+        r = _claude().beta.messages.parse(output_format=shape, **_request(model, content, system, effort, fallback))
+    except (anthropic.APIError, ValidationError) as e:
+        raise _unavailable(e) from None
+    return _said(r.parsed_output if r.stop_reason == "end_turn" else None, r)
+
+
+def listen(model: str, content: str, each: Callable[[str], None], system: str = "", effort: str = "medium", fallback: bool = False) -> Said[str]:
+    """The same for an answer in lines, each of them given to `each` as soon as it is written."""
+    line = ""
+    try:
+        with _claude().beta.messages.stream(**_request(model, content, system, effort, fallback)) as answer:
+            for some in answer.text_stream:
+                *whole, line = (line + some).split("\n")
+                for w in whole:
+                    each(w)
+            r = answer.get_final_message()
+    except (anthropic.APIError, httpx2.HTTPError) as e:
+        raise _unavailable(e) from None
+    if r.stop_reason == "end_turn":
+        each(line)
+    return _said("" if r.stop_reason == "end_turn" else None, r)
 
 
 def _day() -> datetime:
@@ -78,15 +105,16 @@ def spent(db: Session) -> float:
 
 def count(db: Session, person: Person, kind: Kind, said: str) -> Asking:
     """Every request counts, also one that fails: it is the asking that costs. Judging images has a limit
-    of its own, and naming them too."""
+    of its own, and so do naming them and describing creatures."""
     if not settings.anthropic_api_key:
         raise refuse(503, "words_unavailable")
     alike, most, over = {
         "eye": (["eye"], settings.looks_a_day, "eye_limit"),
         "name": (["name"], settings.names_a_day, "name_limit"),
+        "creatures": (["creatures"], settings.creatures_a_day, "creatures_limit"),
     }.get(kind, (["formulas", "criteria"], settings.words_a_day, "words_limit"))
     if spent(db) >= settings.claude_a_day:
-        raise refuse(429, "claude_limit" if over == "words_limit" else over)
+        raise refuse(429, "claude_limit" if over in ("words_limit", "creatures_limit") else over)
     db.get(Person, person.id, with_for_update=True)  # one at a time, so that nobody asks twice at the limit
     mine = select(func.count()).select_from(Asking).where(Asking.person_id == person.id, Asking.created > _day())
     if (db.scalar(mine.where(Asking.kind.in_(alike))) or 0) >= most:

@@ -4,7 +4,7 @@ import type { Chance } from './exact';
 
 /** Every number a part can carry, with its range and how far one mutation usually moves it. One table, so that chance,
  * mutation and what is written of a creature cannot disagree. */
-const NUMBERS = {
+export const NUMBERS = {
   length: [0.08, 3.2, 0.25],
   radius: [0.035, 0.6, 0.05],
   taper: [0.05, 1.1, 0.15], // how thick the end is, against the start
@@ -27,7 +27,7 @@ const NUMBERS = {
 } as const;
 export type Trait = keyof typeof NUMBERS;
 
-const PLACES = {
+export const PLACES = {
   from: [0, 1, 0.1], // where along its parent the first row grows, and the last
   to: [0, 1, 0.1],
   rows: [1, 7, 1.2],
@@ -69,7 +69,7 @@ const COUNTED = new Set(['ribs', 'rows', 'around', 'joints', 'pupil']);
 const tidy = (name: string, range: Range, v: number): number => (COUNTED.has(name) ? Math.round(within(range, v)) : Math.round(within(range, v) * 1000) / 1000);
 const between = (c: Chance, low: number, high: number): number => low + (high - low) * c();
 /** Mostly small, sometimes large. */
-const nudge = (c: Chance): number => (c() + c() + c() - 1.5) * 1.6;
+export const nudge = (c: Chance): number => (c() + c() + c() - 1.5) * 1.6;
 
 const part = (some: Partial<Part>): Part => ({
   length: 1, radius: 0.15, taper: 0.4, bulge: 0.2, flat: 1, ribs: 0, ribbing: 0, curl: 0, veer: 0, joints: 0, bend: 0,

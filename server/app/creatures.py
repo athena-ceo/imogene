@@ -3,6 +3,7 @@
 and brings them to life; here their genes are only remembered."""
 
 import json
+from collections.abc import Collection
 from datetime import datetime, timezone
 from typing import Annotated, Self
 from uuid import UUID
@@ -106,6 +107,13 @@ def _worn(db: Session, person: Person, skin: Skin) -> dict[str, UUID | str | Non
     return {"skin_id": skin.image and my_individual(db, person, skin.image).id, "own": skin.own}
 
 
+def images(db: Session, person: Person, ids: Collection[UUID]) -> dict[UUID, Worn]:
+    """The person's images that creatures wear, by the names these were kept under."""
+    found = db.scalars(select(Individual).where(Individual.id.in_(ids)))
+    names = {id: name for id, name in db.execute(select(Kept.individual_id, Kept.name).where(Kept.person_id == person.id))}
+    return {i.id: Worn(**image_out(expression(i)).model_dump(), name=names.get(i.id, ""), photos=photos_of(i.generation.evolution)) for i in found}
+
+
 def _forget(db: Session, c: Creature | None) -> None:
     """Take away what nothing needs any more: the creature, then those of its ancestors that were there only for it."""
     while c and c.kept is None and c.founder is None:
@@ -133,13 +141,7 @@ def menagerie(db: Database, person: Visitor) -> Menagerie:
     if person is None:
         return Menagerie(creatures=[], images={})
     found = db.scalars(select(Creature).where(Creature.person_id == person.id).order_by(Creature.created, Creature.id)).all()
-    worn: dict[UUID, Individual] = {c.skin.id: c.skin for c in found if c.skin}
-    names = {id: name for id, name in db.execute(select(Kept.individual_id, Kept.name).where(Kept.person_id == person.id))}
-    images = {
-        id: Worn(**image_out(expression(i)).model_dump(), name=names.get(id, ""), photos=photos_of(i.generation.evolution))
-        for id, i in worn.items()
-    }
-    return Menagerie(creatures=[creature_out(c) for c in found], images=images)
+    return Menagerie(creatures=[creature_out(c) for c in found], images=images(db, person, {c.skin_id for c in found if c.skin_id}))
 
 
 @router.post("", status_code=201, response_model_exclude_none=True)

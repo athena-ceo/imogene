@@ -3,7 +3,9 @@ import claude
 import pytest
 from test_criteria import small
 from test_evolutions import begin
-from test_words import address, refused, words  # noqa: F401  the stand-in for Claude
+from test_words import refused
+
+pytestmark = pytest.mark.usefixtures("words")
 
 
 def name(browser, image, colour="navy", language="en", **more):
@@ -39,7 +41,7 @@ def test_only_ones_own_images_are_named_and_only_from_a_small_picture(visitor, m
     assert claude.asked == []
 
 
-def test_naming_has_a_limit_of_its_own(visitor, images, words, monkeypatch):  # noqa: F811
+def test_naming_has_a_limit_of_its_own(visitor, images, words, monkeypatch):
     monkeypatch.setattr(words, "names_a_day", 1)
     monkeypatch.setattr(words, "words_a_day", 1)
     assert name(visitor, images[0]).status_code == 200

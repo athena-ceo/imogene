@@ -10,7 +10,7 @@ import type { Named } from './wardrobe';
 
 export type Living = Omit<Born, 'tried'>;
 /** A creature to show, known by its key, or a herd of them. */
-export type Shown = { key: string; born: Living; skin: Named; many: number };
+export type Shown = { key: string; born: Living; skin: Named; many: number; /** Its own corner, of six, when they come one by one. */ corner?: number };
 const WHOLE = 14; // from how far they are all seen
 const HANDHELD = 600; // the narrow side of a screen held in the hand
 const TAP = 6; // dots a finger may move and still be a tap
@@ -126,7 +126,7 @@ export class Menagerie {
         known.shown = shown;
         return;
       }
-      const a = (i / list.length) * Math.PI * 2 + 0.5;
+      const a = (shown.corner === undefined ? i / list.length : shown.corner / 6) * Math.PI * 2 + 0.5;
       const far = young ? 4.6 : 3 + (i % 2) * 3.6;
       const spot = { x: Math.cos(a) * far, z: Math.sin(a) * far };
       const animals: Animal[] = [];

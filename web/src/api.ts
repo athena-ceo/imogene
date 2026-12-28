@@ -90,6 +90,9 @@ export type Beast = { id: string; genes: Genes; name: string; founder?: string; 
 export type Newborn = Omit<Beast, 'id'>;
 export type Beasts = { creatures: Beast[]; images: Record<string, Picture & { name: string; photos: Pair }> };
 
+/** What Claude wrote for a description so far. `creature` is the one they were changed from. */
+export type Answer = { said: string; creature?: string; creatures: { name: string; line: string; genes: Record<string, unknown>; skin?: Dress }[]; images: Beasts['images']; writing: boolean; trouble?: string };
+
 /** The latest of each thing someone has made, as far as they have come. `wears` is what the image a creature wears is called, if it is not a photo as it is. */
 export type Journey = { image?: Living & { id: string; evolution: string; photos: Pair }; kept: number; creature?: Beast & { wears: string; photo: boolean }; shaped: boolean; alive: boolean; portrait?: string; portraits: number };
 
@@ -174,6 +177,9 @@ export const api = {
   moment: async (tick: number): Promise<Bytes> => bytes((await ask<Sent<Whole>>('GET', `/life/moments/${tick}`)).state),
   creatures: () => ask<Beasts>('GET', '/creatures'),
   bear: (n: Newborn) => ask<Beast>('POST', '/creatures', n),
+  /** Has creatures written for some words, or for a change to one of the person's, which Claude is shown. */
+  describe: (text: string, creature?: { id: string; genes: Genes; skin: string }) => ask<{ id: string }>('POST', '/creatures/words', { text, creature }),
+  described: (id: string) => ask<Answer>('GET', `/creatures/words/${id}`),
   changeCreature: (id: string, c: Partial<Pick<Beast, 'name' | 'skin' | 'kept'>>) => ask<void>('PATCH', `/creatures/${id}`, c),
   addPhoto: (file: File) => ask<Photo>('POST', '/photos', form({ file })),
   album: () => ask<Snapshot[]>('GET', '/album'),

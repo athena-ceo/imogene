@@ -12,6 +12,14 @@
 
 ### 2026-12-27
 
+- **Creatures come of words** (Harley, 2026-12-27: « I would like to be able to generate new creatures from words like with images »). « Describe a
+  creature », in the menagerie, has Claude write the genes, a skin, a name and a line for six (`server/app/described.py`, migration 0020). Each name
+  shows as soon as it is written. « Change it in words », on any creature, gives six of its relatives, in its own skin unless the words ask for another.
+  Each person has ten of these requests a day, apart from the thirty for images. Those written before are read again from their address without asking Claude.
+- **A body that was only described learns to walk** (`creatures/learn.ts`): it tries the ways the first creatures walk, forwards and turned round, then
+  its movement and its stance evolve in 160 trials at most, fewer when it stops getting better. One that never walks is left out. The same words lead to the same creatures.
+- What Claude is told of creatures is made from the tables of their genes, by `web/tools/creatures/tell.mjs`; a test says when it has to be made again.
+- « Where it comes from » shows as soon as one of the young is kept, and not only once it is seen again in the menagerie.
 - **The animals of an island have patterned coats** (Harley): two more genes say how coarse and how strong the pattern of a coat is, and the
   ground has a pattern of its own (`ecosystem/ground.ts`, `woven`). A hunter sees later an animal whose coat is like the ground in shade
   and in pattern, sees it a little sooner when it moves, and among several goes for the one that stands out. Each animal is drawn with its

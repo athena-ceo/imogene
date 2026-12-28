@@ -5,12 +5,14 @@ import { type Flesh, flesh } from './flesh';
 import { Hands } from './hands';
 import { type Creature, mate, mutate, unlike } from './genes';
 import { grow } from './growth';
+import { learn } from './learn';
 import type { Level } from './life';
 import { trial } from './trial';
 
 type Childlike = { parents: Creature[]; much: number; skins: number };
-export type Wish = { kind: 'flesh'; creature: Creature } | ({ kind: 'child'; seed: number } & Childlike);
-export type Born = { creature: Creature; flesh: Flesh; way: Level; tried: number };
+export type Wish = { kind: 'flesh'; creature: Creature } | { kind: 'lesson'; creature: Creature; seed: number } | ({ kind: 'child'; seed: number } & Childlike);
+/** `able` is 0 for one that cannot move. */
+export type Born = { creature: Creature; flesh: Flesh; way: Level; able: number; tried: number };
 const TRIES = 40;
 const SECONDS = 6;
 const ENOUGH = 0.45; // of what its parent can do
@@ -21,6 +23,10 @@ export function conceive({ parents, much, skins }: Childlike, c: Chance): Creatu
   const child = b ? mutate(mate(...((c() < 0.5 ? [a, b] : [b, a]) as [Creature, Creature]), c), c, skins, much * 0.5) : mutate(a, c, skins, much);
   // another skin does not make it another creature: counted here, it would be inherited less often than not
   return parents.some((p) => unlike(p, { ...child, skin: p.skin }) < 0.3 + much * 0.6) ? null : child;
+}
+
+function embody(creature: Creature, tried: number, { able, way } = trial(creature, SECONDS)): Born {
+  return { creature, flesh: flesh(grow(creature)), way, able, tried };
 }
 
 /** The first of some children that can move, though less well perhaps than its parents. */
@@ -36,12 +42,16 @@ export function raise(parents: readonly Creature[], children: Iterable<Creature 
     if (able > best.able) best = { creature: child, able, way };
     if (able >= floor && able > 0) break;
   }
-  return { creature: best.creature, way: best.way, tried };
+  return { ...best, tried };
 }
 
 /** One child as chance has it, that can move and does not look the same as its parents. */
 export function serve(wish: Wish): Born {
-  if (wish.kind === 'flesh') return { creature: wish.creature, flesh: flesh(grow(wish.creature)), way: trial(wish.creature, SECONDS).way, tried: 0 };
+  if (wish.kind === 'flesh') return embody(wish.creature, 0);
+  if (wish.kind === 'lesson') {
+    const [creature, tried] = learn(wish.creature, chance(wish.seed));
+    return embody(creature, tried, trial(creature)); // for as long as it was judged while it learned
+  }
   const c = chance(wish.seed);
   const born = raise(wish.parents, (function* () {
     for (let k = 0; k < TRIES; k++) yield conceive(wish, c);

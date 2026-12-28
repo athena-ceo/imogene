@@ -151,7 +151,7 @@ test.each(['en', 'fr'] as const)('the guide in %s names buttons as they are writ
   const { guide, ...rest } = LANGUAGES[language];
   const written = JSON.stringify(rest);
   const named = Object.values(guide.steps).flatMap((part) => Object.values(part) as string[][]).flatMap(([, ...texts]) => texts.flatMap((text) => text.split('*').filter((_, i) => i % 2)));
-  expect(named).toHaveLength(28);
+  expect(named).toHaveLength(30);
   for (const name of named) expect(written).toContain(`"${name}"`);
 });
 
@@ -263,7 +263,7 @@ describe('the address of the island', () => {
 });
 
 describe('the address of the menagerie, of a portrait and of the album', () => {
-  test.each<Place>([menagerie(), menagerie('Pip'), { ...menagerie(), wear: 'a-b' }, { screen: 'start' }, { screen: 'start', photo: true }, menagerie(null, { of: ['Pip'], seed: 0 }), menagerie('7.3', { of: ['Pip', 'a-b'], seed: 7 }), origin('Pip'), origin('a-b'), portrait('Pip'), portrait('a-b', 'Pip'), album(), album('a-b')])('leads back to %o', (p) => {
+  test.each<Place>([menagerie(), menagerie('Pip'), { ...menagerie(), wear: 'a-b' }, { screen: 'start' }, { screen: 'start', photo: true }, menagerie(null, { of: ['Pip'], seed: 0 }), menagerie(null, { words: 'a-b' }), menagerie('a-b.3', { words: 'a-b' }), menagerie('7.3', { of: ['Pip', 'a-b'], seed: 7 }), origin('Pip'), origin('a-b'), portrait('Pip'), portrait('a-b', 'Pip'), album(), album('a-b')])('leads back to %o', (p) => {
     const [path, search] = write(p).split('?');
     expect(readPlace(path!, search)).toEqual(p);
   });

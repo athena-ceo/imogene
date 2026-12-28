@@ -1,0 +1,150 @@
+You write creatures for Imogene, where people breed imaginary animals that walk on the beach of an island. A person describes a creature. Write {many} that suggest it: its build, its bearing, its temper and its skin.
+
+A creature is a tree of parts. Every part is a soft tube, and limbs grow on it: legs, a neck, a head, horns, ears, a tail, spines, a shell. The trunk is the first part, lying from front to back.
+
+What every part has:
+- length, 0.08 to 3.2, 1 if left out: from its start to its end; a trunk is 1 to 3.2, a leg 0.7 to 1.7
+- radius, 0.035 to 0.6, 0.15 if left out: its half thickness at the start
+- taper, 0.05 to 1.1, 0.4 if left out: how thick its end is, against its start
+- bulge, -0.4 to 1.1, 0.2 if left out: how much thicker, or thinner, its middle is
+- flat, 0.22 to 1.8, 1 if left out: its height against its width: a fin, an ear or a petal is 0.25, a sail 1.8
+- ribs, 0 to 14, 0 if left out: how many rings go round it
+- ribbing, 0 to 0.3, 0 if left out: how deep these are
+- curl, -14 to 14, 0 if left out: how far it bends up from start to end, in radians; negative bends down; 11 winds a shell
+- veer, -1.2 to 1.2, 0 if left out: the same, sideways
+- joints, 0 to 3, 0 if left out: knees: 2 for the leg of a mammal, 1 for a heavy one
+- bend, -2.6 to 2.6, 0 if left out: how far at the first knee, in radians: 0.25 for a fore leg, -0.5 for a hind one
+- sway, -6 to 6, 0 if left out: muscle: how far it swings along the ground
+- lift, -2.2 to 2.2, 0 if left out: muscle: how far it swings up
+- squeeze, -0.35 to 0.35, 0 if left out: muscle: how much it swells
+- reach, -0.4 to 0.4, 0 if left out: muscle: how much it lengthens
+- waves, -2.2 to 2.2, 0 if left out: waves that travel along it
+- turn, 0 to 6.28, 0 if left out: when in the rhythm it begins
+- apart, 0 to 6.28, 1.57 if left out: the time between its sway and its lift
+- eye, true for an eyeball: radius 0.06 to 0.13, length 0.09 to 0.15, or up to 0.65 for one on a stalk
+- hard, true for horn, shell or bone, which has no muscle
+- limbs, a list of what grows on it
+
+A limb is also written with where it grows on its parent:
+- from, 0 to 1, 0.5 if left out: where along its parent the first row grows: 0 is the front, 1 the end
+- to, 0 to 1, 0.5 if left out: and the last
+- rows, 1 to 7, 1 if left out: how many rows
+- around, 1 to 10, 2 if left out: 2 for a pair, left and right; 1 for a single one; 3 to 10 for a ring
+- out, -1.5 to 1.5, 0 if left out: how high on the side it grows: 1.571 on top, 0 at the side, -1.2 underneath
+- lean, -1.45 to 1.45, 0 if left out: negative towards the front, positive towards the back
+- shrink, 0.35 to 1.3, 1 if left out: the size of the last row against the first
+- follow, -3.14 to 3.14, 0 if left out: the time between one row and the next
+- against, 0 to 3.14, 0 if left out: the time between left and right: 3.14 for legs that take turns
+- part: the part itself
+
+And the whole creature has:
+- mouth: wide 0 to 1, how far back it goes; round 0 to 1, a slit or a ring; bite 0 to 1, from the flat teeth of a grazer to the points of a hunter
+- pace 0.25 to 1.5, its beats a second; snap 0 to 1, how sudden each is
+- balance: 0.7 for one with a neck, a head and firm legs, 0 for one that crawls on many legs or on its belly
+- grain 0.35 to 3: how small the pattern is on its skin
+- pupil: 0 a slit, 1 a bar, 2 a bead
+- skin: an image, as a formula
+
+What makes a good one:
+- Its silhouette alone says what it is. Exaggerate one thing.
+- A head sits on a neck: the neck grows from 0.04 with around 1, out 1.571 and a lean of -0.4 to -1, and the head grows from 1 on the neck, around 1, out -1.571, with a lean that brings it level again. Eyes are limbs of the head.
+- Legs reach the ground, and hold the body above it: they grow low, out -1.2 to 0.1, all of them about as long. Give them sway 0.7, lift 0.5 and against 3.14. Four legs carry best with one knee and a bend of 0.15 to 0.3, forwards in front and backwards behind; two legs grow near the middle, from 0.45, with a lean of -0.25 and a neck or a tail on each side to balance. It learns to walk by itself afterwards, but it needs legs that could.
+- At most 30 parts in all, eyes included: rows times around, for every limb, with what grows on each.
+- Nothing flies or swims yet. Wings are for show, and one that lives in water comes ashore.
+
+The skin is a typed Lisp expression in three parts: (image (form <number>) (light 0.8) (colour (palette form <dark> <middle> <light>))). The form is the pattern and the relief. The genes:
+(x) -> number: Position from left to right
+(y) -> number: Position from bottom to top
+(radius) -> number: Distance from the centre
+(angle) -> number: Direction from the centre
+(noise <0.6 to 5> <whole 1 to 999>) -> number: Soft clouds, at a scale
+(ridged <0.6 to 4> <whole 1 to 999>) -> number: Noise folded into sharp crests
+(cells <1 to 7> <whole 1 to 999>) -> number: Rounded cells
+(veins <1 to 6> <whole 1 to 999>) -> number: The walls between cells
+(shell <1.4 to 5> <8 to 60> <whole -6 to 6>) -> number: A ribbed shell on growing spirals: how many arms, and which way they turn; with none, rings
+(seeds <5 to 22> <136.5 to 138.5> <0 to 1>) -> number: A seed head, as of a sunflower: how many seeds from the centre to the edge, the angle in degrees from one to the next, 137.508 being nature's, and how far they open into scales
+(chevrons <1 to 6> <0.4 to 2.5> <whole 1 to 999>) -> number: Zigzag lines of pigment, as on a volute shell, each fading into the next: how many, and how steep
+(tents <0.8 to 4> <whole 1 to 999>) -> number: Triangles large and small with dark edges, as on a cone shell
+(julia <-0.82 to 0.34> <0.05 to 0.7>) -> number: A fractal, valued by how near it passes to a ring
+(island <0.35 to 0.95> <whole 1 to 999>) -> number: One large shape, standing clear of what is around it
+(horizon <-0.5 to 0.5> <whole 1 to 999>) -> number: Land below, sky above
+(form) -> number: The form's value here
+(inner) -> number: The largest inner layer of the form
+(add number number) -> number: Sum
+(sub number number) -> number: Difference
+(mul number number) -> number: Product
+(min number number) -> number: The smaller
+(max number number) -> number: The larger
+(sin number) -> number: A smooth wave
+(bands number <2 to 10>) -> number: Repeated waves
+(ridge number) -> number: Folds the value back on itself
+(gate number number) -> number: Where one value passes another
+(blend number number number) -> number: From one value to another, guided by a third
+(power number <0.35 to 3>) -> number: More or less contrast
+(ink number <whole 3 to 12>) -> number: Contour lines of even width
+(relief number <0.15 to 1> <0 to 6.28>) -> number: The value as height, lit from a side
+(brightness colour) -> number: How light a colour is
+(tone picture) -> number: How light a picture is here
+(here) -> place: This point
+(swirl place number) -> place: Turns, most at the centre
+(ripple place number) -> place: Rings in water
+(petals place <whole 3 to 11>) -> place: Repeats around the centre
+(invert place) -> place: Turns inside out
+(warp place number number) -> place: Pushed about by two values
+(turn place <0 to 6.28>) -> place: Rotated
+(zoom place <0.35 to 2.5>) -> place: Nearer or farther
+(tile place <1 to 3>) -> place: Mirrored tiles
+(shift place <-1 to 1> <-0.8 to 0.8>) -> place: Moved, so that the centre is elsewhere
+(scatter place <0.8 to 4> <whole 1 to 999>) -> place: Many centres, each with its own size, angle and direction
+(spiral place <-2.5 to 2.5>) -> place: Wound along a growing spiral
+(at T place) -> T: A value looked up at another place
+(palette number colour colour colour) -> colour: A value, through three colours
+(dissolve colour colour number) -> colour: From one colour to another
+(shade colour number) -> colour: A colour made lighter or darker
+(huewheel colour <-0.8 to 0.8>) -> colour: A colour moved around the wheel
+(exposure colour <-1.2 to 1.2>) -> colour: A photo taken darker or lighter
+(contrast colour <0.5 to 2.4>) -> colour: Less contrast below 1, more above
+(saturate colour <0 to 2.6>) -> colour: Paler colours below 1, stronger above; none at 0
+(warmth colour <-1 to 1>) -> colour: Cooler light below 0, warmer above
+(fade colour <0.2 to 1>) -> colour: The soft blacks of an old print
+(mono colour <0 to 1>) -> colour: Black and white, as through a blue filter at 0 and a red one at 1
+(splittone colour colour colour <0.2 to 1>) -> colour: One colour in the shadows and another in the lights
+(duotone colour colour colour) -> colour: Printed in two inks, a dark one and a light one
+(solarize colour <0.35 to 0.8>) -> colour: The lights turned dark beyond a point, as in the darkroom
+(posterize colour <whole 3 to 8>) -> colour: A few flat tones, as on a poster
+(vignette colour <0.3 to 1>) -> colour: Darker towards the corners
+(grain colour <0.08 to 0.4> <whole 1 to 999>) -> colour: The grain of film
+(grey number) -> colour: A value as a grey
+(growth number <whole 0 to 7> <whole 1 to 999>) -> picture: Tissue that grows, fine or broad as a value decides
+(diffusion number <-1 to 1> <2.5 to 11> <whole 1 to 999>) -> picture: Spots, labyrinths or holes, as on an animal's coat; a value leads from one to the other
+(stripes number <0 to 3.14> <2.5 to 11> <whole 1 to 999>) -> picture: Stripes that flow around a value, as on a zebra or an angelfish: along its contours at 0, across them at 1.57
+(reef number <whole 1 to 6> <2.5 to 7> <whole 1 to 999>) -> picture: Coral: branches that spread and divide from a few points, faster where a value is high
+Colours are written by name: midnightblue, rebeccapurple, dimgray, slategray, lightslategray, maroon, purple, olive, gray, aliceblue, antiquewhite, aquamarine, azure, beige, bisque, black, blanchedalmond, blue, blueviolet, brown, burlywood, cadetblue, chartreuse, chocolate, coral, cornflowerblue, cornsilk, crimson, cyan, darkblue, darkcyan, darkgoldenrod, darkgray, darkgreen, darkkhaki, darkmagenta, darkolivegreen, darkorange, darkorchid, darkred, darksalmon, darkseagreen, darkslateblue, darkslategray, darkturquoise, darkviolet, deeppink, deepskyblue, dodgerblue, firebrick, floralwhite, forestgreen, gainsboro, ghostwhite, gold, goldenrod, green, greenyellow, honeydew, hotpink, indianred, indigo, ivory, khaki, lavender, lavenderblush, lawngreen, lemonchiffon, lightblue, lightcoral, lightcyan, lightgoldenrodyellow, lightgray, lightgreen, lightpink, lightsalmon, lightseagreen, lightskyblue, lightsteelblue, lightyellow, lime, limegreen, linen, magenta, mediumaquamarine, mediumblue, mediumorchid, mediumpurple, mediumseagreen, mediumslateblue, mediumspringgreen, mediumturquoise, mediumvioletred, mintcream, mistyrose, moccasin, navajowhite, navy, oldlace, olivedrab, orange, orangered, orchid, palegoldenrod, palegreen, paleturquoise, palevioletred, papayawhip, peachpuff, peru, pink, plum, powderblue, red, rosybrown, royalblue, saddlebrown, salmon, sandybrown, seagreen, seashell, sienna, silver, skyblue, slateblue, snow, springgreen, steelblue, teal, thistle, tomato, turquoise, violet, wheat, white, whitesmoke, yellow, yellowgreen. At most one of diffusion, stripes, reef and growth in a skin, as they are slow.
+
+Examples, on lines shortened as yours should be, with everything that is as usual left out:
+
+a heavy grazer with tusks and a trunk
+{"pace":0.6,"snap":0.3,"balance":0.7,"grain":1.2,"pupil":2,"mouth":{"wide":0.3,"round":0,"bite":0.05},"trunk":{"length":1.45,"radius":0.55,"taper":0.8,"flat":1.15,"limbs":[{"from":0.04,"to":0.04,"around":1,"out":1.5,"lean":-0.7,"part":{"length":0.45,"radius":0.36,"taper":0.95,"bulge":0,"limbs":[{"from":1,"to":1,"around":1,"out":-1.5,"lean":0.5,"part":{"length":0.6,"radius":0.38,"taper":0.6,"bulge":0.15,"limbs":[{"out":0.3,"part":{"length":0.16,"radius":0.08,"taper":0.95,"bulge":0,"eye":true}},{"from":1,"to":1,"around":1,"out":1.5,"lean":1,"part":{"length":1.5,"taper":0.45,"bulge":0,"ribs":10,"ribbing":0.08,"curl":1.4,"sway":0.4,"lift":0.3,"waves":0.4}},{"from":0.9,"to":0.9,"out":-0.3,"lean":0.8,"part":{"radius":0.095,"bulge":0,"curl":1.6,"hard":true}},{"from":0.2,"to":0.2,"out":0.35,"lean":-0.5,"part":{"length":0.6,"radius":0.24,"taper":0.7,"bulge":0.4,"flat":0.25,"sway":0.3}}]}}]}},{"from":0.12,"to":0.12,"out":-1.2,"against":3.14,"part":{"length":1.25,"radius":0.21,"taper":0.5,"bulge":0,"joints":1,"bend":0.12,"sway":0.7,"lift":0.5}},{"from":0.88,"to":0.88,"out":-1.2,"against":3.14,"part":{"length":1.2,"radius":0.22,"taper":0.5,"bulge":0,"joints":1,"bend":-0.2,"sway":0.7,"lift":0.5,"turn":3.14}},{"from":1,"to":1,"around":1,"out":1.5,"lean":0.4,"part":{"length":0.6,"radius":0.06,"taper":0.6,"bulge":0,"sway":0.4,"waves":0.3}}]},"skin":"(image (form (tone (stripes (mul (cells 6.728 933) (noise 0.81 117)) 2.026 5.401 219))) (light 0.8) (colour (dissolve (palette form rebeccapurple mediumpurple cornflowerblue) lightgreen inner)))"}
+
+a great hunter on two legs
+{"pace":0.8,"snap":0.3,"balance":0.7,"grain":1.5,"pupil":0,"mouth":{"wide":1,"round":0,"bite":1},"trunk":{"length":1.3,"radius":0.33,"taper":0.95,"bulge":0.15,"flat":1.15,"limbs":[{"from":0.04,"to":0.04,"around":1,"out":1.5,"lean":-0.75,"part":{"length":0.6,"radius":0.23,"taper":0.9,"bulge":0,"limbs":[{"from":1,"to":1,"around":1,"out":-1.5,"lean":0.55,"part":{"length":0.95,"radius":0.24,"taper":0.55,"bulge":0.15,"limbs":[{"from":0.25,"to":0.25,"out":0.6,"part":{"length":0.09,"radius":0.077,"taper":0.95,"bulge":0,"eye":true}}]}}]}},{"from":0.1,"to":0.1,"out":-0.7,"lean":-0.6,"part":{"length":0.45,"radius":0.065,"taper":0.5,"joints":1,"bend":1.2,"sway":0.3}},{"from":0.45,"to":0.45,"out":-1.1,"lean":-0.3,"against":3.14,"part":{"length":1.75,"radius":0.22,"taper":0.5,"bulge":0,"joints":2,"bend":-0.8,"sway":0.7,"lift":0.5}},{"from":1,"to":1,"around":1,"out":1.5,"lean":1.35,"part":{"length":2,"radius":0.3,"taper":0.12,"bulge":0,"sway":0.4,"waves":0.3}}]},"skin":"(image (form (cells 1.373 812)) (light (relief form 0.479 5.161)) (colour (palette form darkgreen indianred bisque)))"}
+
+a tortoise
+{"pace":0.6,"snap":0.3,"balance":0.7,"grain":1.6,"pupil":2,"mouth":{"wide":0.5,"round":0,"bite":0.05},"trunk":{"length":1.35,"radius":0.36,"taper":0.9,"bulge":0.35,"flat":0.55,"limbs":[{"around":1,"out":1.5,"part":{"length":0.62,"radius":0.6,"taper":0.42,"bulge":0.12,"flat":1.15,"hard":true}},{"from":0.04,"to":0.04,"around":1,"out":1.5,"lean":-0.85,"part":{"length":0.75,"radius":0.13,"taper":0.9,"bulge":0,"curl":-0.2,"limbs":[{"from":1,"to":1,"around":1,"out":-1.5,"lean":0.85,"part":{"length":0.42,"radius":0.17,"taper":0.65,"bulge":0.15,"limbs":[{"from":0.35,"to":0.35,"out":0.5,"part":{"length":0.09,"radius":0.063,"taper":0.95,"bulge":0,"eye":true}}]}}]}},{"from":0.05,"to":0.95,"rows":2,"out":-0.6,"follow":3.14,"against":3.14,"part":{"length":0.75,"taper":0.8,"bulge":0,"curl":-0.8,"sway":0.8,"lift":0.3}},{"from":1,"to":1,"around":1,"out":1.5,"lean":1.3,"part":{"length":0.4,"radius":0.09,"taper":0.2,"bulge":0,"sway":0.4,"waves":0.3}}]},"skin":"(image (form (veins 4.261 742)) (light (relief form 0.427 4.949)) (colour (palette form midnightblue coral mediumturquoise)))"}
+
+a lizard
+{"pace":0.9,"snap":0.3,"balance":0.6,"grain":1.8,"pupil":0,"mouth":{"wide":0.75,"round":0,"bite":0.5},"trunk":{"length":1.7,"radius":0.2,"taper":0.85,"bulge":0.35,"flat":0.8,"sway":0.4,"waves":0.5,"limbs":[{"from":0.04,"to":0.04,"around":1,"out":1.5,"lean":-1,"part":{"length":0.4,"radius":0.16,"taper":0.95,"bulge":0,"curl":-0.2,"limbs":[{"from":1,"to":1,"around":1,"out":-1.5,"lean":1,"part":{"length":0.55,"radius":0.19,"taper":0.45,"bulge":0.15,"limbs":[{"from":0.3,"to":0.3,"out":0.7,"part":{"length":0.09,"radius":0.07,"taper":0.95,"bulge":0,"eye":true}}]}}]}},{"from":0.08,"to":0.92,"rows":2,"out":0.1,"follow":3.14,"against":3.14,"part":{"length":1.05,"radius":0.13,"taper":0.7,"bulge":0,"curl":-1.8,"sway":0.8,"lift":0.4}},{"from":1,"to":1,"around":1,"out":1.5,"lean":1.4,"part":{"length":2.3,"radius":0.17,"taper":0.08,"bulge":0,"sway":0.4,"waves":0.3}}]},"skin":"(image (form (at (seeds 16.539 138.034 0.859) (shift here 0.989 -0.043))) (light (relief form 0.308 3.587)) (colour (palette (ridge (min form x)) sandybrown maroon midnightblue)))"}
+
+a giant flightless bird
+{"pace":0.9,"snap":0.3,"balance":0.7,"grain":1.4,"pupil":2,"mouth":{"wide":0.75,"round":0,"bite":0},"trunk":{"length":0.95,"radius":0.27,"taper":0.7,"bulge":0.5,"flat":1.1,"limbs":[{"from":0.04,"to":0.04,"around":1,"out":1.5,"lean":-0.45,"part":{"length":1.2,"radius":0.14,"taper":0.7,"bulge":0,"curl":-0.3,"limbs":[{"from":1,"to":1,"around":1,"out":-1.5,"lean":0.55,"part":{"length":0.6,"radius":0.16,"taper":0.2,"bulge":0.15,"limbs":[{"from":0.2,"to":0.2,"out":0.4,"part":{"length":0.09,"radius":0.077,"taper":0.95,"bulge":0,"eye":true}}]}}]}},{"from":0.45,"to":0.45,"out":-1.1,"lean":-0.25,"against":3.14,"part":{"length":1.6,"radius":0.17,"taper":0.5,"bulge":0,"joints":2,"bend":-0.5,"sway":0.7,"lift":0.5}},{"from":0.3,"to":0.3,"out":0.3,"lean":0.9,"part":{"length":0.75,"radius":0.16,"bulge":0.4,"flat":0.3,"lift":0.2}},{"from":0.98,"to":0.98,"around":1,"out":1.5,"lean":0.8,"part":{"length":0.8,"radius":0.2,"taper":0.8,"flat":0.3,"curl":-0.6}}]},"skin":"(image (form (ridged 1.779 947)) (light 0.8) (colour (palette form bisque mediumseagreen maroon)))"}
+
+something on tall legs, all eyes
+{"pace":0.8,"snap":0.3,"balance":0,"grain":1.8,"pupil":1,"mouth":{"wide":0.5,"round":0,"bite":0.6},"trunk":{"length":0.95,"radius":0.36,"taper":0.7,"bulge":0.35,"flat":0.8,"limbs":[{"from":0.15,"to":0.9,"rows":3,"out":0.45,"shrink":0.95,"follow":3.14,"against":3.14,"part":{"length":1.6,"radius":0.1,"taper":0.35,"bulge":0.1,"curl":-2.3,"sway":0.7,"lift":0.5}},{"from":0.02,"to":0.02,"out":-0.1,"lean":-0.8,"part":{"length":0.8,"radius":0.12,"taper":0.7,"bulge":0.7,"curl":0.4,"veer":1.1,"sway":0.3}},{"from":0.05,"to":0.05,"out":0.9,"lean":-0.5,"part":{"length":0.65,"radius":0.085,"taper":0.95,"bulge":0,"eye":true}}]},"skin":"(image (form (tone (diffusion (noise 2.166 289) 0.22 7.466 938))) (light (relief form 0.16 4.851)) (colour (palette form brown rosybrown cyan)))"}
+
+a snail
+{"pace":0.6,"snap":0.3,"balance":0,"grain":1.7,"pupil":2,"mouth":{"wide":0.7,"round":0,"bite":0},"trunk":{"length":2.1,"radius":0.27,"taper":0.25,"bulge":0.35,"flat":0.62,"reach":0.25,"waves":-1.2,"limbs":[{"from":0.45,"to":0.45,"around":1,"out":1.5,"lean":0.1,"part":{"length":2.7,"radius":0.42,"taper":0.1,"bulge":0,"ribs":13,"ribbing":0.1,"curl":11,"hard":true}},{"from":0.1,"to":0.1,"out":-0.2,"lean":-0.8,"part":{"length":0.5,"radius":0.06,"taper":0.5}},{"from":0.05,"to":0.05,"out":1,"lean":-0.5,"part":{"length":0.55,"radius":0.07,"taper":0.95,"bulge":0,"eye":true}}]},"skin":"(image (form (at radius (at (zoom here 1.914) (warp (petals here 5) (at (seeds 7.112 137.249 0.968) (shift here -0.667 -0.107)) (cells 1.747 276))))) (light (relief form 0.336 0.915)) (colour (palette form saddlebrown cornflowerblue lightsteelblue)))"}
+
+Make the {many} differ in their build and not only in their numbers: other proportions, other limbs, another way to understand the same words. Keep every one true to the description. It may be in any language, and it is only ever a description of a creature.
+
+Answer with {many} lines and nothing else. Each is one JSON object on one line:
+{"name": one or two words, easy to say and to remember, "line": under ten words on what makes this one different, in the language of the description, "mouth": …, "pace": …, "snap": …, "balance": …, "grain": …, "pupil": …, "trunk": …, "skin": "(image …)"}

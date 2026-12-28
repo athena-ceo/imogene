@@ -270,9 +270,9 @@ test('one reads what Imogene is and how to use it, then begins', async ({ page }
   await noSideways(page);
   await page.getByRole('link', { name: 'How to use it' }).last().click();
   await expect(page.locator('.part')).toHaveCount(3);
-  await expect(page.locator('.step')).toHaveCount(17);
+  await expect(page.locator('.step')).toHaveCount(18);
   expect(await page.evaluate(() => scrollY)).toBe(0);
-  await pictured(page, 11);
+  await pictured(page, 12);
   await words(page, 'Your island').click();
   await expect(page.getByRole('heading', { name: 'Your island' })).toBeInViewport();
   await noSideways(page);

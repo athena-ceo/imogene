@@ -51,7 +51,7 @@ test('a creature wears an image of the garden, still does on return, and has its
   const kept = (await (await page.request.get('/api/kept')).json()).find((k: { id: string }) => k.id === image).kept;
   await page.request.delete(`/api/kept/${kept}`);
   await page.reload();
-  await expect(card(page).getByText('Wears “')).toBeVisible({ timeout: 45_000 });
+  await expect(card(page).getByText('In a skin of its own')).toBeVisible({ timeout: 45_000 });
   await words(card(page), 'Change its skin').click();
   await expect(card(page).getByRole('group', { name: 'From your garden' }).getByRole('button')).toHaveCount(1);
   await words(card(page), 'Put its first skin back').click();
@@ -232,4 +232,64 @@ test('one is let go and brought back, and so are the first ones', async ({ page 
   await page.getByRole('button', { name: 'Bring the first ones back' }).click({ timeout: 45_000 });
   await words(card(page), 'Close').click();
   await expect(creatures(page)).toHaveCount(FIRST);
+});
+
+const speak = (page: Page) => page.locator('form.speak');
+const learning = (page: Page) => page.getByRole('img', { name: / is learning to walk$/ });
+
+test('creatures come of words: they learn to walk, one is kept in its own skin, and then changed in words', async ({ page }) => {
+  test.slow(); // each one learns to walk
+  await keeper(page);
+  await open(page);
+  await words(page, 'Describe a creature').click();
+  await expect(page.getByRole('textbox', { name: 'Describe a creature' })).toBeFocused();
+  await noSideways(page);
+  await words(page, 'A shy tortoise with too many legs, covered in moss').click();
+  await page.getByRole('textbox').fill('two quick tortoises');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: '“two quick tortoises”' })).toBeVisible();
+  await expect(learning(page).first()).toBeVisible();
+  await expect(creatures(page)).toHaveCount(2, { timeout: 90_000 });
+  await expect(learning(page)).toHaveCount(0);
+  await noSideways(page);
+  await choose(page, 'Hush');
+  await expect(card(page).getByText('In a skin of its own')).toBeVisible();
+  await noSideways(page);
+  await words(card(page), 'Keep it in the menagerie').click();
+  await expect(words(card(page), 'Keep it in the menagerie')).toHaveCount(0);
+  const genes = await card(page).locator('pre').textContent();
+  await page.reload(); // nobody is asked again: it learns the same, and is known
+  await expect(card(page).locator('pre')).toHaveText(genes!, { timeout: 90_000 });
+  await expect(words(card(page), 'Keep it in the menagerie')).toHaveCount(0);
+  await words(card(page), 'Close').click();
+  await page.getByRole('link', { name: 'Back to the menagerie' }).click();
+  await expect(creatures(page)).toHaveCount(FIRST + 1, { timeout: 45_000 });
+  await choose(page, 'Hush');
+  await expect(card(page).locator('pre')).toHaveText(genes!);
+  // its relatives descend from it, and wear its skin unless they were told otherwise
+  await words(card(page), 'Change it in words').click();
+  await card(page).getByRole('textbox', { name: 'What should change in Hush?' }).fill('a quick tortoise, all ears');
+  await noSideways(page);
+  await words(card(page), 'Imagine it').click();
+  await expect(page.getByRole('heading', { name: 'Hush: “a quick tortoise, all ears”' })).toBeVisible();
+  await expect(creatures(page)).toHaveCount(2, { timeout: 90_000 });
+  await choose(page, 'Hush');
+  await words(card(page), 'Keep it in the menagerie').click();
+  await card(page).getByRole('link', { name: 'Where it comes from' }).click();
+  await expect(page.locator('.lineal').getByRole('button')).toHaveCount(2);
+});
+
+test('words nobody comes of are said to be so, and others can be tried', async ({ page, refusals }) => {
+  refusals.push('/api/creatures/words/'); // the address at the end leads nowhere
+  await keeper(page);
+  await open(page);
+  await words(page, 'Describe a creature').click();
+  await page.getByRole('textbox').fill('nonsense');
+  await words(page, 'Imagine it').click();
+  await expect(page.getByRole('alert')).toHaveText('Nobody came of these words. Try to say it differently.');
+  await words(page, 'Describe another').click();
+  await page.keyboard.press('Escape');
+  await expect(speak(page)).toHaveCount(0);
+  await page.goto(`/garden/menagerie?words=${crypto.randomUUID()}`);
+  await expect(page).toHaveURL(/garden\/menagerie$/);
 });

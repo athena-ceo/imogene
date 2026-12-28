@@ -6,7 +6,9 @@ import claude
 import pytest
 from PIL import Image
 from test_evolutions import begin, breed
-from test_words import address, refused, words  # noqa: F401  the stand-in for Claude
+from test_words import refused
+
+pytestmark = pytest.mark.usefixtures("words")
 
 COLD = {"name": "Cold", "lacking": "Warm", "measure": None, "always": False}
 CALM = {"name": "Calm", "lacking": "Not calm", "measure": "calm", "always": False}
@@ -90,7 +92,7 @@ def test_images_made_from_a_photo_are_shown_to_claude_only_once_allowed(member, 
     assert look(member, e, **{f"_{at}": small("navy")}).json() == {str(at): {"Cold": 1.0}}
 
 
-def test_looking_has_a_limit_of_its_own(visitor, e, words, monkeypatch):  # noqa: F811
+def test_looking_has_a_limit_of_its_own(visitor, e, words, monkeypatch):
     monkeypatch.setattr(words, "looks_a_day", 1)
     monkeypatch.setattr(words, "words_a_day", 2)
     look_for(visitor, e, "cold")
@@ -114,7 +116,7 @@ def test_nobody_reads_or_changes_what_someone_else_looks_for(visitor, member, e)
     assert refused(look(member, e, _0=small("navy"))) == (404, "evolution_missing")
 
 
-def test_everyone_together_has_a_limit_too(visitor, member, e, words, monkeypatch):  # noqa: F811
+def test_everyone_together_has_a_limit_too(visitor, member, e, words, monkeypatch):
     from app.db import engine
     from sqlalchemy import text
 

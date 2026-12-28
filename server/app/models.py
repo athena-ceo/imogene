@@ -97,18 +97,22 @@ class Snapshot(Base):
 
 
 class Asking(Base):
-    """What someone asked Claude and the formulas it wrote. It also counts what each person asks in a day, and its cost."""
+    """What someone asked Claude and the formulas it wrote, or the creatures. It also counts what each person asks in a day, and its cost."""
 
     __tablename__ = "asking"
     id: Mapped[UUID] = _id()
     person_id: Mapped[UUID] = mapped_column(ForeignKey("person.id", ondelete="CASCADE"), index=True)
-    kind: Mapped[str] = mapped_column(default="formulas")  # formulas, criteria: what someone looks for, eye: images to judge, name: one to name
+    kind: Mapped[str] = mapped_column(default="formulas")  # formulas, criteria: what someone looks for, eye: images to judge, name: one to name, creatures
     said: Mapped[str]
     formulas: Mapped[list]
     model: Mapped[str | None]  # none when no answer came
     tokens_in: Mapped[int | None]
     tokens_out: Mapped[int | None]
     created: Mapped[datetime] = _now()
+    # creatures come one after the other, and are read as they come
+    creature_id: Mapped[UUID | None] = mapped_column(ForeignKey("creature.id", ondelete="SET NULL", name="asking_creature_id_fkey"))  # the one to change
+    ended: Mapped[datetime | None]
+    trouble: Mapped[str | None]  # why nobody came
 
 
 class Spent(Base):
