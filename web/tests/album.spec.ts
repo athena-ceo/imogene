@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test';
 import founders from '../src/creatures/founders.json' with { type: 'json' };
 import { bud, expect, keeper, noSideways, part, test, way, words } from './watched';
 
-const there = (page: Page) => expect(page.locator('.picture.there')).toBeVisible({ timeout: 45_000 });
+const there = (page: Page) => expect(page.locator('.picture.there')).toBeVisible();
 const snapshot = async (page: Page): Promise<void> => {
   await words(page, 'Take a snapshot').click();
   await expect(page.getByRole('status').getByText('It is in your album.')).toBeVisible();
@@ -26,7 +26,7 @@ async function family(page: Page): Promise<Record<string, string>> {
 test('a creature sits for its portrait, which goes to the album and stays there', async ({ page }) => {
   await keeper(page);
   await page.goto('/garden/menagerie?creature=Slither');
-  await page.getByRole('dialog').getByRole('link', { name: 'Take its portrait' }).click({ timeout: 45_000 });
+  await page.getByRole('dialog').getByRole('link', { name: 'Take its portrait' }).click();
   await there(page);
   await expect(page.getByRole('img', { name: 'Slither', exact: true })).toBeVisible();
   await expect(page.getByRole('group', { name: 'Who sits' })).toHaveCount(0); // it has no family yet
@@ -53,7 +53,7 @@ test('a creature sits for its portrait, which goes to the album and stays there'
 test('a family sits together, and each of them alone', async ({ page }) => {
   const ids = await family(page);
   await page.goto(`/garden/descent?creature=${ids.Cy}`);
-  await page.getByRole('link', { name: 'Family portrait' }).click({ timeout: 45_000 });
+  await page.getByRole('link', { name: 'Family portrait' }).click();
   await there(page);
   await expect(page.getByRole('img', { name: 'Cy and family' })).toBeVisible();
   const strip = page.getByRole('group', { name: 'Who sits' }).getByRole('button');
@@ -116,7 +116,7 @@ test('an address that leads to no creature leads to the menagerie, and the album
   await expect(page.getByLabel('Password')).toBeVisible();
   await keeper(page);
   await page.goto('/garden/portrait?creature=nobody');
-  await expect(page).toHaveURL(/garden\/menagerie$/, { timeout: 45_000 });
+  await expect(page).toHaveURL(/garden\/menagerie$/);
 });
 
 test.describe('in French', () => {

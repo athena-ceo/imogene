@@ -60,29 +60,29 @@ test('the way grows with what one makes, one step after the other', async ({ pag
   await expect(bud(page, 'Creatures')).toContainText('Nineteen are waiting for a skin');
 
   await step(page, 'Dress a creature in an image').click();
-  await expect(offers(page).getByRole('button')).toHaveCount(2, { timeout: 45_000 });
+  await expect(offers(page).getByRole('button')).toHaveCount(2);
   await noSideways(page);
   const who = (await offers(page).getByRole('button').first().innerText()).trim().replace('’s skin', '');
   await offers(page).getByRole('button').first().click();
-  await expect(page.getByRole('dialog').getByText('Wears “Low tide”')).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByRole('dialog').getByText('Wears “Low tide”')).toBeVisible();
   await expect(page.getByRole('dialog').getByRole('heading', { level: 2 })).toHaveText(who);
 
   await page.goto('/');
   await expect(bud(page, 'Creatures')).toContainText(`${who} wears Low tide`);
   await step(page, 'Shape your island with an image').click();
   await expect(page).toHaveURL(/reshape\?from=/);
-  await words(page.getByRole('dialog') as unknown as Page, 'Make it my island').click({ timeout: 45_000 });
+  await words(page.getByRole('dialog') as unknown as Page, 'Make it my island').click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   await page.getByRole('link', { name: 'Imogene', exact: true }).click();
   await expect(bud(page, 'Island')).toContainText('In the shape you gave it');
   await expect(step(page, 'Bring your island to life')).toBeInViewport({ ratio: 1 });
   // its own portrait, and its own island, take the place of the pictures of what there will be
-  for (const name of ['Creatures', 'Island']) await expect(bud(page, name).locator('img')).toHaveAttribute('src', /^(data|blob):/, { timeout: 45_000 });
+  for (const name of ['Creatures', 'Island']) await expect(bud(page, name).locator('img')).toHaveAttribute('src', /^(data|blob):/);
   await noSideways(page);
   await step(page, 'Bring your island to life').click();
   const told = page.waitForResponse('**/api/life/landings');
-  await words(page.getByRole('dialog') as unknown as Page, 'Put them ashore').click({ timeout: 45_000 });
+  await words(page.getByRole('dialog') as unknown as Page, 'Put them ashore').click();
   await told;
   await expect(way(page).locator('.leg.alive')).toHaveCount(4);
   await page.getByRole('link', { name: 'Imogene', exact: true }).click();
@@ -104,8 +104,8 @@ test('an image is offered other lives as soon as it is kept, and the menu knows 
   await expect(offers(page)).toHaveCount(0);
   await expect(way(page).locator('.leg.alive')).toHaveCount(0);
   await words(page, 'Keep it').click();
-  await expect(offers(page).getByRole('button')).toHaveCount(2, { timeout: 45_000 });
-  await expect(offers(page).locator('.organ.grew')).toHaveCount(3, { timeout: 45_000 });
+  await expect(offers(page).getByRole('button')).toHaveCount(2);
+  await expect(offers(page).locator('.organ.grew')).toHaveCount(3);
   await expect(way(page).locator('.leg.alive')).toHaveCount(1);
   await noSideways(page);
 });
@@ -138,7 +138,7 @@ test.describe('in French', () => {
     await expect(bud(page, 'Album')).toContainText('Les portraits de vos créatures y prendront place');
     await noSideways(page);
     await step(page, 'Habiller une créature d’une image').click();
-    await expect(page.getByRole('region', { name: 'Que pourrait-elle devenir ?' }).getByRole('button', { name: /^La peau de/ })).toHaveCount(2, { timeout: 45_000 });
+    await expect(page.getByRole('region', { name: 'Que pourrait-elle devenir ?' }).getByRole('button', { name: /^La peau de/ })).toHaveCount(2);
     await expect(way(page).getByRole('link')).toHaveText(['Images', 'Créatures', 'Île', 'Vie', 'Album']);
     await noSideways(page);
   });

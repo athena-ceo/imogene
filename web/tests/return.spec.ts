@@ -21,21 +21,21 @@ test('a pattern comes home from the island, has young, and one of them goes back
   test.slow();
   await keeper(page, 'Low tide', 'Old moss');
   await page.goto('/garden/island/life');
-  await words(page.getByRole('dialog') as unknown as Page, 'Put them ashore').click({ timeout: 45_000 });
+  await words(page.getByRole('dialog') as unknown as Page, 'Put them ashore').click();
   await expect(families(page)).toHaveCount(6);
   await changed(page);
   await link(page, 'Imogene').click();
   await expect(bud(page, 'Life')).toContainText(/skin has changed$/);
   await noSideways(page);
   await link(page, 'See what became of it').click();
-  await expect(page.locator('.family .organ')).toBeVisible({ timeout: 45_000 });
+  await expect(page.locator('.family .organ')).toBeVisible();
   await expect(page.locator('.family')).toContainText(/Its skin after \d+ generations/);
   await noSideways(page);
 
   await words(page, 'Bring this pattern home').click();
-  await expect(page).toHaveURL(/\/garden\/return\/[\w-]+$/, { timeout: 45_000 });
+  await expect(page).toHaveURL(/\/garden\/return\/[\w-]+$/);
   const title = page.getByRole('heading', { name: /has come home$/ });
-  await expect(title).toBeVisible({ timeout: 45_000 });
+  await expect(title).toBeVisible();
   await expect(page.getByText(/^\d+ generations? ashore$/)).toBeVisible();
   const name = (await title.innerText()).replace(' has come home', '');
   expect((await has(page, 'kept')).map((k: { name: string }) => k.name)).toContain(name); // it is kept already
@@ -45,14 +45,14 @@ test('a pattern comes home from the island, has young, and one of them goes back
   await expect(partners).toHaveText(['Nothing else', 'Old moss', 'Low tide']);
   await partners.filter({ hasText: 'Old moss' }).click();
   const young = page.getByRole('group', { name: `The young of ${name} and Old moss` }).getByRole('button');
-  await expect(young).toHaveCount(6, { timeout: 45_000 });
+  await expect(young).toHaveCount(6);
   await noSideways(page);
   const evolutions = (await has(page, 'evolutions')).length;
   await young.nth(2).click();
   await expect(young.nth(2)).toHaveAttribute('aria-pressed', 'true');
   await words(page, 'Send it ashore').click();
 
-  await expect(page.locator('.arrived')).toBeVisible({ timeout: 45_000 });
+  await expect(page.locator('.arrived')).toBeVisible();
   await expect(families(page)).toHaveCount(7);
   await expect(page).toHaveURL(/island\/life$/);
   await noSideways(page);
@@ -63,7 +63,7 @@ test('a pattern comes home from the island, has young, and one of them goes back
 
   // the same young are found again, and are not grown twice
   await link(page, 'Send a different one').click();
-  await expect(young).toHaveCount(6, { timeout: 45_000 });
+  await expect(young).toHaveCount(6);
   await link(page, 'Choose another partner').click();
   await expect(title).toBeVisible();
 

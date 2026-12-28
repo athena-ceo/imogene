@@ -17,6 +17,8 @@
 - **A name never comes into the field under one's hands** (`screens/taking.tsx`): whoever was in the empty name of an image before it had been
   proposed, or read from the garden, had it mixed with what they wrote (« EmbersTabby »). It now waits until they leave the field. This
   is what made a test of the menagerie fail on GitHub on 2026-12-27.
+- **A grown pattern no longer changes as it starts to move** (`drawing/living.ts`): its first tissue grows by its law alone, as in the still image.
+  It was tended before each step, which rounded it once more, and growth made that show. The drawing tests of moving images now pass on a MacBook Air too.
 
 ### 2026-12-27
 

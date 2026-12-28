@@ -5,6 +5,8 @@ import base from './playwright.config';
 
 // GitHub's machines have no graphics card: the screens are tested there with plain tiles in place of images
 const tiles = process.env.IMAGES === 'off';
+// a slow computer is not a fault: several islands drawn at once can keep a page busy for a while
+const PATIENCE = 45_000;
 
 /** A server and the pages in front of it: one open to everyone, and one where people come by invitation, as online, with the public beta or without. */
 const stack = (door: 'open' | 'closed' | 'beta', server: number, web: number) => [
@@ -20,8 +22,9 @@ const stack = (door: 'open' | 'closed' | 'beta', server: number, web: number) =>
 export default defineConfig({
   ...base,
   testMatch: ['app.spec.ts', 'journey.spec.ts', 'people.spec.ts', 'play.spec.ts', 'moving.spec.ts', 'beta.spec.ts', 'garden-island.spec.ts', 'menagerie.spec.ts', 'album.spec.ts', 'life.spec.ts', 'return.spec.ts'],
-  expect: { timeout: 15_000 },
-  use: { ...base.use, ...(tiles && { launchOptions: {} }), actionTimeout: 15_000, baseURL: 'http://localhost:3073' },
+  timeout: 120_000,
+  expect: { timeout: PATIENCE },
+  use: { ...base.use, ...(tiles && { launchOptions: {} }), actionTimeout: PATIENCE, baseURL: 'http://localhost:3073' },
   projects: [
     { name: 'computer', use: { viewport: { width: 1440, height: 900 } } },
     // the places of the beta are the same for everyone: one test at a time fills them, at both sizes

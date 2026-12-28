@@ -85,7 +85,7 @@ export class LivingEngine extends Engine {
     this.set(start, { seed: pass.seed, settings });
     this.read2D(start, 'steering', tissue.steering, 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    for (let i = 0; i < law.steps; i++) this.tick(tissue, pass.law, settings, 0);
+    for (let i = 0; i < law.steps; i++) this.step(tissue, tissue.now, pass.law, settings);
     return tissue;
   }
 
@@ -103,9 +103,15 @@ export class LivingEngine extends Engine {
     this.read2D(tend, 'steering', tissue.steering, 3);
     this.read2D(tend, 'state', tissue.now, 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    this.step(tissue, tissue.spare, law, settings);
+  }
+
+  /** One step of its law, as in the still image, from a state that was tended or not. */
+  private step(tissue: Tissue, state: WebGLTexture, law: Law, settings: number[]): void {
+    const { gl } = this;
     const step = this.shader(S.VERTEX, S.LAWS[law].step);
     this.set(step, { settings });
-    this.read2D(step, 'state', tissue.spare, 0);
+    this.read2D(step, 'state', state, 0);
     gl.generateMipmap(gl.TEXTURE_2D);
     // the oldest state gives its place to the newest
     this.target(tissue.before, AREA);

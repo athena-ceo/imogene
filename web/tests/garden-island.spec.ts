@@ -7,14 +7,14 @@ const ashore = (page: Page) => page.getByRole('link', { name: 'Go ashore' });
 const card = (page: Page) => page.getByRole('dialog');
 const open = async (page: Page, path = '/garden/island'): Promise<void> => {
   await page.goto(path);
-  await expect(page.locator('.sea canvas')).toBeVisible({ timeout: 45_000 });
+  await expect(page.locator('.sea canvas')).toBeVisible();
 };
 
 test('the island is on the way, and wild until an image is kept', async ({ page }) => {
   await keeper(page);
   await page.goto('/garden');
   await part(page, 'Island').click();
-  await expect(page.getByText('This island still grows wild')).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByText('This island still grows wild')).toBeVisible();
   await noSideways(page);
   await ashore(page).click();
   await expect(page).toHaveURL(/garden\/island\/ashore$/);
@@ -31,7 +31,7 @@ test('a kept image is put on the island, and is still there on return', async ({
   const [image] = await keeper(page, 'Low tide', 'Old moss');
   await page.goto(`/keep/${image}`);
   await page.getByRole('link', { name: 'Put it on the island' }).click();
-  await expect(card(page).getByRole('heading', { level: 2 })).toHaveText('Low tide', { timeout: 45_000 });
+  await expect(card(page).getByRole('heading', { level: 2 })).toHaveText('Low tide');
   await expect(card(page).getByText(/^On the island: /)).toBeVisible(); // proposed without being asked
   const free = card(page).locator('.homes [aria-pressed=false]').last();
   const place = (await free.textContent())!;
@@ -41,7 +41,7 @@ test('a kept image is put on the island, and is still there on return', async ({
   await expect(card(page).getByText(/^On the island: /)).toContainText(place);
   await noSideways(page);
   await page.reload();
-  await expect(home).toHaveAttribute('aria-pressed', 'true', { timeout: 45_000 });
+  await expect(home).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('what is chosen is not undone by an answer that comes late', async ({ page }) => {
@@ -55,7 +55,7 @@ test('what is chosen is not undone by an answer that comes late', async ({ page 
   });
   await page.goto(`/garden/island?image=${image}`);
   const free = card(page).locator('.homes [aria-pressed=false]').last();
-  const place = (await free.textContent({ timeout: 45_000 }))!;
+  const place = (await free.textContent())!;
   await free.click();
   await expect(words(card(page), place)).toHaveAttribute('aria-pressed', 'true');
   await page.waitForTimeout(5000);
@@ -72,7 +72,7 @@ test('before anything is kept, a thing that is touched wears another of Imogeneâ
   await expect(title).toHaveText('Violet marble');
   await noSideways(page);
   await page.reload();
-  await expect(title).toHaveText('Violet marble', { timeout: 45_000 });
+  await expect(title).toHaveText('Violet marble');
   await expect(card(page).getByRole('button', { name: 'Violet marble' })).toHaveAttribute('aria-pressed', 'true');
   await words(page, 'As Imogene proposed').click();
   await expect(title).toHaveText('Grown with the island');
@@ -122,7 +122,7 @@ const saved = async (page: Page) => (await page.request.get('/api/island')).json
 const land = (page: Page) => page.locator('.sea canvas').getAttribute('data-land');
 /** Until the land that was asked for is there. */
 const risen = async (page: Page): Promise<void> => {
-  await expect(page.locator('.isle.rising')).toHaveCount(0, { timeout: 45_000 });
+  await expect(page.locator('.isle.rising')).toHaveCount(0);
   await expect(page.locator('.sea canvas')).toHaveCount(1);
 };
 test('on another land only what the person placed is left', async ({ page }) => {
@@ -135,7 +135,7 @@ test('on another land only what the person placed is left', async ({ page }) => 
   await expect(card(page)).toHaveCount(0);
   for (const k of await (await page.request.get('/api/kept')).json()) {
     await page.goto(`/garden/island?image=${k.id}`);
-    await expect(card(page).getByText(k.kept === free[0] ? 'On the island: The sky' : 'Not on the island yet', { exact: true })).toBeVisible({ timeout: 45_000 });
+    await expect(card(page).getByText(k.kept === free[0] ? 'On the island: The sky' : 'Not on the island yet', { exact: true })).toBeVisible();
   }
 });
 
@@ -171,7 +171,7 @@ test('another land is seen by chance, left behind, then made oneâ€™s own, and is
   await risen(page);
   const seed = Number(new URL(page.url()).searchParams.get('seed'));
   await page.reload(); // what is tried is in the address
-  await expect(words(card(page), 'Try 1')).toHaveAttribute('aria-pressed', 'true', { timeout: 45_000 });
+  await expect(words(card(page), 'Try 1')).toHaveAttribute('aria-pressed', 'true');
   await risen(page);
   const seen = await land(page);
   await words(card(page), 'Make it my island').click();
