@@ -2,7 +2,7 @@
 // The history of an island as it is remembered: how many there were, where everyone was now and then, what is worth
 // seeing, and whole moments from which any other can be lived again exactly. Nothing here draws.
 import { type Census, census, living } from './census';
-import { Ecosystem, type Moment } from './ecosystem';
+import { Ecosystem, type Kind, type Moment } from './ecosystem';
 import { G, sq } from './genes';
 
 export const EACH = 50; // steps between two sights of the whole island
@@ -19,7 +19,8 @@ export type Scene = { what: 'hunt' | 'birth'; tick: number; who: number; x: numb
 /** What changed the island for good. A line is all that descends from one creature that came ashore. */
 export type Mark = { what: 'ashore' | 'gone'; tick: number; line: number } | { what: 'hunters'; tick: number };
 export type Page = { tick: number; census: Census; scenes: Scene[]; marks: Mark[] };
-export type Lived = { page: Page; sight: Sight; moment?: Moment };
+/** `kinds` are those that most of a line has become, each with all it descends from, the first time that it is so. */
+export type Lived = { page: Page; sight: Sight; kinds: Kind[]; moment?: Moment };
 
 const APART = 4; // metres around a scene in which few others are in the way
 const [CHASE, LONGEST] = [3, 45]; // metres run after a prey, and steps, for a hunt worth seeing
@@ -32,6 +33,7 @@ type Chase = { from: number; x: number; y: number };
 export function* live(e: Ecosystem): Generator<Lived, never> {
   const chases = new Map<number, Chase>();
   let before = census(e);
+  const told = new Set<number>();
   for (;;) {
     const best: Partial<Record<Scene['what'], Scene & { open: number }>> = {};
     for (let k = 0; k < EACH; k++) {
@@ -59,8 +61,18 @@ export function* live(e: Ecosystem): Generator<Lived, never> {
     const now = census(e);
     const page = { tick: e.tick, census: now, scenes: Object.values(best).map(({ open: _, ...s }) => s), marks: marks(e, before, now) };
     before = now;
-    yield { page, sight: sight(e), ...(e.tick % CHAPTER === 0 && { moment: e.save() }) };
+    yield { page, sight: sight(e), kinds: leading(e, now, told), ...(e.tick % CHAPTER === 0 && { moment: e.save() }) };
   }
+}
+
+function leading({ kinds }: Ecosystem, { skins }: Census, told: Set<number>): Kind[] {
+  const all: Kind[] = [];
+  for (const { kind } of Object.values(skins)) {
+    if (told.has(kind)) continue;
+    told.add(kind);
+    for (let k = kinds.get(kind); k; k = kinds.get(k.of)) all.push(k);
+  }
+  return all;
 }
 
 function marks(e: Ecosystem, was: Census, now: Census): Mark[] {

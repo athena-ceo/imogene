@@ -5,7 +5,7 @@ from uuid import uuid4
 
 from test_creatures import born, change, first_image
 from test_evolutions import begin
-from test_life import come
+from test_life import come, home, live, wear
 
 
 def journey(browser):
@@ -18,7 +18,7 @@ def keep(browser, image, name="Low tide"):
     return browser.put("/api/kept", json={"image": image, "name": name}).json()["kept"]
 
 
-NOTHING = {"kept": 0, "shaped": False, "alive": False, "portraits": 0}
+NOTHING = {"kept": 0, "shaped": False, "alive": False, "homes": 0, "portraits": 0}
 
 
 def test_nothing_is_there_before_anything_is_made(browser, member):
@@ -85,3 +85,36 @@ def test_what_someone_made_is_nobody_elses(member, browser):
     other = browser()
     assert other.post("/api/account", json={"name": "Other", "email": f"{uuid4()}@example.com", "password": "correct horse"}).status_code == 201
     assert journey(other) == NOTHING
+
+
+def lead(**many):
+    """A page in which most of each family are of such a kind."""
+    return {"census": {"skins": {str(k): {"kind": int(kind[1:]), "many": n} for k, (kind, n) in enumerate(many.items())}}}
+
+
+def test_the_largest_family_with_a_new_pattern_is_told_until_that_came_home(member):
+    image = first_image(member)
+    keep(member, image, "Maze")
+    a, b = born(member, "Longneck", founder="Longneck", skin={"image": image}), born(member, "Blue twig", skin={"own": "Scales"})
+    come(member, [a, b])
+    live(member, 1000, known=2, **lead(k1=20, k2=30))
+    assert "changed" not in journey(member)  # they wear what they came in
+    wear(member, 3, known=2, line=1)
+    wear(member, 4, known=2, line=2)
+    live(member, 2000, known=2, **lead(k3=40, k4=9))
+    assert journey(member)["changed"] == {"line": 1, "name": "Longneck", "founder": "Longneck", "skin": {"image": image}, "wears": "Maze"}
+    dune = home(member, 3).json()["image"]
+    found = journey(member)
+    assert found["changed"] == {"line": 2, "name": "Blue twig", "skin": {"own": "Scales"}, "wears": ""}
+    assert (found["home"]["id"], found["homes"], found["image"]["id"]) == (dune, 1, dune)
+    home(member, 4)
+    assert "changed" not in journey(member) and journey(member)["homes"] == 2
+
+
+def test_a_pattern_that_was_let_go_is_no_longer_told(member):
+    come(member, [born(member)])
+    wear(member, 2)
+    home(member, 2)
+    [kept] = member.get("/api/kept").json()
+    member.delete(f"/api/kept/{kept['kept']}")
+    assert journey(member)["homes"] == 0 and "home" not in journey(member)

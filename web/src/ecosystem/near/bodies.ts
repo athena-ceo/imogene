@@ -45,8 +45,10 @@ export function embody({ creature, young }: Wish): Embodied {
 let hands: Hands<Wish, Embodied> | undefined;
 const work = (): Hands<Wish, Embodied> => (hands ??= new Hands(() => new BodyWorker(), embody));
 
-/** A kind as it is seen: its body, its skin, and how that skin looks on it. */
-export type Dressed = Embodied & { skin: Cloth; look: Look };
+/** The skin of a kind, and how it looks on its body. */
+type Worn = { skin: Cloth; look: Look };
+/** A kind as it is seen. */
+export type Dressed = Embodied & Worn;
 export type Eye = {
   /** Some images as they look on a body where they are repeated so many times. */
   looks: (skins: readonly Cloth[], grain: number) => Look[];
@@ -54,10 +56,27 @@ export type Eye = {
   ready: (skin: Cloth) => Promise<void>;
 };
 
+/** Something of each kind, made once. */
+class Made<T> {
+  private asked = new Map<number, Promise<T>>();
+  private made = new Map<number, T>();
+  constructor(private readonly make: (kind: Kind, kinds: ReadonlyMap<number, Kind>) => Promise<T>) {}
+
+  ask(kind: number, kinds: ReadonlyMap<number, Kind>): Promise<T> {
+    let asked = this.asked.get(kind);
+    if (!asked) {
+      this.asked.set(kind, (asked = this.make(kinds.get(kind)!, kinds)));
+      void asked.then((made) => this.made.set(kind, made));
+    }
+    return asked;
+  }
+  get = (kind: number): T | undefined => this.made.get(kind);
+}
+
 /** How the kinds of an island look. One that is not ready yet is stood in for by the kind it comes from. */
 export class Bodies {
-  private asked = new Map<number, Promise<Dressed>>();
-  private ready = new Map<number, Dressed>();
+  private bodies = new Made<Dressed>((kind, kinds) => this.embody(kind, kinds));
+  private skins = new Made<Worn>((kind, kinds) => this.dress(kind, kinds));
 
   /** `ancestor` is the creature that a line descends from, and what it wears. */
   constructor(private readonly seed: number, private readonly ancestor: (line: number) => { creature: Creature; skin: Cloth }, private readonly eye: Eye, private readonly weaver: Weaver) {}
@@ -65,47 +84,46 @@ export class Bodies {
   /** The kind whose body it has for now, among those that are known. */
   wear(kind: number, kinds: ReadonlyMap<number, Kind>): number | null {
     void this.body(kind, kinds);
-    for (let k = kinds.get(kind); k; k = kinds.get(k.of)) if (this.ready.has(k.id)) return k.id;
+    for (let k = kinds.get(kind); k; k = kinds.get(k.of)) if (this.made(k.id)) return k.id;
     return null;
   }
+  body = (kind: number, kinds: ReadonlyMap<number, Kind>): Promise<Dressed> => this.bodies.ask(kind, kinds);
+  made = (kind: number): Dressed | undefined => this.bodies.get(kind);
 
-  body(kind: number, kinds: ReadonlyMap<number, Kind>): Promise<Dressed> {
-    let asked = this.asked.get(kind);
-    if (!asked) {
-      this.asked.set(kind, (asked = this.make(kinds.get(kind)!, kinds)));
-      void asked.then((made) => this.ready.set(kind, made));
-    }
-    return asked;
+  /** What a kind wears can be known without its body, for whoever only sees the island from above. */
+  skin = (kind: number, kinds: ReadonlyMap<number, Kind>): Promise<Worn> => this.skins.ask(kind, kinds);
+  /** What it wears, if that is known by now, here or from another time. */
+  worn = (kind: number, line: number): Cloth | undefined => this.skins.get(kind)?.skin ?? this.weaver.worn(kind, this.ancestor(line).skin);
+
+  private chance = (kind: Kind): number => Math.abs(Math.imul(this.seed ^ kind.id, 0x9e3779b1));
+
+  private async embody(kind: Kind, kinds: ReadonlyMap<number, Kind>): Promise<Dressed> {
+    const [embodied, worn] = await Promise.all([this.wish(kind, kinds).then((w) => work().ask(w)), this.skin(kind.id, kinds)]);
+    await this.eye.ready(worn.skin);
+    return { ...embodied, ...worn };
   }
-  made = (kind: number): Dressed | undefined => this.ready.get(kind);
-
-  private async make(kind: Kind, kinds: ReadonlyMap<number, Kind>): Promise<Dressed> {
-    if (!kind.of) {
-      const { creature, skin } = this.ancestor(kind.line);
-      return { ...(await work().ask({ creature, young: null })), ...(await this.worn(skin, creature.grain)) };
-    }
+  private async wish(kind: Kind, kinds: ReadonlyMap<number, Kind>): Promise<Wish> {
+    if (!kind.of) return { creature: this.ancestor(kind.line).creature, young: null };
     const before = kinds.get(kind.of)!.first; // it may be gone from the island by the time its body is known
-    const parent = await this.body(kind.of, kinds);
-    const chance = Math.abs(Math.imul(this.seed ^ kind.id, 0x9e3779b1));
+    const { creature } = await this.body(kind.of, kinds);
     const drift = { diet: 0, speed: 0, sight: 0 };
     for (const g of Object.keys(drift) as (keyof Drift)[]) drift[g] = kind.first[G[g]]! - before[G[g]]!;
-    const [embodied, dress] = await Promise.all([work().ask({ creature: parent.creature, young: { chance, drift } }), this.dress(kind, parent, chance)]);
-    return { ...embodied, ...dress };
+    return { creature, young: { chance: this.chance(kind), drift } };
   }
 
-  private async dress(kind: Kind, { skin, look, creature: { grain } }: Dressed, chance: number): Promise<Pick<Dressed, 'skin' | 'look'>> {
-    const known = this.weaver.worn(kind.id, skin);
-    if (known) return this.worn(known, grain);
-    const young = await this.weaver.young(kind.id, skin, chance);
-    if (!young.length) return { skin, look };
+  private async dress(kind: Kind, kinds: ReadonlyMap<number, Kind>): Promise<Worn> {
+    const { skin: first, creature: { grain } } = this.ancestor(kind.line); // an image is repeated as often on all its descendants
+    const seen = (skin: Cloth): Worn => ({ skin, look: this.eye.looks([skin], grain)[0]! });
+    if (!kind.of) return seen(first);
+    const parent = await this.skin(kind.of, kinds);
+    const known = this.weaver.worn(kind.id, parent.skin);
+    if (known) return seen(known);
+    const young = await this.weaver.young(kind.id, parent.skin, this.chance(kind));
+    if (!young.length) return parent;
     const off = this.eye.looks(young, grain).map((l) => unlikeGenes(l, kind.first));
     const best = young[off.indexOf(Math.min(...off))]!;
     this.weaver.chosen(kind, best);
-    return this.worn(best, grain);
-  }
-  private async worn(skin: Cloth, grain: number): Promise<Pick<Dressed, 'skin' | 'look'>> {
-    await this.eye.ready(skin);
-    return { skin, look: this.eye.looks([skin], grain)[0]! };
+    return seen(best);
   }
 }
 

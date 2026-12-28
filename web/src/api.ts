@@ -45,7 +45,8 @@ export type Mistake = { mistake: string; message: string; about: Record<string, 
 export type Draft = { text: string; photos: Pair; image: string | null; undo: boolean; reading: (Picture & { places: Places }) | null; mistake: Mistake | null };
 /** What is written in the playground. A step is what undoing comes back to. */
 export type Writing = { text: string; photos?: Pair; image?: string | null; step: boolean };
-export type Beginning = { origin: 'chance' | 'words' | 'photo' | 'kept' | 'formula'; character?: string; photos?: string[]; asking?: string; image?: string; formula?: string; moving?: boolean };
+/** `mate` is a second image, crossed with the one that is kept. */
+export type Beginning = { origin: 'chance' | 'words' | 'photo' | 'kept' | 'formula'; character?: string; photos?: string[]; asking?: string; image?: string; mate?: string; formula?: string; moving?: boolean };
 export type Shown = { shown: number[]; aside: Record<number, string> };
 export type Part = 'form' | 'light' | 'colour' | 'motion';
 
@@ -94,7 +95,10 @@ export type Beasts = { creatures: Beast[]; images: Record<string, Picture & { na
 export type Answer = { said: string; creature?: string; creatures: { name: string; line: string; genes: Record<string, unknown>; skin?: Dress }[]; images: Beasts['images']; writing: boolean; trouble?: string };
 
 /** The latest of each thing someone has made, as far as they have come. `wears` is what the image a creature wears is called, if it is not a photo as it is. */
-export type Journey = { image?: Living & { id: string; evolution: string; photos: Pair }; kept: number; creature?: Beast & { wears: string; photo: boolean }; shaped: boolean; alive: boolean; portrait?: string; portraits: number };
+export type Journey = { image?: Latest; kept: number; creature?: Beast & { wears: string; photo: boolean }; shaped: boolean; alive: boolean; portrait?: string; portraits: number; changed?: Changed; home?: Latest; homes: number };
+type Latest = Living & { id: string; evolution: string; photos: Pair };
+/** The largest family of the island whose pattern has become another, which did not come home yet, and what it came ashore in. `home` is the last pattern that did, of `homes`. */
+export type Changed = { line: number; name: string; founder?: string; skin: Dress; wears: string };
 
 /** A portrait in the album. */
 export type Snapshot = { id: string; name: string; width: number; height: number };
@@ -105,8 +109,10 @@ export type Wearing = { kept: string } | { own: string };
 
 /** A creature that came ashore: `line` is the family it began. */
 export type Ashore = { creature: string; line: number; at: number; x: number; y: number; many: number; genes: number[] };
-/** What is remembered of the life on the person's island. */
-export type Lives = { land?: { seed: number; country: Bytes }; landings: Ashore[]; chapters: { tick: number; page: object }[]; moments: number[]; last?: Whole; coats: { kind: number; line: number; image: Picture }[] };
+/** What became of an image on the island before it came home. */
+export type Stay = { generations: number; hunts: boolean };
+/** What is remembered of the life on the person's island. `skin` is what a creature wore when it came ashore. */
+export type Lives = { land?: { seed: number; country: Bytes }; landings: (Ashore & { skin: Dress })[]; chapters: { tick: number; page: object }[]; moments: number[]; last?: Whole; coats: { kind: number; line: number; image: Picture }[] };
 /** What a kind of animal wears, from the step when it appeared. */
 export type Coat = { kind: number; line: number; since: number; formula: string };
 type Bytes = Uint8Array<ArrayBuffer>;
@@ -174,6 +180,10 @@ export const api = {
   chosen: ({ kind, ...c }: Coat & { known: number }) => ask<void>('PUT', `/life/coats/${kind}`, c),
   /** What a kind wears becomes an image of the person's own. */
   brought: (kind: number) => ask<{ image: string }>('POST', `/life/coats/${kind}/image`),
+  /** The same, once it has a name, by itself: it is kept. */
+  home: (kind: number, name: string, stay: Stay) => ask<{ image: string }>('POST', `/life/coats/${kind}/home`, { name, ...stay }),
+  /** Who took the ancestor of an image to the island, and what that was. */
+  homecoming: (image: string) => ask<Stay & { creature: string; skin: Dress }>('GET', `/life/home/${image}`),
   moment: async (tick: number): Promise<Bytes> => bytes((await ask<Sent<Whole>>('GET', `/life/moments/${tick}`)).state),
   creatures: () => ask<Beasts>('GET', '/creatures'),
   bear: (n: Newborn) => ask<Beast>('POST', '/creatures', n),

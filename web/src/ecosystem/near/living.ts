@@ -5,7 +5,7 @@ import type { Creature } from '../../creatures/genes';
 import { grow } from '../../creatures/growth';
 import type { Sitter } from '../../creatures/portraits';
 import type { Cloth } from '../../creatures/garden';
-import { type Living as Diet, living } from '../census';
+import { type Lead, type Living as Diet, living } from '../census';
 import { Chronicle, EACH, type Lived, type Page, type Scene } from '../chronicle';
 import { ashore, type Country } from '../country';
 import { Ecosystem, type Landing, type Moment, type Mood } from '../ecosystem';
@@ -28,6 +28,8 @@ const RECALLS = 3000; // steps whose sights are found again at once
 
 /** A creature whose descendants live here. */
 export type Settler = { line: number; key: string; name: string; creature: Creature; skin: Cloth };
+/** What most of a family wore at a step, and how many they were. Nothing more is known of what was lived before it was told. */
+export type Fashion = { tick: number; many: number; skin: Cloth; lead?: Lead };
 /** A kind between a creature that came ashore and one of its descendants. */
 export type Descendant = { kind: number; creature: Creature; skin: Cloth };
 export type Coming = Settler & { hunts: boolean };
@@ -101,6 +103,8 @@ export class Living {
     this.worker.onmessage = ({ data }: MessageEvent<Told>) => {
       if ('lived' in data) {
         this.chronicle.add(data.lived);
+        const kinds = new Map(data.lived.kinds.map((k) => [k.id, k]));
+        for (const kind of kinds.keys()) void this.bodies.skin(kind, kinds);
         this.heard.onLived?.(data.lived);
       } else if ('landed' in data) {
         this.landings.push(...data.landed);
@@ -241,6 +245,19 @@ export class Living {
       all.unshift({ kind: k.id, creature, skin });
     }
     return all;
+  };
+  /** The history of a family, as its skins tell it. */
+  family = (line: number): Fashion[] => {
+    let { skin } = this.settlers.get(line)!;
+    const skins = new Map<number, Cloth | undefined>([[0, skin]]);
+    return this.chronicle.pages.flatMap(({ tick, census: { lines, skins: leads } }) => {
+      if (!lines[line]) return [];
+      const lead = leads?.[line];
+      const kind = lead?.of && lead.kind;
+      if (kind && !skins.has(kind)) skins.set(kind, this.bodies.worn(kind, line));
+      skin = skins.get(kind ?? 0) ?? skin; // of one that is not known yet, what the family wore until then
+      return [{ tick, many: lines[line], skin, lead }];
+    });
   };
   private youngest = (id: number): number | undefined => [...this.visit!.seen.values()].filter((s) => s.animal.parent === id && s.fallen < 0).sort((a, b) => b.animal.born - a.animal.born)[0]?.animal.id;
 

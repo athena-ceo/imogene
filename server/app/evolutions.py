@@ -270,6 +270,7 @@ class Beginning(BaseModel):
     photos: list[UUID] = Field([], max_length=2)
     asking: UUID | None = None  # what was described in words
     image: UUID | None = None  # a kept image, or the one a formula came from
+    mate: UUID | None = None  # another kept image, to cross it with
     formula: str = Field("", max_length=20_000)
     moving: bool | None = None  # whether its images move; if nothing is said, as the image it grows from
     seed: Seed | None = None
@@ -306,29 +307,31 @@ def _sown(formulas: Sequence[Node], seed: int, rules: Rules, known: Collection[s
     return [Birth(x, tuple(range(parents))) for x in (*new, *(c for c in children if write(c) not in known))]
 
 
-def _first(db: Session, person: Person | None, b: Beginning, seed: int) -> tuple[Node | None, list[Birth]]:
-    genes, source = None, None
+def _first(db: Session, person: Person | None, b: Beginning, seed: int) -> tuple[list[Node], list[Birth]]:
+    """What the images grow from, if there is something, and the images."""
+    genes: dict | None = None
+    sources: list[Node] = []
     if b.origin == "chance":
         if b.character not in CHARACTERS:
             raise refuse(422, "character_unknown")
         genes = CHARACTERS[b.character]
     elif b.origin == "words":
-        return None, _sown(words.imagined(db, person, b.asking), seed, Rules(boldness=BOLDNESS))
+        return [], _sown(words.imagined(db, person, b.asking), seed, Rules(boldness=BOLDNESS))
     elif b.origin == "photo":
         for photo in b.photos if person else ():
             photos.mine(db, person, photo)
     elif b.origin == "kept":
         if person is None or b.image is None:
             raise refuse(404, "image_missing")
-        source = read(my_individual(db, person, b.image).formula)
+        sources = [read(my_individual(db, person, i).formula) for i in (b.image, b.mate) if i]
     else:
         try:
-            source = read(b.formula)
+            sources = [read(b.formula)]
         except ExpressionError as e:
             raise refuse(422, "formula", **mistake(e)) from None
-    count = max(1, len(b.photos)) if b.origin == "photo" else used(source) if source else 0
+    count = max(1, len(b.photos)) if b.origin == "photo" else max(map(used, sources), default=0)
     rules = Rules(photos=count, genes=genes, boldness=BOLDNESS)
-    return source, breed([source] if source else [], _size(count), Random(seed), rules)
+    return sources, breed(sources, _size(count), Random(seed), rules)
 
 
 class Wish(BaseModel):
@@ -352,12 +355,11 @@ def imagine(w: Wish, db: Database, person: Welcome) -> WishOut:
 def first_images(b: Beginning, db: Database, person: Visitor) -> FirstOut:
     """The first images, before anything is saved."""
     seed = SystemRandom().randrange(2**53) if b.seed is None else b.seed
-    source, brood = _first(db, person, b, seed)
-    parents = [source] if source else []
-    rest, live = (_live(brood, parents, seed, moves) for moves in (False, True))
+    sources, brood = _first(db, person, b, seed)
+    rest, live = (_live(brood, sources, seed, moves) for moves in (False, True))
     return FirstOut(
         seed=seed,
-        source=image_out(source) if source else None,
+        source=image_out(sources[0]) if sources else None,
         images=[image_out(r.expression).model_copy(update={"motion": motion_of(x.expression)}) for r, x in zip(rest, live)],
     )
 
@@ -389,29 +391,31 @@ def planted(db: Session, person: Person, source: Node, pair: Photos, came: Indiv
 
 @router.post("/evolutions", status_code=201)
 def begin(b: BeginningShown, db: Database, person: Welcome) -> EvolutionOut:
-    source, brood = _first(db, person, b, b.seed)
+    sources, brood = _first(db, person, b, b.seed)
     chosen: list[UUID | None] = [*b.photos]
-    root: Individual | None = None
-    if b.origin == "kept" and b.image:
-        root = my_individual(db, person, b.image)
-        chosen = chosen or [*photos_of(root.generation.evolution)]
+    roots: list[Individual] = []
+    if b.origin == "kept":
+        roots = [my_individual(db, person, i) for i in (b.image, b.mate) if i]
+        pairs = [photos_of(r.generation.evolution) for r in roots]
+        chosen = chosen or [*next((p for p in pairs if any(p)), ())]
     for photo in filter(None, chosen):
         photos.mine(db, person, photo)
     one, two = [*chosen, None, None][:2]
     e = Evolution(person_id=person.id, origin=b.origin, character=b.character, photo_id=one, photo2_id=two, checks_off=[])
-    e.moving = b.moving if b.moving is not None else bool(source and motion(source))
+    e.moving = b.moving if b.moving is not None else any(motion(s) for s in sources)
     db.add(e)
     db.flush()
-    if b.origin == "formula" and source:
+    if b.origin == "formula":
         # what the person wrote is the first ancestor
-        root = ancestor(db, e, source, b.seed, my_individual(db, person, b.image) if b.image else None)
+        root = ancestor(db, e, sources[0], b.seed, my_individual(db, person, b.image) if b.image else None)
         db.add(Choice(person_id=person.id, individual_id=root.id, kind="bred"))
-    parent = root.generation_id if b.origin == "formula" and root else None
+        roots = [root]
+    parent = roots[0].generation_id if b.origin == "formula" else None
     g = Generation(evolution_id=e.id, parent_id=parent, place=1 if parent else 0, seed=b.seed, keep=[], boldness=BOLDNESS)
     g.asking_id = b.asking if b.origin == "words" else None
     db.add(g)
     db.flush()
-    _add(db, g, _live(brood, [source] if source else [], b.seed, e.moving), [root] if root else [])
+    _add(db, g, _live(brood, sources, b.seed, e.moving), roots)
     _sort(g, b)
     db.commit()
     return _evolution(db, e, g)

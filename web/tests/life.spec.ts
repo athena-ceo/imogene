@@ -10,6 +10,11 @@ declare const living: Pick<Living, 'chronicle' | 'pace' | 'tick' | 'follow'> & {
 
 const who = (page: Page) => page.getByRole('dialog');
 const families = (page: Page) => page.getByRole('group', { name: 'Families' }).getByRole('button');
+/** Down to one of the first family there still is. */
+const meet = async (page: Page): Promise<void> => {
+  await families(page).and(page.locator(':enabled')).first().click();
+  await words(page, 'Go and see one').click();
+};
 const open = async (page: Page, path = '/garden/island/life'): Promise<void> => {
   await page.goto(path);
   await expect(page.locator('.sea canvas')).toBeVisible({ timeout: 45_000 });
@@ -20,11 +25,11 @@ const lives = async (page: Page, until: number): Promise<void> => {
 };
 /** What the server knows of it. */
 const known = async (page: Page) => (await page.request.get('/api/life')).json();
-/** What was lived is sent when one leaves. */
+/** What was lived is sent when one leaves, unless all of it was a moment before. */
 const leave = async (page: Page): Promise<void> => {
-  const sent = page.waitForResponse('**/api/life/chapters');
+  const last = await page.evaluate(() => Math.floor(living.chronicle.now / 1000) * 1000);
   await part(page, 'Island').click();
-  await sent;
+  await expect.poll(async () => (await known(page)).last?.tick ?? 0).toBeGreaterThanOrEqual(last);
 };
 
 test('creatures go ashore from the island, live there, and are found again where they were', async ({ page }) => {
@@ -80,7 +85,7 @@ test('an animal is kept in the menagerie, with where it comes from', async ({ pa
   // down among them, until one is of a kind of its own
   const keep = page.getByRole('button', { name: 'Keep it in the menagerie' });
   const fold = page.locator('.fold');
-  await families(page).and(page.locator(':enabled')).first().click();
+  await meet(page);
   await expect(fold).toBeVisible({ timeout: 30_000 });
   if ((await fold.getAttribute('aria-expanded')) === 'false') await fold.click();
   // on some islands every family stays as it came for a long time: life goes on until one has changed
@@ -94,7 +99,7 @@ test('an animal is kept in the menagerie, with where it comes from', async ({ pa
     await words(page, 'Back up').click();
     await lives(page, until);
     await page.evaluate(() => void (living.pace.above = 1));
-    await families(page).and(page.locator(':enabled')).first().click();
+    await meet(page);
     await expect(fold).toBeVisible({ timeout: 30_000 });
   }
   // it is the one that is shown that is kept, even if another is followed at that very moment

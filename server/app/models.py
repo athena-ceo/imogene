@@ -273,6 +273,9 @@ class Landing(Base):
     y: Mapped[float]
     many: Mapped[int]
     genes: Mapped[list]
+    skin_id: Mapped[UUID | None] = mapped_column(ForeignKey("individual.id", deferrable=True, initially="DEFERRED"))  # what it wore then
+    own: Mapped[str | None]
+    skin: Mapped[Individual | None] = relationship()
 
 
 class Coat(Base):
@@ -286,6 +289,21 @@ class Coat(Base):
     since: Mapped[int]  # the step when the kind appeared
     formula: Mapped[str]
     image_id: Mapped[UUID | None] = mapped_column(ForeignKey("individual.id", deferrable=True, initially="DEFERRED"))  # once one of them came home
+
+
+class Homecoming(Base):
+    """An image that came home from the island: which creature took its ancestor there, and in what. It stays when the island
+    is reshaped."""
+
+    __tablename__ = "homecoming"
+    image_id: Mapped[UUID] = mapped_column(ForeignKey("individual.id", ondelete="CASCADE"), primary_key=True)
+    person_id: Mapped[UUID] = mapped_column(ForeignKey("person.id", ondelete="CASCADE"), index=True)
+    creature_id: Mapped[UUID] = mapped_column(ForeignKey("creature.id", deferrable=True, initially="DEFERRED"), index=True)
+    skin_id: Mapped[UUID | None] = mapped_column(ForeignKey("individual.id", deferrable=True, initially="DEFERRED"))
+    own: Mapped[str | None]
+    generations: Mapped[int]
+    hunts: Mapped[bool]
+    created: Mapped[datetime] = _now()
 
 
 class Chapter(Base):

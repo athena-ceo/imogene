@@ -7,7 +7,7 @@ import { type Home, type Kind, everyone, gather, keyOf } from '../creatures/home
 import type { Place } from '../place';
 import { useWords } from '../words';
 
-const NOTHING: Journey = { kept: 0, shaped: false, alive: false, portraits: 0 };
+const NOTHING: Journey = { kept: 0, shaped: false, alive: false, homes: 0, portraits: 0 };
 /** Pictures are taken where no screen needs the graphics card for itself. */
 const QUIET: readonly Place['screen'][] = ['home', 'garden'];
 const PAUSE = 500; // before the first is taken, so that the page is there

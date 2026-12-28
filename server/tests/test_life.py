@@ -5,7 +5,7 @@ from base64 import b64encode
 from uuid import uuid4
 
 import pytest
-from test_creatures import born, change, names, there
+from test_creatures import born, change, first_image, names, there
 
 LAND = {"seed": 7, "country": b64encode(b"a country").decode()}
 
@@ -16,12 +16,17 @@ def come(browser, creatures, known=0, at=1, land=LAND, line=1):
     return r, landings
 
 
+def ashore(landings, creatures):
+    """Landings as they are found again: with what each creature wore."""
+    return [{**l, "skin": c["skin"]} for l, c in zip(landings, creatures)]
+
+
 def state(tick):
     return b64encode(f"moment {tick}".encode()).decode()
 
 
-def live(browser, *ticks, known=1, moments=None):
-    chapters = [{"tick": t, "page": {"tick": t, "marks": []}} for t in ticks]
+def live(browser, *ticks, known=1, moments=None, **more):
+    chapters = [{"tick": t, "page": {"tick": t, "marks": [], **more}} for t in ticks]
     return browser.post("/api/life/chapters", json={"known": known, "chapters": chapters, "last": {"tick": ticks[-1], "state": state(ticks[-1])}, "moments": moments or [ticks[-1]]})
 
 
@@ -39,7 +44,7 @@ def test_a_life_is_found_again_as_it_was_left(member):
     pip, dot = born(member, "Pip"), born(member, "Dot")
     r, landings = come(member, [pip, dot])
     assert r.status_code == 204
-    assert life(member) == {**NOTHING, "land": LAND, "landings": landings}
+    assert life(member) == {**NOTHING, "land": LAND, "landings": ashore(landings, [pip, dot])}
     assert live(member, 1000, 2000, known=2).status_code == 204
     assert live(member, 3000, known=2, moments=[2000, 3000]).status_code == 204
     found = life(member)
@@ -123,7 +128,7 @@ def test_who_could_not_come_ashore_is_refused(member, wrong):
     assert member.post("/api/life/landings", json=body).status_code == 422
 
 
-@pytest.mark.parametrize("wrong", [{"chapters": []}, {"moments": [1000]}, {"last": {"tick": 1000, "state": state(1)}}, {"moments": []}, {"chapters": [{"tick": 2000, "page": {"long": "x" * 20_000}}]}])
+@pytest.mark.parametrize("wrong", [{"chapters": []}, {"moments": [1000]}, {"last": {"tick": 1000, "state": state(1)}}, {"moments": []}, {"chapters": [{"tick": 2000, "page": {"long": "x" * 20_000}}]}, {"chapters": [{"tick": 2000, "page": {"census": {"skins": {"1": "green"}}}}]}])
 def test_what_was_not_lived_whole_is_refused(member, wrong):
     come(member, [born(member)])
     body = {"known": 1, "chapters": [{"tick": 2000, "page": {}}], "last": {"tick": 2000, "state": state(2000)}, "moments": [2000]}
@@ -195,3 +200,52 @@ def test_nobody_brings_home_what_lives_with_someone_else(member, browser):
     come(member, [born(member)])
     wear(member, 2)
     assert other.post("/api/life/coats/2/image").status_code == 404
+    assert home(other, 2).status_code == 404
+
+
+def home(browser, kind, name="Dune", generations=27, hunts=False):
+    return browser.post(f"/api/life/coats/{kind}/home", json={"name": name, "generations": generations, "hunts": hunts})
+
+
+def test_a_pattern_comes_home_to_be_kept_and_knows_where_it_was(member):
+    skin = {"image": first_image(member)}
+    longneck = born(member, "Longneck", founder="Longneck", skin=skin)
+    come(member, [longneck])
+    wear(member, 2)
+    r = home(member, 2)
+    assert r.status_code == 201
+    image = r.json()["image"]
+    came = {"creature": longneck["id"], "skin": skin, "generations": 27, "hunts": False}
+    assert member.get(f"/api/life/home/{image}").json() == came
+    assert [(k["id"], k["name"], k["parents"]) for k in member.get("/api/kept").json()] == [(image, "Dune", [skin["image"]])]
+    # it comes once: what was said of it since stays
+    member.put("/api/kept", json={"image": image, "name": "Sand"})
+    assert home(member, 2, "Other", 40, True).json() == {"image": image} == member.post("/api/life/coats/2/image").json()
+    assert member.get(f"/api/life/home/{image}").json() == came and [k["name"] for k in member.get("/api/kept").json()] == ["Sand"]
+    # neither a new land nor letting the creature go takes away where it came from
+    member.put("/api/island", json={"seed": 9})
+    change(member, longneck, kept=False)
+    assert member.get(f"/api/life/home/{image}").json() == came
+    assert skin["image"] in member.get("/api/creatures").json()["images"]
+
+
+def test_only_what_came_home_says_where_it_was(member, browser):
+    assert member.get(f"/api/life/home/{first_image(member)}").status_code == 404
+    come(member, [born(member)])
+    wear(member, 2)
+    image = home(member, 2).json()["image"]
+    other = browser()
+    assert other.post("/api/account", json={"name": "Other", "email": f"{uuid4()}@example.com", "password": "correct horse"}).status_code == 201
+    assert other.get(f"/api/life/home/{image}").status_code == 404
+    assert home(member, 9).status_code == 404
+
+
+def test_a_creature_dressed_anew_changes_nothing_in_what_came_ashore_before(member):
+    pip = born(member, "Pip", skin={"own": "Scales"})
+    come(member, [pip])
+    image = first_image(member)
+    change(member, pip, skin={"image": image})
+    come(member, [pip], known=1, at=500, land=None, line=2)
+    assert [l["skin"] for l in life(member)["landings"]] == [{"own": "Scales"}, {"image": image}]
+    change(member, pip, skin={"own": "Moss"})
+    assert image in member.get("/api/creatures").json()["images"]  # it is still worn on the island

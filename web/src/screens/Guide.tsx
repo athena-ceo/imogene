@@ -23,6 +23,7 @@ import land from './story/land.webp';
 import meet from './story/meet.webp';
 import portrait from './story/portrait.webp';
 import reshape from './story/reshape.webp';
+import round from './story/round.webp';
 import settle from './story/settle.webp';
 import watch from './story/watch.webp';
 import worn from './story/worn.webp';
@@ -211,6 +212,7 @@ export function Guide() {
     settle: seen(settle),
     watch: seen(watch),
     home: seen(home),
+    round: seen(round),
   } satisfies Record<Step, ReactNode>;
   const parts = Object.keys(t.guide.steps) as Part[];
   return (

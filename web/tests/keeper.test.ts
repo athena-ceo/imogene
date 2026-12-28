@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // What is lived is kept on the server, once, in order, and also when the server could not be reached for a while.
 import { describe, expect, test } from 'vitest';
-import { type Ashore, type Beast, type Dress, type Lives, Refusal } from '../src/api';
+import { type Beast, type Dress, type Lives, Refusal } from '../src/api';
 import founders from '../src/creatures/founders.json';
 import { type Creature, genesOf } from '../src/creatures/genes';
 import { CHAPTER, live, type Lived } from '../src/ecosystem/chronicle';
@@ -21,9 +21,11 @@ for (const lived of live(new Ecosystem(1, country, landings))) {
   if (lived.page.tick >= 3 * CHAPTER) break;
 }
 
+const SKIN: Dress = { image: 'worn' }; // what each wore when it came
+
 function server() {
   const said: string[] = [];
-  const all = { land: undefined as Parameters<Server['landed']>[0]['land'], landings: [] as Ashore[], chapters: [] as { tick: number; page: object }[], last: undefined as Parameters<Server['lived']>[0]['last'] | undefined, moments: [] as number[], coats: [] as Lives['coats'], worn: [] as number[] };
+  const all = { land: undefined as Parameters<Server['landed']>[0]['land'], landings: [] as Lives['landings'], chapters: [] as { tick: number; page: object }[], last: undefined as Parameters<Server['lived']>[0]['last'] | undefined, moments: [] as number[], coats: [] as Lives['coats'], worn: [] as number[] };
   const it = { said, all, refuses: null as string | null };
   const check = (known: number): void => {
     if (it.refuses) throw new Refusal(it.refuses);
@@ -33,7 +35,7 @@ function server() {
     landed: async ({ known, land, landings }) => {
       check(known);
       all.land ??= land;
-      all.landings.push(...landings);
+      all.landings.push(...landings.map((l) => ({ ...l, skin: SKIN })));
       said.push('landed');
     },
     lived: async ({ known, chapters, last, moments }) => {
@@ -51,11 +53,25 @@ function server() {
   return { ...it, it, s };
 }
 
-function keeper(s: Server, kept: { landings: Settled[]; moments: number[] } = { landings: [], moments: [] }) {
+function keeper(s: Server, kept: ConstructorParameters<typeof Keeper>[0] = { landings: [], moments: [] }) {
   const time = { now: 0 };
   const troubles: (string | null)[] = [];
   return { k: new Keeper(kept, 1, (r) => troubles.push(r && r.code), s, () => time.now), time, troubles };
 }
+
+test('what most of a line has become is told once, with all it descends from', () => {
+  const told = some.flatMap((l) => l.kinds.map((k) => k.id));
+  const all = new Map(some.flatMap((l) => l.kinds.map((k) => [k.id, k] as const)));
+  for (const { page } of some)
+    for (const [line, { kind, of, many }] of Object.entries(page.census.skins)) {
+      expect(all.get(kind)).toMatchObject({ of, line: Number(line) });
+      expect(many).toBeLessThanOrEqual(page.census.lines[Number(line)]!);
+      for (let k = all.get(kind)!; k.of; ) expect((k = all.get(k.of)!)).toBeDefined();
+    }
+  const leaders = new Set(some.flatMap(({ page }) => Object.values(page.census.skins).map((s) => s.kind)));
+  for (const kind of leaders) expect(some.filter((l) => l.kinds[0]?.id === kind).length).toBeLessThanOrEqual(1);
+  expect(told.length).toBeGreaterThan(0);
+});
 
 describe('what is lived', () => {
   test('is found again whole: who came, the pages, and the moment to go on from', async () => {
@@ -67,7 +83,7 @@ describe('what is lived', () => {
     expect(said).toEqual(['landed', '1000,2000,3000']);
     const kept = await recall({ ...all, land: all.land! });
     expect(kept.country).toEqual(country);
-    expect(kept.landings).toEqual(landings);
+    expect(kept.landings).toEqual(landings.map((l) => ({ ...l, skin: SKIN })));
     expect(kept.pages.map((p) => p.tick)).toEqual([1000, 2000, 3000]);
     expect(kept.last).toEqual(some.at(-1)!.moment);
     expect(kept.moments).toEqual([3000]);
@@ -103,7 +119,7 @@ describe('what is lived', () => {
   test('is not mixed with what was lived on another screen', async () => {
     const { s, all } = server();
     const { k, troubles } = keeper(s);
-    all.landings.push({ ...landings[0]!, genes: [] });
+    all.landings.push({ ...landings[0]!, genes: [], skin: SKIN });
     await k.landed(landings, country);
     expect(troubles).toEqual(['life_elsewhere']);
     expect(all.landings).toHaveLength(1);
@@ -116,7 +132,7 @@ describe('what a new kind wears', () => {
   const weaver = (coats: Lives['coats'] = [], young = async () => [image, image]) => {
     const { s, said } = server();
     const { k } = keeper(s);
-    return { k, said, w: new OwnWeaver(coats, k, { young, brought: async (kind) => (said.push(`home ${kind}`), { image: `image ${kind}` }) }) };
+    return { k, said, w: new OwnWeaver(coats, k, { young, brought: async (kind) => (said.push(`home ${kind}`), { image: `image ${kind}` }), home: async (kind, name, { generations, hunts }) => (said.push(`${name}, ${kind}, ${generations}, ${hunts}`), { image: `kept ${kind}` }) }) };
   };
 
   test('is remembered after those who came, and comes home as an image of one’s own', async () => {
@@ -126,7 +142,8 @@ describe('what a new kind wears', () => {
     expect(one).toEqual({ ...own, ...image, id: 'coat 7' });
     w.chosen({ id: 7, line: 1, from: 300 }, one!);
     expect(await w.home(one!, { own: 'Scales' })).toEqual({ image: 'image 7' });
-    expect(said).toEqual(['landed', 'coat 7', 'home 7']);
+    expect(await w.bring(one!, 'Moss', { generations: 12, hunts: true })).toBe('kept 7');
+    expect(said).toEqual(['landed', 'coat 7', 'home 7', 'Moss, 7, 12, true']);
     expect(await w.home(own, { own: 'Scales' })).toEqual({ own: 'Scales' });
   });
   test('is what it chose the first time', () => {

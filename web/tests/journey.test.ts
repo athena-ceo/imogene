@@ -5,17 +5,19 @@ import type { Journey } from '../src/api';
 import founders from '../src/creatures/founders.json';
 import { BEST } from '../src/journey/Offers';
 import { STAGES, has, next, opens, stageOf } from '../src/journey/stages';
-import { spots, stem } from '../src/journey/stem';
-import { read, write } from '../src/place';
+import { spots, stem, strand } from '../src/journey/stem';
+import { homecoming, life, read, write } from '../src/place';
 import { LANGUAGES } from '../src/words';
 
 const image = { id: 'i', evolution: 'e' } as NonNullable<Journey['image']>;
 const creature = { id: 'c' } as NonNullable<Journey['creature']>;
-const EVERY: Journey[] = [undefined, image].flatMap((i) => [0, 1, 3].flatMap((kept) => [undefined, creature].flatMap((c) => [false, true].flatMap((shaped) => [false, true].flatMap((alive) => [0, 2].map((portraits) => ({ ...(i && { image: i }), kept, ...(c && { creature: c }), shaped, alive, portraits })))))));
+const changed = { line: 3, name: 'Dome', wears: 'Low tide' } as NonNullable<Journey['changed']>;
+const LOOPS: Partial<Journey>[] = [{}, { changed }, { home: image, homes: 1 }, { changed, home: image, homes: 2 }];
+const EVERY: Journey[] = LOOPS.flatMap((l) => [undefined, image].flatMap((i) => [0, 1, 3].flatMap((kept) => [undefined, creature].flatMap((c) => [false, true].flatMap((shaped) => [false, true].flatMap((alive) => [0, 2].map((portraits) => ({ homes: 0, ...l, ...(i && { image: i }), kept, ...(c && { creature: c }), shaped, alive, portraits }))))))));
 
 test('each step leads to the one after, with the image just made', () => {
   const step = (j: Partial<Journey>) => {
-    const { on, say, to } = next({ kept: 0, shaped: false, alive: false, portraits: 0, ...j });
+    const { on, say, to } = next({ kept: 0, homes: 0, shaped: false, alive: false, portraits: 0, ...j });
     return [on, say, write(to)];
   };
   expect(step({})).toEqual(['images', 'images', write({ screen: 'start' })]);
@@ -26,6 +28,9 @@ test('each step leads to the one after, with the image just made', () => {
   expect(step({ image, kept: 1, creature, shaped: true })).toEqual(['life', 'life', '/garden/island/life']);
   for (const shaped of [true, false]) // another island would end the life on this one: it is not held out
     expect(step({ image, kept: 1, creature, shaped, alive: true })).toEqual(['images', 'more', write({ screen: 'start' })]);
+  // what the island made is told before anything else, also to someone who sent it Imogene's own creatures
+  for (const more of [{}, { image, kept: 1 }, { image, kept: 1, creature }])
+    expect(step({ ...more, alive: true, changed })).toEqual(['life', 'changed', write(life(null, { family: 3 }))]);
 });
 
 test.each(EVERY)('whatever someone has, every way leads to a page there is: %o', (j) => {
@@ -39,6 +44,13 @@ test.each(EVERY)('whatever someone has, every way leads to a page there is: %o',
   // a part opens on a screen that belongs to it
   for (const account of [true, false]) for (const [s, p] of Object.entries(opens(j, account))) expect(stageOf(p)).toBe(s);
   expect(Object.keys(has(j))).toEqual(STAGES);
+});
+
+test.each([undefined, { mate: null, seed: 7 }, { mate: 'm', seed: 7 }, { mate: null, evolution: 'e', generation: 'g' }, { mate: 'm', evolution: 'e', generation: 'g' }])('the page of a pattern that came home has an address of its own: %o', (young) => {
+  const place = homecoming('i', young);
+  const [path, search] = write(place).split('?');
+  expect(read(path!, search ?? '')).toEqual(place);
+  expect(stageOf(place)).toBe('images');
 });
 
 test.each(Object.entries(LANGUAGES))('every part and every step has its words in %s', (_, t) => {
@@ -58,6 +70,11 @@ describe.each([[1440, 830], [1920, 1010], [1100, 610], [768, 950], [390, 780], [
       if (k !== on) expect(a.size).toBeLessThan(at[on]!.size);
       for (const b of at.slice(k + 1)) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan((a.size + b.size) / 2);
     });
+    const lows = at.map((a) => a.y + a.size / 2 + 70); // with a title and a line under each
+    const [from, ...back] = strand(at, lows, tall, narrow).match(/-?[\d.]+/g)!.map(Number);
+    expect(from).toBeLessThanOrEqual(at[3]!.x);
+    expect(back.at(-2)!).toBeLessThanOrEqual(at[0]!.x);
+    expect(Math.min(from!, ...back)).toBeGreaterThanOrEqual(0);
     expect(stem(at[0]!, at[1]!, narrow)).toMatch(new RegExp(`^M${at[0]!.x} ${at[0]!.y}C.* ${at[1]!.x} ${at[1]!.y}$`));
   });
 });

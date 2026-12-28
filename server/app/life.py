@@ -17,9 +17,9 @@ from imogene_genome import Rules, breed, still, write
 from imogene_genome.language import photos as used
 
 from .account import Admitted, Database, Member
-from .creatures import mine
-from .evolutions import ImageOut, Photos, Seed, image_out, photos_of, planted
-from .models import Chapter, Coat, Creature, Landing, Life, Moment, Person
+from .creatures import Skin, mine, skin_of
+from .evolutions import ImageOut, Keeping, Photos, Seed, image_out, keep, photos_of, planted
+from .models import Chapter, Coat, Homecoming, Kept, Landing, Life, Moment, Person
 from .playground import Planted, readable
 from .refusals import refuse
 
@@ -34,7 +34,25 @@ LONG = 2_000_000_000  # steps
 Tick = Annotated[int, Field(ge=1, le=LONG)]
 
 
+class Lead(BaseModel):
+    """The kind that most of a line is of, and how many are."""
+
+    kind: int
+    many: int
+
+
+class Census(BaseModel):
+    skins: dict[int, Lead] = {}
+
+
+class Told(BaseModel):
+    """What the server reads in a page; the rest is for the browser alone."""
+
+    census: Census = Census()
+
+
 def _short(page: dict) -> dict:
+    Told.model_validate(page)
     if len(json.dumps(page)) > 20_000:
         raise ValueError("too long for a page")
     return page
@@ -57,6 +75,10 @@ class Ashore(BaseModel):
     y: float = Field(ge=0, lt=WIDE)
     many: int = Field(ge=1, le=100)
     genes: list[Annotated[float, Field(ge=0, le=1)]] = Field(min_length=GENES, max_length=GENES)
+
+
+class AshoreOut(Ashore):
+    skin: Skin  # what it wore then, whatever it wears since
 
 
 class Coming(BaseModel):
@@ -121,7 +143,7 @@ class CoatOut(BaseModel):
 
 class LifeOut(BaseModel):
     land: Land | None = None
-    landings: list[Ashore] = []
+    landings: list[AshoreOut] = []
     chapters: list[Page] = []
     moments: list[int] = []
     last: Whole | None = None
@@ -152,7 +174,7 @@ def life(db: Database, person: Member) -> LifeOut:
     last = db.scalar(select(Moment).where(Moment.person_id == person.id).order_by(Moment.tick.desc()).limit(1))
     return LifeOut(
         land=Land.model_construct(seed=its.seed, country=its.country),
-        landings=[Ashore(creature=l.creature_id, line=l.line, at=l.at, x=l.x, y=l.y, many=l.many, genes=l.genes) for l in _landings(db, person)],
+        landings=[AshoreOut(creature=l.creature_id, line=l.line, at=l.at, x=l.x, y=l.y, many=l.many, genes=l.genes, skin=skin_of(l)) for l in _landings(db, person)],
         chapters=[Page.model_construct(tick=c.tick, page=c.page) for c in db.scalars(select(Chapter).where(Chapter.person_id == person.id).order_by(Chapter.tick))],
         moments=list(db.scalars(select(Moment.tick).where(Moment.person_id == person.id).order_by(Moment.tick))),
         last=last and Whole.model_construct(tick=last.tick, state=last.state),
@@ -163,8 +185,7 @@ def life(db: Database, person: Member) -> LifeOut:
 @router.post("/landings", status_code=204)
 def ashore(c: Coming, db: Database, person: Member) -> None:
     """Creatures come ashore. Whatever was lived from then on without them never was."""
-    for l in c.landings:
-        mine(db, person, l.creature)
+    creatures = {l.creature: mine(db, person, l.creature) for l in c.landings}
     if c.land:
         db.execute(insert(Life).values(person_id=person.id, seed=c.land.seed, country=c.land.country).on_conflict_do_nothing())
     if db.get(Life, person.id) is None:
@@ -175,7 +196,8 @@ def ashore(c: Coming, db: Database, person: Member) -> None:
         db.execute(delete(table).where(table.person_id == person.id, table.tick >= first))
     db.execute(delete(Coat).where(Coat.person_id == person.id, Coat.since >= first))
     for l in c.landings:
-        db.add(Landing(person_id=person.id, creature_id=l.creature, **l.model_dump(exclude={"creature"})))
+        its = creatures[l.creature]
+        db.add(Landing(person_id=person.id, creature_id=its.id, skin_id=its.skin_id, own=its.own, **l.model_dump(exclude={"creature"})))
         db.flush()  # in the order they came
     db.commit()
 
@@ -215,16 +237,56 @@ def worn(kind: Annotated[int, Path(ge=1, le=LONG)], w: Worn, db: Database, perso
     db.commit()
 
 
-@router.post("/coats/{kind}/image", status_code=201)
-def brought(kind: int, db: Database, person: Member) -> Planted:
-    """The image of a kind that comes home, as one of the person's own: it can be bred like any other."""
+def _brought(db: Session, person: Person, kind: int) -> tuple[UUID, Landing]:
+    """The image of a kind as one of the person's own, there once, and the landing of the creature that the kind descends from."""
     coat = db.get(Coat, (person.id, kind), with_for_update=True) if kind <= LONG else None
     if coat is None:
         raise refuse(404, "life_elsewhere")
+    came = db.scalars(select(Landing).where(Landing.person_id == person.id, Landing.line == coat.line).order_by(Landing.id).limit(1)).one()
     if coat.image_id is None:
-        ancestor = select(Creature).join(Landing, Landing.creature_id == Creature.id).where(Landing.person_id == person.id, Landing.line == coat.line)
-        skin = db.scalars(ancestor.order_by(Landing.id).limit(1)).one().skin
-        pair: Photos = photos_of(skin.generation.evolution) if skin else (None, None)
-        coat.image_id = planted(db, person, readable(coat.formula), pair, skin).id
+        pair: Photos = photos_of(came.skin.generation.evolution) if came.skin else (None, None)
+        coat.image_id = planted(db, person, readable(coat.formula), pair, came.skin).id
+    return coat.image_id, came
+
+
+@router.post("/coats/{kind}/image", status_code=201)
+def brought(kind: int, db: Database, person: Member) -> Planted:
+    """The image of a kind that an animal comes home in: it can be bred like any other."""
+    image, _ = _brought(db, person, kind)
     db.commit()
-    return Planted(image=coat.image_id)
+    return Planted(image=image)
+
+
+class Return(BaseModel):
+    name: str = Field(max_length=60)
+    generations: int = Field(ge=0, le=LONG)
+    hunts: bool
+
+
+@router.post("/coats/{kind}/home", status_code=201)
+def home(kind: int, r: Return, db: Database, person: Member) -> Planted:
+    """The image of a kind comes home by itself, and is kept. One that is kept already stays as it is."""
+    image, came = _brought(db, person, kind)
+    row = insert(Homecoming).values(image_id=image, person_id=person.id, creature_id=came.creature_id, skin_id=came.skin_id, own=came.own, generations=r.generations, hunts=r.hunts)
+    db.execute(row.on_conflict_do_nothing())
+    if db.scalar(select(Kept.id).where(Kept.person_id == person.id, Kept.individual_id == image)) is None:
+        keep(Keeping(image=image, name=r.name), db, person)
+    db.commit()
+    return Planted(image=image)
+
+
+class HomecomingOut(BaseModel):
+    """Which creature took the ancestor of an image to the island, what that was, and for how long."""
+
+    creature: UUID
+    skin: Skin
+    generations: int
+    hunts: bool
+
+
+@router.get("/home/{image}", response_model_exclude_none=True)
+def homecoming(image: UUID, db: Database, person: Member) -> HomecomingOut:
+    found = db.get(Homecoming, image)
+    if found is None or found.person_id != person.id:
+        raise refuse(404, "image_missing")
+    return HomecomingOut(creature=found.creature_id, skin=skin_of(found), generations=found.generations, hunts=found.hunts)

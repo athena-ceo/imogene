@@ -19,6 +19,9 @@ a:is(:hover,:focus-visible) .organ,button:is(:hover,:focus-visible) .organ{trans
 .home{position:relative;min-height:600px;overflow:hidden}.home>.trouble{padding:10px 40px}
 .ways{position:relative;width:100%}.ways>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
 .ways path{fill:none;stroke:var(--resting);stroke-width:5;stroke-linecap:round;opacity:.8}.ways path.alive{stroke:var(--kelp);opacity:1}
+.ways path.homeward{stroke:var(--kelp);stroke-width:7;opacity:1}
+.bead{position:absolute;left:0;top:0;overflow:hidden;box-shadow:0 0 0 3px var(--shell);animation:swim 11s linear infinite;offset-rotate:0deg}@keyframes swim{to{offset-distance:100%}}
+.call{position:absolute;z-index:2;inset:auto 0 22px;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px 28px;padding:0 30px;text-align:center;pointer-events:none}.call>*{pointer-events:auto}.call p{margin:0;font-size:20px;text-wrap:balance}.call .go{font-size:21px;padding:17px 26px}
 .home .way{position:absolute;translate:-50% 0;display:grid;justify-items:center;gap:16px;animation:unfold .8s cubic-bezier(.2,1.2,.4,1) backwards}
 @keyframes unfold{from{transform:scale(.3);opacity:0}}
 .way>a:not(.go){display:grid;justify-items:center;gap:12px;text-align:center}
@@ -30,6 +33,7 @@ a:is(:hover,:focus-visible) .organ,button:is(:hover,:focus-visible) .organ{trans
 .narrowed .way{translate:none}.narrowed .way>a:not(.go){grid-template-columns:auto auto;align-items:center;justify-items:start;gap:0 16px;text-align:left}
 .narrowed .way span:not(.organ){max-width:calc(100vw - 222px)}.narrowed .way b{font-size:25px}.narrowed .organ{grid-row:1/3}
 .narrowed .way.left>a:not(.go){direction:rtl;text-align:right}.narrowed .left span{direction:ltr}
+.narrowed .call{position:static;padding:26px 24px 0}.narrowed .bead{scale:.5}
 .home .onward{position:fixed;z-index:4;bottom:max(18px,env(safe-area-inset-bottom));left:50%;translate:-50% 0;margin:0;font-size:20px;line-height:1.15;padding:15px 26px;width:max-content;max-width:300px;text-wrap:balance;box-shadow:0 8px 30px var(--deeper)}
 
 /* an image that was just kept */
@@ -42,12 +46,26 @@ a:is(:hover,:focus-visible) .organ,button:is(:hover,:focus-visible) .organ{trans
 .sides-of{flex:none}.tabs .fresh{margin-left:auto;font-size:20px;line-height:1.1;color:var(--ink);border:0;padding:12px 24px;min-height:0}
 .start>.sides-of{grid-column:1/-1}.library>.sides-of{padding:0}.playground>.sides-of{grid-area:sides;padding:0}
 
+/* a pattern that came home from the island, and its young */
+.return-of{display:flex;flex-direction:column}.two{flex:1;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(24px,5vw,80px);width:100%;max-width:1180px;margin:auto;padding:20px 40px 30px;align-items:center}.two canvas{width:100%;height:100%}
+.homed{width:min(100%,58vh);aspect-ratio:1;margin:auto}.homed .organ{width:100%;height:100%;border-radius:47% 53% 49% 51%/52% 48% 52% 48%!important;box-shadow:0 0 0 3px var(--deeper),0 0 0 7px var(--kelp),0 26px 50px -12px #000a}
+.homed.landing .organ{animation:grows 1.9s cubic-bezier(.45,0,.2,1) backwards}@keyframes grows{from{transform:translate(-20%,-30%) scale(.18);border-radius:50%;opacity:.2}50%{transform:translate(-8%,-18%) scale(.5);opacity:1}}
+.tells{display:grid;gap:16px;justify-items:start}.tells :is(h2,h3,p){margin:0;text-wrap:pretty}.tells .acts{display:flex;flex-wrap:wrap;align-items:center;gap:12px 28px;margin:0}
+.stay{list-style:none;margin:0;padding:0;display:flex;width:100%;max-width:460px}.stay li{flex:1;min-width:0;padding:0 5px;position:relative;text-align:center;font-size:16px;line-height:1.2;color:var(--mist)}.stay .organ{width:72px;height:72px;margin:4px auto 10px}
+.stay li+li::before{content:'';position:absolute;left:calc(-50% + 46px);width:calc(100% - 92px);top:28px;height:26px;border-top:4px solid var(--kelp);border-radius:50%}
+.mates{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;width:100%;max-width:460px}.mates button{text-align:center;font-size:16px;line-height:1.2;overflow-wrap:anywhere}.mates .organ{aspect-ratio:1;margin:5px 5px 10px}
+.litter{position:relative;width:min(100%,68vh);aspect-ratio:1;margin:auto}.litter button{position:absolute;width:30%;aspect-ratio:1;transform:translate(-50%,-50%);animation:bud .8s cubic-bezier(.2,1.2,.4,1) backwards}@keyframes bud{0%{left:50%;top:50%;scale:.1;opacity:0}}
+.litter .organ{width:100%;height:100%}.litter [aria-pressed=true] .organ{box-shadow:0 0 0 3px var(--deeper),0 0 0 7px var(--coral)}.litter button:hover .organ{transform:scale(1.04)}
+.couple{position:absolute;left:35%;top:35%;width:30%;aspect-ratio:1;z-index:1}.couple.pair .organ{position:absolute;width:74%;height:74%}.couple.pair .organ+.organ{right:0;bottom:0}
+.dressed{width:100%;max-width:440px;aspect-ratio:1.5;border-radius:44% 56% 48% 52%/54% 46% 54% 46%}.dressed.waits img{opacity:.45}.dressed img{transition:opacity .3s}
+
 /* what fills the window leaves the way in sight */
 .card{top:92px;max-height:calc(100dvh - 118px)}#root:has(.ashore) .card{top:26px;max-height:calc(100dvh - 52px)}
 
 @media(max-width:1000px) and (min-width:861px){header{padding:12px 24px 4px;gap:14px}.ends{gap:14px}.path a{font-size:17px;gap:8px}.leg+.leg::before{width:12px;margin:0 5px}}
 @media(max-width:1200px){.way b{font-size:25px}.way span:not(.organ){font-size:16px}}
 @media(max-width:860px){
+ .two{grid-template-columns:minmax(0,1fr);padding:14px 20px 30px;gap:24px}.homed{width:min(72vw,40vh)}.litter{width:min(100%,46vh)}
  header{padding:8px 16px 0}.ends{gap:14px}
  /* the way runs along the foot of a phone */
  .path{position:fixed;inset:auto 0 0;z-index:6;justify-content:space-around;padding:7px 8px max(6px,env(safe-area-inset-bottom));background:var(--deeper);pointer-events:auto}
@@ -61,5 +79,5 @@ a:is(:hover,:focus-visible) .organ,button:is(:hover,:focus-visible) .organ{trans
  .card{top:auto;bottom:calc(var(--way,0px) + 10px);max-height:52dvh}#root:has(.ashore) .card{top:auto;bottom:16px}
  .greeting{gap:0 16px}.sides-of{gap:8px 18px}.tabs .fresh{font-size:18px;padding:11px 18px}
  }
-@media(prefers-reduced-motion:reduce){.home .way,.become .organ{animation:none}}
+@media(prefers-reduced-motion:reduce){.bead{animation:none;offset-distance:50%}.home .way,.become .organ,.homed .organ,.litter button{animation:none!important}}
 @media(max-width:1300px) and (min-width:861px){.become h3{position:absolute;clip-path:inset(50%)}}

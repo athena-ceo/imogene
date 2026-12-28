@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { type Beach, type Home, type Kind, nursery, whole } from './home';
 
 const taken = new Map<string, string>(); // by who it is and what it wears, which is all that ever changes
-const faceOf = (k: Kind): string => `${k.key} ${k.skin.id}`;
+export const faceOf = (k: { key: string; skin: { id: string } }): string => `${k.key} ${k.skin.id}`;
 /** Another land, or another image on it, makes another picture. */
 export const landOf = ({ land, worn }: Beach): string =>
   JSON.stringify([land.seed, land.relief?.reduce((sum, v) => (sum * 31 + v) | 0, 7), Object.values(worn).map((w) => w.worn.formula)]);

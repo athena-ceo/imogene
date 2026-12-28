@@ -24,6 +24,7 @@ import { OwnLife } from './screens/OwnLife';
 import { NewPassword } from './screens/NewPassword';
 import { People } from './screens/People';
 import { Playground } from './screens/Playground';
+import { Return } from './screens/Return';
 import { Portrait } from './screens/Portrait';
 import { Pool } from './screens/Pool';
 import { SignIn } from './screens/SignIn';
@@ -84,7 +85,7 @@ function App() {
         <div className="ends">
           {me?.admin && place.screen !== 'people' && <Link to={{ screen: 'people' }}>{t.people}</Link>}
           {me?.admitted && !['about', 'guide', 'ideas'].includes(place.screen) && <Link to={{ screen: 'about' }}>{t.guide.link}</Link>}
-          {me?.admitted && !me.email && !['garden', 'island', 'life', 'menagerie', 'descent', 'portrait', 'album'].includes(place.screen) && <Link to={{ screen: 'garden', kept: false }}>{t.signIn}</Link>}
+          {me?.admitted && !me.email && !['garden', 'island', 'life', 'menagerie', 'descent', 'portrait', 'album', 'return'].includes(place.screen) && <Link to={{ screen: 'garden', kept: false }}>{t.signIn}</Link>}
           <div className="tongues" role="group" aria-label={t.language}>
             {(Object.keys(TONGUES) as Language[]).map((l) => (
               <button key={l} lang={l} title={TONGUES[l]} aria-label={TONGUES[l]} aria-pressed={l === language} onClick={() => setLanguage(l)}>
@@ -108,7 +109,8 @@ function App() {
           {place.screen === 'pool' && <Pool key={place.evolution} {...place} />}
           {place.screen === 'garden' && <Garden kept={place.kept} />}
           {place.screen === 'island' && <Island {...place} />}
-          {place.screen === 'life' && <OwnLife creature={place.creature} />}
+          {place.screen === 'life' && <OwnLife {...place} />}
+          {place.screen === 'return' && <Return key={place.image} image={place.image} young={place.young} />}
           {place.screen === 'menagerie' && <Menagerie {...place} />}
           {place.screen === 'descent' && <Descent creature={place.creature} />}
           {place.screen === 'portrait' && <Portrait key={place.creature} creature={place.creature} alone={place.alone} />}

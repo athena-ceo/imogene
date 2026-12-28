@@ -22,6 +22,11 @@ async function open(page: Page, lived: number, language: 'en' | 'fr' = 'en'): Pr
   return troubles;
 }
 const there = (page: Page) => page.waitForFunction(() => living.visit, null, { timeout: 30_000 });
+/** Down to one of a family, or to the next of them. */
+async function meet(page: Page, which: 'first' | 'last'): Promise<void> {
+  await page.locator('.families button:not(:disabled)')[which]().click();
+  await page.getByRole('button', { name: 'Go and see one' }).click();
+}
 const doing = (page: Page) => page.locator('.doing');
 
 test('one comes down to a hunt, sees it through, goes back a little, and rises again', async ({ page }) => {
@@ -45,14 +50,14 @@ test('one comes down to a hunt, sees it through, goes back a little, and rises a
 
 test('a touch brings one down there; one follows a birth to the parent and its young', async ({ page }) => {
   const troubles = await open(page, 5000);
-  await page.locator('.families button:not(:disabled)').last().click();
+  await meet(page, 'last');
   await there(page);
   await expect(page.locator('.one')).toBeVisible();
   // each touch on a family goes on to another of them
   await page.getByRole('button', { name: 'Pause' }).click();
   const met = new Set<number | null>();
   for (let k = 0; k < 4; k++) {
-    await page.locator('.families button:not(:disabled)').last().click();
+    await meet(page, 'last');
     met.add(await page.evaluate(() => living.view.followed));
   }
   expect(met.size).toBe(4);
@@ -77,28 +82,32 @@ test('a touch brings one down there; one follows a birth to the parent and its y
 
 test('a pattern is seen as it is drawn, and each animal shows its own', async ({ page }) => {
   const troubles = await open(page, 400);
-  await page.locator('.families button:not(:disabled)').first().click();
+  await meet(page, 'first');
   await there(page);
   await page.waitForFunction(() => living.view.followed);
-  const [spread, shown] = await page.evaluate(async () => {
+  const [spread, again, other] = await page.evaluate(async () => {
     const { SKINS } = (await import('../src/creatures/wardrobe' + '.ts')) as typeof import('../src/creatures/wardrobe');
     const looks = living.view.looks(SKINS.map((s) => ({ ...s, urls: [] })), 1);
     const wide = (g: 'coat' | 'coarse' | 'strong') => Math.max(...looks.map((l) => l[g])) - Math.min(...looks.map((l) => l[g]));
-    // the same animal, by its genes alone
+    // the same animals, by their genes alone
     const { view, visit } = living;
-    const { animal } = visit!.seen.get(view.followed!)!;
     const { domElement } = (view as unknown as { setting: { renderer: { domElement: HTMLCanvasElement } } }).setting.renderer;
     const seen = [[0.1, 0.1], [0.1, 0.1], [0.9, 0.9]].map(([coarse, strong]) => {
-      Object.assign(animal.genes, { 10: coarse, 11: strong });
+      for (const { animal } of visit!.seen.values()) Object.assign(animal.genes, { 10: coarse, 11: strong });
       view.below(visit!);
       view.moment(0);
-      return domElement.toDataURL();
+      const canvas = Object.assign(document.createElement('canvas'), { width: domElement.width, height: domElement.height });
+      const c = canvas.getContext('2d')!;
+      c.drawImage(domElement, 0, 0);
+      return c.getImageData(0, 0, canvas.width, canvas.height).data;
     });
-    return [(['coat', 'coarse', 'strong'] as const).map(wide), seen] as const;
+    // some graphics cards round a few dots another way each time they draw the same: how many dots differ is what tells
+    const unlike = (a: Uint8ClampedArray, b: Uint8ClampedArray): number => a.reduce((n, v, k) => n + Number(k % 4 === 0 && Math.max(Math.abs(v - b[k]!), Math.abs(a[k + 1]! - b[k + 1]!), Math.abs(a[k + 2]! - b[k + 2]!)) > 8), 0);
+    return [(['coat', 'coarse', 'strong'] as const).map(wide), unlike(seen[0]!, seen[1]!), unlike(seen[0]!, seen[2]!)] as const;
   });
   for (const w of spread) expect(w).toBeGreaterThan(0.4);
-  expect(shown[0]).toBe(shown[1]);
-  expect(shown[0]).not.toBe(shown[2]);
+  expect(again).toBeLessThan(50);
+  expect(other).toBeGreaterThan(200); // the fewer animals there are in sight, the fewer dots
   expect(troubles).toEqual([]);
 });
 

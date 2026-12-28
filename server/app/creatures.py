@@ -10,13 +10,13 @@ from uuid import UUID
 
 from fastapi import APIRouter
 from pydantic import AfterValidator, BaseModel, Field, StringConstraints, model_validator
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, union
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from .account import Admitted, Database, Member, Visitor
 from .evolutions import ImageOut, Photos, expression, image_out, my_individual, photos_of
-from .models import Creature, Individual, Kept, Landing, Person
+from .models import Creature, Homecoming, Individual, Kept, Landing, Person
 from .refusals import refuse
 
 router = APIRouter(prefix="/api/creatures", tags=["creatures"], dependencies=[Admitted])
@@ -62,7 +62,8 @@ class Worn(ImageOut):
 
 
 class Menagerie(BaseModel):
-    """Every creature that is kept or that a kept one descends from, the oldest first, and the person's images they wear."""
+    """Every creature that is kept or that a kept one descends from, the oldest first, and the person's images that they wear,
+    or wore when they came ashore."""
 
     creatures: list[CreatureOut]
     images: dict[UUID, Worn]
@@ -89,9 +90,13 @@ class Change(BaseModel):
     kept: bool | None = None
 
 
+def skin_of(it: Creature | Landing | Homecoming) -> Skin:
+    return Skin(image=it.skin_id, own=it.own)
+
+
 def creature_out(c: Creature) -> CreatureOut:
     return CreatureOut(
-        id=c.id, genes=c.genes, name=c.name, founder=c.founder, skin=Skin(image=c.skin_id, own=c.own),
+        id=c.id, genes=c.genes, name=c.name, founder=c.founder, skin=skin_of(c),
         parents=[p for p in (c.parent_id, c.other_id) if p], kept=c.kept is not None,
     )
 
@@ -119,7 +124,8 @@ def _forget(db: Session, c: Creature | None) -> None:
     while c and c.kept is None and c.founder is None:
         if db.scalar(select(Creature.id).where(or_(Creature.parent_id == c.id, Creature.other_id == c.id)).limit(1)):
             return
-        if db.scalar(select(Landing.id).where(Landing.creature_id == c.id).limit(1)):  # its descendants live on the island
+        # its descendants live on the island, or something came home from them
+        if any(db.scalar(select(t.creature_id).where(t.creature_id == c.id).limit(1)) for t in (Landing, Homecoming)):
             return
         above = [db.get(Creature, p) for p in {c.parent_id, c.other_id} if p]
         db.delete(c)
@@ -141,7 +147,8 @@ def menagerie(db: Database, person: Visitor) -> Menagerie:
     if person is None:
         return Menagerie(creatures=[], images={})
     found = db.scalars(select(Creature).where(Creature.person_id == person.id).order_by(Creature.created, Creature.id)).all()
-    return Menagerie(creatures=[creature_out(c) for c in found], images=images(db, person, {c.skin_id for c in found if c.skin_id}))
+    ids = db.scalars(union(*(select(t.skin_id).where(t.person_id == person.id) for t in (Creature, Landing, Homecoming)))).all()
+    return Menagerie(creatures=[creature_out(c) for c in found], images=images(db, person, [i for i in ids if i]))
 
 
 @router.post("", status_code=201, response_model_exclude_none=True)

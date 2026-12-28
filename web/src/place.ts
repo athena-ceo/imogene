@@ -8,6 +8,10 @@ export type Brood = { of: string[]; seed: number };
 export type Described = { words: string };
 /** What a land is tried from: chance, by its seed, an image, or nothing yet. */
 export type Shaping = { seed: number } | { from: string } | 'nothing';
+/** What a creature that comes ashore eats. */
+export type Settling = 'grazes' | 'hunts';
+/** The young of a pattern and of another image, or of itself alone: those of a seed, or of an evolution that began with them. */
+export type Young = { mate: string | null } & ({ seed: number } | { evolution: string; generation: string });
 export type Place =
   | { screen: 'home' }
   | { screen: 'start'; photo?: true } // from a photo, where that is asked
@@ -15,7 +19,9 @@ export type Place =
   | { screen: 'garden'; kept: boolean }
   | { screen: 'island'; ashore: boolean; image: string | null; place: string | null; reshape: Shaping | null } // the image or the place that is open, or the land that is tried
   | { screen: 'menagerie'; creature: string | null; young: Brood | Described | null; wear?: string } // the creature that is open, among all or among new ones, or the image that one of them is to wear
-  | { screen: 'life'; creature: string | null } // what lives on the island, and the creature that is about to
+  // what lives on the island, and the creature that is about to, or that lands at once if it is said how it lives, or the family that is open
+  | { screen: 'life'; creature: string | null; lands?: Settling; family?: number }
+  | { screen: 'return'; image: string; young?: Young } // a pattern that came home from the island, and its young
   | { screen: 'descent'; creature: string } // where a creature comes from
   | { screen: 'portrait'; creature: string; alone: string | null } // of a creature's family, or of one of them alone
   | { screen: 'album'; portrait: string | null } // the one that is open
@@ -36,6 +42,17 @@ function shaping(query: URLSearchParams): Shaping {
   return from ? { from } : Number.isSafeInteger(seed) && seed >= 0 ? { seed } : 'nothing';
 }
 
+function living(query: URLSearchParams): Place {
+  const [creature, lands, family] = [query.get('creature'), query.get('lands'), Number(query.get('family'))];
+  return { screen: 'life', creature, ...(creature && (lands === 'grazes' || lands === 'hunts') && { lands }), ...(Number.isSafeInteger(family) && family > 0 && { family }) };
+}
+function youngOf(query: URLSearchParams): { young?: Young } {
+  const [evolution, generation, seed] = [query.get('evolution'), query.get('generation'), Number(query.get('seed') ?? NaN)];
+  const mate = query.get('mate');
+  if (evolution && generation) return { young: { mate, evolution, generation } };
+  return Number.isSafeInteger(seed) && seed >= 0 ? { young: { mate, seed } } : {};
+}
+
 export function read(path: string, search = ''): Place {
   const [kind, id, more] = path.slice(BASE.length).split('/');
   const query = new URLSearchParams(search);
@@ -44,7 +61,8 @@ export function read(path: string, search = ''): Place {
   if (kind === 'new') return { screen: 'start', ...(query.get('from') === 'photo' && { photo: true }) };
   if (kind === 'evolution' && id)
     return { screen: 'pool', evolution: id, generation: query.get('generation'), image: query.get('image'), ...(query.has('aside') && { aside: true }), ...(query.has('large') && { large: true }) };
-  if (kind === 'garden' && id === 'island' && more === 'life') return { screen: 'life', creature: query.get('creature') };
+  if (kind === 'garden' && id === 'island' && more === 'life') return living(query);
+  if (kind === 'garden' && id === 'return' && more) return { screen: 'return', image: more, ...youngOf(query) };
   if (kind === 'garden' && id === 'island') return { screen: 'island', ashore: more === 'ashore', image: query.get('image'), place: query.get('place'), reshape: more === 'reshape' ? shaping(query) : null };
   if (kind === 'garden' && id === 'descent' && query.get('creature')) return { screen: 'descent', creature: query.get('creature')! };
   if (kind === 'garden' && id === 'portrait' && query.get('creature')) return { screen: 'portrait', creature: query.get('creature')!, alone: query.get('alone') };
@@ -77,7 +95,16 @@ export function write(p: Place): string {
     if (p.reshape && p.reshape !== 'nothing') for (const [k, v] of Object.entries(p.reshape)) query.set(k, String(v));
     return `${BASE}garden/island${p.reshape ? '/reshape' : p.ashore ? '/ashore' : ''}${query.size ? `?${query}` : ''}`;
   }
-  if (p.screen === 'life') return `${BASE}garden/island/life${p.creature ? `?${new URLSearchParams({ creature: p.creature })}` : ''}`;
+  if (p.screen === 'life') {
+    if (p.creature) query.set('creature', p.creature);
+    if (p.lands) query.set('lands', p.lands);
+    if (p.family) query.set('family', String(p.family));
+    return `${BASE}garden/island/life${query.size ? `?${query}` : ''}`;
+  }
+  if (p.screen === 'return') {
+    for (const [k, v] of Object.entries(p.young ?? {})) if (v !== null) query.set(k, String(v));
+    return `${BASE}garden/return/${p.image}${query.size ? `?${query}` : ''}`;
+  }
   if (p.screen === 'descent') return `${BASE}garden/descent?${new URLSearchParams({ creature: p.creature })}`;
   if (p.screen === 'portrait') return `${BASE}garden/portrait?${new URLSearchParams({ creature: p.creature, ...(p.alone && { alone: p.alone }) })}`;
   if (p.screen === 'album') return `${BASE}garden/album${p.portrait ? `?${new URLSearchParams({ portrait: p.portrait })}` : ''}`;
@@ -115,8 +142,11 @@ export const portrait = (creature: string, alone: string | null = null): Place =
 /** The album, with a portrait open if one is said. */
 export const album = (open: string | null = null): Place & { screen: 'album' } => ({ screen: 'album', portrait: open });
 
-/** Life on the island, where a creature goes ashore if one is said. */
-export const life = (creature: string | null = null): Place => ({ screen: 'life', creature });
+/** Life on the island, where a creature goes ashore if one is said, or a family is open. */
+export const life = (creature: string | null = null, more: { lands?: Settling; family?: number } = {}): Place => ({ screen: 'life', creature, ...more });
+
+/** A pattern that came home from the island, or its young. */
+export const homecoming = (image: string, young?: Young): Place => ({ screen: 'return', image, ...(young && { young }) });
 
 const listeners = new Set<() => void>();
 

@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 import { describe, expect, test } from 'vitest';
-import { census } from '../src/ecosystem/census';
+import { type Lead, census, reason } from '../src/ecosystem/census';
 import { ashore, WIDE } from '../src/ecosystem/country';
 import { type Animal, Ecosystem, type Landing } from '../src/ecosystem/ecosystem';
 import { alike, COUNT, G, type Gene, unlike, young } from '../src/ecosystem/genes';
@@ -182,4 +182,21 @@ test('the census counts everyone once', () => {
   const { count, lines } = census(e);
   expect(count.grazers + count.both + count.hunters).toBe(e.animals.length);
   expect(Object.values(lines).reduce((x, y) => x + y)).toBe(e.animals.length);
+});
+
+describe('why a family looks as it does', () => {
+  const was: Lead = { kind: 1, of: 0, many: 9, shown: 0.9, generation: 0, living: 'grazers' };
+  const [hunted, alone] = [3, 0].map((hunters) => ({ generation: 9, count: { grazers: 9, both: 0, hunters }, lines: {}, skins: {} }));
+  test.each([
+    [0.9, 0.88, 'seen'],
+    [0.9, 0.6, 'sorted'],
+    [0.9, 0.4, 'hidden'],
+    [0.4, 0.42, null], // it came as hard to see as it is
+    [0.5, 0.9, 'seen'],
+  ] as const)('from how far off it is made out: %d, then %d', (before, shown, why) => {
+    const now = { ...was, shown };
+    expect(reason({ ...was, shown: before }, now, hunted!)).toBe(why);
+    expect(reason({ ...was, shown: before }, now, alone!)).toBeNull(); // nobody hunts it
+    expect(reason({ ...was, shown: before }, { ...now, living: 'hunters' }, alone!)).toBe(why);
+  });
 });

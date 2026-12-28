@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // Keeps the life of someone's island on the server as it is lived. Whoever comes ashore is told at once; the rest now and
 // then, since it would be lived again the same.
-import { type Ashore, type Coat, type Lives, Refusal, api } from '../../api';
+import { type Ashore, type Coat, type Dress, type Lives, Refusal, api } from '../../api';
 import { chapter, type Lived, type Page, worth } from '../chronicle';
 import type { Country } from '../country';
 import type { Landing, Moment } from '../ecosystem';
@@ -11,7 +11,7 @@ const EVERY = 20_000; // milliseconds between two times that what was lived is s
 
 /** A creature that came ashore, by its name on the server. */
 export type Settled = Landing & { creature: string };
-export type Kept = { country?: Country; landings: Settled[]; pages: Page[]; moments: number[]; last: Moment | null; coats: Lives['coats'] };
+export type Kept = { country?: Country; landings: (Settled & { skin: Dress })[]; pages: Page[]; moments: number[]; last: Moment | null; coats: Lives['coats'] };
 export type Server = Pick<typeof api, 'landed' | 'lived' | 'chosen'>;
 
 export async function recall({ land, landings, chapters, moments, last, coats }: Lives): Promise<Kept> {
@@ -31,7 +31,7 @@ export class Keeper {
   private sending: Promise<void> | null = null;
 
   /** `onTrouble` hears what goes wrong, and null when all is well again. */
-  constructor({ landings, moments }: Pick<Kept, 'landings' | 'moments'>, private readonly seed: number, private readonly onTrouble: (r: Refusal | null) => void, private readonly server: Server = api, private readonly now = () => performance.now()) {
+  constructor({ landings, moments }: { landings: readonly Settled[]; moments: number[] }, private readonly seed: number, private readonly onTrouble: (r: Refusal | null) => void, private readonly server: Server = api, private readonly now = () => performance.now()) {
     this.known = landings.length;
     this.moments = moments;
     this.sent = now();

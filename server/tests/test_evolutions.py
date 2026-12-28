@@ -355,3 +355,19 @@ def test_other_images_are_grown_in_place_of_these(visitor, how):
 def test_more_grow_from_a_photo_since_some_will_have_lost_it(visitor):
     grown = lambda **how: len(visitor.post("/api/first", json=how).json()["images"])
     assert grown(origin="photo") == 2 * grown(origin="chance")
+
+
+def test_two_kept_images_have_young_together_which_know_both(member):
+    a, b = (begin(member, origin="chance")[1]["generation"]["images"][0] for _ in range(2))
+    first, made = begin(member, shown=range(6), origin="kept", image=a["id"], mate=b["id"])
+    assert first["source"]["formula"] == a["formula"]
+    images = made["generation"]["images"]
+    assert {p for i in images for p in i["parents"]} == {a["id"], b["id"]}
+    assert any(set(i["parents"]) == {a["id"], b["id"]} for i in images)
+    assert [i["formula"] for i in first["images"]] == [i["formula"] for i in images]
+
+
+def test_nobody_crosses_an_image_with_someone_elses(member, browser):
+    mine, theirs = (begin(b, origin="chance")[1]["generation"]["images"][0]["id"] for b in (member, browser()))
+    r = member.post("/api/first", json={"origin": "kept", "image": mine, "mate": theirs})
+    assert r.status_code == 404 and r.json()["detail"]["code"] == "image_missing"

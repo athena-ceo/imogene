@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // The creatures someone has, and everything these can wear, as the screens need them.
 import { type Beast, type Dress, type Photo, api } from '../api';
-import { type Tone, tone } from '../naming';
+import { type Tone, propose, tone } from '../naming';
 import { pixels } from '../studio';
 import type { Words } from '../words';
 import { type Each, type Wearable, dress, gather as grown, grownWild } from '../world/garden';
@@ -75,6 +75,9 @@ function toneOf({ formula, tree, urls }: Cloth): Promise<Tone> {
   }
   return found;
 }
+
+/** A name for an image that nothing else the person keeps has. `id` tells it from others like it. */
+export const nameFor = async (c: Cloth, id: string, t: Words): Promise<string> => propose(t.naming, c.tree, await toneOf(c), id, (await api.kept()).map((k) => k.name));
 
 type Nameless = Pick<Kind, 'genes' | 'skin'> & { seed: number };
 const takenBy = (beasts: readonly Beast[], t: Words, but: readonly Pick<Kind, 'genes'>[]): string[] => [...Object.values(t.menagerie.names), ...beasts.filter((b) => !b.founder && !but.some((k) => same(b.genes, k.genes))).map((b) => b.name)];

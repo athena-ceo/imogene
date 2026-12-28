@@ -3,6 +3,7 @@
 import { createContext, useContext } from 'react';
 import type { Belongings, Refusal } from './api';
 import { GENES } from './drawing/catalogue';
+import type { Reason } from './ecosystem/census';
 import type { Doing } from './ecosystem/near/living';
 import type { Stage, Step } from './journey/stages';
 import type { Calling } from './creatures/calling';
@@ -62,10 +63,27 @@ const en = {
     yours: 'In the shape you gave it',
     alive: 'Your creatures live there',
     portraits: (n: number) => (n === 1 ? '1 portrait' : `${n} portraits`),
-    next: { images: 'Grow your first image', choose: 'Choose an image to keep', creatures: 'Dress a creature in an image', island: 'Shape your island with an image', life: 'Bring your island to life', more: 'Grow another image' } as Record<Step, string>,
+    next: { images: 'Grow your first image', choose: 'Choose an image to keep', creatures: 'Dress a creature in an image', island: 'Shape your island with an image', life: 'Bring your island to life', more: 'Grow another image', changed: 'See what became of it' } as Record<Step, string>,
     become: 'What could it become?',
     skinOf: (who: string) => `${who}’s skin`,
     shape: 'The shape of your island',
+    changed: (who: string) => `${who}’s skin has changed`,
+    homes: (n: number) => (n === 1 ? '1 pattern came home' : `${n} patterns came home`),
+    became: (who: string, what: string) => (what ? `Your image ${what} went ashore on ${who}. It isn’t the same pattern any more.` : `${who} no longer wears the pattern it came ashore in.`),
+    goRound: 'Your images go out to the island, and what survives comes back changed.', again: 'Meet the pattern again',
+  },
+  /** A pattern that came home from the island. */
+  homecoming: {
+    title: (name: string) => `${name} has come home`,
+    text: 'You didn’t draw it, and nobody chose it. It is what lived on your island. In your garden it is an image like any other: rename it, share it, or breed it.',
+    kept: (name: string) => `${name}, which you kept`,
+    ashore: (n: number) => (n === 1 ? '1 generation ashore' : `${n} generations ashore`),
+    open: 'Rename or share it',
+    grow: 'Grow its young with…', alone: 'Nothing else',
+    young: (name: string, mate: string | null) => (mate ? `The young of ${name} and ${mate}` : `The young of ${name}`),
+    choose: 'Choose the one you like. This time the choice is yours.', one: (n: number) => `Young ${n}`,
+    wears: (who: string) => `On ${who}, it would look like this`,
+    send: 'Send it ashore', partner: 'Choose another partner',
   },
   island: {
     put: 'Put it on the island',
@@ -126,7 +144,24 @@ const en = {
     count: (g: number, h: number) => `${g} ${g === 1 ? 'grazer' : 'grazers'}, ${h} ${h === 1 ? 'hunter' : 'hunters'}`,
     touch: 'Touch the island to come down among them.', coming: 'Coming down…',
     grazers: 'Grazers', hunters: 'Hunters', time: 'The history of the island', families: 'Families',
-    family: (name: string, n: number) => (n ? `${name}: ${n} alive. Go and see one` : `${name}: none left`),
+    family: (name: string, n: number) => `${name}’s family: ${n ? `${n} alive` : 'none left'}`,
+    familyOf: (name: string) => `${name}’s family`,
+    dressed: (name: string, skin: string) => `${name} (${skin})`,
+    skinAfter: (n: number) => `Its skin after ${n} ${n === 1 ? 'generation' : 'generations'}`,
+    given: (skin: string) => `The skin you gave it: ${skin}`, cameIn: (skin: string) => `The skin it came in: ${skin}`,
+    /** Why a family looks as it does, for those that are hunted and for those that hunt. */
+    reasons: {
+      hunted: { seen: 'Hunters see it from far away.', sorted: 'The easiest to see are caught first. The others live longer and have more young.', hidden: 'Hunters now walk past it. Its pattern is the one that lasted.' },
+      hunters: { seen: 'Its prey can see it from far away.', sorted: 'The hardest to see get closer to their prey. They live longer and have more young.', hidden: 'Its prey can no longer see it coming. Its pattern is the one that lasted.' },
+    } as Record<'hunted' | 'hunters', Record<Reason, string>>,
+    bring: 'Bring this pattern home', visit: 'Go and see one', back: 'Back to the family',
+    old: 'An old-fashioned one', oldWhy: 'It still wears what its family came ashore in. The others have changed since.',
+    landing: 'Ashore', today: 'Today',
+    arrived: {
+      title: (name: string) => `${name} and its new skin are ashore`,
+      text: 'You chose this skin because you liked it. The hunters will choose too. Come back in a few generations to see whose taste won.',
+      path: 'See the whole path', other: 'Send a different one',
+    },
     marks: {
       ashore: (names: string[]) => (names.length > 2 ? `${names.length} families come ashore` : `${names.join(' and ')} ${names.length > 1 ? 'come' : 'comes'} ashore`),
       gone: (names: string[]) => `The last of ${names.join(' and ')}`,
@@ -489,6 +524,7 @@ const en = {
         settle: ['Bring it to life', '*Life on the island* asks who will live there. Choose up to eight of your creatures, say who grazes and who hunts, and *Put them ashore*. Life goes on while you watch, and you find it again where you left it.'],
         watch: ['Come down among them', 'Touch the island to come down there, or let *See a hunt* and *See a birth* take you. Choose an animal to follow it. Time can be slowed or stopped, and you can go back to any moment of the island’s history.'],
         home: ['Bring one home', 'Over the generations, the animals change shape, and so does the image they wear. *Keep it in the menagerie* brings one home, with its skin and the line it comes from. Breed it, change its skin, or send it back.'],
+        round: ['Bring a pattern home', 'Touch a family, at the top of the island, to see what its skin has become since it came ashore, and what kept it that way. *Bring this pattern home* makes it an image of yours, which nobody drew or chose. Grow its young, alone or with an image you kept, and send the one you like ashore on the same creature.'],
       },
     },
     ideas: {
@@ -639,10 +675,26 @@ const fr: typeof en = {
     yours: 'À la forme que vous lui avez donnée',
     alive: 'Vos créatures y vivent',
     portraits: (n) => (n < 2 ? '1 portrait' : `${n} portraits`),
-    next: { images: 'Faire pousser une première image', choose: 'Choisir une image à garder', creatures: 'Habiller une créature d’une image', island: 'Donner à votre île la forme d’une image', life: 'Donner vie à votre île', more: 'Faire pousser une autre image' },
+    next: { images: 'Faire pousser une première image', choose: 'Choisir une image à garder', creatures: 'Habiller une créature d’une image', island: 'Donner à votre île la forme d’une image', life: 'Donner vie à votre île', more: 'Faire pousser une autre image', changed: 'Voir ce qu’elle est devenue' },
     become: 'Que pourrait-elle devenir ?',
     skinOf: (who) => `La peau de ${who}`,
     shape: 'La forme de votre île',
+    changed: (who) => `La peau de ${who} a changé`,
+    homes: (n) => (n < 2 ? '1 motif est revenu' : `${n} motifs sont revenus`),
+    became: (who, what) => (what ? `Votre image ${what} a débarqué sur le dos de ${who}. Ce n’est plus le même motif.` : `${who} ne porte plus le motif de son arrivée.`),
+    goRound: 'Vos images partent sur l’île, et ce qui survit en revient changé.', again: 'Revoir ce motif',
+  },
+  homecoming: {
+    title: (name) => `${name} est de retour`,
+    text: 'Vous ne l’avez pas dessinée, et personne ne l’a choisie. C’est ce qui a survécu sur votre île. Dans votre jardin, c’est une image comme les autres : renommez-la, partagez-la ou croisez-la.',
+    kept: (name) => `${name}, que vous avez gardée`,
+    ashore: (n) => (n < 2 ? `${n} génération sur l’île` : `${n} générations sur l’île`),
+    open: 'La renommer ou la partager',
+    grow: 'Faire pousser ses petits avec…', alone: 'Rien d’autre',
+    young: (name, mate) => (mate ? `Les petits de ${name} et de ${mate}` : `Les petits de ${name}`),
+    choose: 'Choisissez celui qui vous plaît. Cette fois, le choix est à vous.', one: (n) => `Petit ${n}`,
+    wears: (who) => `Sur ${who}, cela donnerait ceci`,
+    send: 'L’envoyer sur l’île', partner: 'Choisir un autre partenaire',
   },
   island: {
     put: 'La mettre sur l’île',
@@ -701,7 +753,23 @@ const fr: typeof en = {
     count: (g, h) => `${g} ${g < 2 ? 'brouteur' : 'brouteurs'}, ${h} ${h < 2 ? 'chasseur' : 'chasseurs'}`,
     touch: 'Touchez l’île pour descendre parmi eux.', coming: 'On descend…',
     grazers: 'Brouteurs', hunters: 'Chasseurs', time: 'L’histoire de l’île', families: 'Familles',
-    family: (name, n) => (n ? `${name} : ${n} en vie. Aller en voir un` : `${name} : plus aucun`),
+    family: (name, n) => `La famille de ${name} : ${n ? `${n} en vie` : 'plus aucun'}`,
+    familyOf: (name) => `La famille de ${name}`,
+    dressed: (name, skin) => `${name} (${skin})`,
+    skinAfter: (n) => `Sa peau après ${n} ${n < 2 ? 'génération' : 'générations'}`,
+    given: (skin) => `La peau que vous lui avez donnée : ${skin}`, cameIn: (skin) => `La peau de son arrivée : ${skin}`,
+    reasons: {
+      hunted: { seen: 'Les chasseurs le voient de très loin.', sorted: 'Les plus visibles sont pris les premiers. Les autres vivent plus longtemps et ont plus de petits.', hidden: 'Les chasseurs passent maintenant sans le voir. C’est ce motif qui a duré.' },
+      hunters: { seen: 'Ses proies le voient de très loin.', sorted: 'Les moins visibles s’approchent davantage de leurs proies. Ils vivent plus longtemps et ont plus de petits.', hidden: 'Ses proies ne le voient plus venir. C’est ce motif qui a duré.' },
+    },
+    bring: 'Rapporter ce motif', visit: 'Aller en voir un', back: 'Revenir à la famille',
+    old: 'Un ancien modèle', oldWhy: 'Il porte encore la peau que sa famille avait en débarquant. Les autres ont changé depuis.',
+    landing: 'Débarquement', today: 'Aujourd’hui',
+    arrived: {
+      title: (name) => `${name} débarque avec sa nouvelle peau`,
+      text: 'Vous avez choisi cette peau parce qu’elle vous plaît. Les chasseurs choisiront aussi. Revenez dans quelques générations voir quel goût l’a emporté.',
+      path: 'Voir tout le chemin', other: 'En envoyer un autre',
+    },
     marks: {
       ashore: (names) => (names.length > 2 ? `${names.length} familles débarquent` : `${names.join(' et ')} ${names.length > 1 ? 'débarquent' : 'débarque'}`),
       gone: (names) => `Fin de la famille de ${names.join(' et de ')}`,
@@ -1145,6 +1213,7 @@ const fr: typeof en = {
         settle: ['Donnez-lui vie', '*La vie sur l’île* demande qui va y vivre. Choisissez jusqu’à huit de vos créatures, dites qui broute et qui chasse, puis *Les débarquer*. La vie suit son cours tant que vous regardez, et vous la retrouvez où vous l’avez laissée.'],
         watch: ['Descendez parmi eux', 'Touchez l’île pour y descendre, ou laissez *Voir une chasse* et *Voir une naissance* vous y mener. Choisissez un animal pour le suivre. Le temps se ralentit ou s’arrête, et vous pouvez revenir à n’importe quel moment de l’histoire de l’île.'],
         home: ['Ramenez-en un', 'Au fil des générations, les animaux changent de forme, et l’image qu’ils portent aussi. *Le garder dans la ménagerie* en ramène un, avec sa peau et la lignée dont il vient. Faites-le se reproduire, changez sa peau, ou renvoyez-le sur l’île.'],
+        round: ['Rapportez un motif', 'Touchez une famille, en haut de l’île, pour voir ce que sa peau est devenue depuis son débarquement, et pourquoi. *Rapporter ce motif* en fait une de vos images, que personne n’a dessinée ni choisie. Faites naître ses petits, seule ou avec une image que vous avez gardée, et envoyez sur l’île celui qui vous plaît, sur la même créature.'],
       },
     },
     ideas: {

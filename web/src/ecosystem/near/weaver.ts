@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // The images that animals wear on someone's own island: the server breeds them, and remembers which each kind chose.
-import { type Dress, type Lives, Refusal, api } from '../../api';
+import { type Dress, type Lives, Refusal, type Stay, api } from '../../api';
 import type { Cloth } from '../../creatures/garden';
 import { asIs } from '../../photo';
 import type { Weaver } from './coats';
@@ -12,7 +12,7 @@ export class OwnWeaver implements Weaver {
   private known: Map<number, Lives['coats'][number]['image']>;
   private kinds = new Map<string, number>(); // by what they wear
 
-  constructor(coats: Lives['coats'], private readonly keeper: Pick<Keeper, 'chosen' | 'flush'>, private readonly server: Pick<typeof api, 'young' | 'brought'> = api) {
+  constructor(coats: Lives['coats'], private readonly keeper: Pick<Keeper, 'chosen' | 'flush'>, private readonly server: Pick<typeof api, 'young' | 'brought' | 'home'> = api) {
     this.known = new Map(coats.map(({ kind, image }) => [kind, image]));
   }
 
@@ -40,9 +40,16 @@ export class OwnWeaver implements Weaver {
 
   /** What a creature that comes home wears: an image of the person's own from then on, or what its ancestor came ashore with. */
   home = async (skin: Cloth, first: Dress): Promise<Dress> => {
-    const kind = this.kinds.get(skin.id);
-    if (kind === undefined) return first;
-    await this.keeper.flush();
-    return this.server.brought(kind);
+    const kind = await this.told(skin);
+    return kind === undefined ? first : this.server.brought(kind);
   };
+  /** The image of a family comes home by itself, to be kept under a name. */
+  bring = async (skin: Cloth, name: string, stay: Stay): Promise<string> => (await this.server.home((await this.told(skin))!, name, stay)).image;
+
+  /** The kind that wears an image, once the server knows that it does; none for what came ashore as it is. */
+  private async told(skin: Cloth): Promise<number | undefined> {
+    const kind = this.kinds.get(skin.id);
+    if (kind !== undefined) await this.keeper.flush();
+    return kind;
+  }
 }

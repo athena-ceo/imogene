@@ -3,20 +3,25 @@
 // from among them, at any moment of their history.
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import { Refusal } from '../api';
-import { type Kind, type Wardrobe, nursery, whole } from '../creatures/home';
+import { faceOf } from '../creatures/faces';
+import type { Cloth } from '../creatures/garden';
+import { type Kind, type Wardrobe, called, dressOf, nursery, whole } from '../creatures/home';
+import { type Census, type Lead, reason } from '../ecosystem/census';
 import type { Country } from '../ecosystem/country';
 import type { Landing } from '../ecosystem/ecosystem';
-import type { Coming, Heard, Living, Look, One, Past, Settler } from '../ecosystem/near/living';
-import { GRAZERS, HUNTERS, timeline } from '../ecosystem/near/timeline';
+import type { Coming, Fashion, Heard, Living, Look, One, Past, Settler } from '../ecosystem/near/living';
+import { GRAZERS, HUNTERS, TILE, ribbon, timeline } from '../ecosystem/near/timeline';
 import type { Where } from '../ecosystem/near/view';
 import { membrane, outline } from '../membrane';
-import { Link, Trouble, Waiting, useWork } from '../pieces';
-import type { Place } from '../place';
+import { Link, Picture, Trouble, Waiting, useWork } from '../pieces';
+import { type Place, type Settling, cameFrom } from '../place';
+import { paint } from '../studio';
 import { useWords } from '../words';
 
 const MOST = 8; // creatures that come ashore together
 const PROPOSED = 6;
 const NARROW = 860;
+const SKIN = 104; // pixels, on the card of a family
 
 /** What it takes to show a life. `kinds` are the creatures that may come ashore. */
 export type Alive = { seed: number; where: Where; past: Past; settlers: Settler[]; kinds: Kind[]; wardrobe: Wardrobe; keeping?: Keeping };
@@ -26,34 +31,57 @@ export type Keeping = Pick<Heard, 'onLived' | 'fetch' | 'weaver'> & {
   again: () => void;
   invite: (keys: string[]) => Promise<void>;
   onLanded: (landings: (Landing & { key: string })[], country: Country) => void;
-  /** Keeps an animal, with the kinds between it and the creature of that key, and says where it can be seen. */
-  keep: (key: string, line: Awaited<ReturnType<Living['line']>>) => Promise<Place>;
+  /** Keeps an animal, with the kinds between it and the creature that came ashore, and says where it can be seen. */
+  keep: (from: Settler, line: Awaited<ReturnType<Living['line']>>) => Promise<Place>;
+  /** Keeps what a family wears as an image, and says where that can be seen. */
+  bring: (skin: Cloth, lead: Lead) => Promise<Place>;
 };
 
-/** `first` is the creature that one came from, chosen already. */
-export function Life({ alive, first, onChosen, children }: { alive: Alive | null; first: string | null; onChosen?: () => void; children: React.ReactNode }) {
+/** `first` is the creature that one came from, chosen already, or to land at once if it is said how it lives. `open` is the family one
+ * came to see. */
+type Shown = { alive: Alive | null; first: string | null; lands?: Settling; open?: number; onChosen?: () => void; onBrought?: (there: Place) => void; children: React.ReactNode };
+export function Life({ alive, first, lands, open, onChosen, onBrought, children }: Shown) {
   const t = useWords();
   const say = t.life;
   const { busy, trouble, work } = useWork();
   const [living, stage, look, unseen] = useLiving(alive);
   const [settlers, setSettlers] = useState<Settler[]>([]);
   const [choosing, setChoosing] = useState(false);
+  const [family, setFamily] = useState<number | null>(null); // whose card is open
+  const [arrived, setArrived] = useState<string | null>(null); // who has just come back in another skin
   useEffect(() => {
     if (!alive || !living) return;
     setSettlers(alive.settlers);
     setChoosing(!alive.past.landings.length);
-  }, [alive, living]);
+    setFamily(alive.settlers.find((s) => s.line === open)?.line ?? null);
+  }, [alive, living]); // eslint-disable-line
+  const landed = useRef(false);
   useEffect(() => {
-    if (living && first) setChoosing(true);
-  }, [living, first]);
+    if (!living || !first) return;
+    const kind = alive!.kinds.find((k) => k.key === first);
+    if (!lands || !kind) return setChoosing(true);
+    if (landed.current) return;
+    landed.current = true;
+    land([{ kind, hunts: lands === 'hunts' }], alive!.settlers);
+    setArrived(kind.name);
+  }, [living, first]); // eslint-disable-line
   const faces = useFaces(living, alive);
   const [small, setSmall] = useState(() => innerWidth < NARROW); // on a phone it would hide what one came to see
   const strip = useRef<HTMLCanvasElement>(null);
   const of = (line: number): Settler | undefined => settlers.find((s) => s.line === line);
-  const nameOf = (line: number): string => of(line)?.name ?? '';
+  /** Two families of one creature are told apart by what they came in. */
+  const nameOf = (line: number): string => {
+    const its = of(line);
+    if (!its) return '';
+    return settlers.some((s) => s.name === its.name && s !== its) ? say.dressed(its.name, called(its.skin, t)) : its.name;
+  };
+  const fashions = living && family !== null ? living.family(family) : [];
+  const tile = useTiles();
   const [kept, setKept] = useState<Record<number, Place>>({}); // kinds that went to the menagerie
   useEffect(() => {
-    if (look && living && strip.current) timeline(strip.current, living.chronicle, look.tick, say, nameOf);
+    if (!look || !living || !strip.current) return;
+    if (fashions.length) ribbon(strip.current, fashions, living.chronicle, look.tick, say, tile);
+    else timeline(strip.current, living.chronicle, look.tick, say, nameOf);
   });
   useEffect(() => {
     if (!living) return;
@@ -68,10 +96,16 @@ export function Life({ alive, first, onChosen, children }: { alive: Alive | null
     return () => removeEventListener('keydown', key);
   }, [living]);
 
-  const land = (kinds: { kind: Kind; hunts: boolean }[]): void => {
+  // whoever is touched on the island is shown in place of the family
+  useEffect(() => {
+    if (look?.one) setFamily(null), setArrived(null);
+  }, [look?.one?.id]); // eslint-disable-line
+
+  const land = (kinds: { kind: Kind; hunts: boolean }[], settlers: Settler[]): void => {
     if (!living || !alive) return;
-    // whoever comes back joins its family
-    const coming = kinds.map(({ kind, hunts }, k): Coming => ({ line: settlers.find((s) => s.key === kind.key)?.line ?? settlers.length + k + 1, key: kind.key, name: kind.name, creature: whole(kind, alive.wardrobe), skin: kind.skin, hunts }));
+    const last = Math.max(0, ...settlers.map((s) => s.line));
+    // whoever comes back joins its family, unless it wears something else by now
+    const coming = kinds.map(({ kind, hunts }, k): Coming => ({ line: settlers.find((s) => faceOf(s) === faceOf(kind))?.line ?? last + k + 1, key: kind.key, name: kind.name, creature: whole(kind, alive.wardrobe), skin: kind.skin, hunts }));
     void work(async () => {
       await alive.keeping?.invite(coming.map((c) => c.key));
       setSettlers([...settlers, ...coming.filter((c) => !settlers.some((s) => s.line === c.line))]);
@@ -86,7 +120,7 @@ export function Life({ alive, first, onChosen, children }: { alive: Alive | null
   };
   const keep = (one: One): void =>
     void work(async () => {
-      const there = await alive!.keeping!.keep(of(one.line)!.key, await living!.line(one.kind));
+      const there = await alive!.keeping!.keep(of(one.line)!, await living!.line(one.kind));
       setKept((k) => ({ ...k, [one.kind]: there }));
     });
 
@@ -94,31 +128,47 @@ export function Life({ alive, first, onChosen, children }: { alive: Alive | null
   const [grazers, hunters] = census ? [census.count.grazers + census.count.both, census.count.hunters] : [0, 0];
   const lively = living && look && settlers.length > 0 && !choosing;
   const below = look?.there === 'below';
+  const fashion = look && (fashions.findLast((f) => f.tick <= look.tick) ?? fashions[0]);
+  // an animal of the first kind, when most of its family wear something else
+  const old = !!look?.one && !look.one.branched && !!living && living.family(look.one.line).findLast((f) => f.tick <= look.tick)?.skin.id !== of(look.one.line)?.skin.id;
   return (
     <main className={`isle life${living ? '' : ' rising'}`}>
       <div className="sea" ref={stage} />
       {children}
       <Trouble with={unseen ?? trouble} />
-      {living && choosing && alive && <Who kinds={alive.kinds} faces={faces} first={first} more={settlers.length > 0} onLand={land} onShut={shut} busy={busy} />}
+      {living && choosing && alive && <Who kinds={alive.kinds} faces={faces} first={first} more={settlers.length > 0} onLand={(who) => land(who, settlers)} onShut={shut} busy={busy} />}
       {lively && (
         <>
           <p className="when" role="status">
             {look.now === 0 ? say.first : grazers + hunters === 0 ? say.empty : `${say.generation(Math.round(census!.generation))} · ${say.count(grazers, hunters)}`}
           </p>
           <div className="families" role="group" aria-label={say.families}>
-            {settlers.map(({ line, key, name }) => {
+            {settlers.map((s) => {
+              const { line, name } = s;
               const n = census?.lines[line] ?? 0;
               return (
-                <button key={line} aria-label={say.family(name, n)} title={name} disabled={!n} onClick={() => living.meet(line)}>
-                  <Face name={name} url={faces[key]} />
+                <button key={line} aria-label={say.family(nameOf(line), n)} title={nameOf(line)} aria-pressed={line === family} disabled={!n} onClick={() => (setArrived(null), setFamily(line === family ? null : line))}>
+                  <Face name={name} url={faces[faceOf(s)]} />
                   {n}
                 </button>
               );
             })}
           </div>
-          {look.one ? <Followed look={look} living={living} small={small} onSmall={setSmall} name={nameOf(look.one.line)}>
+          {arrived && family === null && <Arrived name={arrived} onMore={() => setChoosing(true)} />}
+          {family !== null && fashion ? (
+            <Family fashions={fashions} at={fashion} name={nameOf(family)} first={of(family)!.skin} count={living.chronicle.page(fashion.tick)!.census} onShut={() => setFamily(null)}>
+              {alive?.keeping && fashion.lead && fashion.skin.id !== of(family)!.skin.id && (
+                <button className="go" disabled={busy} onClick={() => void work(async () => onBrought?.(await alive.keeping!.bring(fashion.skin, fashion.lead!)))}>
+                  {say.bring}
+                </button>
+              )}
+              <button className="quiet" onClick={() => (living.meet(family), setFamily(null))}>
+                {say.visit}
+              </button>
+            </Family>
+          ) : look.one ? <Followed look={look} living={living} small={small} onSmall={setSmall} name={nameOf(look.one.line)} old={old} onFamily={() => (living.leave(), setFamily(look.one!.line))}>
               {alive?.keeping && look.one.branched && (kept[look.one.kind] ? <Link to={kept[look.one.kind]!}>{say.kept}</Link> : <button disabled={busy} onClick={() => keep(look.one!)}>{say.keep}</button>)}
-            </Followed> : !below && <p className="hint">{look.there === 'coming' ? say.coming : say.touch}</p>}
+            </Followed> : !below && !arrived && <p className="hint">{look.there === 'coming' ? say.coming : say.touch}</p>}
           <footer>
             <div className="acts">
               <button onClick={living.play}>{look.playing ? say.pause : say.play}</button>
@@ -137,12 +187,14 @@ export function Life({ alive, first, onChosen, children }: { alive: Alive | null
                 <button onClick={() => setChoosing(true)}>{say.more}</button>
               )}
               <Tempo key={String(below)} living={living} where={below ? 'below' : 'above'} />
-              <p className="key">
-                <i style={{ background: GRAZERS }} />
-                {say.grazers}
-                <i style={{ background: HUNTERS }} />
-                {say.hunters}
-              </p>
+              {!fashions.length && (
+                <p className="key">
+                  <i style={{ background: GRAZERS }} />
+                  {say.grazers}
+                  <i style={{ background: HUNTERS }} />
+                  {say.hunters}
+                </p>
+              )}
             </div>
             <div className="time">
               <canvas ref={strip} />
@@ -169,24 +221,67 @@ function Tempo({ living, where }: { living: Living; where: 'above' | 'below' }) 
   );
 }
 
-function Followed({ look: { one }, living, small, onSmall, name, children }: { look: Look; living: Living; small: boolean; onSmall: (on: boolean) => void; name: string; children: React.ReactNode }) {
+/** What a family wears at the moment one is at, and why it does. */
+function Family({ fashions, at: { skin, lead }, name, first, count, onShut, children }: { fashions: Fashion[]; at: Fashion; name: string; first: Cloth; count: Census; onShut: () => void; children: React.ReactNode }) {
+  const t = useWords();
+  const say = t.life;
+  const was = fashions.find((f) => f.lead)?.lead;
+  const why = was && lead && reason(was, lead, count);
+  const changed = skin.id !== first.id;
+  return (
+    <section className="one family" aria-label={say.familyOf(name)}>
+      <button className="fold" aria-expanded onClick={onShut}>
+        <h2>{say.familyOf(name)}</h2>
+        <i />
+      </button>
+      <div className="now">
+        <span className="organ" key={skin.id}>
+          <Picture tree={skin.tree} width={SKIN} height={SKIN} photos={skin.urls} />
+        </span>
+        <b>{changed && lead ? say.skinAfter(Math.round(lead.generation)) : ('own' in dressOf(first) ? say.cameIn : say.given)(called(first, t))}</b>
+      </div>
+      {why && <p>{say.reasons[lead.living === 'hunters' ? 'hunters' : 'hunted'][why]}</p>}
+      <div className="doings">{children}</div>
+    </section>
+  );
+}
+
+/** A creature is ashore again in the skin one has just chosen for it. */
+function Arrived({ name, onMore }: { name: string; onMore: () => void }) {
+  const say = useWords().life.arrived;
+  const from = cameFrom();
+  return (
+    <section className="one arrived" role="status">
+      <h2>{say.title(name)}</h2>
+      <p>{say.text}</p>
+      <div>
+        <Link to={{ screen: 'home' }}>{say.path}</Link>
+        {from?.screen === 'return' ? <Link back to={from}>{say.other}</Link> : <button onClick={onMore}>{say.other}</button>}
+      </div>
+    </section>
+  );
+}
+
+function Followed({ look: { one }, living, small, onSmall, name, old, onFamily, children }: { look: Look; living: Living; small: boolean; onSmall: (on: boolean) => void; name: string; old: boolean; onFamily: () => void; children: React.ReactNode }) {
   const say = useWords().life;
   const { diet, doing, lived, generation, other, young, parent } = one!;
   return (
     <section className={`one${small ? ' small' : ''}`}>
       <button className="fold" aria-expanded={!small} onClick={() => onSmall(!small)}>
-        <h2>{say.one[diet]}</h2>
+        <h2>{old ? say.old : say.one[diet]}</h2>
         <i />
       </button>
       <p className="doing">{say.doing[doing]}</p>
       {!small && (
         <>
           <p>{say.of(name, generation)}</p>
+          {old && <p>{say.oldWhy}</p>}
           <p>{say.lived(lived)}</p>
           <div>
             {other && <button onClick={living.about}>{say[other]}</button>}
             {young && <button onClick={living.young}>{say.young}</button>}
             {parent && <button onClick={living.parent}>{say.parent}</button>}
+            <button onClick={onFamily}>{say.back}</button>
             {children}
             <button onClick={living.leave}>{say.leave}</button>
           </div>
@@ -207,7 +302,7 @@ function Face({ name, url }: { name: string; url?: string }) {
 /** Which creatures come ashore. Some are proposed: the latest, of which the one with the sharpest teeth hunts. */
 function Who({ kinds, faces, first, more, busy, onLand, onShut }: { kinds: Kind[]; faces: Record<string, string>; first: string | null; more: boolean; busy: boolean; onLand: (who: { kind: Kind; hunts: boolean }[]) => void; onShut: () => void }) {
   const say = useWords().life;
-  const [chosen, setChosen] = useState<Record<string, 'grazes' | 'hunts'>>(() => {
+  const [chosen, setChosen] = useState<Record<string, Settling>>(() => {
     if (first) return { [first]: 'grazes' };
     const some = more ? [] : kinds.slice(-PROPOSED);
     const [hunter] = some.toSorted((a, b) => b.genes.mouth.bite - a.genes.mouth.bite);
@@ -220,12 +315,13 @@ function Who({ kinds, faces, first, more, busy, onLand, onShut }: { kinds: Kind[
       <h2>{more ? say.whoMore : say.who}</h2>
       <p>{say.invite}</p>
       <div className="choices">
-        {kinds.map(({ key, name }) => {
+        {kinds.map((kind) => {
+          const { key, name } = kind;
           const its = chosen[key];
           return (
             <div key={key} className={its ? 'in' : ''}>
               <button aria-pressed={!!its} disabled={!its && many >= MOST} onClick={() => turn(key)}>
-                <Face name={name} url={faces[key]} />
+                <Face name={name} url={faces[faceOf(kind)]} />
                 {name}
               </button>
               {its && (
@@ -262,7 +358,7 @@ function useFaces(living: Living | null, alive: Alive | null): Record<string, st
     if (!living || !alive) return;
     let gone = false;
     void (async () => {
-      const wanted = [...alive.kinds.map((k) => ({ key: k.key, creature: whole(k, alive.wardrobe), skin: k.skin })), ...alive.settlers.filter((s) => !alive.kinds.some((k) => k.key === s.key))];
+      const wanted = [...alive.kinds.map((k) => ({ key: faceOf(k), creature: whole(k, alive.wardrobe), skin: k.skin })), ...alive.settlers.map((s) => ({ ...s, key: faceOf(s) })).filter((s) => !alive.kinds.some((k) => faceOf(k) === s.key))];
       const born = wanted.map(({ creature }) => nursery().ask({ kind: 'flesh', creature }));
       for (const [k, { key, skin }] of wanted.entries()) {
         const body = await born[k]!;
@@ -275,6 +371,29 @@ function useFaces(living: Living | null, alive: Alive | null): Record<string, st
     return () => void (gone = true);
   }, [living, alive]);
   return faces;
+}
+
+/** Skins ready to be laid along a ribbon, each drawn once: with its reverse beside and under it, it goes on without a seam. */
+function useTiles(): (skin: Cloth) => HTMLCanvasElement | undefined {
+  const tiles = useRef(new Map<string, HTMLCanvasElement | null>()); // null while it is being drawn
+  return ({ id, tree, urls }) => {
+    const all = tiles.current;
+    if (!all.has(id)) {
+      all.set(id, null);
+      const one = document.createElement('canvas');
+      void paint(one, tree, TILE, TILE, urls).then(() => {
+        const { width: w, height: h } = one;
+        const four = Object.assign(document.createElement('canvas'), { width: 2 * w, height: 2 * h });
+        const g = four.getContext('2d')!;
+        for (const [x, y] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const) {
+          g.setTransform(x, 0, 0, y, x < 0 ? 2 * w : 0, y < 0 ? 2 * h : 0);
+          g.drawImage(one, 0, 0);
+        }
+        all.set(id, four);
+      }, () => undefined);
+    }
+    return all.get(id) ?? undefined;
+  };
 }
 
 /** The island and its life on the screen, for as long as the screen is there. The code that draws it is only fetched here. */

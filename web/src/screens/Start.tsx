@@ -30,9 +30,9 @@ function Written({ text, wrong, onType }: { text: string; wrong?: Partial<Mistak
   );
 }
 
-/** What would grow, sorted for showing. Nothing is saved yet. */
-export async function firstOf(asked: Beginning, pair: Pair): Promise<First> {
-  const answer = await api.first(asked);
+/** What would grow, sorted for showing, the same for the same seed. Nothing is saved yet. */
+export async function firstOf(asked: Beginning, pair: Pair, seed?: number): Promise<First> {
+  const answer = await api.first(asked, seed);
   const photos = photosOf(pair, answer.source ? [answer.source, ...answer.images] : answer.images);
   const sorted = fill(await sort(answer.images.map((i) => i.tree), photos));
   return { ...answer, sorted, asked, photos, ratio: await ratio(photos) };

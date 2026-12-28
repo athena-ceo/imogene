@@ -159,7 +159,7 @@ export class Ecosystem {
   }
 
   /** How far off this one can be made out, against one in plain sight, when it moves at such a pace. */
-  private plain(a: Animal, k: number, pace: number): number {
+  plain(a: Animal, k: number, pace: number): number {
     const { ground, laws } = this;
     const off = laws.hiding ? clamp(unblended(a.genes, ground, k, laws.woven) / laws.plain) : 1;
     const shows = off + (1 - off) * laws.stirs * pace;

@@ -16,6 +16,20 @@ export function spots(width: number, height: number, on: number, many = 5): { at
   return { narrow: false, tall: height, at: all.map((k) => ({ x: width * (EDGE + k * between), y: height * WAVE[k % 2]!, size: base * (k === on ? GREW : SMALL) })) };
 }
 
+const [HANG, CALL] = [62, 112]; // how far a strand hangs, and what is said at the foot of the page
+/** What came home: from Life back to the images, under all that is written below the parts (`lows`), or along the left edge of a
+ * narrow screen. */
+export function strand([images, creature, island, life]: Spot[], lows: number[], tall: number, narrow: boolean): string {
+  if (narrow) {
+    const [x, y] = [life!.x - life!.size * 0.42, life!.y + life!.size * 0.3];
+    return `M${x} ${y}C16 ${y} 16 ${y - 60} 16 ${(y + images!.y) / 2}S14 ${images!.y} ${Math.max(4, images!.x - images!.size / 2 - 4)} ${images!.y}`;
+  }
+  const low = Math.max(...lows.slice(0, 4));
+  const deep = Math.max(low + 20, Math.min(low + HANG, tall - CALL));
+  const to = lows[0]! + 14;
+  return `M${life!.x} ${lows[3]! + 14}C${life!.x} ${deep} ${island!.x + 80} ${deep} ${island!.x} ${deep}S${creature!.x} ${deep + 12} ${(creature!.x + images!.x) / 2 + 20} ${deep}S${images!.x} ${(to + deep) / 2 + 10} ${images!.x} ${to}`;
+}
+
 /** The stem from one to the next. */
 export function stem(a: Spot, b: Spot, narrow: boolean): string {
   const [x, y] = [(a.x + b.x) / 2, (a.y + b.y) / 2];

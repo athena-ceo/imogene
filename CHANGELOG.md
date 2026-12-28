@@ -6,6 +6,14 @@
 
 ### 2026-12-28
 
+- **What survives on the island comes back to the garden** (Harley): touching a family opens a card with what its skin has become, why, and a
+  ribbon of all its skins since it came ashore. « Bring this pattern home » keeps that image under a name of its own, on a page that says
+  where it has been (`screens/Return.tsx`, `homecoming`, migration 0021). There it has young, alone or with an image that was kept, and the one
+  that is chosen goes ashore on the same creature. A family is therefore met with « Go and see one », and no longer by touching it once.
+- The opening page says when a family's skin has changed, and draws the way back from Life to Images once a pattern has come home.
+- Each creature that came ashore keeps on the island the skin that it wore then, whatever it is dressed in since.
+- Fixed: families that came ashore after others had rejoined theirs could be given the number of one that was there.
+- The test that an animal shows its own pattern no longer asks for two drawings to be the same to the last dot, which some graphics cards do not give.
 - **A name never comes into the field under one's hands** (`screens/taking.tsx`): whoever was in the empty name of an image before it had been
   proposed, or read from the garden, had it mixed with what they wrote (« EmbersTabby »). It now waits until they leave the field. This
   is what made a test of the menagerie fail on GitHub on 2026-12-27.
