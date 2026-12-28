@@ -165,7 +165,7 @@ class Offer(ImageOut):
     gene: str
 
 
-def _read(text: str) -> Node:
+def readable(text: str) -> Node:
     try:
         return parse(text).node
     except ExpressionError as e:
@@ -175,7 +175,7 @@ def _read(text: str) -> Node:
 @router.post("/offers")
 def offered(p: Place) -> list[Offer]:
     """The genes that fit at a place in a formula, each as the whole image it would give."""
-    root, path = _read(p.text), tuple(map(int, p.path.split(".")))
+    root, path = readable(p.text), tuple(map(int, p.path.split(".")))
     try:
         get(root, path)
     except IndexError:
@@ -192,6 +192,6 @@ def keep(db: Database, person: Welcome) -> Planted:
     """Make an image of what is written, to be named and kept."""
     d = next(iter(_steps(db, person, 1)), None) or Draft(text=START)
     came = my_individual(db, person, d.image_id) if d.image_id else None
-    root = planted(db, person, _read(d.text), (d.photo_id, d.photo2_id), came)
+    root = planted(db, person, readable(d.text), (d.photo_id, d.photo2_id), came)
     db.commit()
     return Planted(image=root.id)

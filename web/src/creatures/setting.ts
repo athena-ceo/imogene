@@ -26,7 +26,7 @@ export type Place = {
 };
 /** What such a place wears, and how it is made once that is ready. */
 export type Somewhere = { worn: Readonly<Record<string, Image>>; made: (skins: Skins<string>) => Place };
-const cloth = ({ formula, tree, photos }: Named): Image => ({ formula, tree, photos, motion: BREATHING });
+export const cloth = ({ formula, tree, photos }: Named): Image => ({ formula, tree, photos, motion: BREATHING });
 const NEAR = 0.1;
 
 export class Setting {

@@ -12,7 +12,7 @@ export const country: Country = survey({
 });
 export const middle = { x: WIDE / 2, y: WIDE / 2 };
 /** Usual genes but for those that are said. */
-export const like = (some: Partial<Record<Gene, number>>): number[] => GENES.map((g) => Math.fround(some[g] ?? { diet: 0.12, size: 0.25, speed: 0.35, sight: 0.25, view: 0.3, fear: 0.2, apart: 0.1, along: 0.5, together: 0.5, coat: 0.5, hide: 0.1, gift: 0.4, taste: 0.5 }[g]));
+export const like = (some: Partial<Record<Gene, number>>): number[] => GENES.map((g) => Math.fround(some[g] ?? { diet: 0.12, size: 0.25, speed: 0.35, sight: 0.25, view: 0.3, fear: 0.2, apart: 0.1, along: 0.5, together: 0.5, coat: 0.5, coarse: 0.4, strong: 0.5, hide: 0.1, gift: 0.4, taste: 0.5 }[g]));
 export const coming = (line: number, at: number, some: Partial<Record<Gene, number>>, many = 16): Landing => {
   const genes = like(some);
   return { line, at, genes, many, ...ashore(country, genes, middle) };

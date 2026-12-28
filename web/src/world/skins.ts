@@ -35,8 +35,8 @@ export class Skins<Place extends string = Role> {
   }
 
   /** Get the graphics card ready for every image, while the page goes on. */
-  async prepare(): Promise<void> {
-    await this.engine.prepare(Object.values<Image>(this.worn).flatMap(({ tree }) => [coloured(tree), raised(tree)]));
+  async prepare(images: readonly Image[] = Object.values<Image>(this.worn)): Promise<void> {
+    await this.engine.prepare(images.flatMap(({ tree }) => [coloured(tree), raised(tree)]));
   }
 
   /** Give the graphics card back. */
@@ -66,24 +66,28 @@ export class Skins<Place extends string = Role> {
     this.renderer.initTexture(t);
   }
 
+  private surface(role: Place, kind: keyof Skin, size: number): THREE.Texture {
+    const key = `${role} ${kind}`;
+    let known = this.known.get(key);
+    if (!known) {
+      const map = this.texture(this.engine, kind === 'map');
+      const draw = (): void => {
+        const image = this.worn[role];
+        this.with(this.engine, image).large((kind === 'map' ? coloured : raised)(image.tree), size, size);
+        this.keep(map);
+      };
+      draw();
+      this.known.set(key, (known = { role, draw, map }));
+    }
+    return known.map;
+  }
   /** A whole image as a surface. */
   skin(role: Place, size = this.size): Skin {
-    const make = (kind: 'map' | 'bumpMap'): THREE.Texture => {
-      const key = `${role} ${kind}`;
-      let known = this.known.get(key);
-      if (!known) {
-        const map = this.texture(this.engine, kind === 'map');
-        const draw = (): void => {
-          const image = this.worn[role];
-          this.with(this.engine, image).large((kind === 'map' ? coloured : raised)(image.tree), size, size);
-          this.keep(map);
-        };
-        draw();
-        this.known.set(key, (known = { role, draw, map }));
-      }
-      return known.map;
-    };
-    return { map: make('map'), bumpMap: make('bumpMap') };
+    return { map: this.colour(role, size), bumpMap: this.surface(role, 'bumpMap', size) };
+  }
+  /** Its colour alone. */
+  colour(role: Place, size = this.size): THREE.Texture {
+    return this.surface(role, 'map', size);
   }
 
   wearing(role: Place): Image {
@@ -127,6 +131,13 @@ export class Skins<Place extends string = Role> {
     this.with(this.engine, image).large(as(image.tree), size, size);
     const [whole] = this.engine.read(1, size, size, 1);
     return whole!;
+  }
+
+  /** The colours of some images made from the same photos, very small, without preparing any of them. */
+  small(images: readonly Image[], size: number): Uint8Array[] {
+    if (!images.length) return [];
+    this.with(this.engine, images[0]!).sheet(images.map(({ tree }) => coloured(tree)), size, size, images.length);
+    return this.engine.read(images.length, size, size, images.length);
   }
 
   /** The form of an image as heights. */

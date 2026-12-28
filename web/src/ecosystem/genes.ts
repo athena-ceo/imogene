@@ -3,8 +3,8 @@
 // is worth is said here once. Nothing here draws.
 import type { Chance } from '../creatures/exact';
 
-/** In the order they are kept in. The herd's three rules are Craig Reynolds's (1987), each with a strength of its own. */
-export const GENES = ['diet', 'size', 'speed', 'sight', 'view', 'fear', 'apart', 'along', 'together', 'coat', 'hide', 'gift', 'taste'] as const;
+/** In the order they are kept in. A coat has a shade, then a pattern: how `coarse` it is, and how `strong` against the shade. The herd's three rules are Craig Reynolds's (1987), each with a strength of its own. */
+export const GENES = ['diet', 'size', 'speed', 'sight', 'view', 'fear', 'apart', 'along', 'together', 'coat', 'coarse', 'strong', 'hide', 'gift', 'taste'] as const;
 export type Gene = (typeof GENES)[number];
 export const G = Object.fromEntries(GENES.map((g, i) => [g, i])) as Record<Gene, number>;
 export const COUNT = GENES.length;
@@ -41,6 +41,7 @@ export const flesh = (g: Genome): number => skill(g[G.diet]!);
 /** Following and gathering can also be the opposite: going one's own way, and keeping away. */
 export const signed = (v: number): number => 2 * v - 1;
 
+const PATTERNED = 0.2;
 /** How unlike two are, in what is seen and in what they eat. */
-export const unlike = (a: Genome, b: Genome): number => Math.abs(a[G.diet]! - b[G.diet]!) + 0.7 * Math.abs(a[G.size]! - b[G.size]!) + 0.5 * Math.abs(a[G.coat]! - b[G.coat]!);
+export const unlike = (a: Genome, b: Genome): number => Math.abs(a[G.diet]! - b[G.diet]!) + 0.7 * Math.abs(a[G.size]! - b[G.size]!) + 0.5 * Math.abs(a[G.coat]! - b[G.coat]!) + PATTERNED * (Math.abs(a[G.coarse]! - b[G.coarse]!) + Math.abs(a[G.strong]! - b[G.strong]!));
 export const alike = (a: Genome, b: Genome): boolean => unlike(a, b) < 0.25;

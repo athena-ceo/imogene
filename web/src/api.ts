@@ -103,7 +103,9 @@ export type Wearing = { kept: string } | { own: string };
 /** A creature that came ashore: `line` is the family it began. */
 export type Ashore = { creature: string; line: number; at: number; x: number; y: number; many: number; genes: number[] };
 /** What is remembered of the life on the person's island. */
-export type Lives = { land?: { seed: number; country: Bytes }; landings: Ashore[]; chapters: { tick: number; page: object }[]; moments: number[]; last?: Whole };
+export type Lives = { land?: { seed: number; country: Bytes }; landings: Ashore[]; chapters: { tick: number; page: object }[]; moments: number[]; last?: Whole; coats: { kind: number; line: number; image: Picture }[] };
+/** What a kind of animal wears, from the step when it appeared. */
+export type Coat = { kind: number; line: number; since: number; formula: string };
 type Bytes = Uint8Array<ArrayBuffer>;
 type Whole = { tick: number; state: Bytes };
 type Sent<T> = { [K in keyof T]: T[K] extends Bytes ? string : T[K] };
@@ -164,6 +166,11 @@ export const api = {
   },
   landed: ({ land, ...c }: { known: number; land?: { seed: number; country: Bytes }; landings: Ashore[] }) => ask<void>('POST', '/life/landings', { ...c, ...(land && { land: { ...land, country: text(land.country) } }) }),
   lived: ({ last, ...l }: { known: number; chapters: Lives['chapters']; last: Whole; moments: number[] }) => ask<void>('POST', '/life/chapters', { ...l, last: { ...last, state: text(last.state) } }),
+  /** Young of an image that an animal wears, the same ones for the same chance. */
+  young: (formula: string, seed: number) => ask<Picture[]>('POST', '/life/coats', { formula, seed }),
+  chosen: ({ kind, ...c }: Coat & { known: number }) => ask<void>('PUT', `/life/coats/${kind}`, c),
+  /** What a kind wears becomes an image of the person's own. */
+  brought: (kind: number) => ask<{ image: string }>('POST', `/life/coats/${kind}/image`),
   moment: async (tick: number): Promise<Bytes> => bytes((await ask<Sent<Whole>>('GET', `/life/moments/${tick}`)).state),
   creatures: () => ask<Beasts>('GET', '/creatures'),
   bear: (n: Newborn) => ask<Beast>('POST', '/creatures', n),

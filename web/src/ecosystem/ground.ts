@@ -30,10 +30,20 @@ function hills(c: Chance, coarse: number): (x: number, y: number) => number {
   };
 }
 
+const [SAND, MEADOW, ROCK, BUSHES] = [[0.2, 0.15], [0.35, 0.6], [0.85, 0.5], [0.6, 0.85]] as const;
+/** The pattern of the ground of such a shade: how coarse, and how strong. */
+export function woven(hue: number, thicket: boolean): [number, number] {
+  const [a, b, t] = thicket ? [BUSHES, BUSHES, 0] : hue < 0.5 ? [SAND, MEADOW, clamp((hue - 0.12) / 0.38)] : [MEADOW, ROCK, clamp((hue - 0.5) / 0.38)];
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+}
+
 export class Ground {
   readonly land = new Uint8Array(CELLS);
   /** The colour of the bare ground, which never changes: what a coat can blend into. */
   readonly hue = new Float64Array(CELLS);
+  /** Its pattern, in the terms of a coat: fine and even on sand, dappled in a meadow or under bushes, blotched on rock. */
+  readonly coarse = new Float64Array(CELLS);
+  readonly strong = new Float64Array(CELLS);
   /** How well things grow there. */
   readonly good = new Float64Array(CELLS);
   readonly thicket = new Uint8Array(CELLS);
@@ -53,6 +63,7 @@ export class Ground {
       this.cells.push(k);
       this.hue[k] = country.hue[k]!;
       this.thicket[k] = bushes(x, y) > 0.68 ? 1 : 0;
+      [this.coarse[k], this.strong[k]] = woven(this.hue[k]!, this.thicket[k] === 1);
       this.good[k] = lush * (1 + laws.uneven * clamp((meadows(x, y) - 0.5) * 3, -1, 1)) * (this.thicket[k] ? 0.6 : 1);
       this.plant[k] = 0.3 + 0.3 * c();
       this.soil[k] = Math.max(0, laws.rich - this.plant[k]!);

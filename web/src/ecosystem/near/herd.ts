@@ -8,12 +8,11 @@ import { flesh } from '../../creatures/flesh';
 import type { Creature } from '../../creatures/genes';
 import { lips, MOUTHED } from '../../creatures/mouth';
 import { hazy } from '../../world/looks';
-import type { Skin } from '../../world/skins';
 import { FRAMES, type Gait } from './gait';
 
 /** One animal at one instant. `phase` is where it is in its beat, `effort` how much of the beat it makes, from 0, standing
- * still, and `bow` how far its head is down, in radians. */
-export type Figure = { at: THREE.Vector3; turn: THREE.Quaternion; long: number; phase: number; effort: number; bow: number; coat: THREE.Color };
+ * still, and `bow` how far its head is down, in radians. The last three are what it makes of the skin of its kind (coats.ts). */
+export type Figure = { at: THREE.Vector3; turn: THREE.Quaternion; long: number; phase: number; effort: number; bow: number; coat: THREE.Color; larger: number; stronger: number };
 /** How fine a skin is, and from how many times its own length away the next one will do. */
 const LEVELS = [{ fine: 64, eye: 16, until: 9 }, { fine: 26, eye: 8, until: 32 }, { fine: 12, eye: 4, until: Infinity }];
 const MOST = 1600;
@@ -41,10 +40,10 @@ class Kind {
   readonly long: number;
   readonly stride: number;
   private meshes: THREE.InstancedMesh[];
-  private manners: THREE.InstancedBufferAttribute[];
+  private own: { manner: THREE.InstancedBufferAttribute; pattern: THREE.InstancedBufferAttribute }[];
   private pose: THREE.DataTexture;
 
-  constructor(gait: Gait, skin: Skin, { grain, pupil, mouth }: Looks, scene: THREE.Scene) {
+  constructor(gait: Gait, worn: THREE.Texture, { grain, pupil, mouth }: Looks, scene: THREE.Scene) {
     const { body, poses, rings } = gait;
     this.long = body.size;
     this.stride = gait.stride;
@@ -58,22 +57,22 @@ class Kind {
       high += row(1) / rings;
       front = Math.max(front, row(2));
     });
-    const uniforms = { poses: { value: this.pose }, shape: { value: new THREE.Vector3(high, front, 0) }, worn: { value: skin.map }, laid: { value: grain / (1.1 * body.size) }, whole: { value: body.size }, pupil: { value: pupil }, bite: { value: mouth.bite } };
+    const uniforms = { poses: { value: this.pose }, shape: { value: new THREE.Vector3(high, front, 0) }, worn: { value: worn }, laid: { value: grain / (1.1 * body.size) }, whole: { value: body.size }, pupil: { value: pupil }, bite: { value: mouth.bite } };
     const mouths = Object.fromEntries(Object.entries(lips(body, mouth)).map(([n, value]) => [n, { value }]));
 
     const cloth = new THREE.MeshStandardMaterial({ roughness: 1 });
     cloth.onBeforeCompile = (s) => {
       bend(s, { ...uniforms, ...mouths }, true);
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 eye;varying vec3 rest_p,rest_n;varying vec4 eyed;').replace('vec3 transformed=', 'rest_p=position;rest_n=normal;eyed=eye;vec3 transformed=');
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 eye;attribute vec2 pattern;varying vec3 rest_p,rest_n;varying vec4 eyed;varying vec2 patterned;').replace('vec3 transformed=', 'rest_p=position;rest_n=normal;eyed=eye;patterned=pattern;vec3 transformed=');
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', `#include <common>
-varying vec3 rest_p,rest_n;varying vec4 eyed;uniform sampler2D worn;uniform float laid,whole,pupil,bite;${LAID}
+varying vec3 rest_p,rest_n;varying vec4 eyed;varying vec2 patterned;uniform sampler2D worn;uniform float laid,whole,pupil,bite;${LAID}
 ${MOUTHED}
 ${IRIS}
-vec4 cloth(sampler2D m,vec3 p,vec3 t){vec3 q=laid_p(p);return texture2D(m,q.zy)*t.x+texture2D(m,q.xz)*t.y+texture2D(m,q.xy)*t.z;}`)
-        // it wears the image its line came ashore with, paler or darker as its genes have made it since
-        .replace('#include <color_fragment>', `vec3 rest=normalize(rest_n),laid_w=laid_t(rest),own=cloth(worn,rest_p,laid_w).rgb;
-diffuseColor.rgb=own*vColor.rgb;
+vec4 cloth(sampler2D m,vec3 p,vec3 t){vec3 q=laid_p(p/patterned.x);return texture2D(m,q.zy)*t.x+texture2D(m,q.xz)*t.y+texture2D(m,q.xy)*t.z;}`)
+        // it wears the image of its kind, its colours nearer to their average or further from it as its own genes have it
+        .replace('#include <color_fragment>', `vec3 rest=normalize(rest_n),laid_w=laid_t(rest),own=cloth(worn,rest_p,laid_w).rgb,even=textureLod(worn,vec2(.5),12.).rgb;
+diffuseColor.rgb=max(even+(own-even)*patterned.y,own*.15)*vColor.rgb;
 diffuseColor.rgb=mix(diffuseColor.rgb,mix(diffuseColor.rgb,vec3(1.,.9,.78),.4),smoothstep(-.25,-.95,rest.y)*.6);
 float lip;diffuseColor.rgb=mouthed(rest_p,diffuseColor.rgb,.05,.25,bite,lip);
 if(eyed.a>.5)diffuseColor.rgb=iris(normalize(eyed.xyz),pupil);`);
@@ -83,13 +82,16 @@ if(eyed.a>.5)diffuseColor.rgb=iris(normalize(eyed.xyz),pupil);`);
     const shade = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
     shade.onBeforeCompile = (s) => bend(s, uniforms, false);
 
-    this.manners = [];
+    this.own = [];
     this.meshes = LEVELS.map(({ fine, eye }, level) => {
       const g = skinned(gait, fine, eye);
-      const manner = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 3), 3);
-      manner.setUsage(THREE.DynamicDrawUsage);
-      g.setAttribute('manner', manner);
-      this.manners.push(manner);
+      const each = (name: string, numbers: number): THREE.InstancedBufferAttribute => {
+        const list = new THREE.InstancedBufferAttribute(new Float32Array(MOST * numbers), numbers);
+        list.setUsage(THREE.DynamicDrawUsage);
+        g.setAttribute(name, list);
+        return list;
+      };
+      this.own.push({ manner: each('manner', 3), pattern: each('pattern', 2) });
       const mesh = new THREE.InstancedMesh(g, cloth, MOST);
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       mesh.setColorAt(0, new THREE.Color());
@@ -109,20 +111,21 @@ if(eyed.a>.5)diffuseColor.rgb=iris(normalize(eyed.xyz),pupil);`);
 
   private static matrix = new THREE.Matrix4();
   private static size = new THREE.Vector3();
-  add({ at, turn, long, phase, effort, bow, coat }: Figure, far: number): void {
+  add({ at, turn, long, phase, effort, bow, coat, larger, stronger }: Figure, far: number): void {
     const level = LEVELS.findIndex((l) => far < l.until * long);
     const mesh = this.meshes[level]!;
     if (mesh.count >= MOST) return;
     const k = mesh.count++;
     mesh.setMatrixAt(k, Kind.matrix.compose(at, turn, Kind.size.setScalar(long / this.long)));
     mesh.setColorAt(k, coat);
-    this.manners[level]!.setXYZ(k, phase, effort, bow);
+    this.own[level]!.manner.setXYZ(k, phase, effort, bow);
+    this.own[level]!.pattern.setXY(k, larger, stronger);
   }
 
   /** What has been added goes to the graphics card. */
   ready(): void {
     this.meshes.forEach((m, i) => {
-      for (const list of [m.instanceMatrix, m.instanceColor!, this.manners[i]!]) {
+      for (const list of [m.instanceMatrix, m.instanceColor!, ...Object.values(this.own[i]!)]) {
         list.clearUpdateRanges();
         list.addUpdateRange(0, m.count * list.itemSize);
         list.needsUpdate = true;
@@ -164,14 +167,14 @@ function skinned({ body }: Gait, fine: number, round: number): THREE.BufferGeome
   return g;
 }
 
-export type Dressed = { gait: Gait; skin: Skin; looks: Looks };
+export type Dressed = { gait: Gait; worn: THREE.Texture; looks: Looks };
 
 const MANY = 24; // kinds ready to be drawn at once
 
 export class Herd {
   private kinds = new Map<number, Kind>(); // the last to be drawn come last
-  /** `dressed` tells how a kind looks, when it is first seen. */
-  constructor(private scene: THREE.Scene, private dressed: (kind: number) => Dressed) {}
+  /** `dressed` tells how a kind looks, when it is first seen, and `gone` hears of one that has not been seen for long. */
+  constructor(private scene: THREE.Scene, private dressed: (kind: number) => Dressed, private gone: (kind: number) => void) {}
 
   /** Those there are now, and no others. */
   draw(all: Iterable<Figure & { kind: number }>, eye: THREE.Vector3): void {
@@ -182,8 +185,8 @@ export class Herd {
       if (!there.has(f.kind)) {
         there.add(f.kind);
         if (!kind) {
-          const { gait, skin, looks } = this.dressed(f.kind);
-          kind = new Kind(gait, skin, looks, this.scene);
+          const { gait, worn, looks } = this.dressed(f.kind);
+          kind = new Kind(gait, worn, looks, this.scene);
         }
         this.kinds.delete(f.kind);
         this.kinds.set(f.kind, kind);
@@ -195,6 +198,7 @@ export class Herd {
       else if (this.kinds.size > MANY) {
         k.close();
         this.kinds.delete(id);
+        this.gone(id);
       }
   }
 }

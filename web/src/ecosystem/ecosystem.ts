@@ -158,19 +158,20 @@ export class Ecosystem {
     };
   }
 
-  /** How far off this one can be made out, against one in plain sight. */
-  private plain(a: Animal, k: number): number {
+  /** How far off this one can be made out, against one in plain sight, when it moves at such a pace. */
+  private plain(a: Animal, k: number, pace: number): number {
     const { ground, laws } = this;
-    const shows = laws.hiding ? clamp(Math.abs(a.genes[G.coat]! - ground.hue[k]!) / 0.3) : 1;
-    return (0.35 + 0.65 * shows) * (ground.thicket[k] ? 0.4 : 1);
+    const off = laws.hiding ? clamp(unblended(a.genes, ground, k, laws.woven) / laws.plain) : 1;
+    const shows = off + (1 - off) * laws.stirs * pace;
+    return (laws.glimpse + (1 - laws.glimpse) * shows) * (ground.thicket[k] ? 0.4 : 1);
   }
   /** How much it cares to be in this place: for the meal and, if its genes say so, for being hard to see there. */
   private lure(a: Animal, k: number): number {
-    return this.meal(a, k) * (1 + 3 * a.genes[G.hide]! * (1 - this.plain(a, k)));
+    return this.meal(a, k) * (1 + 3 * a.genes[G.hide]! * (1 - this.plain(a, k, 0)));
   }
   private sees(a: Animal, b: Animal, dx: number, dy: number, d: number): boolean {
     if (d < this.laws.touch) return true;
-    return d < a.sight && dx * a.hx + dy * a.hy > a.edge * d && d < a.sight * this.plain(b, this.ground.at(b.x, b.y));
+    return d < a.sight && dx * a.hx + dy * a.hy > a.edge * d && d < a.sight * this.plain(b, this.ground.at(b.x, b.y), b.pace);
   }
 
   private think(a: Animal, c: Chance): void {
@@ -217,7 +218,7 @@ export class Ecosystem {
     // the best prey: a good meal, near, and on its own
     for (const b of seen) {
       const d = Math.sqrt(sq(b.x - a.x) + sq(b.y - a.y)) + 1e-9;
-      const worth = (Math.min(b.mass + b.store, laws.full * a.mass - a.store) * a.flesh) / (d + 3) / this.crowd(b);
+      const worth = ((Math.min(b.mass + b.store, laws.full * a.mass - a.store) * a.flesh) / (d + 3) / this.crowd(b)) * (1 - laws.heeds * (1 - this.plain(b, ground.at(b.x, b.y), b.pace)));
       if (worth > best) [best, prey, far] = [worth, b, d];
     }
     // the best leaves, or remains, among a few places it can see
@@ -394,6 +395,10 @@ export class Ecosystem {
     return null;
   }
 }
+
+/** How far a coat is from the ground of a place, in shade and in pattern: from 0, when they are the same. */
+export const unblended = (g: Genome, ground: Ground, k: number, woven: number): number =>
+  Math.sqrt(sq(g[G.coat]! - ground.hue[k]!) + woven * (sq(g[G.coarse]! - ground.coarse[k]!) + sq(g[G.strong]! - ground.strong[k]!)));
 
 /** They herd with, breed with and spare only their own. */
 export const ofAKind = (a: Animal, b: Animal): boolean => a.line === b.line && alike(a.genes, b.genes);

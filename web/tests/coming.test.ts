@@ -8,7 +8,9 @@ import { CHAPTER, Chronicle, chapter, EACH, live, type Page, type Sight, worth }
 import { WIDE } from '../src/ecosystem/country';
 import { type Animal, Ecosystem, type Kind, type Moment } from '../src/ecosystem/ecosystem';
 import { G } from '../src/ecosystem/genes';
-import { Bodies, coatOf, embody, shadeOf, traits } from '../src/ecosystem/near/bodies';
+import { Bodies, type Drift, type Eye, embody, traits } from '../src/ecosystem/near/bodies';
+import { coatOf, cut, type Look, lookOf, type Weaver } from '../src/ecosystem/near/coats';
+import type { Cloth } from '../src/creatures/garden';
 import { FRAMES } from '../src/ecosystem/near/gait';
 import { Visit } from '../src/ecosystem/near/visit';
 import { mapped, packed, unmapped, unpacked } from '../src/ecosystem/packing';
@@ -226,10 +228,16 @@ test('whoever lies there is still of a kind that is known, though it was the las
 });
 
 const walkers = founders.filter((f) => !f.creature.afloat).map((f) => [f.name, f.creature as unknown as Creature] as const);
+const still: Drift = { diet: 0, speed: 0, sight: 0 };
+const cloth = (id: string): Cloth => ({ id, name: id, formula: id, tree: 0.5, photos: [], urls: [] });
+/** Images whose looks are written in their names. */
+const eye: Eye = { looks: (all) => all.map(({ id }) => { const [coat, coarse, strong] = id.split(' ').map(Number) as [number, number, number]; return { coat, coarse, strong }; }), ready: async () => undefined };
+const nobody: Weaver = { worn: () => undefined, young: async () => [], chosen: () => undefined };
+const own = cloth('0.5 0.4 0.5');
 describe('bodies', () => {
   test.each(walkers)('%s walks forwards in a beat that has no seam, and so do those who branch off', (_, creature) => {
     const own = embody({ creature, young: null });
-    const next = embody({ creature, young: 977 });
+    const next = embody({ creature, young: { chance: 977, drift: still } });
     expect(own.creature).toEqual(creature);
     expect(next.creature).not.toEqual(creature);
     expect([next.creature.skin, next.creature.grain]).toEqual([creature.skin, creature.grain]);
@@ -248,7 +256,7 @@ describe('bodies', () => {
     const kinds = new Map<number, Kind>([[1, 0], [2, 1]].map(([id, of]) => [id!, { id: id!, of: of!, line: 1, first: Float64Array.from(like({})), from: 1 }]));
     const [, pip] = walkers.at(-1)!;
     const of = async (): Promise<Creature> => {
-      const all = new Bodies(SEED, () => pip);
+      const all = new Bodies(SEED, () => ({ creature: pip, skin: own }), eye, nobody);
       expect(all.wear(1, kinds)).toBeNull();
       await all.body(1, kinds);
       expect(all.wear(2, kinds)).toBe(1);
@@ -260,9 +268,10 @@ describe('bodies', () => {
   });
 
   test('what a creature is made of says how it lives: pale ones on sand, hunters quicker and sharper-eyed', () => {
+    const look: Look = { coat: 0.88, coarse: 0.3, strong: 0.7 };
     for (const [, creature] of walkers) {
       const body = grow(creature);
-      const [pale, dark, hunter] = [traits(body, 0.6, false), traits(body, 0.28, false), traits(body, 0.28, true)];
+      const [pale, dark, hunter] = [traits(body, { ...look, coat: 0.12 }, false), traits(body, look, false), traits(body, look, true)];
       expect(pale[G.taste]).toBeLessThan(dark[G.taste]!);
       for (const g of [G.diet, G.speed, G.sight]) expect(hunter[g]).toBeGreaterThan(dark[g]!);
       expect(hunter.every((v) => v >= 0 && v <= 1 && Math.fround(v) === v)).toBe(true);
@@ -272,9 +281,45 @@ describe('bodies', () => {
   test('coats go from sand to rock, and a skin is left as it is until the genes change it', () => {
     const light = [0, 0.25, 0.5, 0.75, 1].map((v) => coatOf(v).reduce((a, b) => a + b));
     expect(light).toEqual([...light].sort((a, b) => b - a));
-    const [sand, rock] = [like({ coat: 0.15 }), like({ coat: 0.85 })].map((g) => Float64Array.from(g)) as [Float64Array, Float64Array];
-    expect(shadeOf(sand, sand)).toEqual([1, 1, 1]);
-    expect(Math.max(...shadeOf(rock, sand))).toBeLessThan(1);
-    expect(Math.min(...shadeOf(sand, rock))).toBeGreaterThan(1);
+    const worn: Look = { coat: 0.5, coarse: 0.4, strong: 0.5 };
+    const as = (some: Partial<Look>) => cut(Float64Array.from(like({ ...worn, ...some })), worn);
+    expect(as({}).shade.map((v) => v.toFixed(3))).toEqual(['1.000', '1.000', '1.000']);
+    expect([as({}).larger, as({}).stronger]).toEqual([expect.closeTo(1), expect.closeTo(1)]);
+    expect(Math.max(...as({ coat: 0.85 }).shade)).toBeLessThan(1);
+    expect(Math.min(...as({ coat: 0.15 }).shade)).toBeGreaterThan(1);
+    expect([as({ coarse: 0.6 }).larger > 1, as({ coarse: 0.2 }).larger < 1, as({ strong: 0.8 }).stronger > 1, as({ strong: 0.2 }).stronger < 1]).toEqual([true, true, true, true]);
+  });
+
+  test('a new kind wears the young image nearest to its genes, and later the one it chose then', async () => {
+    const [first, second] = [like({}), like({ coat: 0.3, coarse: 0.8, strong: 0.2 })].map((g) => Float64Array.from(g)) as [Float64Array, Float64Array];
+    const kinds = new Map<number, Kind>([[1, { id: 1, of: 0, line: 1, first, from: 1 }], [2, { id: 2, of: 1, line: 1, first: second, from: 90 }]]);
+    const chosen: [number, string][] = [];
+    const weaver: Weaver = { worn: () => undefined, young: async () => ['0.8 0.8 0.2', '0.35 0.7 0.2', '0.3 0.1 0.9'].map(cloth), chosen: ({ id }, skin) => void chosen.push([id, skin.id]) };
+    const of = (w: Weaver) => new Bodies(SEED, () => ({ creature: walkers[0]![1], skin: own }), eye, w).body(2, kinds);
+    expect(await of(weaver)).toMatchObject({ skin: { id: '0.35 0.7 0.2' }, look: { coarse: 0.7 } });
+    expect(chosen).toEqual([[2, '0.35 0.7 0.2']]);
+    expect(await of({ ...weaver, worn: () => cloth('0.1 0.1 0.1'), chosen: () => expect.unreachable() })).toMatchObject({ skin: { id: '0.1 0.1 0.1' } });
+    expect((await of(nobody)).skin).toBe(own);
+  });
+
+  test('a new kind has the body, among several, that suits what its genes have become', () => {
+    const [, pip] = walkers[0]!;
+    const paces = [-0.2, 0, 0.2].map((speed) => Array.from({ length: 6 }, (_, k) => embody({ creature: pip, young: { chance: k * 100, drift: { ...still, speed } } }).creature.pace).reduce((a, b) => a + b));
+    expect(paces).toEqual([...paces].sort((a, b) => a - b));
+    expect(paces[2]! - paces[0]!).toBeGreaterThan(0.3);
+  });
+});
+
+describe('the look of an image', () => {
+  const squares = (wide: number, low: number, high: number, size = 64): number[] =>
+    Array.from({ length: size * size }, (_, k) => ((Math.floor((k % size) / wide) + Math.floor(k / size / wide)) % 2 ? high : low)).flatMap((v) => [v, v, v, 255]);
+  test('is as pale, as coarse and as strong as what is drawn there', () => {
+    const [plain, fine, coarse, dark] = [squares(8, 150, 150), squares(2, 100, 200), squares(16, 100, 200), squares(16, 20, 60)].map((p) => lookOf(p, 1)) as [Look, Look, Look, Look];
+    expect(plain.strong).toBeCloseTo(0);
+    expect(coarse.coarse).toBeGreaterThan(fine.coarse + 0.3);
+    expect(coarse.strong).toBeGreaterThan(dark.strong);
+    expect(dark.coat).toBeGreaterThan(coarse.coat);
+    expect(lookOf(squares(16, 100, 200), 2.5).coarse).toBeLessThan(coarse.coarse); // repeated on the body, it is finer there
+    for (const l of [plain, fine, coarse, dark]) expect(Object.values(l).every((v) => v >= 0 && v <= 1)).toBe(true);
   });
 });

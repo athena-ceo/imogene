@@ -64,8 +64,9 @@ export function everyone({ beasts, founders, wardrobe }: Home, t: Words, also = 
 /** What an image is called: Imogene's own have a name in each language. */
 export const called = (c: Cloth, t: Words): string => t.menagerie.skins[c.id] ?? (c.photo ? t.yourPhoto : c.name || t.untitled);
 
-const tones = new Map<string, Promise<Tone>>(); // of each image worn, which never changes
-function toneOf({ id, tree, urls }: Cloth): Promise<Tone> {
+const tones = new Map<string, Promise<Tone>>(); // of each image worn, by what it is drawn from
+function toneOf({ formula, tree, urls }: Cloth): Promise<Tone> {
+  const id = [formula, ...urls].join(' ');
   let found = tones.get(id);
   if (!found) {
     found = pixels(tree, urls).then(tone);

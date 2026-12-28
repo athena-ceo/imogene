@@ -112,6 +112,8 @@ test('an animal is kept in the menagerie, with where it comes from', async ({ pa
   const its = creatures.filter((c: { founder?: string }) => !c.founder);
   expect(its.filter((c: { kept: boolean }) => c.kept)).toHaveLength(1);
   expect(its.every((c: { parents: string[] }) => c.parents.length === 1)).toBe(true);
+  // each wears the image its kind had there, which is one of the person's own from now on
+  expect(its.every((c: { skin: { image?: string } }) => c.skin.image)).toBe(true);
 });
 
 test('another island ends the life on this one, which is said before', async ({ page }) => {

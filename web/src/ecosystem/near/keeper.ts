@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // Keeps the life of someone's island on the server as it is lived. Whoever comes ashore is told at once; the rest now and
 // then, since it would be lived again the same.
-import { type Ashore, type Lives, Refusal, api } from '../../api';
+import { type Ashore, type Coat, type Lives, Refusal, api } from '../../api';
 import { chapter, type Lived, type Page, worth } from '../chronicle';
 import type { Country } from '../country';
 import type { Landing, Moment } from '../ecosystem';
@@ -11,16 +11,17 @@ const EVERY = 20_000; // milliseconds between two times that what was lived is s
 
 /** A creature that came ashore, by its name on the server. */
 export type Settled = Landing & { creature: string };
-export type Kept = { country?: Country; landings: Settled[]; pages: Page[]; moments: number[]; last: Moment | null };
-export type Server = Pick<typeof api, 'landed' | 'lived'>;
+export type Kept = { country?: Country; landings: Settled[]; pages: Page[]; moments: number[]; last: Moment | null; coats: Lives['coats'] };
+export type Server = Pick<typeof api, 'landed' | 'lived' | 'chosen'>;
 
-export async function recall({ land, landings, chapters, moments, last }: Lives): Promise<Kept> {
-  return { ...(land && { country: await unmapped(land.country) }), landings, pages: chapters.map((c) => c.page as Page), moments, last: last ? await unpacked(last.state) : null };
+export async function recall({ land, landings, chapters, moments, last, coats }: Lives): Promise<Kept> {
+  return { ...(land && { country: await unmapped(land.country) }), landings, pages: chapters.map((c) => c.page as Page), moments, last: last ? await unpacked(last.state) : null, coats };
 }
 export const fetched = async (tick: number): Promise<Moment> => unpacked(await api.moment(tick));
 
 export class Keeper {
   private coming: { country: Country; landings: Settled[] }[] = [];
+  private coats: Coat[] = [];
   private pages: Page[] = [];
   private chapters: Page[] = [];
   private last: Moment | null = null;
@@ -41,6 +42,12 @@ export class Keeper {
     return this.flush();
   }
 
+  /** What a kind wears from now on. */
+  chosen(coat: Coat): Promise<void> {
+    this.coats.push(coat);
+    return this.flush();
+  }
+
   lived({ page, moment }: Lived): void {
     this.pages.push(page);
     if (!moment) return;
@@ -58,13 +65,19 @@ export class Keeper {
   private async send(): Promise<void> {
     this.sent = this.now();
     try {
-      while (this.coming.length || this.chapters.length) {
+      while (this.coming.length || this.coats.length || this.chapters.length) {
         const [next] = this.coming;
         if (next) {
           const landings = next.landings.map(({ creature, line, at, x, y, many, genes }): Ashore => ({ creature, line, at, x, y, many, genes: [...genes] }));
           await this.server.landed({ known: this.known, landings, ...(!this.known && { land: { seed: this.seed, country: await mapped(next.country) } }) });
           this.known += landings.length;
           this.coming.shift();
+          continue;
+        }
+        const [coat] = this.coats;
+        if (coat) {
+          await this.server.chosen({ known: this.known, ...coat });
+          this.coats.shift();
           continue;
         }
         const [chapters, last] = [[...this.chapters], this.last!];

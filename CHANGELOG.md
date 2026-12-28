@@ -6,6 +6,16 @@
 
 ### 2026-12-27
 
+- **The animals of an island have patterned coats** (Harley): two more genes say how coarse and how strong the pattern of a coat is, and the
+  ground has a pattern of its own (`ecosystem/ground.ts`, `woven`). A hunter sees later an animal whose coat is like the ground in shade
+  and in pattern, sees it a little sooner when it moves, and among several goes for the one that stands out. Each animal is drawn with its
+  own shade, coarseness and strength (`near/coats.ts`, `near/herd.ts`).
+- **A new kind wears a new image**: when a family branches off, eight young of its image are bred and it wears the nearest to its genes. The
+  choice is remembered (`coat`, `/api/life/coats`), and an animal brought home brings its image, which can be bred like any other. A family
+  that wears a photo as it is keeps it.
+- **The body of a new kind suits its genes**: among those conceived, the first to be tried has the legs, pace, eyes and teeth that go with them.
+- Life begins again on every island, since its animals had fewer genes (migration 0019). Islands and menageries stay.
+- The guide says how coats evolve, after Alan Bond and Alan Kamil, and Joanna Hall and her colleagues.
 - **Creatures have names one can read** (Harley): young are called after what one sees in them, in the colour of their skin, such as « Amber
   long-neck » or « Jade whiptail », instead of « Strider 3.2.5 » (`creatures/calling.ts`). Those born together are called after different things. An
   animal brought back from the living island is named in the same way. « Rename it » proposes other names that suit a creature, or takes any.

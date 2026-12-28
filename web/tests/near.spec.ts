@@ -75,6 +75,33 @@ test('a touch brings one down there; one follows a birth to the parent and its y
   expect(troubles).toEqual([]);
 });
 
+test('a pattern is seen as it is drawn, and each animal shows its own', async ({ page }) => {
+  const troubles = await open(page, 400);
+  await page.locator('.families button:not(:disabled)').first().click();
+  await there(page);
+  await page.waitForFunction(() => living.view.followed);
+  const [spread, shown] = await page.evaluate(async () => {
+    const { SKINS } = (await import('../src/creatures/wardrobe' + '.ts')) as typeof import('../src/creatures/wardrobe');
+    const looks = living.view.looks(SKINS.map((s) => ({ ...s, urls: [] })), 1);
+    const wide = (g: 'coat' | 'coarse' | 'strong') => Math.max(...looks.map((l) => l[g])) - Math.min(...looks.map((l) => l[g]));
+    // the same animal, by its genes alone
+    const { view, visit } = living;
+    const { animal } = visit!.seen.get(view.followed!)!;
+    const { domElement } = (view as unknown as { setting: { renderer: { domElement: HTMLCanvasElement } } }).setting.renderer;
+    const seen = [[0.1, 0.1], [0.1, 0.1], [0.9, 0.9]].map(([coarse, strong]) => {
+      Object.assign(animal.genes, { 10: coarse, 11: strong });
+      view.below(visit!);
+      view.moment(0);
+      return domElement.toDataURL();
+    });
+    return [(['coat', 'coarse', 'strong'] as const).map(wide), seen] as const;
+  });
+  for (const w of spread) expect(w).toBeGreaterThan(0.4);
+  expect(shown[0]).toBe(shown[1]);
+  expect(shown[0]).not.toBe(shown[2]);
+  expect(troubles).toEqual([]);
+});
+
 test('on a phone and in French, everything fits', async ({ browser }) => {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
   const troubles = await open(page, 2500, 'fr');

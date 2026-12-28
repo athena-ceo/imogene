@@ -3,24 +3,26 @@
 // down to whoever is first there, or picks another.
 import { cells, type Country, survey } from '../src/ecosystem/country';
 import type { Sight } from '../src/ecosystem/chronicle';
-import type { Asked, Looks, View as Real, Where } from '../src/ecosystem/near/view';
+import type { Bodies } from '../src/ecosystem/near/bodies';
+import type { Look } from '../src/ecosystem/near/coats';
+import type { Asked, View as Real, Where } from '../src/ecosystem/near/view';
 import type { Visit } from '../src/ecosystem/near/visit';
 
 const PLAIN = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9'%3E%3Crect width='9' height='9' fill='teal'/%3E%3C/svg%3E";
 type Spot = { x: number; y: number };
 
-export class View implements Pick<Real, 'country' | 'followed' | 'stride' | 'light' | 'landing' | 'portrait' | 'sow' | 'middle' | 'fly' | 'above' | 'below' | 'moment' | 'close' | 'far'> {
+export class View implements Pick<Real, 'country' | 'followed' | 'stride' | 'looks' | 'ready' | 'landing' | 'portrait' | 'sow' | 'middle' | 'fly' | 'above' | 'below' | 'moment' | 'close' | 'far'> {
   followed: number | null = null;
   far = 170;
   private canvas = document.createElement('canvas');
   private first: Spot | null = null;
   private visit: Visit | null = null;
 
-  static async open(stage: HTMLElement, { isle: { land }, country }: Where, looks: Looks, asked: Asked): Promise<View> {
-    return new View(stage, country ?? survey({ height: (x, z) => land.height(x, z), slope: (x, z) => land.slope(x, z), blocked: () => false }), land.plan.sites.landing, looks, asked);
+  static async open(stage: HTMLElement, { isle: { land }, country }: Where, bodies: Bodies, asked: Asked): Promise<View> {
+    return new View(stage, country ?? survey({ height: (x, z) => land.height(x, z), slope: (x, z) => land.slope(x, z), blocked: () => false }), land.plan.sites.landing, bodies, asked);
   }
 
-  private constructor(stage: HTMLElement, readonly country: Country, private home: { x: number; z: number }, private looks: Looks, asked: Asked) {
+  private constructor(stage: HTMLElement, readonly country: Country, private home: { x: number; z: number }, private bodies: Bodies, asked: Asked) {
     Object.assign(this.canvas, { width: 176, height: 176 });
     this.canvas.onclick = () => asked.onPick([...(this.visit?.seen.keys() ?? [])].find((id) => id !== this.followed) ?? null, this.first);
     stage.append(this.canvas);
@@ -30,7 +32,8 @@ export class View implements Pick<Real, 'country' | 'followed' | 'stride' | 'lig
     return { x: cells(this.home.x), y: cells(this.home.z) };
   }
   stride = (): number => 0.5;
-  light = (): number => 0.45;
+  looks = (skins: readonly unknown[]): Look[] => skins.map(() => ({ coat: 0.48, coarse: 0.4, strong: 0.5 }));
+  ready = async (): Promise<void> => undefined;
   portrait = async (): Promise<string> => PLAIN;
   sow(): void {}
   middle = (): Spot => this.first!;
@@ -52,7 +55,7 @@ export class View implements Pick<Real, 'country' | 'followed' | 'stride' | 'lig
   }
   below(visit: Visit): void {
     this.visit = visit;
-    for (const { animal } of visit.seen.values()) this.looks.bodies.wear(animal.kind, visit.kinds); // it asks for them, as the real one does
+    for (const { animal } of visit.seen.values()) this.bodies.wear(animal.kind, visit.kinds); // it asks for them, as the real one does
     this.dots(visit.seen.values());
   }
   moment(): void {}

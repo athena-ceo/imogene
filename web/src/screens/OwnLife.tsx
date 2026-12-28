@@ -5,6 +5,7 @@ import { type Beast, Refusal, api } from '../api';
 import { type Home, callThem, everyone, gather, keyOf, remember, whole, wornBy } from '../creatures/home';
 import { keepLine } from '../ecosystem/near/descent';
 import { Keeper, type Kept, fetched, recall } from '../ecosystem/near/keeper';
+import { OwnWeaver } from '../ecosystem/near/weaver';
 import { useMine } from '../journey/mine';
 import { Trouble, useMe, useWork } from '../pieces';
 import { descent, go, life } from '../place';
@@ -72,6 +73,7 @@ function living(home: Home, kept: Kept, isle: Alive['where']['isle'], keeper: Ke
     return { line, key: keyOf(b), name: nameOf(b), skin, creature: whole({ genes: b.genes, skin }, wardrobe) };
   });
   const kinds = everyone(home, t);
+  const weaver = new OwnWeaver(kept.coats, keeper);
   const beastOf = (key: string): Beast | undefined => beasts.find((b) => keyOf(b) === key);
   return {
     seed: beach.land.seed,
@@ -83,17 +85,14 @@ function living(home: Home, kept: Kept, isle: Alive['where']['isle'], keeper: Ke
     keeping: {
       again: () => void keeper.flush().then(again),
       fetch: fetched,
+      weaver,
       onLived: (l) => keeper.lived(l),
       // the server has to know of those who come
       invite: async (keys) => {
         for (const key of keys) if (!beastOf(key)) put(await remember(kinds.find((k) => k.key === key)!, {}));
       },
       onLanded: (landings, country) => void keeper.landed(landings.map(({ key, ...l }) => ({ ...l, creature: beastOf(key)!.id })), country).then(grown),
-      keep: async (key, line) => {
-        const from = beastOf(key)!;
-        const skin = wornBy(wardrobe, from.skin);
-        return descent(keyOf(put(await keepLine(from, line, beasts, (some) => callThem(some.map((k) => ({ ...k, skin })), beasts, t)))));
-      },
+      keep: async (key, line) => descent(keyOf(put(await keepLine(beastOf(key)!, line, beasts, (some) => callThem(some, beasts, t), weaver.home)))),
     },
   };
 }

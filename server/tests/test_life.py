@@ -2,6 +2,7 @@
 """The life on someone's island is found again as it was left, and is always one single life."""
 
 from base64 import b64encode
+from uuid import uuid4
 
 import pytest
 from test_creatures import born, change, names, there
@@ -10,7 +11,7 @@ LAND = {"seed": 7, "country": b64encode(b"a country").decode()}
 
 
 def come(browser, creatures, known=0, at=1, land=LAND, line=1):
-    landings = [{"creature": c["id"], "line": line + k, "at": at, "x": 88.5, "y": 40.25, "many": 16, "genes": [0.1 * (k + 1)] * 13} for k, c in enumerate(creatures)]
+    landings = [{"creature": c["id"], "line": line + k, "at": at, "x": 88.5, "y": 40.25, "many": 16, "genes": [0.1 * (k + 1)] * 15} for k, c in enumerate(creatures)]
     r = browser.post("/api/life/landings", json={"known": known, "land": land, "landings": landings})
     return r, landings
 
@@ -30,7 +31,7 @@ def life(browser):
     return r.json()
 
 
-NOTHING = {"landings": [], "chapters": [], "moments": []}
+NOTHING = {"landings": [], "chapters": [], "moments": [], "coats": []}
 
 
 def test_a_life_is_found_again_as_it_was_left(member):
@@ -112,7 +113,7 @@ def test_a_creature_whose_descendants_live_on_the_island_stays_known_until_it_is
     [
         {"landings": []},
         {"land": {"seed": 1, "country": "not one"}},
-        *({"landings": [{"line": 1, "at": 1, "x": 1, "y": 1, "many": 1, "genes": [0.5] * 13, **w}]} for w in ({"genes": [0.5] * 12}, {"genes": [2] * 13}, {"at": 0}, {"x": 176}, {"many": 0}, {"line": 0})),
+        *({"landings": [{"line": 1, "at": 1, "x": 1, "y": 1, "many": 1, "genes": [0.5] * 13, **w}]} for w in ({"genes": [0.5] * 12}, {"genes": [2] * 15}, {"at": 0}, {"x": 176}, {"many": 0}, {"line": 0})),
     ],
 )
 def test_who_could_not_come_ashore_is_refused(member, wrong):
@@ -146,3 +147,51 @@ def test_a_life_is_its_owners_alone_and_goes_with_them(member, visitor, browser)
     before = count()
     assert member.post("/api/account/leave", json={"password": "correct horse"}).status_code == 204
     assert count() == [n - 1 for n in before]
+
+
+SKIN = "(image (form (cells 1.329 339)) (light (relief form 0.21 4.67)) (colour (palette inner midnightblue royalblue thistle)))"
+
+
+def wear(browser, kind, formula=SKIN, known=1, since=100, line=1):
+    return browser.put(f"/api/life/coats/{kind}", json={"known": known, "line": line, "since": since, "formula": formula})
+
+
+def test_a_new_kind_chooses_among_the_young_of_an_image_always_the_same(member):
+    young = [member.post("/api/life/coats", json={"formula": SKIN, "seed": s}) for s in (4, 4, 5)]
+    assert all(r.status_code == 200 for r in young)
+    a, b, c = ([i["formula"] for i in r.json()] for r in young)
+    assert a == b != c and len(set(a)) == len(a) == 8 and SKIN not in a
+    r = member.post("/api/life/coats", json={"formula": "(image", "seed": 1})
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "formula"
+
+
+def test_what_a_kind_wears_is_remembered_until_its_past_changes(member):
+    a, b = born(member, "A"), born(member, "B")
+    assert wear(member, 2).status_code == 409  # nobody lives there
+    come(member, [a])
+    other = member.post("/api/life/coats", json={"formula": SKIN, "seed": 4}).json()[0]["formula"]
+    assert wear(member, 2).status_code == wear(member, 2, other).status_code == wear(member, 3, other, since=1500).status_code == 204
+    assert [(c["kind"], c["line"], c["image"]["formula"]) for c in life(member)["coats"]] == [(2, 1, SKIN), (3, 1, other)]
+    come(member, [b], known=1, at=1000, land=None, line=2)
+    assert [c["kind"] for c in life(member)["coats"]] == [2]
+    assert wear(member, 4).status_code == 409
+
+
+def test_an_image_that_comes_home_is_there_once_and_can_be_worn_and_bred(member):
+    come(member, [born(member)])
+    wear(member, 2)
+    first, again = (member.post("/api/life/coats/2/image") for _ in range(2))
+    assert first.status_code == 201 and first.json() == again.json()
+    image = first.json()["image"]
+    worn = born(member, "Home", skin={"image": image})
+    assert member.get("/api/creatures").json()["images"][image]["formula"] == SKIN and worn["skin"] == {"image": image}
+    assert member.post("/api/life/coats/9/image").status_code == 404
+    assert member.get("/api/evolutions").json() == []  # it is not a lineage of the garden
+
+
+def test_nobody_brings_home_what_lives_with_someone_else(member, browser):
+    other = browser()
+    assert other.post("/api/account", json={"name": "Other", "email": f"{uuid4()}@example.com", "password": "correct horse"}).status_code == 201
+    come(member, [born(member)])
+    wear(member, 2)
+    assert other.post("/api/life/coats/2/image").status_code == 404

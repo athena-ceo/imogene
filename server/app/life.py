@@ -3,25 +3,32 @@
 lives it, always the same from the same landings; here it is only kept, so that it goes on from where it was."""
 
 import json
+from random import Random
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Path
 from pydantic import AfterValidator, Base64Bytes, BaseModel, Field, model_validator
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from imogene_genome import Rules, breed, still, write
+from imogene_genome.language import photos as used
+
 from .account import Admitted, Database, Member
 from .creatures import mine
-from .models import Chapter, Landing, Life, Moment, Person
+from .evolutions import ImageOut, Photos, Seed, image_out, photos_of, planted
+from .models import Chapter, Coat, Creature, Landing, Life, Moment, Person
+from .playground import Planted, readable
 from .refusals import refuse
 
 router = APIRouter(prefix="/api/life", tags=["life"], dependencies=[Admitted])
-GENES = 13
+GENES = 15
 WIDE = 176  # metres on a side of the country
 TOGETHER = 8  # creatures that come ashore at once
 MOMENTS = 64
+LITTER = 8  # images bred for a new kind to choose from
 LONG = 2_000_000_000  # steps
 
 Tick = Annotated[int, Field(ge=1, le=LONG)]
@@ -87,12 +94,38 @@ class Lived(BaseModel):
         return self
 
 
+Formula = Annotated[str, Field(min_length=1, max_length=20_000)]
+
+
+class Parent(BaseModel):
+    """The image that a new kind comes from, and the chance it is given."""
+
+    formula: Formula
+    seed: Seed
+
+
+class Worn(BaseModel):
+    """What a kind wears from now on."""
+
+    known: int = Field(ge=1)
+    line: int = Field(ge=1, le=10_000)
+    since: Tick
+    formula: Formula
+
+
+class CoatOut(BaseModel):
+    kind: int
+    line: int
+    image: ImageOut
+
+
 class LifeOut(BaseModel):
     land: Land | None = None
     landings: list[Ashore] = []
     chapters: list[Page] = []
     moments: list[int] = []
     last: Whole | None = None
+    coats: list[CoatOut] = []
 
 
 def _landings(db: Session, person: Person) -> list[Landing]:
@@ -123,6 +156,7 @@ def life(db: Database, person: Member) -> LifeOut:
         chapters=[Page.model_construct(tick=c.tick, page=c.page) for c in db.scalars(select(Chapter).where(Chapter.person_id == person.id).order_by(Chapter.tick))],
         moments=list(db.scalars(select(Moment.tick).where(Moment.person_id == person.id).order_by(Moment.tick))),
         last=last and Whole.model_construct(tick=last.tick, state=last.state),
+        coats=[CoatOut(kind=c.kind, line=c.line, image=image_out(readable(c.formula))) for c in db.scalars(select(Coat).where(Coat.person_id == person.id).order_by(Coat.kind))],
     )
 
 
@@ -139,6 +173,7 @@ def ashore(c: Coming, db: Database, person: Member) -> None:
     first = min(l.at for l in c.landings)
     for table in (Chapter, Moment):
         db.execute(delete(table).where(table.person_id == person.id, table.tick >= first))
+    db.execute(delete(Coat).where(Coat.person_id == person.id, Coat.since >= first))
     for l in c.landings:
         db.add(Landing(person_id=person.id, creature_id=l.creature, **l.model_dump(exclude={"creature"})))
         db.flush()  # in the order they came
@@ -162,3 +197,34 @@ def moment(tick: int, db: Database, person: Member) -> Whole:
     if found is None:
         raise refuse(404, "life_elsewhere")
     return Whole.model_construct(tick=tick, state=found.state)
+
+
+@router.post("/coats")
+def bred(p: Parent, person: Member) -> list[ImageOut]:
+    """Young of an image, for a new kind to wear one of them: always the same ones from the same chance."""
+    parent = still(readable(p.formula))
+    return [image_out(b.expression) for b in breed([parent], LITTER, Random(p.seed), Rules(photos=used(parent)))]
+
+
+@router.put("/coats/{kind}", status_code=204)
+def worn(kind: Annotated[int, Path(ge=1, le=LONG)], w: Worn, db: Database, person: Member) -> None:
+    """Remember what a kind wears. The first to say so is right."""
+    _same(db, person, w.known)
+    row = insert(Coat).values(person_id=person.id, kind=kind, line=w.line, since=w.since, formula=write(readable(w.formula)))
+    db.execute(row.on_conflict_do_nothing())
+    db.commit()
+
+
+@router.post("/coats/{kind}/image", status_code=201)
+def brought(kind: int, db: Database, person: Member) -> Planted:
+    """The image of a kind that comes home, as one of the person's own: it can be bred like any other."""
+    coat = db.get(Coat, (person.id, kind), with_for_update=True) if kind <= LONG else None
+    if coat is None:
+        raise refuse(404, "life_elsewhere")
+    if coat.image_id is None:
+        ancestor = select(Creature).join(Landing, Landing.creature_id == Creature.id).where(Landing.person_id == person.id, Landing.line == coat.line)
+        skin = db.scalars(ancestor.order_by(Landing.id).limit(1)).one().skin
+        pair: Photos = photos_of(skin.generation.evolution) if skin else (None, None)
+        coat.image_id = planted(db, person, readable(coat.formula), pair, skin).id
+    db.commit()
+    return Planted(image=coat.image_id)

@@ -20,7 +20,7 @@ const country = survey({ height: (x, z) => land.height(x, z), slope: (x, z) => l
 const c = chance(seed);
 /** Creatures of the menagerie, each in some skin. */
 const bodies = founders.filter((f) => !f.creature.afloat).map((f) => grow(f.creature as unknown as Creature));
-const some = (hunts: boolean): number[] => traits(bodies.splice(Math.floor(c() * bodies.length), 1)[0]!, 0.27 + 0.34 * c(), hunts);
+const some = (hunts: boolean): number[] => traits(bodies.splice(Math.floor(c() * bodies.length), 1)[0]!, { coat: 0.12 + 0.76 * c(), coarse: c(), strong: c() }, hunts);
 const { x, z } = land.plan.sites.landing;
 const landings = Array.from({ length: lines }, (_, line) => {
   const genes = some(line < hunters);

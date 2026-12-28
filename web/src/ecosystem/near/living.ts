@@ -4,7 +4,7 @@
 import type { Creature } from '../../creatures/genes';
 import { grow } from '../../creatures/growth';
 import type { Sitter } from '../../creatures/portraits';
-import type { Named } from '../../creatures/wardrobe';
+import type { Cloth } from '../../creatures/garden';
 import { type Living as Diet, living } from '../census';
 import { Chronicle, EACH, type Lived, type Page, type Scene } from '../chronicle';
 import { ashore, type Country } from '../country';
@@ -12,6 +12,7 @@ import { Ecosystem, type Landing, type Moment, type Mood } from '../ecosystem';
 import type { Asked, Told } from '../life.worker';
 import LifeWorker from '../life.worker?worker';
 import { Bodies, traits } from './bodies';
+import type { Weaver } from './coats';
 import { View, type Where } from './view';
 import { type Seen, Visit } from './visit';
 
@@ -26,7 +27,9 @@ const SHOWS = 150; // milliseconds between two times that what is written change
 const RECALLS = 3000; // steps whose sights are found again at once
 
 /** A creature whose descendants live here. */
-export type Settler = { line: number; key: string; name: string; creature: Creature; skin: Named };
+export type Settler = { line: number; key: string; name: string; creature: Creature; skin: Cloth };
+/** A kind between a creature that came ashore and one of its descendants. */
+export type Descendant = { kind: number; creature: Creature; skin: Cloth };
 export type Coming = Settler & { hunts: boolean };
 /** What an animal is doing, for whoever watches. */
 export type Doing = Mood | 'strike' | 'caught' | 'died';
@@ -36,7 +39,9 @@ export type One = { id: number; diet: Diet; doing: Doing; lived: number; line: n
 export type Look = { tick: number; now: number; page?: Page; there: 'above' | 'coming' | 'below'; playing: boolean; hunt: boolean; birth: boolean; one: One | null };
 /** All that is kept of a life. `pages` and `moments` only go as far as `last`, from which it goes on. */
 export type Past = { landings: Landing[]; pages: Page[]; moments: number[]; last: Moment | null };
-export type Heard = { onLook: (l: Look) => void; onLost: () => void; onLived?: (l: Lived) => void; fetch?: (tick: number) => Promise<Moment> };
+export type Heard = { onLook: (l: Look) => void; onLost: () => void; onLived?: (l: Lived) => void; fetch?: (tick: number) => Promise<Moment>; weaver?: Weaver };
+/** Where no image can be bred, a family keeps the one it came ashore with. */
+const NONE: Weaver = { worn: () => undefined, young: async () => [], chosen: () => undefined };
 
 export class Living {
   readonly chronicle: Chronicle;
@@ -63,8 +68,7 @@ export class Living {
 
   static async open(stage: HTMLElement, seed: number, where: Where, settlers: readonly Settler[], past: Past, heard: Heard): Promise<Living> {
     const l = new Living(seed, settlers, past, heard);
-    const looks = { bodies: l.bodies, ancestor: (line: number) => ({ skin: l.settlers.get(line)!.skin, genes: Float64Array.from(l.landings.find((x) => x.line === line)!.genes) }) };
-    l.view = await View.open(stage, where, looks, {
+    l.view = await View.open(stage, where, l.bodies, {
       onPick: (id, spot) => {
         if (l.visit && id !== null) l.follow(id);
         else if (!l.visit && spot && l.landings.length) void l.come(l.at, null, spot);
@@ -80,7 +84,7 @@ export class Living {
   private constructor(private seed: number, settlers: readonly Settler[], past: Past, private heard: Heard) {
     this.landings = [...past.landings];
     for (const s of settlers) this.settlers.set(s.line, s);
-    this.bodies = new Bodies(seed, (line) => this.settlers.get(line)!.creature);
+    this.bodies = new Bodies(seed, (line) => this.settlers.get(line)!, { looks: (skins, grain) => this.view.looks(skins, grain), ready: (skin) => this.view.ready(skin) }, heard.weaver ?? NONE);
     this.chronicle = new Chronicle(heard.fetch);
     for (const page of past.pages) this.chronicle.add({ page });
     for (const m of past.moments) this.chronicle.has(m);
@@ -124,7 +128,7 @@ export class Living {
     this.playing = true;
     const landings = coming.map(({ hunts, ...s }) => {
       this.settlers.set(s.line, s);
-      const genes = traits(grow(s.creature), this.view.light(s.skin), hunts);
+      const genes = traits(grow(s.creature), this.view.looks([s.skin], s.creature.grain)[0]!, hunts);
       return { line: s.line, genes, ...ashore(this.country, genes, this.view.landing), many: MANY };
     });
     const done = new Promise<Landing[]>((yes) => (this.landed = yes));
@@ -229,10 +233,13 @@ export class Living {
     void this.come(born - BIRTH, parent, null);
   };
   /** From the first kind that branched off the creature that came ashore to this one. */
-  line = async (kind: number): Promise<{ kind: number; creature: Creature }[]> => {
+  line = async (kind: number): Promise<Descendant[]> => {
     const { kinds } = this.visit!;
-    const all: { kind: number; creature: Creature }[] = [];
-    for (let k = kinds.get(kind)!; k.of; k = kinds.get(k.of)!) all.unshift({ kind: k.id, creature: (await this.bodies.body(k.id, kinds)).creature });
+    const all: Descendant[] = [];
+    for (let k = kinds.get(kind)!; k.of; k = kinds.get(k.of)!) {
+      const { creature, skin } = await this.bodies.body(k.id, kinds);
+      all.unshift({ kind: k.id, creature, skin });
+    }
     return all;
   };
   private youngest = (id: number): number | undefined => [...this.visit!.seen.values()].filter((s) => s.animal.parent === id && s.fallen < 0).sort((a, b) => b.animal.born - a.animal.born)[0]?.animal.id;

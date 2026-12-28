@@ -271,6 +271,19 @@ class Landing(Base):
     genes: Mapped[list]
 
 
+class Coat(Base):
+    """The image that a kind of animal wears, bred from that of the kind it descends from. The browser chose it among several,
+    for its pattern; another graphics card might have chosen otherwise, so it is remembered."""
+
+    __tablename__ = "coat"
+    person_id: Mapped[UUID] = mapped_column(ForeignKey("life.person_id", ondelete="CASCADE"), primary_key=True)
+    kind: Mapped[int] = mapped_column(primary_key=True)
+    line: Mapped[int]
+    since: Mapped[int]  # the step when the kind appeared
+    formula: Mapped[str]
+    image_id: Mapped[UUID | None] = mapped_column(ForeignKey("individual.id", deferrable=True, initially="DEFERRED"))  # once one of them came home
+
+
 class Chapter(Base):
     """What is remembered of some steps of a life: how many there were, and what is worth seeing again."""
 

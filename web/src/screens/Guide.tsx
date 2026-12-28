@@ -314,6 +314,7 @@ const LIFE: Book[] = [
   ['Karl Sims', 'Evolving Virtual Creatures', 1994, 'https://doi.org/10.1145/192161.192167'],
   ['Larry Yaeger', 'PolyWorld: Life in a New Context', 1994, 'https://shinyverse.org/larryy/Yaeger.ALife3.pdf'],
   ['Alan Bond, Alan Kamil', 'Visual Predators Select for Crypticity and Polymorphism in Virtual Prey', 2002, 'https://doi.org/10.1038/415609a'],
+  ['Joanna Hall and others', 'Camouflage, Detection and Identification of Moving Targets', 2013, 'https://doi.org/10.1098/rspb.2013.0064'],
   ['Randal Olson, Arend Hintze, Fred Dyer, David Knoester, Christoph Adami', 'Predator Confusion Is Sufficient to Evolve Swarming Behaviour', 2013, 'https://doi.org/10.1098/rsif.2013.0305'],
 ];
 

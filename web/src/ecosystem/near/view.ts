@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { type Sitter, portrait } from '../../creatures/portraits';
-import { Setting } from '../../creatures/setting';
+import { cloth, Setting } from '../../creatures/setting';
 import type { Named } from '../../creatures/wardrobe';
 import type { Isle } from '../../world/isle';
 import { smooth } from '../../world/land';
@@ -13,8 +13,9 @@ import { thin } from '../../world/looks';
 import { NUMBERS, type Sight } from '../chronicle';
 import { cells, type Country, metres } from '../country';
 import type { Animal, Kind } from '../ecosystem';
-import { G, type Genome } from '../genes';
-import { type Bodies, lengthOf, shadeOf } from './bodies';
+import { G } from '../genes';
+import { type Bodies, lengthOf } from './bodies';
+import { cut, type Look, lookOf } from './coats';
 import { type Figure, Herd } from './herd';
 import { Range } from './range';
 import { GRAZERS, HUNTERS } from './timeline';
@@ -25,6 +26,7 @@ const LOW = 4.6; // and an animal
 const UP = new THREE.Vector3(0, 1, 0);
 const MARKS = 2000;
 const TAP = 6;
+const SMALL = 64; // dots across an image that is only looked at for its pattern
 const HANDHELD = 600;
 const [PREY, PREDATOR] = [new THREE.Color(GRAZERS), new THREE.Color(HUNTERS)];
 /** What it lives on, as a colour. */
@@ -33,10 +35,6 @@ const colourOf = (diet: number, into: THREE.Color): THREE.Color => into.copy(PRE
 type Flight = { far: number; polar: number; turn: number | null };
 /** Someone's island: its land, what it wears, and what its animals know of it if they have lived here before. */
 export type Where = { isle: Isle; worn: Readonly<Record<Role, Image>>; country?: Country };
-/** The creature that a line descends from, and the genes with which it came ashore. */
-export type Ancestor = { skin: Named; genes: Genome };
-/** How everyone looks. */
-export type Looks = { bodies: Bodies; ancestor: (line: number) => Ancestor };
 export type Asked = { onPick: (id: number | null, spot: { x: number; y: number } | null) => void; onRise: () => void; onFall: (spot: { x: number; y: number }) => void; onLost: () => void };
 
 export class View {
@@ -57,17 +55,23 @@ export class View {
   private beforeOf: Sight | null = null;
   followed: number | null = null;
 
-  static async open(stage: HTMLElement, { isle, worn, country }: Where, looks: Looks, asked: Asked): Promise<View> {
+  static async open(stage: HTMLElement, { isle, worn, country }: Where, bodies: Bodies, asked: Asked): Promise<View> {
     const dots = Math.min(screen.width, screen.height) < HANDHELD ? 512 : 1024;
     const setting = await Setting.open({ worn, made: (skins) => new Range(skins, isle, country) }, [], dots);
-    return new View(stage, setting, setting.place as Range, looks, asked);
+    return new View(stage, setting, setting.place as Range, bodies, asked);
   }
 
-  private constructor(stage: HTMLElement, private setting: Setting, private range: Range, private looks: Looks, asked: Asked) {
+  private constructor(stage: HTMLElement, private setting: Setting, private range: Range, private bodies: Bodies, asked: Asked) {
     const { scene } = range;
     this.herd = new Herd(scene, (kind) => {
-      const { gait, creature } = looks.bodies.made(kind)!;
-      return { gait, skin: setting.skins.skin(this.dressed(this.lineOf.get(kind)!).skin.id), looks: creature };
+      const { gait, creature, skin } = bodies.made(kind)!;
+      setting.know(skin);
+      this.wearers.set(kind, skin.id);
+      return { gait, worn: setting.skins.colour(skin.id), looks: creature };
+    }, (kind) => {
+      const id = this.wearers.get(kind)!;
+      this.wearers.delete(kind);
+      if (![...this.wearers.values()].includes(id)) setting.skins.shed(id);
     });
     this.marks = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 7), new THREE.MeshBasicMaterial(), MARKS);
     this.marks.setColorAt(0, PREY);
@@ -116,36 +120,22 @@ export class View {
   get far(): number {
     return this.camera.position.distanceTo(this.controls.target);
   }
-  private lineOf = new Map<number, number>();
+  private wearers = new Map<number, string>(); // the skin of each kind that is drawn
   /** The body an animal has for now, by its kind: that of the kind it comes from while its own is being bred. */
   private wears(a: Animal, kinds: ReadonlyMap<number, Kind>): number | null {
-    const kind = this.looks.bodies.wear(a.kind, kinds);
-    if (kind) this.lineOf.set(kind, a.line);
-    return kind;
-  }
-  private dressed(line: number): Ancestor {
-    const its = this.looks.ancestor(line);
-    this.setting.know(its.skin);
-    return its;
+    return this.bodies.wear(a.kind, kinds);
   }
   /** How far an animal goes in one beat. */
   stride = (a: Animal, kinds: ReadonlyMap<number, Kind>): number => {
     const kind = this.wears(a, kinds);
     if (!kind) return 1;
-    const { gait } = this.looks.bodies.made(kind)!;
+    const { gait } = this.bodies.made(kind)!;
     return (gait.stride * lengthOf(a.mass, 1)) / gait.body.size;
   };
-  /** How pale an image is on average, from 0. */
-  light(skin: Named): number {
-    this.setting.know(skin);
-    const colour = this.setting.skins.colours(skin.id, 32);
-    let sum = 0;
-    for (let k = 0; k < 256; k++) {
-      const { r, g, b } = colour(((k % 16) - 7.5) / 8, (Math.floor(k / 16) - 7.5) / 8);
-      sum += Math.sqrt(0.3 * r + 0.6 * g + 0.1 * b) / 256;
-    }
-    return sum;
-  }
+  /** The graphics card gets ready for an image, while the page goes on. */
+  ready = (skin: Named): Promise<void> => this.setting.skins.prepare([cloth(skin)]);
+  /** How some images look on a body. They are made from the same photos. */
+  looks = (skins: readonly Named[], grain: number): Look[] => this.setting.skins.small(skins.map(cloth), SMALL).map((p) => lookOf(p, grain));
   /** Where people land, as a cell. */
   get landing(): { x: number; y: number } {
     return this.cell(this.range.home.x, this.range.home.z);
@@ -294,11 +284,11 @@ export class View {
   private *figures(visit: Visit): Generator<Figure & { kind: number }> {
     for (const s of visit.seen.values()) {
       const kind = this.wears(s.animal, visit.kinds);
-      if (kind) yield { kind, ...this.figure(s) };
+      if (kind) yield { kind, ...this.figure(s, this.bodies.made(kind)!.look) };
     }
   }
 
-  private figure(s: Seen): Figure {
+  private figure(s: Seen, worn: Look): Figure {
     const { genes, mass } = s.animal;
     const long = lengthOf(mass, s.grown);
     const at = this.placed(s, new THREE.Vector3());
@@ -312,7 +302,8 @@ export class View {
       turn.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 1.5 * down));
       at.y += long * (0.12 * down - 0.4 * smooth(25, 60, s.fallen));
     }
-    return { at, turn, long, phase: s.phase, effort: s.effort, bow: s.bow, coat: new THREE.Color(...shadeOf(genes, this.looks.ancestor(s.animal.line).genes)) };
+    const { shade, ...pattern } = cut(genes, worn);
+    return { at, turn, long, phase: s.phase, effort: s.effort, bow: s.bow, coat: new THREE.Color(...shade), ...pattern };
   }
 
   // ---- the eye

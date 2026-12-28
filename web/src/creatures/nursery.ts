@@ -23,23 +23,30 @@ export function conceive({ parents, much, skins }: Childlike, c: Chance): Creatu
   return parents.some((p) => unlike(p, { ...child, skin: p.skin }) < 0.3 + much * 0.6) ? null : child;
 }
 
-/** One child that can move, though less well perhaps than its parents, and does not look the same. */
-export function serve(wish: Wish): Born {
-  if (wish.kind === 'flesh') return { creature: wish.creature, flesh: flesh(grow(wish.creature)), way: trial(wish.creature, SECONDS).way, tried: 0 };
-  const c = chance(wish.seed);
-  const known = wish.parents.map((p) => trial(p, SECONDS));
+/** The first of some children that can move, though less well perhaps than its parents. */
+export function raise(parents: readonly Creature[], children: Iterable<Creature | null>): Omit<Born, 'flesh'> {
+  const known = parents.map((p) => trial(p, SECONDS));
   const floor = Math.min(...known.map((k) => k.able)) * ENOUGH;
-  let best = { creature: wish.parents[0]!, able: 0, way: known[0]!.way }; // a twin, if no child of theirs can move
+  let best = { creature: parents[0]!, able: 0, way: known[0]!.way }; // a twin, if no child of theirs can move
   let tried = 0;
-  while (tried < TRIES) {
+  for (const child of children) {
     tried++;
-    const child = conceive(wish, c);
     if (!child) continue;
     const { able, way } = trial(child, SECONDS);
     if (able > best.able) best = { creature: child, able, way };
     if (able >= floor && able > 0) break;
   }
-  return { creature: best.creature, flesh: flesh(grow(best.creature)), way: best.way, tried };
+  return { creature: best.creature, way: best.way, tried };
+}
+
+/** One child as chance has it, that can move and does not look the same as its parents. */
+export function serve(wish: Wish): Born {
+  if (wish.kind === 'flesh') return { creature: wish.creature, flesh: flesh(grow(wish.creature)), way: trial(wish.creature, SECONDS).way, tried: 0 };
+  const c = chance(wish.seed);
+  const born = raise(wish.parents, (function* () {
+    for (let k = 0; k < TRIES; k++) yield conceive(wish, c);
+  })());
+  return { ...born, flesh: flesh(grow(born.creature)) };
 }
 
 export class Nursery extends Hands<Wish, Born> {
