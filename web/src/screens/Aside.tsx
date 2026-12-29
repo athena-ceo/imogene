@@ -4,8 +4,7 @@ import { type Evolution, type Generation, type Individual, api } from '../api';
 import { FAULTS, type Fault } from '../drawing/checks';
 import type { Criterion } from '../drawing/wishes';
 import { membrane, outline } from '../membrane';
-import { Link, Picture, Saying, Switch, Trouble, useWork } from '../pieces';
-import type { Place } from '../place';
+import { Picture, Saying, Switch, Trouble, useWork } from '../pieces';
 import { useWords } from '../words';
 
 const WIDTH = 118;
@@ -26,12 +25,11 @@ type Props = {
   words: boolean; // whether what one looks for can be said in words
   onPutBack: (g: Generation) => void;
   onChange: (c: Partial<Evolution>) => void;
-  back: Place;
 };
 
 /** What the person looks for, and what was set aside and why. Any image can be put back, and any check switched off for
  * this evolution. */
-export function Aside({ e, photos, ratio, words, onPutBack, onChange, back }: Props) {
+export function Aside({ e, photos, ratio, words, onPutBack, onChange }: Props) {
   const t = useWords();
   const { busy, trouble, work } = useWork();
   const away = setAside(e.generation);
@@ -47,29 +45,18 @@ export function Aside({ e, photos, ratio, words, onPutBack, onChange, back }: Pr
       onChange({ checks_off });
     });
 
-  const title = (
-    <Link className="quiet" to={back}>
-      {t.backToPool}
-    </Link>
-  );
   // a check that is off stays in sight, or it could never be switched on again
   const seen = rows.filter((r) => r.off || r.images.length);
   return (
     <main className="aside">
       {words && (
         <>
-          <div className="title">
-            <h2>{t.lookFor}</h2>
-            {title}
-          </div>
+          <h2>{t.lookFor}</h2>
           <LookFor e={e} onChange={onChange} />
         </>
       )}
       {(!words || seen.length > 0) && (
-        <div className="title">
-          <h2>{t.setAside}</h2>
-          {!words && title}
-        </div>
+        <h2>{t.setAside}</h2>
       )}
       <Trouble with={trouble} />
       {seen.map(({ fault, name, check, off, images }) => (

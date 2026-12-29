@@ -37,7 +37,7 @@ export type Evolution = {
   generation: Generation;
 };
 export type Kept = Individual & { kept: string; name: string; photos: Pair; filter: boolean };
-export type Family = { photos: Pair; images: Individual[]; children: Individual[]; siblings: Individual[] };
+export type Family = { grows: boolean; photos: Pair; images: Individual[]; children: Individual[]; siblings: Individual[] };
 /** What a text says, and where each part of it stands: the way to the part, as 0.0.1, and its first and last characters. */
 export type Places = Record<string, [number, number]>;
 export type Sample = Picture & { gene: string; path: string; places: Places };

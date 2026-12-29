@@ -4,6 +4,22 @@
 
 ## [Unreleased]
 
+### 2026-12-29
+
+- **A formula tells what each of its words does** (Harley: « hovering over a node name for a bit would provide a pop-up description of what the node
+  does »; « it should also work for colors and vectors and scalars »). Resting on a word, touching it or coming to it with the arrow keys opens a card:
+  what goes in, what comes out, and a sentence. A colour or a vector shows its colour, its shares of red, green and blue and the nearest name; a number
+  shows what the smallest and largest values would give, and a seed what others would. Clicking a gene opens it in the gene library
+  (`web/src/Explained.tsx`, `meaning` in `draft.ts`, `standing` and `treeOf` in `formula.ts`). It works wherever a formula is read: close to an
+  image, in the gene library, on the island's cards and in the guide.
+- **One button goes back the way one came, on every page** (Harley: « a smart return ability to retrace the current navigation history »). It shows
+  where it leads, with its picture, and walks the same way as the browser's own (`web/src/trail.tsx`). It replaces « Step back », « Back to the
+  flower », « Back to the pool » and the others. A page opened by its address alone leads to the one above it (`above` in `place.ts`).
+- **A page is found again as one left it**: the images chosen, the formula open, the place one had scrolled to, and the same first images. The
+  address of an evolution names its generation, and the family tree has an address too.
+- Fixed: after breeding, the browser's back button did nothing the first time, and could then show one generation for another.
+- Fixed: an image written by hand, opened by its address, led to an evolution that does not exist. It leads to the garden (`grows`, in an image's family).
+
 ### 2026-12-28
 
 - **What survives on the island comes back to the garden** (Harley): touching a family opens a card with what its skin has become, why, and a

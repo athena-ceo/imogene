@@ -8,7 +8,7 @@ import pytest
 from imogene_genome import FAMILIES, GENES, LIMITS, SAMPLES, ExpressionError, Rules, breed, check, measure, offers, parse, read, shown, write
 from imogene_genome.catalogue import Setting
 from imogene_genome.language import get, slots, walk
-from imogene_genome.library import UNSHOWN
+from imogene_genome.catalogue import UNSHOWN
 
 BROOD = [b.expression for photos in (0, 1) for b in breed([], 12, Random(5), Rules(photos=photos))]
 

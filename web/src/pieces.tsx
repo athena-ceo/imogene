@@ -3,7 +3,7 @@
 import { type CSSProperties, type MouseEvent, type ReactNode, createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Tree } from './drawing/plan';
 import { type Me, Refusal } from './api';
-import { changed, laidOut, pretty, typed, within, words } from './formula';
+import { type Word, laidOut, typed, within, words } from './formula';
 import { spin } from './helix';
 import { type Place, go, write } from './place';
 import { coloursOf, paint, paintLater } from './studio';
@@ -40,12 +40,12 @@ export function useSize<T extends HTMLElement>(): [React.RefObject<T | null>, { 
   return [ref, size];
 }
 
-export function Link({ to, back, children, ...more }: { to: Place; back?: boolean; children: ReactNode; className?: string; 'aria-current'?: 'page'; 'aria-label'?: string }) {
+/** A way to a place, or to one that comes `instead` of this one. */
+export function Link({ to, instead, children, ...more }: { to: Place; instead?: boolean; children: ReactNode; className?: string; 'aria-current'?: 'page'; 'aria-label'?: string }) {
   const follow = (e: MouseEvent): void => {
     if (e.metaKey || e.ctrlKey || e.shiftKey) return;
     e.preventDefault();
-    if (back) history.back(); // to the very page it was opened from
-    else go(to);
+    go(to, instead);
   };
   return (
     <a href={write(to)} onClick={follow} {...more}>
@@ -208,33 +208,25 @@ export function useColumns<T extends HTMLElement>(ref: React.RefObject<T | null>
   return Math.max(20, Math.floor(width / letter));
 }
 
-/** The words of a formula in their tones, those from one to another marked. Spaces are not counted: they depend on the width. */
-export function Toned({ text, mark: [from, to], as = 'mark' }: { text: string; mark: [number, number]; as?: string }) {
+type WordProps = React.HTMLAttributes<HTMLSpanElement> & { [data: `data-${string}`]: string | number | undefined };
+
+/** The words of a formula in their tones, those from one to another marked. Spaces are not counted: they depend on the width.
+ * `each` can say more of a word, by its number. */
+export function Toned({ text, mark: [from, to], as = 'mark', each }: { text: string; mark: [number, number]; as?: string; each?: (word: Word, n: number) => WordProps | null }) {
   let word = 0;
   return words(text).map((w, n) => {
     const space = w.kind === 'space';
     const at = space ? word : word++;
     // what is between two marked words is marked too, but not the start of a line
     const marked = at < to && (space ? at > from && !w.text.includes('\n') : at >= from);
+    const { className, ...more } = (!space && each?.(w, at)) || {};
     // a colour's name is underlined in that colour
     return (
-      <span key={n} className={marked ? `${w.kind} ${as}` : w.kind} style={w.kind === 'value' && CSS.supports('color', w.text) ? { borderBottom: `3px solid ${w.text}` } : undefined}>
+      <span key={n} {...more} className={[w.kind, marked && as, className].filter(Boolean).join(' ')} style={w.kind === 'value' && CSS.supports('color', w.text) ? { borderBottom: `3px solid ${w.text}` } : undefined}>
         {w.text}
       </span>
     );
   });
-}
-
-/** A formula laid out in the width there is. What differs from another formula can be marked, or one part of it. */
-export function Formula({ text, unlike, part }: { text: string; unlike?: string; part?: [number, number] }) {
-  const t = useWords();
-  const [ref, { width }] = useSize<HTMLPreElement>();
-  const columns = useColumns(ref, width);
-  return (
-    <pre className="formula" ref={ref} tabIndex={0} aria-label={t.formula}>
-      <Toned text={pretty(text, columns)} mark={unlike ? changed(text, unlike) : part ? within(text, part) : [0, 0]} />
-    </pre>
-  );
 }
 
 const MARGINS = 46; // on both sides of what is written

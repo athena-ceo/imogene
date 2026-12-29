@@ -24,6 +24,9 @@ export { expect };
 
 export const words = (page: Pick<Page, 'getByRole'>, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
 
+/** The one button that goes back the way one came, by what it says. */
+export const back = (page: Page, name?: string) => page.getByRole('banner').getByRole('link', { name: name ?? /^Back to /, exact: !!name });
+
 /** The way through Imogene, at the top of every page or at the foot of a phone. */
 export const way = (page: Page) => page.getByRole('banner').getByRole('navigation');
 /** One of its parts. */

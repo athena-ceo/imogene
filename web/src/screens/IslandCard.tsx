@@ -2,8 +2,9 @@
 // Choosing what the island wears, from either end: a place asks for an image, an image asks for a place.
 import { type ReactNode, useEffect, useRef } from 'react';
 import { type Photo, type Picture as Pictured, photoUrl } from '../api';
+import { Formula } from '../Explained';
 import { membrane, outline } from '../membrane';
-import { Formula, Link, Picture, PhotoButton } from '../pieces';
+import { Link, Picture, PhotoButton } from '../pieces';
 import { PHOTO, photoOf } from '../photo';
 import { useWords } from '../words';
 import { type Role, imagesFor, placesFor } from '../world/places';
@@ -26,7 +27,7 @@ export function Card({ picture, photos, name, about, onShut, inside, children }:
       {inside ?? (
         <details>
           <summary>{t.formula}</summary>
-          <Formula text={picture.formula} />
+          <Formula text={picture.formula} photos={photos} />
         </details>
       )}
       <button className="shut" aria-label={t.island.shut} onClick={onShut}>

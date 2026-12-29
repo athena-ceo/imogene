@@ -2,10 +2,10 @@
 // Changing a formula piece by piece gives what the genetic engine would read in it.
 import { describe, expect, test } from 'vitest';
 import type { Draft, Writing } from '../src/api';
-import { type Reading, Saver, alone, colourOf, core, nameOf, nearest, partAt, partUnder, relaid, roots, splice, takes, twigs, without } from '../src/draft';
+import { type Reading, Saver, alone, colourOf, core, meaning, nearColour, nameOf, nearest, partAt, partUnder, relaid, roots, splice, takes, twigs, without } from '../src/draft';
 import { GENES, isSetting } from '../src/drawing/catalogue';
 import { type Tree, isCall, typeOf } from '../src/drawing/plan';
-import { flat, laidOut, pretty, spoken, typed, within, words } from '../src/formula';
+import { flat, laidOut, pretty, spoken, standing, treeOf, typed, within, words, written } from '../src/formula';
 import { LANGUAGES } from '../src/words';
 import { breed, read, readings } from '../tools/genome.mjs';
 
@@ -221,5 +221,64 @@ describe('a formula laid out as it is typed', () => {
 
   test.each(['', 'teal', '(free teal) ; mine', '(free teal))', '(a) (b)', ' ', '#(1 0'])('what cannot be laid out is left as it is: %j', (text) => {
     expect(laidOut(text, 5, text.length)).toEqual({ text, caret: text.length });
+  });
+});
+
+describe('every word of a formula says what it is there', () => {
+  const texts = [...breed(40, 3), ...breed(30, 4, ['--photos', '2'])].map((i: { text: string }) => i.text);
+  // and some of them move
+  for (const how of ['wander', 'breathe', 'beat']) texts.push(texts.find((t) => t.startsWith('(image'))!.replace(/\)$/, ` (motion (${how} 0.3 0.6)))`));
+  const all: Reading[] = readings(texts);
+
+  test('it stands where the engine reads it, and the tree is the one the engine reads', () => {
+    for (const { text, tree, places } of all) {
+      const solid = words(text).filter((w) => w.kind !== 'space');
+      const ends = solid.map(((at) => (w) => (at += w.text.length))(0));
+      const tight = (n: number): number => text.slice(0, n).replace(/\s/g, '').length;
+      const said = standing(text);
+      expect(said).toHaveLength(solid.length);
+      // what the engine calls a part begins and ends where the words of that part do
+      for (const { path, from, to } of said) {
+        const place = places[path];
+        if (!place) continue;
+        expect([ends[from]! - solid[from]!.text.length, ends[to - 1]].map(Number)).toEqual(place.map(tight));
+      }
+      expect(new Set(said.map((s) => s.path))).toEqual(new Set([...said.map((s) => s.path), ...Object.keys(places)]));
+      expect(written(treeOf(text))).toBe(written(tree));
+      expect(standing(pretty(text, 24))).toEqual(said);
+    }
+  });
+
+  test('and there are words for it in both languages, and a picture wherever something can be seen', () => {
+    const met = new Set<string>();
+    for (const { text } of all) {
+      const tree = treeOf(text);
+      for (const { path } of standing(text)) {
+        const about = meaning(tree, path);
+        met.add(about.kind);
+        for (const t of Object.values(LANGUAGES)) {
+          const m = t.meaning;
+          if (about.kind === 'layer') expect(m.layers[about.layer]).toBeTruthy();
+          else if (about.kind === 'rhythm') expect(m.rhythms[about.rhythm]).toBeTruthy();
+          else if (about.kind === 'gene') expect(t.genes.about[about.gene]).toBeTruthy();
+          else if (about.kind === 'setting') expect(about.setting.seed || t.settings[about.setting.name!]).toBeTruthy();
+          else if (about.kind !== 'colour') expect(m[about.kind]).toBeTruthy();
+        }
+        if (about.kind === 'gene' && about.page) expect(GENES[about.gene]).toBeDefined();
+        if (about.kind === 'setting') {
+          expect(about.tries.length).toBeGreaterThan(1);
+          expect(new Set(about.tries.map((x) => JSON.stringify(x.gives))).size).toBe(about.tries.length);
+          expect(about.tries[about.at]!.value).toBe(partAt(tree, path));
+        }
+      }
+    }
+    expect([...met].sort()).toEqual(['colour', 'gene', 'layer', 'pace', 'reach', 'rhythm', 'setting', 'value']);
+  });
+
+  test('a colour without a name of its own is told by the nearest one', () => {
+    expect(nearColour([1, 0, 0])).toBeNull();
+    expect(nearColour([0.99, 0.01, 0.01])).toBe('red');
+    const about = meaning(treeOf('(free #(0.98 0.02 0.01))'), '0');
+    expect(about).toMatchObject({ kind: 'colour', near: 'red' });
   });
 });

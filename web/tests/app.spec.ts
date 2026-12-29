@@ -2,7 +2,7 @@
 // What a person does, from the first image to the one they take away.
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { expect, keeper, noSideways, part, test, words } from './watched';
+import { back, expect, keeper, noSideways, part, test, words } from './watched';
 
 const PHOTO = 'public/sample.jpg';
 
@@ -154,7 +154,7 @@ test('an image is looked at closely, with its family and its formula', async ({ 
   await expect(page.getByText(/^\d ancestors? over 1 generation$/)).toBeVisible();
   await expect.poll(() => page.locator('.pool path').count()).toBeGreaterThan(0);
   await noSideways(page);
-  await words(page, 'Back to the flower').click();
+  await back(page, 'Back to the image').click();
   await words(page, 'Formula').click();
   await expect(page.locator('.formula')).toHaveText(/^\(image\s+\(form/);
   await noSideways(page);
@@ -180,7 +180,7 @@ test('an ancestor in the family tree leads to where it grew, and what was chosen
   await page.locator('.cell:not(.heart) .look').click();
   await expect(page.getByRole('region', { name: 'Generation 1' })).toBeVisible();
   await expect(heart(page, 1)).toBeVisible();
-  await expect(page.locator('.cell.chosen')).toHaveCount(0); // it was bred from already
+  await expect(page.locator('.cell.chosen')).toHaveCount(1); // what it was bred from
   await page.goBack();
   await expect(page.getByRole('region', { name: 'Generation 2' })).toBeVisible();
   await expect(page.locator('.cell.chosen')).toHaveCount(1);
@@ -213,7 +213,7 @@ test('an address that names only the image finds its generation', async ({ page 
   await words(page, 'Look closer at image 3').click();
   await expect(page).toHaveURL(/image=/);
   const image = new URL(page.url()).searchParams.get('image')!;
-  await words(page, 'Step back').click();
+  await back(page, 'Back to generation 1').click();
   await breed(page, 3);
   await expect(page.getByRole('region', { name: 'Generation 2' }).locator('.cell')).toHaveCount(12);
   await page.goto(`${new URL(page.url()).pathname}?image=${image}`);
@@ -353,7 +353,7 @@ test('touching the heart chooses it, and touching it again takes that back', asy
   await expect(heart(page, 6)).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(heart(page, 6)).toHaveAttribute('aria-pressed', 'true');
-  await words(page, 'Step back').click();
+  await back(page, 'Back to generation 1').click();
   await expect(page.locator('.heart')).toHaveCount(0);
   await expect(page.locator('.cell.chosen')).toHaveCount(1);
   // and one breeds from within the flower
@@ -622,7 +622,7 @@ test('what was set aside is shown with its reason, and can be put back', async (
   await expect(check).not.toBeChecked();
   await page.reload();
   await expect(check).not.toBeChecked();
-  await page.getByRole('link', { name: 'Back to the pool' }).click();
+  await back(page, 'Back to the images').click();
   await expect(page.locator('.pool .cell')).toHaveCount(13);
   await noSideways(page);
   await breed(page, 13, 1);
@@ -781,7 +781,7 @@ test('what one looks for is said in words, corrected, and sorts the next generat
   await expect(page.locator('.wishes b')).toHaveText(['Cold', 'Not symmetrical']);
   await expect(words(cold, 'Always')).toHaveAttribute('aria-pressed', 'true');
   await expect(said).toHaveValue('cold, calm, nothing symmetrical');
-  await page.getByRole('link', { name: 'Back to the pool' }).click();
+  await back(page, 'Back to the images').click();
   const looked = page.waitForResponse('**/marks');
   await breed(page, 1, 2);
   expect(Object.keys((await looked).request().postDataJSON().images).length).toBeGreaterThan(5);
@@ -814,7 +814,7 @@ test('images made from a photo are judged by Claude only once one agrees', async
   await expect(allowed).not.toBeChecked();
   let judged = 0;
   page.on('request', (r) => void (r.url().endsWith('/marks') && judged++));
-  await page.getByRole('link', { name: 'Back to the pool' }).click();
+  await back(page, 'Back to generation 1').click();
   await breed(page, 1);
   await expect(page.getByRole('region', { name: 'Generation 2' }).locator('.cell')).not.toHaveCount(0);
   expect(judged).toBe(0);
@@ -822,7 +822,7 @@ test('images made from a photo are judged by Claude only once one agrees', async
   await allowed.click();
   await expect(allowed).toBeChecked();
   await noSideways(page);
-  await page.getByRole('link', { name: 'Back to the pool' }).click();
+  await back(page, 'Back to generation 2').click();
   await breed(page, 1);
   await expect(page.getByRole('region', { name: 'Generation 3' }).locator('.cell')).not.toHaveCount(0);
   expect(judged).toBeGreaterThan(0);
@@ -940,18 +940,18 @@ test('one goes back from an image that is kept to where it was opened', async ({
   // from its address alone, to the evolution
   await begin(page);
   await onItsPage(page, 2);
-  await page.getByRole('link', { name: 'Back to the evolution' }).click();
+  await back(page, 'Back to the image').click();
   await expect(heart(page, 2)).toBeVisible();
   await page.goto('/playground');
   await words(page, 'Keep').click();
-  const back = page.getByRole('link', { name: 'Back to the playground' });
-  await expect(back).toBeVisible();
+  const home = back(page, 'Back to the playground');
+  await expect(home).toBeVisible();
   await page.reload(); // which changes nothing to that
-  await back.click();
+  await home.click();
   await expect(page).toHaveURL(/playground$/);
   // it went back, and did not add a page: the one after is still there
   await page.goForward();
-  await expect(back).toBeVisible();
+  await expect(home).toBeVisible();
   await noSideways(page);
 });
 

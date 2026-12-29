@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // The island in someone's garden: what they keep grows on it, where Imogene proposes or where they choose.
 import type { Browser, Page } from '@playwright/test';
-import { expect, keeper, noSideways, part, test, words } from './watched';
+import { back, expect, keeper, noSideways, part, test, words } from './watched';
 
 const ashore = (page: Page) => page.getByRole('link', { name: 'Go ashore' });
 const card = (page: Page) => page.getByRole('dialog');
@@ -21,7 +21,7 @@ test('the island is on the way, and wild until an image is kept', async ({ page 
   // how to move is shown for the hand that holds it: keys, or fingers
   for (const move of [/to walk/, /look around/]) await expect(page.getByText(move).filter({ visible: true })).toHaveCount(1);
   await noSideways(page);
-  await page.getByRole('link', { name: 'See it from the air' }).click();
+  await back(page, 'Back to the island').click();
   await expect(ashore(page)).toBeVisible();
   await part(page, 'Images').click();
   await expect(page.locator('.sea')).toHaveCount(0);

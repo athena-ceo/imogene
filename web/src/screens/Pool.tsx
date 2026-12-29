@@ -3,9 +3,11 @@ import { useEffect, useRef, useState } from 'react';
 import { type Evolution, type Family, type Generation, type Individual, type Pair, type Part, Refusal, api, photoUrl } from '../api';
 import { ancestry, kinOf } from '../arrange';
 import { calm, rest } from '../mover';
-import { Formula, Link, Picture, SAMPLE, Switch, Trouble, Waiting, useMe, useSize, useWork } from '../pieces';
-import { go } from '../place';
+import { Formula } from '../Explained';
+import { Link, Picture, SAMPLE, Switch, Trouble, Waiting, useMe, useSize, useWork } from '../pieces';
+import { above, go } from '../place';
 import { POOL, fill, ratio, sort } from '../studio';
+import { useLeft, useLeftHere, useSign } from '../trail';
 import { useWords } from '../words';
 import type { Marks } from '../drawing/wishes';
 import { Aside, needsEye, setAside } from './Aside';
@@ -67,39 +69,36 @@ function useFamily(image: string | null): Family | null {
   return family?.images[0]?.id === image ? family : null;
 }
 
-type Props = { evolution: string; generation: string | null; image: string | null; aside?: boolean; large?: boolean };
+type Props = { evolution: string; generation: string | null; image: string | null; aside?: boolean; large?: boolean; tree?: boolean };
 
-export function Pool({ evolution, generation, image, aside, large }: Props) {
+export function Pool({ evolution, generation, image, aside, large, tree }: Props) {
   const t = useWords();
   const [e, setE] = useState<Evolution | null>(null);
   const [shape, setShape] = useState(1.3);
-  const [choices, setChoices] = useState<Record<string, string[]>>({}); // in each generation: one may go to a parent and come back
-  const [keep, setKeep] = useState<Part[]>([]);
-  const [change, setChange] = useState('');
   const [short, setShort] = useState<Short>({});
   const { me } = useMe();
-  const [boldness, setBoldness] = useState(0.4);
+  // how one breeds belongs to the evolution
+  const [keep, setKeep] = useLeft<Part[]>(`${evolution} keep`, []);
+  const [boldness, setBoldness] = useLeft(`${evolution} boldness`, 0.4);
   const { busy, trouble, work } = useWork();
-  const [tree, setTree] = useState(false);
-  const [reading, setReading] = useState(false);
+  const [reading, setReading] = useLeftHere('reading', false);
   const [lively, setLively] = useState(() => !calm()); // whether the image one looks at may move
 
   const latest = useRef(0);
 
-  /** Show what the server answers, unless something else was asked for since. True when it is shown. */
-  const receive = async (asked: Promise<Evolution>): Promise<boolean> => {
+  /** Show what the server answers, unless something else was asked for since. The generation that is shown, or nothing. */
+  const receive = async (asked: Promise<Evolution>): Promise<string | null> => {
     const mine = ++latest.current;
     const next = await asked;
-    if (mine !== latest.current) return false;
+    if (mine !== latest.current) return null;
     const photos = photosOf(next.photos, next.generation.images);
     const [settled, short] = await settle(next, photos);
     const shape = await ratio(photos);
-    if (mine !== latest.current) return false;
+    if (mine !== latest.current) return null;
     setShape(shape);
     setE(settled);
     setShort(short);
-    setChange('');
-    return true;
+    return settled.generation.id;
   };
 
   useEffect(() => {
@@ -110,8 +109,15 @@ export function Pool({ evolution, generation, image, aside, large }: Props) {
   }, [evolution, generation]);
 
   const here = e?.generation.id ?? '';
-  const chosen = choices[here] ?? [];
-  const toggle = (id: string): void => setChoices((all) => ({ ...all, [here]: chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id] }));
+  // what is chosen belongs to a generation, and so does what one asks of its children
+  const [chosen, setChosen] = useLeft<string[]>(`${here} chosen`, []);
+  const [change, setChange] = useLeft(`${here} change`, '');
+  const toggle = (id: string): void => setChosen(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
+  useEffect(() => {
+    // the address says which generation this is, so that one comes back to it once there are others
+    if (e && !generation && e.generation.place === e.stem.at(-1)!.place) go({ screen: 'pool', evolution, generation: here, image, aside, large, tree }, true);
+    // eslint-disable-next-line
+  }, [e, generation]);
 
   // the image that is looked at. While another generation is on its way, the one before stays
   const all = e?.generation.images;
@@ -120,10 +126,6 @@ export function Pool({ evolution, generation, image, aside, large }: Props) {
   else if (all?.some((i) => i.id === image)) heart.current = image;
   const looked = all?.find((i) => i.id === heart.current) ?? null;
   const family = useFamily(looked?.id ?? null);
-  useEffect(() => {
-    setTree(false);
-    if (!image) setReading(false);
-  }, [image]);
   useEffect(() => {
     // an image has a generation, whatever the address says
     if (!e || !image || busy || (generation && generation !== here) || all!.some((i) => i.id === image)) return;
@@ -136,12 +138,16 @@ export function Pool({ evolution, generation, image, aside, large }: Props) {
   /** Look at an image where it grew. */
   const visit = (i: Individual, replace = false): void => go({ screen: 'pool', evolution: i.evolution, generation: i.generation, image: i.id }, replace);
   const at = { screen: 'pool', evolution, generation } as const;
+  /** One step back from the image that is alone, from the tree or from the flower. What was opened by its address has nothing before it. */
+  const less = (): void => {
+    const from = above({ ...at, image, large, tree });
+    if (from) go(from, true);
+  };
 
   const grow = (asked: Promise<Evolution>): void =>
     void work(async () => {
-      if (!(await receive(asked))) return;
-      setChoices((all) => ({ ...all, [here]: [] }));
-      go({ screen: 'pool', evolution, generation: null, image: null });
+      const generation = await receive(asked);
+      if (generation) go({ screen: 'pool', evolution, generation, image: null });
     });
 
   /** The form or the colours, and with either, the motion where there is one. */
@@ -163,6 +169,9 @@ export function Pool({ evolution, generation, image, aside, large }: Props) {
   const taking = useTaking(alone ? { image: looked, photos: photosOf(e!.photos, [looked]), shape } : null);
   const way: Way = alone ? 'alone' : tree && family ? 'tree' : 'flower';
   const theirs = family ? photosOf(family.photos, family.images) : [];
+  // what it is known by from the next page: the image one looked at, or the first of those chosen
+  const sign = looked ?? shown.find((i) => i.id === chosen[0]) ?? shown[0];
+  useSign(e && sign ? { tree: sign.tree, photos: photosOf(e.photos, [sign]), generation: e.generation.place + 1 } : null);
   const parents = family ? family.images.filter((i) => looked!.parents.includes(i.id)) : [];
   const line = looked && family ? ancestry(looked.id, kinOf(family.images)) : [];
   const turn = (): void =>
@@ -184,13 +193,12 @@ export function Pool({ evolution, generation, image, aside, large }: Props) {
         words={!!me?.words}
         onPutBack={update}
         onChange={(c) => setE((now) => now && { ...now, ...c })}
-        back={{ ...at, image: null }}
       />
     );
   return (
     <main className={['evolution', looked && 'looking', looked && reading && !alone && 'spelt'].filter(Boolean).join(' ')}>
       {e && !(looked && reading && !alone) && <Stem e={e} />}
-      {looked && reading && !alone && <Formula text={looked.formula} />}
+      {looked && reading && !alone && <Formula text={looked.formula} photos={photosOf(e!.photos, [looked])} />}
       <Flower
         name={e ? t.generation(e.generation.place + 1) : t.pool}
         images={shown}
@@ -206,18 +214,15 @@ export function Pool({ evolution, generation, image, aside, large }: Props) {
         onLook={(id) => {
           const relative = !shown.some((i) => i.id === id) && family?.images.find((i) => i.id === id);
           if (relative) return visit(relative);
-          if (id === looked?.id) return setTree(false);
+          if (id === looked?.id) return less();
           go({ ...at, image: id, large }, !!looked);
         }}
         onChoose={toggle}
         onLarger={() => go({ ...at, image, large: true })}
-        onLess={() => (way === 'tree' ? setTree(false) : go({ ...at, image: alone ? image : null }))}
+        onLess={less}
       />
       {alone ? (
         <div className="foot take">
-          <button className="quiet" onClick={() => go({ ...at, image })}>
-            {t.toFlower}
-          </button>
           {taking.bar}
         </div>
       ) : (
@@ -230,9 +235,6 @@ export function Pool({ evolution, generation, image, aside, large }: Props) {
         >
           {looked ? (
             <div className="steps">
-              <button type="button" className="quiet" onClick={() => (way === 'tree' ? setTree(false) : go({ ...at, image: null }))}>
-                {way === 'tree' ? t.toFlower : t.stepBack}
-              </button>
               {way === 'tree' ? (
                 <span className="count">{t.ancestors(line.flat().length - 1, line.length - 1)}</span>
               ) : (
@@ -248,7 +250,7 @@ export function Pool({ evolution, generation, image, aside, large }: Props) {
                     </span>
                   )}
                   {parents.length > 0 && (
-                    <button type="button" className="quiet" onClick={() => setTree(true)}>
+                    <button type="button" className="quiet" onClick={() => go({ ...at, image, tree: true })}>
                       {t.tree}
                     </button>
                   )}

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // A formula being changed: its text, the tree it says and where each part of the tree stands in the text.
 import type { Draft, Places, Writing } from './api';
-import { COLOUR_NAMES, GENES, isSetting } from './drawing/catalogue';
+import { COLOURS, COLOUR_NAMES, GENES, MOTION, type Setting, UNSHOWN, isSetting, rgbOf } from './drawing/catalogue';
 import { type Call, type Tree, isCall, typeOf } from './drawing/plan';
 import { carry, flat } from './formula';
 
@@ -77,7 +77,7 @@ export const hexOf = (rgb: number[]): string => rgb.map((v) => Math.round(v * 25
 
 /** A colour chosen by eye, by its name if it has one. */
 export function colourOf(hex: string): { text: string; tree: Tree } {
-  const rgb = [0, 2, 4].map((i) => +(parseInt(hex.slice(i, i + 2), 16) / 255).toPrecision(6)) as [number, number, number];
+  const rgb = rgbOf(hex);
   return { text: COLOUR_NAMES[hex] ?? `#(${rgb.map((v) => +v.toFixed(3)).join(' ')})`, tree: { rgb } };
 }
 
@@ -91,6 +91,55 @@ export function alone(tree: Tree, path: string): Tree {
   const part = whole(partAt(tree, path)!);
   const seen: Record<ReturnType<typeof typeOf>, Tree> = { number: ['grey', part], place: ['at', ['look', ['photo']], part], picture: ['look', part], colour: part };
   return ['free', seen[typeOf(part)]];
+}
+
+/** The colour nearest to this one that has a name, unless this one has its own. */
+export function nearColour(rgb: number[]): string | null {
+  if (COLOUR_NAMES[hexOf(rgb)]) return null;
+  const far = (name: string): number => Math.hypot(...COLOURS[name]!.rgb.map((v, i) => v - rgb[i]!));
+  return Object.keys(COLOURS).reduce((best, name) => (far(name) < far(best) ? name : best));
+}
+
+const LAYERS = ['form', 'light', 'colour', 'motion'] as const;
+/** What stands for a whole image or a whole layer of it. */
+export type Layer = 'image' | 'free' | (typeof LAYERS)[number];
+
+/** What a word of a formula stands for, to be told to whoever asks: with a picture of what it gives there, and of what it is given. */
+export type Meaning =
+  | { kind: 'layer'; layer: Layer; gives: Tree | null }
+  | { kind: 'gene'; gene: string; page: boolean; gives: Tree; own: Tree[] }
+  | { kind: 'rhythm'; rhythm: string }
+  | { kind: 'pace' | 'reach' }
+  | { kind: 'colour'; rgb: number[]; near: string | null }
+  | { kind: 'value'; value: number }
+  | { kind: 'setting'; setting: Setting; gene: string; tries: { value: number; gives: Tree }[]; at: number }; // what other values would give; `at` is the one it has
+
+// what only hands a value on shows the same picture as what it is given
+const CONVERTERS = new Set(['draw', 'grey', 'tone']);
+const SEEDS = 3; // shown of a pattern, its own first
+
+export function meaning(tree: Tree, path: string): Meaning {
+  const part = partAt(tree, path)!;
+  const way = steps(path);
+  const image = isCall(tree) && tree[0] === 'image';
+  if (!way.length && isCall(part)) return { kind: 'layer', layer: image ? 'image' : 'free', gives: tree };
+  if (image && way.length === 1) {
+    const layer = LAYERS[way[0]!]!;
+    return { kind: 'layer', layer, gives: layer === 'motion' ? null : alone(tree, `${path}.0`) };
+  }
+  if (image && LAYERS[way[0]!] === 'motion') return isCall(part) ? { kind: 'rhythm', rhythm: part[0] } : { kind: MOTION.takes[way.at(-1)!]!.name as 'pace' | 'reach' };
+  if (isCall(part)) {
+    const own = CONVERTERS.has(part[0]) ? [] : takes(part).flatMap((t, i) => (isSetting(t) ? [] : [`${path}.${i}`]));
+    const seen = (at: string): Tree => (isCall(partAt(tree, at)!) ? alone(tree, at) : partAt(tree, at)!);
+    return { kind: 'gene', gene: part[0], page: !UNSHOWN.has(part[0]), gives: alone(tree, path), own: own.map(seen) };
+  }
+  if (typeof part !== 'number') return { kind: 'colour', rgb: part.rgb, near: nearColour(part.rgb) };
+  const mother = way.slice(0, -1).join('.');
+  const setting = takes(partAt(tree, mother)!)[way.at(-1)!];
+  if (!setting || !isSetting(setting)) return { kind: 'value', value: part };
+  const { min, max, seed } = setting;
+  const values = seed ? Array.from({ length: SEEDS }, (_, i) => part + i) : [...new Set([min, part, max])];
+  return { kind: 'setting', setting, gene: (partAt(tree, mother) as Call)[0], tries: values.map((value) => ({ value, gives: alone(put(tree, path, value), mother) })), at: values.indexOf(part) };
 }
 
 export type Twig = { path: string; tree: Tree; x: number; y: number; from: Twig | null };

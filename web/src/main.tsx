@@ -11,6 +11,7 @@ import { Link, MeContext } from './pieces';
 import { Path } from './journey/Path';
 import { MineProvider } from './journey/mine';
 import { go, invitation, usePlace } from './place';
+import { WayBack, useHeldPage } from './trail';
 import { Album } from './screens/Album';
 import { About, Guide, Ideas } from './screens/Guide';
 import { Garden } from './screens/Garden';
@@ -58,6 +59,7 @@ let arrival: ReturnType<typeof arrive> | undefined;
 
 function App() {
   const place = usePlace();
+  useHeldPage();
   const [language, setLanguage] = useState(firstLanguage);
   const t = LANGUAGES[language];
   const [me, setMe] = useState<Me | null>(null);
@@ -78,6 +80,7 @@ function App() {
     <MeContext value={{ me, setMe }}>
     <MineProvider me={me} screen={place.screen}>
       <header>
+        <WayBack place={place} />
         <h1>
           <Link to={{ screen: 'home' }}>Imogene</Link>
         </h1>

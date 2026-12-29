@@ -5,10 +5,12 @@ import { type Sample, api } from '../api';
 import { type Reading, partAt, splice, takes } from '../draft';
 import { isSetting } from '../drawing/catalogue';
 import type { Tree } from '../drawing/plan';
+import { Formula } from '../Explained';
 import { membrane, outline } from '../membrane';
-import { Formula, Link, Picture, SAMPLE, Trouble, useSize, useWork } from '../pieces';
+import { Link, Picture, SAMPLE, Trouble, useSize, useWork } from '../pieces';
 import { go } from '../place';
 import { Sides } from './Garden';
+import { useLeftHere, useSign } from '../trail';
 import { useWords } from '../words';
 
 const SMALL = { width: 132, height: 102 };
@@ -50,8 +52,8 @@ export function Genes({ gene }: { gene: string | null }) {
   const [families, setFamilies] = useState<Awaited<ReturnType<typeof api.genes>>>([]);
   const { trouble, work } = useWork();
   useEffect(() => void work(async () => setFamilies(await api.genes())), []);
-  useEffect(() => void scrollTo({ top: 0 }), [gene]);
   const open = families.flatMap((f) => f.genes).find((g) => g.gene === gene);
+  useSign(open ? { tree: open.tree, photos: [SAMPLE] } : null);
   return (
     <main className="library">
       <Sides at="genes" />
@@ -81,7 +83,7 @@ export function Genes({ gene }: { gene: string | null }) {
 
 function Open({ sample }: { sample: Sample }) {
   const t = useWords();
-  const [example, setExample] = useState(() => reading(sample));
+  const [example, setExample] = useLeftHere('example', reading(sample));
   const [ref, { width }] = useSize<HTMLDivElement>();
   const { busy, trouble, work } = useWork();
   const change = (i: number, v: number): void => setExample((now) => splice(now, `${sample.path}.${i}`, String(v), v) ?? now);
@@ -101,7 +103,7 @@ function Open({ sample }: { sample: Sample }) {
         <h2>{sample.gene}</h2>
         <p>{t.genes.about[sample.gene]}.</p>
         <Settings part={partAt(example.tree, sample.path)!} onChange={change} />
-        <Formula text={example.text} part={example.places[sample.path]} />
+        <Formula text={example.text} part={example.places[sample.path]} photos={[SAMPLE]} />
         <button className="go" disabled={busy} onClick={play}>
           {t.genes.open}
         </button>

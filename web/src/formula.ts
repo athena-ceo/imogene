@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // A formula laid out for reading. It is never shown as one long line.
+import { COLOURS } from './drawing/catalogue';
 import { isCall, type Tree } from './drawing/plan';
 
 /** The arguments of an expression in brackets, its name first. */
@@ -37,6 +38,31 @@ export function words(text: string): Word[] {
     if (/^[#\d.-]/.test(w)) return { text: w, kind: 'number' };
     return { text: w, kind: found[i - 1] === '(' ? 'function' : 'value' };
   });
+}
+
+/** The part of the formula that a word stands in: its way, and the words it covers. The words are counted without the spaces. */
+export type Standing = { path: string; from: number; to: number };
+
+/** For each word of a formula, the part that it names, opens or closes. The ways are those of the genetic engine. */
+export function standing(text: string): Standing[] {
+  const all: Standing[] = [];
+  const open: { part: Standing; next: number }[] = []; // the brackets that hold what comes next, and how many parts they have
+  const begin = (): Standing => {
+    const mother = open.at(-1);
+    const path = mother ? [mother.part.path, mother.next++].filter((s) => s !== '').join('.') : '';
+    return { path, from: all.length, to: all.length + 1 };
+  };
+  for (const { text: word, kind } of words(text)) {
+    if (kind === 'space') continue;
+    if (word === '(') open.push({ part: begin(), next: 0 });
+    const own = kind === 'function' || kind === 'bracket' ? open.at(-1)?.part : undefined;
+    all.push(own ?? begin());
+    if (word === ')' && own) {
+      own.to = all.length;
+      open.pop();
+    }
+  }
+  return all;
 }
 
 /** From one character to another, as words are counted: without the spaces. */
@@ -140,6 +166,16 @@ export function branches(text: string): Branch[] {
   };
   grow(text, 0, null);
   return all;
+}
+
+/** The tree of a formula that the genetic engine has written: the other way from `written`. */
+export function treeOf(text: string): Tree {
+  if (text.startsWith('(')) {
+    const [name, ...args] = parts(text);
+    return [name!, ...args.map(treeOf)];
+  }
+  if (text.startsWith('#')) return { rgb: text.slice(2, -1).split(' ').map(Number) as [number, number, number] };
+  return Number.isNaN(Number(text)) ? (COLOURS[text] ?? [text]) : Number(text);
 }
 
 /** The formula of a tree, on one line, as the genetic engine reads it. */

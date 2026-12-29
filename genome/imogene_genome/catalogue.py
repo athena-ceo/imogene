@@ -46,6 +46,8 @@ class Gene:
 _data = json.loads(files(__package__).joinpath("genes.json").read_text())
 VERSION: int = _data["version"]
 LIMITS: dict[str, int] = _data["limits"]
+# what only leads from one kind of value to another has no image of its own to show in the library
+UNSHOWN: frozenset[str] = frozenset(_data["unshown"])
 # ready-made selections of genes, by name; None for all of them
 CHARACTERS: dict[str, frozenset[str] | None] = {k: frozenset(v) if v else None for k, v in _data["characters"].items()}
 GENES: dict[str, Gene] = {

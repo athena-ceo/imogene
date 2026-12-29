@@ -102,11 +102,12 @@ test('an image is offered other lives as soon as it is kept, and the menu knows 
   await words(page, 'Larger, to keep or share it').click();
   await expect(words(page, 'Keep it')).toBeEnabled();
   await expect(offers(page)).toHaveCount(0);
-  await expect(way(page).locator('.leg.alive')).toHaveCount(0);
+  // on a phone the image is over the menu
+  await expect(page.locator('header .leg.alive')).toHaveCount(0);
   await words(page, 'Keep it').click();
   await expect(offers(page).getByRole('button')).toHaveCount(2);
   await expect(offers(page).locator('.organ.grew')).toHaveCount(3);
-  await expect(way(page).locator('.leg.alive')).toHaveCount(1);
+  await expect(page.locator('header .leg.alive')).toHaveCount(1);
   await noSideways(page);
 });
 

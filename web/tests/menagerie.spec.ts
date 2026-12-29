@@ -2,7 +2,7 @@
 // The menagerie in someone's garden: creatures are dressed, bred and kept, and are still there on return.
 import type { Page } from '@playwright/test';
 import founders from '../src/creatures/founders.json' with { type: 'json' };
-import { expect, keeper, noSideways, part, test, words } from './watched';
+import { back, expect, keeper, noSideways, part, test, words } from './watched';
 
 const FIRST = 19; // creatures that everyone begins with
 
@@ -132,7 +132,8 @@ test('young are bred, are the same when the page is loaded again, and one is kep
   expect(await page.locator('.names button').allTextContents()).toEqual(names); // on a phone, the card hides them
   await words(card(page), 'Keep it in the menagerie').click();
   await expect(words(card(page), 'Keep it in the menagerie')).toHaveCount(0);
-  await page.getByRole('link', { name: 'Back to the menagerie' }).click();
+  await back(page, 'Back to the menagerie').click();
+  await words(card(page), 'Close').click(); // the card that it was opened from is found again
   await expect(creatures(page)).toHaveCount(FIRST + 1);
   await choose(page, third);
   await expect(card(page).locator('pre')).toHaveText(genes!);
@@ -262,7 +263,7 @@ test('creatures come of words: they learn to walk, one is kept in its own skin, 
   await expect(card(page).locator('pre')).toHaveText(genes!, { timeout: 90_000 });
   await expect(words(card(page), 'Keep it in the menagerie')).toHaveCount(0);
   await words(card(page), 'Close').click();
-  await page.getByRole('link', { name: 'Back to the menagerie' }).click();
+  await back(page, 'Back to the menagerie').click();
   await expect(creatures(page)).toHaveCount(FIRST + 1);
   await choose(page, 'Hush');
   await expect(card(page).locator('pre')).toHaveText(genes!);

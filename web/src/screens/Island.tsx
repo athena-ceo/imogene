@@ -90,11 +90,6 @@ function Grown({ ashore, image, place, reshape }: At) {
   return (
     <main className={`isle${ashore ? ' ashore' : ''}${world ? '' : ' rising'}`}>
       <div className="sea" ref={stage} />
-      {ashore && (
-        <Link className="back" to={island()}>
-          {t.island.aloft}
-        </Link>
-      )}
       <Trouble with={trouble ?? unseen} />
       {world && !ashore && !covered && (
         <div className="shore">

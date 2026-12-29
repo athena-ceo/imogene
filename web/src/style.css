@@ -75,9 +75,21 @@ textarea.words{height:auto;resize:none;font:20px/1.4 'Alegreya Sans',sans-serif;
 /* a formula beside its image */
 .formula{width:440px;margin:0;padding:32px 20px 20px 32px;overflow:auto;font:15px/1.6 ui-monospace,Menlo,monospace;color:var(--mist)}
 .function{color:var(--shell)}.value{color:#a9c98a}.number{color:#9fc3cf}.bracket{color:#6f8f88}
+.formula [data-word]{cursor:pointer;border-radius:3px;scroll-margin:70px}.formula [data-word]:hover{text-decoration:underline;text-decoration-color:var(--mist);text-underline-offset:4px}
+.formula .covered{background:rgb(238 106 77/.2)}.formula .told{background:var(--coral);color:var(--ink);text-decoration:none!important}
+
+/* what a word of a formula does there */
+.meaning{position:fixed;z-index:9;width:348px;max-height:calc(100dvh - 24px);overflow:auto;padding:20px 22px 14px;background:#10263e;border-radius:34px 26px 38px 24px/28px 36px 26px 34px;box-shadow:0 0 0 2px var(--kelp),0 24px 50px -8px rgb(0 0 0/.75);animation:meant .18s ease-out}@keyframes meant{from{opacity:0;transform:translateY(6px)}}
+.meaning h2{font-size:30px;margin:0;overflow-wrap:anywhere}.meaning p{margin:6px 0 16px;line-height:1.35}
+.meaning .quiet{display:block;line-height:44px;margin-top:6px;border:0;color:var(--mist);text-decoration:underline;text-decoration-color:var(--kelp);text-underline-offset:6px;text-decoration-thickness:2px}.meaning .quiet:hover{color:var(--shell)}
+.seen{display:block;flex:none;overflow:hidden;box-shadow:0 0 0 2px var(--shell)}.seen canvas{display:block;width:100%;height:100%}
+.given{display:flex;justify-content:center}.meaning svg{display:block;width:100%;height:34px;fill:none;stroke:var(--kelp);stroke-width:4;stroke-linecap:round}.gives{width:max-content;margin:0 auto 8px}
+.tries{display:flex;justify-content:center;gap:24px;margin:4px 0 6px}.tries figure{margin:0;text-align:center}.tries [aria-current] .seen{box-shadow:0 0 0 2px var(--deeper),0 0 0 6px var(--coral)}.tries figcaption{display:block;padding:10px 0 0;line-height:1.2}.tries [aria-current] figcaption{color:var(--shell)}
+.meaning .shut{right:10px;top:10px;background:none;display:none}@media(hover:none),(max-width:860px){.meaning .shut{display:block}.meaning :is(h2,p){padding-right:40px}}
+@media(max-width:860px){.meaning{left:10px;right:10px;bottom:max(10px,env(safe-area-inset-bottom));width:auto;max-height:70dvh;padding:16px 20px 8px}.meaning p{margin:4px 0 12px}.gives .seen{width:min(260px,34dvh)!important;height:min(200px,26dvh)!important}.formula [data-word]{padding:3px 0}}
 
 /* keeping, and taking away */
-.keep{display:grid;grid-template:auto 1fr auto/1fr}.return{justify-self:start;margin:14px 40px 0;line-height:44px}.return::before{content:'';display:inline-block;width:9px;height:9px;margin:0 9px 2px 3px;border:solid var(--coral);border-width:0 0 2px 2px;transform:rotate(45deg)}
+.keep{display:grid;grid-template:1fr auto/1fr}
 .stage{display:grid;place-items:center;margin:14px 40px}
 .frame{overflow:hidden;box-shadow:var(--rim),0 30px 60px -12px rgb(0 0 0 / .6);transition:width .45s cubic-bezier(.3,1,.4,1),height .45s cubic-bezier(.3,1,.4,1)}
 .take{flex-wrap:wrap}.name{flex:0 1 300px;margin-left:auto;font-size:27px;line-height:1.2;min-height:48px;border-bottom:2px solid var(--kelp)}.name:focus{outline:0;border-color:var(--coral)}.name::placeholder{color:var(--mist);opacity:1}.take .go{margin:0}.take .kept{margin:0;color:var(--mist)}.kept a{color:var(--shell);margin-left:8px}
@@ -97,7 +109,7 @@ textarea.words{height:auto;resize:none;font:20px/1.4 'Alegreya Sans',sans-serif;
  .foot{position:sticky;bottom:0;flex-wrap:wrap;padding:14px 20px 16px;background:linear-gradient(transparent,var(--deeper) 22%)}
  .characters{flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;width:100%}.characters button{flex:none}
  .evolution{display:flex;flex-direction:column}.lineage{display:block;flex:none;height:96px;margin-top:8px}.node{scroll-margin:20px}.evolution .pool{flex:none;height:max(380px,calc(100dvh - 330px));margin:6px 4px 0}
- .keep{display:flex;flex-direction:column}.return{align-self:flex-start;margin:6px 20px 0}.stage{margin:12px 20px;flex:1 0 46dvh}
+ .keep{display:flex;flex-direction:column}.stage{margin:12px 20px;flex:1 0 46dvh}
  .take .name{flex:1 1 55%;margin:0;font-size:25px}.take .go{width:auto;font-size:20px;padding:16px 24px}.take .kept{flex:1 1 100%}.onward,.taking{justify-content:flex-start}.shapes{width:100%;gap:6px}.shapes button{flex:1 1 0;width:auto;height:72px;font-size:14px}
  .formula{width:100%;padding:14px 20px;font-size:14px}
 }
@@ -148,7 +160,7 @@ form{display:grid;gap:22px;justify-items:start}form :is(h2,p){margin:0}form labe
 @media(max-width:860px){.beta{grid-template-columns:1fr;gap:10px}.beta>button{justify-self:start}.terms{padding:20px 20px 50px}.goodbye{padding:28px 24px}.people{padding:22px 20px 40px}.person{grid-template-columns:34px 1fr}.person>:nth-child(n+3){grid-column:2}.person div{justify-content:start;flex-wrap:wrap}}
 
 /* set aside */
-.aside{padding:22px 40px 40px}.title{display:flex;align-items:baseline;gap:30px}.title h2{margin:0}
+.aside{padding:22px 40px 40px}
 .aside section{display:grid;grid-template-columns:200px 1fr;gap:20px;padding:18px 0;align-items:center}.aside h3{margin:0 0 4px;font-size:26px}.row{display:flex;flex-wrap:wrap;gap:14px}
 .row button{position:relative;overflow:hidden;box-shadow:var(--rim);filter:saturate(.7) brightness(.75);transition:filter .2s}.row span{position:absolute;inset:0;display:grid;place-items:center;background:var(--veil);opacity:0;transition:opacity .2s}
 .row button:is(:hover,:focus-visible),.off .row button{filter:none}.row button:is(:hover,:focus-visible) span{opacity:1}
@@ -233,7 +245,7 @@ form{display:grid;gap:22px;justify-items:start}form :is(h2,p){margin:0}form labe
 .isle{min-height:0;display:flex;flex-direction:column;position:relative}.sea{position:fixed;inset:0;z-index:-1}.sea canvas{width:100%;height:100%;touch-action:none;cursor:grab}.sea canvas:active{cursor:grabbing}
 /* the page is empty over the island, so that the mouse and fingers reach it */
 body:has(.isle){overflow:hidden;overscroll-behavior:none}#root:has(.isle){position:relative;z-index:0;pointer-events:none}#root:has(.isle) :is(a,button,.card,.sea){pointer-events:auto}
-.isle:not(.ashore)::after{content:'';position:fixed;inset:0 0 auto;height:230px;z-index:-1;background:linear-gradient(#0a1a30d0,#0a1a3000)}#root:has(.ashore) header{display:none}
+.isle:not(.ashore)::after{content:'';position:fixed;inset:0 0 auto;height:230px;z-index:-1;background:linear-gradient(#0a1a30d0,#0a1a3000)}#root:has(.ashore) header>:not(.way-back){display:none}
 .shore{margin:auto auto max(48px,env(safe-area-inset-bottom));display:grid;justify-items:center;gap:20px;text-align:center}.choices{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:12px 18px}.shore p,.hint{margin:0;padding:10px 24px;background:#0a1a30d0;border-radius:26px 32px 24px 30px/30px 24px 32px 26px;max-width:calc(100vw - 32px);text-wrap:balance}
 .hint{position:fixed;left:50%;bottom:max(26px,env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;text-align:center;animation:told .8s}@keyframes told{from{opacity:0}}
 .touch{display:none}@media(pointer:coarse){.touch{display:inline}.keys{display:none}}
@@ -242,7 +254,7 @@ body:has(.isle){overflow:hidden;overscroll-behavior:none}#root:has(.isle){positi
 .stick i{position:absolute;left:36px;top:36px;width:52px;height:52px;border-radius:52% 48% 46% 54%/50% 46% 54% 50%;background:var(--coral);box-shadow:0 3px 10px #0006}
 @media(pointer:coarse){.gestures{display:block}.hint{bottom:calc(var(--low) + 150px)}}.gestures{pointer-events:none}.gestures p{position:fixed;bottom:calc(var(--low) - 46px);margin:0;padding:4px 14px;background:#0a1a30d0;border-radius:18px 22px 16px 20px;text-align:center}.gestures p:first-child{left:16px;min-width:120px}.gestures p:last-child{right:16px;max-width:calc(100vw - 220px);bottom:var(--low)}
 .gestures i{position:absolute;left:50%;bottom:calc(100% + 24px);width:44px;height:44px;margin-left:-22px;border-radius:50%;background:#f3d9c4c0;box-shadow:0 0 0 8px #f3d9c440;animation:look 2.8s ease-in-out infinite}@keyframes look{0%,100%{transform:translateX(-48px)}50%{transform:translateX(48px)}}
-.back{position:fixed;left:26px;top:22px;line-height:44px;padding:0 20px;background:#0a1a30d0;border-radius:22px 26px 20px 24px}.isle>.trouble{padding:20px 40px}
+.isle>.trouble{padding:20px 40px}
 .card{position:fixed;right:26px;top:26px;z-index:2;width:min(390px,calc(100vw - 32px));max-height:calc(100dvh - 52px);overflow:auto;padding:18px 20px 20px;background:#0a1a30f2;border-radius:40px 32px 44px 34px/34px 44px 32px 40px;box-shadow:0 18px 40px -8px #0008;scrollbar-color:var(--resting) transparent}
 .portrait{width:100%;height:auto;border-radius:30px 24px 34px 26px/26px 34px 24px 30px;box-shadow:var(--rim)}
 .card h2{font-size:27px;line-height:1.2;margin:14px 4px 0;overflow-wrap:anywhere}.card p{margin:2px 4px 0;color:var(--mist)}.card h3{font-size:21px;margin:20px 4px 4px}.card>.quiet{margin:4px 4px 0}
@@ -259,7 +271,7 @@ body:has(.isle){overflow:hidden;overscroll-behavior:none}#root:has(.isle){positi
 .card:has(.skins) .portrait,.card:has(.skins) details{display:none}.card:has(.skins) .acts{position:sticky;bottom:-20px;margin:10px -20px -20px;padding:12px 24px 18px;background:#0a1a30}
 @media(min-width:861px){.beach:has(.card) .names{padding-right:442px}}
 @media(max-width:860px){.beach:has(.card) .shore{display:none}.beach>h2{margin:0 20px;font-size:24px}.names{flex-wrap:nowrap;justify-content:start;overflow-x:auto;width:100%;padding:4px 16px;scrollbar-width:none}.names button{flex:none}.beach .acts{display:flex;flex-wrap:wrap;gap:4px 22px;align-items:center}}
-@media(max-width:860px){.card{right:16px;left:16px;top:auto;bottom:16px;width:auto;max-height:56dvh}.portrait{aspect-ratio:5/2;object-fit:cover}.back{left:16px;top:16px}.isle{flex:1}}
+@media(max-width:860px){.card{right:16px;left:16px;top:auto;bottom:16px;width:auto;max-height:56dvh}.portrait{aspect-ratio:5/2;object-fit:cover}.isle{flex:1}}
 /* reshaping: the land that is tried rises behind the card */
 .isle .shore .quiet{line-height:44px;padding:0 24px;background:#0a1a30d0;border-radius:22px 26px 20px 24px}.isle .sea{transition:opacity .35s}.isle.rising .sea{opacity:.3}
 .reshape h2{margin:0 50px 0 4px}.reshape>p{margin-right:52px}.reshape .wardrobe{padding-bottom:10px}.reshape .wardrobe canvas{display:block;width:96px;height:72px;object-fit:cover}.reshape .wardrobe .map{height:96px}.reshape .map canvas{height:100%}

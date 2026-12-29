@@ -109,6 +109,7 @@
   "stripes": {"gives": "picture", "takes": ["number", {"name": "direction", "min": 0, "max": 3.14}, {"name": "many", "min": 2.5, "max": 11}, {"min": 1, "max": 999, "whole": true, "seed": true}], "glsl": "", "cost": 40, "weight": 1.2, "pass": "growth", "about": "Stripes that flow around a value, as on a zebra or an angelfish: along its contours at 0, across them at 1.57"},
   "reef": {"gives": "picture", "takes": ["number", {"name": "starts", "min": 1, "max": 6, "whole": true}, {"name": "fineness", "min": 2.5, "max": 7}, {"min": 1, "max": 999, "whole": true, "seed": true}], "glsl": "", "cost": 40, "weight": 1.0, "pass": "growth", "about": "Coral: branches that spread and divide from a few points, faster where a value is high"}
  },
+ "unshown": ["form", "inner", "here", "brightness", "tone", "grey", "look", "photo2", "draw"],
  "characters": {
   "everything": null,
   "tissue": ["noise", "add", "mul", "blend", "palette", "dissolve", "shade", "at", "here", "warp", "relief", "growth", "diffusion", "stripes", "reef", "seeds", "tone", "cells", "veins", "island", "swirl", "scatter", "sin", "ridge", "zoom"],

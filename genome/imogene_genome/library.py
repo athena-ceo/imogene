@@ -108,8 +108,6 @@ FAMILIES: dict[str, dict[str, str]] = {
         "photo": _photo("(look photo)"),
     },
 }
-# what only leads from one kind of value to another has no image of its own to show
-UNSHOWN = frozenset({"form", "inner", "here", "brightness", "tone", "grey", "look", "photo2", "draw"})
 
 
 def shown(gene: str, root: Node) -> Path:

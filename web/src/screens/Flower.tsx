@@ -35,7 +35,7 @@ const SWIPED = 40;
 const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
 /** Whether what is typed goes to a field, which has its own use for the arrows. */
-const writing = (e: Event): boolean => (e.target as Element | null)?.matches?.('input,textarea,select,.formula') ?? false;
+const writing = (e: Event): boolean => !!(e.target as Element | null)?.closest?.('input,textarea,select,.formula');
 
 export function Flower({ name, images, photos, shape, heart, way, family, as, chosen, moving, lively, onLook, onChoose, onLarger, onLess }: Props) {
   const t = useWords();

@@ -110,6 +110,9 @@ def test_an_image_written_here_is_kept_but_not_yet_in_the_garden(member, picture
     after = member.post("/api/playground/keep").json()["image"]
     family = member.get(f"/api/images/{after}/family").json()
     assert [i["id"] for i in family["images"]] == [after, made]
+    # nothing was bred from it, so no page leads to an evolution of its own
+    assert not family["grows"]
+    assert member.get(f"/api/evolutions/{family['images'][0]['evolution']}").status_code == 404
 
 
 def test_an_evolution_from_a_formula_remembers_the_image_it_came_from(member):
@@ -119,7 +122,9 @@ def test_an_evolution_from_a_formula_remembers_the_image_it_came_from(member):
     seed = member.post("/api/first", json=what).json()["seed"]
     e = member.post("/api/evolutions", json={**what, "seed": seed, "shown": list(range(12))}).json()
     child = e["generation"]["images"][0]
-    line = [i["id"] for i in member.get(f"/api/images/{child['id']}/family").json()["images"]]
+    family = member.get(f"/api/images/{child['id']}/family").json()
+    assert family["grows"]
+    line = [i["id"] for i in family["images"]]
     assert line[-1] == made and len(line) == 3
 
 

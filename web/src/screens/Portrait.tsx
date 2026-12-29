@@ -11,7 +11,7 @@ import type { Sitting } from '../creatures/sitting';
 import { useMine } from '../journey/mine';
 import { membrane, outline } from '../membrane';
 import { Link, Trouble, Waiting, useGathered, useMe, useWork } from '../pieces';
-import { album, cameFrom, go, menagerie, portrait, write } from '../place';
+import { album, go, menagerie, portrait, write } from '../place';
 import { useWords } from '../words';
 import { Outside } from './Garden';
 
@@ -72,13 +72,8 @@ function Studio({ creature, alone }: At) {
       again();
       await fly(shot, picture.current!);
     });
-  const from = cameFrom();
   return (
     <main className="studio">
-      <nav className="tabs">
-        {/* to the creature, or to the tree, that it was opened from */}
-        {from?.screen === 'descent' ? <Link to={from}>{t.menagerie.originOf(about?.name ?? '')}</Link> : <Link to={menagerie(creature)}>{t.menagerie.back}</Link>}
-      </nav>
       <h2 className="heard">{title}</h2>
       <Trouble with={trouble ?? unseen} />
       <div ref={picture} className={sitting ? 'picture there' : 'picture'}>

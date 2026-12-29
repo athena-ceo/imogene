@@ -9,6 +9,7 @@ import { membrane, outline } from '../membrane';
 import { FormulaField, Picture, PhotoButton, Trouble, Waiting, useSize, useWork } from '../pieces';
 import { go } from '../place';
 import { Sides } from './Garden';
+import { useSign } from '../trail';
 import { explain, useWords } from '../words';
 import { Settings } from './Genes';
 import { photosOf } from './Pool';
@@ -121,6 +122,7 @@ export function Playground() {
     });
 
   const photos = draft && reading ? photosOf(draft.photos, [{ formula: reading.text }]) : [];
+  useSign(reading ? { tree: reading.tree, photos } : null);
   const wrong = draft?.mistake && text !== reading?.text ? draft.mistake : null;
   const place = reading?.text === text ? reading.places[chosen] : undefined;
   const see = draft && !reading ? 'formula' : picked; // without a tree, there is only what is written

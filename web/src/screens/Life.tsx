@@ -256,7 +256,7 @@ function Arrived({ name, onMore }: { name: string; onMore: () => void }) {
       <p>{say.text}</p>
       <div>
         <Link to={{ screen: 'home' }}>{say.path}</Link>
-        {from?.screen === 'return' ? <Link back to={from}>{say.other}</Link> : <button onClick={onMore}>{say.other}</button>}
+        {from?.screen === 'return' ? <Link to={from}>{say.other}</Link> : <button onClick={onMore}>{say.other}</button>}
       </div>
     </section>
   );

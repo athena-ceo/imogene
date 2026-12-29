@@ -2,7 +2,7 @@
 // Portraits of creatures, alone or with their family, and the album they go to.
 import type { Page } from '@playwright/test';
 import founders from '../src/creatures/founders.json' with { type: 'json' };
-import { bud, expect, keeper, noSideways, part, test, way, words } from './watched';
+import { back, bud, expect, keeper, noSideways, part, test, way, words } from './watched';
 
 const there = (page: Page) => expect(page.locator('.picture.there')).toBeVisible();
 const snapshot = async (page: Page): Promise<void> => {
@@ -70,7 +70,7 @@ test('a family sits together, and each of them alone', async ({ page }) => {
   await page.reload();
   await there(page);
   await expect(page.getByRole('img', { name: 'Cy', exact: true })).toBeVisible();
-  await page.getByRole('link', { name: 'Where Cy comes from' }).click();
+  await back(page, 'Back to the family tree').click();
   await expect(page).toHaveURL(new RegExp(`descent\\?creature=${ids.Cy}`));
 });
 

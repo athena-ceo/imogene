@@ -15,7 +15,7 @@ export type Young = { mate: string | null } & ({ seed: number } | { evolution: s
 export type Place =
   | { screen: 'home' }
   | { screen: 'start'; photo?: true } // from a photo, where that is asked
-  | { screen: 'pool'; evolution: string; generation: string | null; image: string | null; aside?: boolean; large?: boolean } // the image that is looked at, and whether it is alone
+  | { screen: 'pool'; evolution: string; generation: string | null; image: string | null; aside?: boolean; large?: boolean; tree?: boolean } // the image that is looked at, and whether it is alone or in its family tree
   | { screen: 'garden'; kept: boolean }
   | { screen: 'island'; ashore: boolean; image: string | null; place: string | null; reshape: Shaping | null } // the image or the place that is open, or the land that is tried
   | { screen: 'menagerie'; creature: string | null; young: Brood | Described | null; wear?: string } // the creature that is open, among all or among new ones, or the image that one of them is to wear
@@ -60,7 +60,7 @@ export function read(path: string, search = ''): Place {
   if (kind === 'your-data') return { screen: 'data' };
   if (kind === 'new') return { screen: 'start', ...(query.get('from') === 'photo' && { photo: true }) };
   if (kind === 'evolution' && id)
-    return { screen: 'pool', evolution: id, generation: query.get('generation'), image: query.get('image'), ...(query.has('aside') && { aside: true }), ...(query.has('large') && { large: true }) };
+    return { screen: 'pool', evolution: id, generation: query.get('generation'), image: query.get('image'), ...(query.has('aside') && { aside: true }), ...(query.has('large') && { large: true }), ...(query.has('tree') && { tree: true }) };
   if (kind === 'garden' && id === 'island' && more === 'life') return living(query);
   if (kind === 'garden' && id === 'return' && more) return { screen: 'return', image: more, ...youngOf(query) };
   if (kind === 'garden' && id === 'island') return { screen: 'island', ashore: more === 'ashore', image: query.get('image'), place: query.get('place'), reshape: more === 'reshape' ? shaping(query) : null };
@@ -119,6 +119,7 @@ export function write(p: Place): string {
   if (p.image) query.set('image', p.image);
   if (p.aside) query.set('aside', '');
   if (p.large) query.set('large', '');
+  if (p.tree) query.set('tree', '');
   return `${BASE}evolution/${p.evolution}${query.size ? `?${query}` : ''}`;
 }
 
@@ -148,13 +149,55 @@ export const life = (creature: string | null = null, more: { lands?: Settling; f
 /** A pattern that came home from the island, or its young. */
 export const homecoming = (image: string, young?: Young): Place => ({ screen: 'return', image, ...(young && { young }) });
 
-const listeners = new Set<() => void>();
+/** Where a page leads that is opened by its address alone, with nothing before it. Null where a way through Imogene begins. */
+export function above(p: Place): Place | null {
+  if (p.screen === 'pool') {
+    if (p.large || p.tree) return { screen: 'pool', evolution: p.evolution, generation: p.generation, image: p.image };
+    return p.image || p.aside ? { screen: 'pool', evolution: p.evolution, generation: p.generation, image: null } : null;
+  }
+  if (p.screen === 'genes') return p.gene ? { screen: 'genes', gene: null } : null;
+  if (p.screen === 'keep' || p.screen === 'return') return { screen: 'garden', kept: true };
+  if (p.screen === 'menagerie') return p.young ? menagerie() : null;
+  if (p.screen === 'descent') return menagerie(p.creature);
+  if (p.screen === 'portrait') return menagerie(p.creature);
+  if (p.screen === 'island') return p.ashore || p.reshape ? island() : null;
+  return null;
+}
 
+// ---- the way one came
+
+/** What the browser keeps with each page: its own name, and the page it was opened from. */
+type Step = { id: string; from?: { id: string; path: string } };
+let count = 0;
+const fresh = (): string => `${Date.now()}.${count++}`;
+const here = (): string => location.pathname + location.search;
+
+const listeners = new Set<() => void>();
+const tell = (): void => listeners.forEach((l) => l());
+export function onPlace(l: () => void): () => void {
+  listeners.add(l);
+  addEventListener('popstate', l);
+  return () => {
+    listeners.delete(l);
+    removeEventListener('popstate', l);
+  };
+}
+
+/** The page one is on. The same address, opened twice, is two pages: each is found again as it was left. */
+export function step(): Step {
+  if (!history.state?.id) history.replaceState({ id: fresh() } satisfies Step, '');
+  return history.state as Step;
+}
+
+/** Go to a place, or put it instead of this one. Where one just came from is gone back to, so that no way is walked twice. */
 export function go(p: Place, replace = false): void {
-  // the browser keeps with each page the one it was opened from, also when it is loaded again
-  if (replace) history.replaceState(history.state, '', write(p));
-  else history.pushState({ from: location.pathname + location.search }, '', write(p));
-  listeners.forEach((l) => l());
+  const to = write(p);
+  const { id, from } = step();
+  if (to === here()) return;
+  if (to === from?.path) return history.back();
+  if (replace) history.replaceState(history.state, '', to);
+  else history.pushState({ id: fresh(), from: { id, path: here() } } satisfies Step, '', to);
+  tell();
 }
 
 const readAt = (at: string): Place => {
@@ -162,19 +205,7 @@ const readAt = (at: string): Place => {
   return read(path!, search);
 };
 
-/** The page of Imogene that this one was opened from, to go back to. */
-export const cameFrom = (): Place | null => (history.state?.from ? readAt(history.state.from as string) : null);
+/** The page of Imogene that this one was opened from. */
+export const cameFrom = (): Place | null => (step().from ? readAt(step().from!.path) : null);
 
-export function usePlace(): Place {
-  return readAt(useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      addEventListener('popstate', l);
-      return () => {
-        listeners.delete(l);
-        removeEventListener('popstate', l);
-      };
-    },
-    () => location.pathname + location.search,
-  ));
-}
+export const usePlace = (): Place => readAt(useSyncExternalStore(onPlace, here));

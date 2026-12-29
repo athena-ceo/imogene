@@ -137,6 +137,7 @@ class KeptOut(IndividualOut):
 
 
 class Family(BaseModel):
+    grows: bool  # whether its evolution can be opened: not that of an image written by hand, nor one that was removed
     photos: Photos
     images: list[IndividualOut]  # the image itself, then its ancestors, nearest first
     children: list[IndividualOut]
@@ -675,6 +676,7 @@ def family(id: UUID, db: Database, person: Known) -> Family:
     born = select(Individual).join(Parentage, Parentage.child_id == Individual.id)
     children = db.scalars(born.where(Parentage.parent_id == id, Individual.shown.is_not(None)).order_by(Individual.shown))
     return Family(
+        grows=root.generation.evolution.removed is None,
         photos=photos_of(root.generation.evolution),
         images=[_individual(i) for i in images.values()],
         children=[_individual(i) for i in children.unique()][:24],

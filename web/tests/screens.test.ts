@@ -6,7 +6,7 @@ import { type Look, measure } from '../src/drawing/checks';
 import { type Criterion, MEASURES, colours } from '../src/drawing/wishes';
 import { branches, changed, pretty, words } from '../src/formula';
 import { membrane, outline } from '../src/membrane';
-import { type Place, album, descent as origin, island, menagerie, portrait, read as readPlace, write } from '../src/place';
+import { type Place, above, album, descent as origin, island, menagerie, portrait, read as readPlace, write } from '../src/place';
 import { POOL, choose, fill } from '../src/studio';
 import { LANGUAGES } from '../src/words';
 import examples from '../src/screens/family.json';
@@ -266,5 +266,27 @@ describe('the address of the menagerie, of a portrait and of the album', () => {
   test.each<Place>([menagerie(), menagerie('Pip'), { ...menagerie(), wear: 'a-b' }, { screen: 'start' }, { screen: 'start', photo: true }, menagerie(null, { of: ['Pip'], seed: 0 }), menagerie(null, { words: 'a-b' }), menagerie('a-b.3', { words: 'a-b' }), menagerie('7.3', { of: ['Pip', 'a-b'], seed: 7 }), origin('Pip'), origin('a-b'), portrait('Pip'), portrait('a-b', 'Pip'), album(), album('a-b')])('leads back to %o', (p) => {
     const [path, search] = write(p).split('?');
     expect(readPlace(path!, search)).toEqual(p);
+  });
+});
+
+describe('where a page leads that is opened by its address alone', () => {
+  const pool = { screen: 'pool', evolution: 'e', generation: 'g', image: 'i' } as const;
+  const all = { ...pool, image: null };
+  test.each<[Place, Place | null]>([
+    [{ ...pool, tree: true }, pool],
+    [{ ...pool, large: true }, pool],
+    [pool, all],
+    [{ ...all, aside: true }, all],
+    [all, null],
+    [{ screen: 'genes', gene: 'veins' }, { screen: 'genes', gene: null }],
+    [{ screen: 'genes', gene: null }, null],
+    [origin('Pip'), menagerie('Pip')],
+    [menagerie(null, { of: ['Pip'], seed: 0 }), menagerie()],
+    [menagerie(), null],
+    [island(), null],
+  ])('%o', (p, up) => {
+    expect(above(p)).toEqual(up);
+    const [path, search] = write(p).split('?');
+    expect(readPlace(path!, search)).toEqual(p); // and it is found again by its address
   });
 });

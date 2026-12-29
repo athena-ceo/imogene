@@ -178,9 +178,6 @@ function Beach({ creature, young, wear }: At) {
       <div className="sea" ref={stage} />
       {young && (
         <>
-          <nav className="tabs">
-            <Link to={menagerie()}>{say.back}</Link>
-          </nav>
           <h2>{'of' in young ? say.youngOf(named(young.of)) : answer && say.said(answer.said, answer.creature && named([answer.creature])[0])}</h2>
         </>
       )}

@@ -53,9 +53,6 @@ function Family({ of }: { of: string }) {
     });
   return (
     <main className="descent">
-      <nav className="tabs">
-        <Link to={menagerie()}>{say.back}</Link>
-      </nav>
       <h2>{say.originOf(chosen.name)}</h2>
       <Trouble with={trouble} />
       <Tree all={all} chosen={chosen} faces={faces} />

@@ -10,6 +10,7 @@ import { go } from '../place';
 import { Sides } from './Garden';
 import { photosOf } from './Pool';
 import { type Sorted, fill, ratio, sort } from '../studio';
+import { useLeftHere } from '../trail';
 import { explain, useWords } from '../words';
 
 type Origin = Beginning['origin'];
@@ -47,17 +48,17 @@ export async function beginWith({ asked, seed, sorted }: First): Promise<void> {
 export function Start({ photo }: { photo?: true }) {
   const t = useWords();
   const { me } = useMe();
-  const [origin, setOrigin] = useState<Origin>(photo ? 'photo' : 'chance');
-  const [character, setCharacter] = useState('everything');
-  const [own, setOwn] = useState<string[]>([]); // the person's photo, and a second one
-  const [said, setSaid] = useState('');
-  const [asking, setAsking] = useState<string | null>(null); // what came of the words, on the server
+  const [origin, setOrigin] = useLeftHere<Origin>('origin', photo ? 'photo' : 'chance');
+  const [character, setCharacter] = useLeftHere('character', 'everything');
+  const [own, setOwn] = useLeftHere<string[]>('own', []); // the person's photo, and a second one
+  const [said, setSaid] = useLeftHere('said', '');
+  const [asking, setAsking] = useLeftHere<string | null>('asking', null); // what came of the words, on the server
   const [shelf, setShelf] = useState<Kept[]>([]);
-  const [image, setImage] = useState<string | null>(null);
-  const [formula, setFormula] = useState(EXAMPLE);
-  const [moving, setMoving] = useState(false);
-  const [throws, setThrows] = useState(0);
-  const [first, setFirst] = useState<First | null>(null);
+  const [image, setImage] = useLeftHere<string | null>('image', null);
+  const [formula, setFormula] = useLeftHere('formula', EXAMPLE);
+  const [moving, setMoving] = useLeftHere('moving', false);
+  const [throws, setThrows] = useLeftHere('throws', 0);
+  const [first, setFirst] = useLeftHere<(First & { of: string }) | null>('first', null); // and what it was asked with;
   const { busy, trouble, work } = useWork();
   const [wrong, setWrong] = useState<Refusal | null>(null);
   const latest = useRef(0);
@@ -66,7 +67,7 @@ export function Start({ photo }: { photo?: true }) {
     void api.kept().then((all) => {
       const k = all.filter((i) => !photoOf(i)); // photos have a way of their own
       setShelf(k);
-      setImage(k[0]?.id ?? null);
+      setImage((now) => now ?? k[0]?.id ?? null);
     }, () => undefined);
   }, []);
 
@@ -79,6 +80,8 @@ export function Start({ photo }: { photo?: true }) {
       kept: { origin, image: image ?? undefined },
       formula: { origin, formula },
     }[origin];
+    const of = JSON.stringify([asked, throws]);
+    if (first?.of === of) return; // one has come back to it
     setWrong(null);
     if (origin === 'words' && !asking) return setFirst(null);
     const look = async (): Promise<void> => {
@@ -86,7 +89,7 @@ export function Start({ photo }: { photo?: true }) {
       const pair: Pair = origin === 'photo' ? [own[0] ?? null, own[1] ?? null] : ((origin === 'kept' && kept?.photos) || [null, null]);
       try {
         const found = await firstOf(asked, pair);
-        if (mine === latest.current) setFirst(found);
+        if (mine === latest.current) setFirst({ ...found, of });
       } catch (e) {
         if (mine !== latest.current) return;
         if (!(e instanceof Refusal) || e.code !== 'formula') throw e;
