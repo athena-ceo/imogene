@@ -72,7 +72,7 @@ def test_only_the_last_steps_are_kept(visitor, monkeypatch):
 
 def test_what_fits_is_offered(visitor):
     for around in (False, True):
-        r = visitor.post("/api/playground/offers", json={"text": CORAL, "path": "0.0", "around": around}).json()
+        r = visitor.post("/api/playground/offers", json={"text": CORAL, "path": "0.0", "around": around}).json()["genes"]
         assert len(r) > 8 and all(read(o["formula"]) for o in r)
         assert all(("(shell 4.957 10.686 1)" in o["formula"]) for o in r) if around else "noise" in [o["gene"] for o in r]
 

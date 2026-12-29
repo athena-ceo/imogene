@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 import { useEffect, useRef, useState } from 'react';
-import { type Beginning, type Kept, type Living, type Mistake, type Pair, type Picture as Img, Refusal, api, photoUrl } from '../api';
+import { type Beginning, type Kept, type Living, type Mistake, type Pair, type Picture as Img, Refusal, type Share, api, photoUrl } from '../api';
 import { head } from '../arrange';
 import { membrane, outline } from '../membrane';
 import { rest, stirring } from '../mover';
@@ -14,7 +14,8 @@ import { useLeftHere } from '../trail';
 import { explain, useWords } from '../words';
 
 type Origin = Beginning['origin'];
-type First = { seed: number; source: Living | null; images: Living[]; sorted: Sorted; asked: Beginning; photos: string[]; ratio: number };
+type First = { seed: number; source: Living | null; images: Living[]; sorted: Sorted; asked: Beginning; photos: string[]; ratio: number; symbionts: string[] };
+const SHARES = ['none', 'few', 'many'] as const satisfies Share[];
 
 const CHARACTERS = ['everything', 'tissue', 'land', 'ink', 'geometry'];
 const EXAMPLE =
@@ -40,8 +41,8 @@ export async function firstOf(asked: Beginning, pair: Pair, seed?: number): Prom
 }
 
 /** Begin the evolution that was shown, and go to it. */
-export async function beginWith({ asked, seed, sorted }: First): Promise<void> {
-  const e = await api.begin(asked, seed, sorted);
+export async function beginWith({ asked, seed, sorted, symbionts }: First): Promise<void> {
+  const e = await api.begin({ ...asked, symbionts }, seed, sorted);
   go({ screen: 'pool', evolution: e.id, generation: null, image: null });
 }
 
@@ -57,8 +58,9 @@ export function Start({ photo }: { photo?: true }) {
   const [image, setImage] = useLeftHere<string | null>('image', null);
   const [formula, setFormula] = useLeftHere('formula', EXAMPLE);
   const [moving, setMoving] = useLeftHere('moving', false);
+  const [share, setShare] = useLeftHere<Share>('share', 'few'); // of the images, that take something in from the pond
   const [throws, setThrows] = useLeftHere('throws', 0);
-  const [first, setFirst] = useLeftHere<(First & { of: string }) | null>('first', null); // and what it was asked with;
+  const [first, setFirst] = useLeftHere<(First & { of: string; thrown: string }) | null>('first', null); // and what it was asked with
   const { busy, trouble, work } = useWork();
   const [wrong, setWrong] = useState<Refusal | null>(null);
   const latest = useRef(0);
@@ -80,6 +82,8 @@ export function Start({ photo }: { photo?: true }) {
       kept: { origin, image: image ?? undefined },
       formula: { origin, formula },
     }[origin];
+    const thrown = JSON.stringify([asked, throws]);
+    asked.pond = share;
     const of = JSON.stringify([asked, throws]);
     if (first?.of === of) return; // one has come back to it
     setWrong(null);
@@ -88,8 +92,8 @@ export function Start({ photo }: { photo?: true }) {
       const kept = shelf.find((k) => k.id === image);
       const pair: Pair = origin === 'photo' ? [own[0] ?? null, own[1] ?? null] : ((origin === 'kept' && kept?.photos) || [null, null]);
       try {
-        const found = await firstOf(asked, pair);
-        if (mine === latest.current) setFirst({ ...found, of });
+        const found = await firstOf(asked, pair, first?.thrown === thrown ? first.seed : undefined); // the same images, but for the pond
+        if (mine === latest.current) setFirst({ ...found, of, thrown });
       } catch (e) {
         if (mine !== latest.current) return;
         if (!(e instanceof Refusal) || e.code !== 'formula') throw e;
@@ -101,7 +105,7 @@ export function Start({ photo }: { photo?: true }) {
     const timer = setTimeout(() => void work(look), origin === 'formula' ? 350 : 0);
     return () => clearTimeout(timer);
     // eslint-disable-next-line
-  }, [origin, character, asking, own, image, formula, throws]);
+  }, [origin, character, asking, own, image, formula, throws, share]);
 
   const add = (file: File, place = 0): void =>
     void work(async () => {
@@ -196,6 +200,16 @@ export function Start({ photo }: { photo?: true }) {
             )}
           </div>
         ))}
+        {!!first?.symbionts.length && !first.photos.length && origin !== 'words' && (
+          <div className="characters shares" role="group" aria-label={t.pond.share}>
+            <span>{t.pond.share}</span>
+            {SHARES.map((s) => (
+              <button key={s} aria-pressed={s === share} onClick={() => setShare(s)}>
+                {t.pond.shares[s]}
+              </button>
+            ))}
+          </div>
+        )}
         <Trouble with={trouble} />
       </section>
       <FirstImages first={first} moving={moving} />

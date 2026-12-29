@@ -7,6 +7,7 @@ shows. Until it has, the generation is unsorted, and whoever opens it sorts it.
 
 from base64 import b64decode
 from collections.abc import Collection, Iterable, Sequence
+from dataclasses import replace
 from datetime import datetime, timezone
 from random import Random, SystemRandom
 from typing import Annotated, Literal
@@ -35,13 +36,15 @@ from imogene_genome import (
     tree,
     write,
 )
+from imogene_genome.breeding import Change
 from imogene_genome.language import PARTS, motion, moving
 from imogene_genome.language import photos as used
+from imogene_genome.pond import part
 
 from . import criteria, naming, photos, words
 from .account import Admitted, Database, Known, Member, Visitor, Welcome
 from .criteria import Criterion
-from .models import Asking, Choice, Evolution, Generation, Individual, Kept, Parentage, Person
+from .models import Asking, Choice, Evolution, Generation, Individual, Kept, Parentage, Person, Symbiont
 from .refusals import refuse
 
 router = APIRouter(prefix="/api", tags=["evolutions"], dependencies=[Admitted])
@@ -49,6 +52,7 @@ BROOD = 30
 FROM_PHOTO = 60  # about half of what grows from a photo no longer shows it
 MOST = 300  # candidates in one generation, however often more are asked for
 BOLDNESS = 0.4
+SHARES = {"none": 0.0, "few": 0.12, "many": 0.35}  # of the images in a generation that take something in from the pond
 
 Part = Literal["form", "light", "colour", "motion"]
 
@@ -274,6 +278,8 @@ class Beginning(BaseModel):
     mate: UUID | None = None  # another kept image, to cross it with
     formula: str = Field("", max_length=20_000)
     moving: bool | None = None  # whether its images move; if nothing is said, as the image it grows from
+    pond: Literal["none", "few", "many"] = "few"  # how many take something in from it
+    symbionts: list[UUID] | None = Field(None, max_length=100)  # what was in it, if the images were shown before
     seed: Seed | None = None
 
 
@@ -281,6 +287,7 @@ class FirstOut(BaseModel):
     seed: int
     source: ImageOut | None
     images: list[ImageOut]  # their motions are those they have if they are to move
+    symbionts: list[UUID]  # what was in the pond, for the same images to begin the evolution
 
 
 class Shown(BaseModel):
@@ -308,7 +315,21 @@ def _sown(formulas: Sequence[Node], seed: int, rules: Rules, known: Collection[s
     return [Birth(x, tuple(range(parents))) for x in (*new, *(c for c in children if write(c) not in known))]
 
 
-def _first(db: Session, person: Person | None, b: Beginning, seed: int) -> tuple[list[Node], list[Birth]]:
+def _pond(db: Session, person: UUID | None, ids: Collection[UUID] | None = None) -> list[Symbiont]:
+    """What waits in someone's pond, or what did when some first images were shown."""
+    if person is None:
+        return []
+    mine = select(Symbiont).where(Symbiont.person_id == person)
+    mine = mine.where(Symbiont.gone.is_(None)) if ids is None else mine.where(Symbiont.id.in_(ids))
+    return list(db.scalars(mine.order_by(Symbiont.created, Symbiont.id)))
+
+
+def _meeting(pond: Sequence[Symbiont], how: str) -> dict:
+    """The rules by which a brood takes something in."""
+    return {"pond": tuple((part(s.formula), 1.0) for s in pond), "share": SHARES[how]}
+
+
+def _first(db: Session, person: Person | None, b: Beginning, seed: int, pond: Sequence[Symbiont]) -> tuple[list[Node], list[Birth]]:
     """What the images grow from, if there is something, and the images."""
     genes: dict | None = None
     sources: list[Node] = []
@@ -331,7 +352,7 @@ def _first(db: Session, person: Person | None, b: Beginning, seed: int) -> tuple
         except ExpressionError as e:
             raise refuse(422, "formula", **mistake(e)) from None
     count = max(1, len(b.photos)) if b.origin == "photo" else max(map(used, sources), default=0)
-    rules = Rules(photos=count, genes=genes, boldness=BOLDNESS)
+    rules = Rules(photos=count, genes=genes, boldness=BOLDNESS, **({} if count else _meeting(pond, b.pond)))
     return sources, breed(sources, _size(count), Random(seed), rules)
 
 
@@ -356,12 +377,14 @@ def imagine(w: Wish, db: Database, person: Welcome) -> WishOut:
 def first_images(b: Beginning, db: Database, person: Visitor) -> FirstOut:
     """The first images, before anything is saved."""
     seed = SystemRandom().randrange(2**53) if b.seed is None else b.seed
-    sources, brood = _first(db, person, b, seed)
+    pond = _pond(db, person and person.id, b.symbionts)
+    sources, brood = _first(db, person, b, seed, pond)
     rest, live = (_live(brood, sources, seed, moves) for moves in (False, True))
     return FirstOut(
         seed=seed,
         source=image_out(sources[0]) if sources else None,
         images=[image_out(r.expression).model_copy(update={"motion": motion_of(x.expression)}) for r, x in zip(rest, live)],
+        symbionts=[s.id for s in pond],
     )
 
 
@@ -370,29 +393,29 @@ def characters() -> list[str]:
     return list(CHARACTERS)
 
 
-def ancestor(db: Session, e: Evolution, source: Node, seed: int, came: Individual | None) -> Individual:
+def ancestor(db: Session, e: Evolution, source: Node, seed: int, came: Individual | None, changes: tuple[Change, ...] = ()) -> Individual:
     """A first generation of one image: a formula someone wrote, after another image if it came from one."""
     g = Generation(evolution_id=e.id, place=0, seed=seed, keep=[], boldness=BOLDNESS, sorted=now())
     db.add(g)
     db.flush()
-    root = _add(db, g, [Birth(source, (0,) if came else ())], [came] if came else [])[0]
+    root = _add(db, g, [Birth(source, (0,) if came else (), changes)], [came] if came else [])[0]
     root.shown = 0
     return root
 
 
-def planted(db: Session, person: Person, source: Node, pair: Photos, came: Individual | None = None) -> Individual:
+def planted(db: Session, person: Person, source: Node, pair: Photos, came: Individual | None = None, changes: tuple[Change, ...] = ()) -> Individual:
     """An image of its own. It begins an evolution only when something is bred from it, so until then its own stays out
     of the garden."""
     one, two = pair
     e = Evolution(person_id=person.id, origin="formula", photo_id=one, photo2_id=two, checks_off=[], removed=now())
     db.add(e)
     db.flush()
-    return ancestor(db, e, source, SystemRandom().randrange(2**53), came)
+    return ancestor(db, e, source, SystemRandom().randrange(2**53), came, changes)
 
 
 @router.post("/evolutions", status_code=201)
 def begin(b: BeginningShown, db: Database, person: Welcome) -> EvolutionOut:
-    sources, brood = _first(db, person, b, b.seed)
+    sources, brood = _first(db, person, b, b.seed, _pond(db, person.id, b.symbionts))
     chosen: list[UUID | None] = [*b.photos]
     roots: list[Individual] = []
     if b.origin == "kept":
@@ -402,7 +425,7 @@ def begin(b: BeginningShown, db: Database, person: Welcome) -> EvolutionOut:
     for photo in filter(None, chosen):
         photos.mine(db, person, photo)
     one, two = [*chosen, None, None][:2]
-    e = Evolution(person_id=person.id, origin=b.origin, character=b.character, photo_id=one, photo2_id=two, checks_off=[])
+    e = Evolution(person_id=person.id, origin=b.origin, character=b.character, photo_id=one, photo2_id=two, checks_off=[], pond=b.pond)
     e.moving = b.moving if b.moving is not None else any(motion(s) for s in sources)
     db.add(e)
     db.flush()
@@ -463,6 +486,8 @@ def _brood(
     nodes = [read(p.formula) for p in parents]
     count = 2 if e.photo2_id else max([int(e.origin == "photo"), *map(used, nodes)])
     rules = Rules(photos=count, keep=frozenset(g.keep) - {MOTION}, genes=CHARACTERS.get(e.character), boldness=g.boldness)
+    if e.pond != "none" and not count:  # a photo must stay to be seen
+        rules = replace(rules, **_meeting(_pond(db, e.person_id), e.pond))
     if g.asking_id:
         brood = _sown([read(f) for f in db.get_one(Asking, g.asking_id).formulas], seed, rules, known, len(parents))
     else:

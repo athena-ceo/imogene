@@ -4,7 +4,7 @@ import { type Glimpse, type Kept, type Photo, api, photoUrl } from '../api';
 import { membrane, outline } from '../membrane';
 import { Link, Picture, Trouble, Waiting, useMe, useSize, useWork, SureButton } from '../pieces';
 import { photoOf } from '../photo';
-import { type Place, go } from '../place';
+import { type Place, go, pond } from '../place';
 import { type Spot, plant } from '../plant';
 import { useWords } from '../words';
 import { Leave } from './Leave';
@@ -27,9 +27,9 @@ export function Garden({ kept }: { kept: boolean }) {
 }
 
 /** Everything there is about images: what one grew, what one kept, and what they are made of. */
-export function Sides({ at }: { at: 'evolutions' | 'kept' | 'genes' | 'playground' | 'start' }) {
+export function Sides({ at }: { at: 'evolutions' | 'kept' | 'genes' | 'pond' | 'playground' | 'start' }) {
   const t = useWords();
-  const sides = { evolutions: [{ screen: 'garden', kept: false }, t.evolutions], kept: [{ screen: 'garden', kept: true }, t.keptOnes], genes: [{ screen: 'genes', gene: null }, t.genes.title], playground: [{ screen: 'playground' }, t.play.title] } satisfies Record<Exclude<typeof at, 'start'>, [Place, string]>;
+  const sides = { evolutions: [{ screen: 'garden', kept: false }, t.evolutions], kept: [{ screen: 'garden', kept: true }, t.keptOnes], genes: [{ screen: 'genes', gene: null }, t.genes.title], pond: [pond(), t.pond.tab], playground: [{ screen: 'playground' }, t.play.title] } satisfies Record<Exclude<typeof at, 'start'>, [Place, string]>;
   return (
     <nav className="tabs sides-of">
       {Object.entries(sides).map(([side, [to, name]]) => (

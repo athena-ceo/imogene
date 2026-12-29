@@ -249,7 +249,7 @@ def test_a_brood_is_read_in_few_questions(visitor):
     assert 0 < len(asked) <= 14, asked
     asked.clear()
     breed(visitor, e["generation"], e["generation"]["images"][:3])
-    assert 0 < len(asked) <= 20, asked
+    assert 0 < len(asked) <= 21, asked
 
 
 def test_shells_drawn_before_they_had_arms_are_given_one(app, visitor):

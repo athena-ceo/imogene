@@ -123,7 +123,7 @@ async function litterOf(image: string, pair: Pair, young: Young): Promise<Litter
     const ids = shown.map((i) => i.id);
     return { young: await clothes(shown, photos), ids, begin: async () => ({ evolution: young.evolution, generation: young.generation, ids }) };
   }
-  const asked: Beginning = { origin: 'kept', image, ...(mate && { mate }) };
+  const asked: Beginning = { origin: 'kept', pond: 'none', image, ...(mate && { mate }) };
   const { seed, images, sorted } = await firstOf(asked, pair, young.seed);
   const [some, others] = [sorted.shown.slice(0, YOUNG), sorted.shown.slice(YOUNG)];
   const shown: Shown = { shown: some, aside: { ...sorted.aside, ...Object.fromEntries(others.map((k) => [k, 'spare'])) } };

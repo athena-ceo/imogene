@@ -24,6 +24,7 @@ print(write(children[0].expression), children[0].changes)
 - `language.py`: reading, writing, checking and measuring expressions.
 - `motion.py`: how motion is inherited, beside the image and without changing it.
 - `breeding.py`: chance, mutation and mating, after Karl Sims, « Artificial Evolution for Computer Graphics », 1991.
+- `pond.py`: the parts of images that could live in others, which breeding then never cuts in two (`Rules.pond`).
 
 An image may say how it moves, in a last part: `(image (form …) (light …) (colour …) (motion (wander 0.66 0.37)))`.
 What a rhythm, its pace and its reach mean is written in `genes.json`, under `motion`, so that any program that draws

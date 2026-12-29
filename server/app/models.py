@@ -32,6 +32,7 @@ class Person(Base):
     created: Mapped[datetime] = _now()
     admin: Mapped[bool] = mapped_column(default=False)  # may invite, suspend and remove people, and see nothing they made
     suspended: Mapped[datetime | None]  # shut out, with everything kept as it was
+    stirred: Mapped[datetime | None]  # when something last dropped into their pond, or could have
     beta: Mapped[bool] = mapped_column(default=False)  # took one of the places of the public beta
 
 
@@ -139,6 +140,7 @@ class Evolution(Base):
     criteria: Mapped[list] = mapped_column(default=list)  # and as it was understood
     photo_seen: Mapped[bool] = mapped_column(default=False)  # whether Claude may see images made from the person's photo
     moving: Mapped[bool] = mapped_column(default=False)  # whether its images move; how is in their formulas
+    pond: Mapped[str] = mapped_column(default="none")  # how many of its images take something in from the pond: none, few, many
     created: Mapped[datetime] = _now()
     removed: Mapped[datetime | None]  # leaves the garden; its images stay, since kept images may descend from them
 
@@ -207,6 +209,23 @@ class Kept(Base):
     name: Mapped[str] = mapped_column(default="")
     created: Mapped[datetime] = _now()
     individual: Mapped[Individual] = relationship()
+
+
+class Symbiont(Base):
+    """A part of someone's images that waits in their pond for another life. One that is gone stays as a row: it does not
+    come back by itself, and an evolution that is about to begin may have met it."""
+
+    __tablename__ = "symbiont"
+    id: Mapped[UUID] = _id()
+    person_id: Mapped[UUID] = mapped_column(ForeignKey("person.id", ondelete="CASCADE"), index=True)
+    formula: Mapped[str]
+    look: Mapped[str]  # an image of it alone
+    image_id: Mapped[UUID | None] = mapped_column(ForeignKey("individual.id", ondelete="SET NULL"), index=True)  # where it was found
+    why: Mapped[str]  # popular, interesting, hand: put in by the person
+    images: Mapped[int]  # that had it then
+    evolutions: Mapped[int]
+    created: Mapped[datetime] = _now()
+    gone: Mapped[datetime | None]
 
 
 class Island(Base):

@@ -468,6 +468,13 @@ def photos(root: Node) -> int:
     return max((i + 1 for i, name in enumerate(PHOTOS) if uses(root, name)), default=0)
 
 
+def outline(n: Node) -> str:
+    """An expression without its constants. Two that differ only by those are of one kind."""
+    if n.value is not None:
+        return "#" if len(n.value) == 3 else "0"
+    return f"({' '.join((n.name, *map(outline, n.args)))})" if n.args else n.name
+
+
 def uses(root: Node, name: str) -> bool:
     return any(n.name == name for _, n in walk(root))
 

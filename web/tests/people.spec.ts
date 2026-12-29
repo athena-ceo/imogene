@@ -50,7 +50,7 @@ test('a stranger finds the door closed, whatever the address', async ({ page, re
   await expect(page.getByRole('heading', { name: 'What is evolution?' })).toBeVisible();
   await expect(page.locator('.principles dt')).toHaveText(['Variation', 'Reproduction with changes', 'Fitness', 'A target that moves']);
   await expect(page.locator('.principles dd')).toHaveCount(8);
-  await expect(page.getByRole('link', { name: /^Genetic Programming/ })).toHaveAttribute('href', /mitpress/);
+  await expect(page.getByRole('link', { name: /^Genetic Programming:/ })).toHaveAttribute('href', /mitpress/);
   await expect(page.getByRole('heading', { name: 'You are the environment' })).toBeVisible();
   await expect(page.getByRole('img', { name: 'The same formula, drawn as a tree' })).toBeVisible();
   await noSideways(page);
@@ -79,7 +79,7 @@ test('a frame never grows with the image drawn to fit it', async ({ page }) => {
       }
       return { frames: frames.length, grown: frames.filter((f, i) => f.offsetHeight !== before[i]).length };
     });
-  for (const [address, frames] of [['/', 1], ['/about', 4], ['/ideas', 7]] as const) {
+  for (const [address, frames] of [['/', 1], ['/about', 4], ['/ideas', 10]] as const) {
     await page.goto(address);
     await expect(page.locator('.organism canvas, .shot canvas')).toHaveCount(frames);
     expect(await grown(), address).toEqual({ frames, grown: 0 });

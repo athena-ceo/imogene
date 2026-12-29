@@ -9,6 +9,7 @@ import { membrane, outline } from '../membrane';
 import { Formula } from '../Explained';
 import { Link, Picture, SAMPLE, useMe, useSize } from '../pieces';
 import { type Words, useWords } from '../words';
+import { Letter } from './Pond';
 import family from './family.json';
 import { PHOTO } from '../photo';
 import ashore from './story/ashore.webp';
@@ -192,6 +193,13 @@ export function Guide() {
         <Organism name="ten" className="cut square" />
       </>
     ),
+    pond: (
+      <span className="puddle">
+        <Organism name="cells" />
+        <Organism name="whorl" />
+        <Organism name="reef" />
+      </span>
+    ),
     back: (
       <span className="stalk">
         <svg viewBox="0 0 200 250" aria-hidden="true">
@@ -277,6 +285,7 @@ const SITES: Record<string, string> = {
   'Evolved Virtual Creatures': 'https://www.karlsims.com/evolved-virtual-creatures.html',
   'Connection Machine': 'https://tamikothiel.com/cm/', // by its designer
   'Lotfi Zadeh': 'https://doi.org/10.1016/S0019-9958(65)90241-X',
+  'Lynn Margulis': 'https://embryo.asu.edu/pages/origin-mitosing-cells-1967-lynn-sagan', // she signed it with her name then
   'Inigo Quilez': 'https://iquilezles.org/articles/warp',
 };
 
@@ -311,6 +320,10 @@ const GROWTH: Book[] = [
 const CHOICES: Book[] = [
   ['Gaston Julia', 'Mémoire sur l’itération des fonctions rationnelles', 1918, 'https://numdam.org/item/JMPA_1918_8_1__47_0/'],
   ['Lotfi Zadeh', 'Fuzzy Sets', 1965, 'https://doi.org/10.1016/S0019-9958(65)90241-X'],
+];
+const POND: Book[] = [
+  ['Lynn Sagan (Margulis)', 'On the Origin of Mitosing Cells', 1967, 'https://doi.org/10.1016/0022-5193(67)90079-3'],
+  ['John R. Koza', 'Genetic Programming II: Automatic Discovery of Reusable Programs', 1994, 'https://mitpress.mit.edu/9780262111898/genetic-programming-ii/'],
 ];
 /** Each idea that the life of the island rests on (Harley, 2026-12-25). One that is no longer used there leaves the list. */
 const LIFE: Book[] = [
@@ -414,6 +427,21 @@ export function Ideas() {
           ))}
         </figure>
         <Reading books={CHOICES} />
+      </section>
+      <section className="nature">
+        <div>
+          <h2>{ideas.pond[0]}</h2>
+          <Said text={ideas.pond.slice(1)} />
+          <div className="letter">
+            <Letter />
+          </div>
+        </div>
+        <span className="puddle">
+          {(['cells', 'whorl', 'reef'] as const).map((name, i) => (
+            <Organism key={name} name={name} label={ideas.drifting[i]} />
+          ))}
+        </span>
+        <Reading books={POND} />
       </section>
       <section className="nature">
         <div>

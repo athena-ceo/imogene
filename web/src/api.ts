@@ -46,7 +46,13 @@ export type Draft = { text: string; photos: Pair; image: string | null; undo: bo
 /** What is written in the playground. A step is what undoing comes back to. */
 export type Writing = { text: string; photos?: Pair; image?: string | null; step: boolean };
 /** `mate` is a second image, crossed with the one that is kept. */
-export type Beginning = { origin: 'chance' | 'words' | 'photo' | 'kept' | 'formula'; character?: string; photos?: string[]; asking?: string; image?: string; mate?: string; formula?: string; moving?: boolean };
+export type Beginning = { origin: 'chance' | 'words' | 'photo' | 'kept' | 'formula'; character?: string; photos?: string[]; asking?: string; image?: string; mate?: string; formula?: string; moving?: boolean; pond?: Share; symbionts?: string[] };
+/** How many images of an evolution take something in from the pond. */
+export type Share = 'none' | 'few' | 'many';
+/** A part of someone's images, alone, and the latest images that have it. `why` says how it got into the pond. */
+export type Symbiont = { id: string; formula: string; image: Living; why: 'popular' | 'interesting' | 'hand'; images: number; evolutions: number; origin: string | null; name: string; fresh: boolean; living: number; hosts: (Living & { id: string; name: string; photos: Pair })[] };
+/** What could drop into the pond, and how many may. */
+export type Stirring = { room: number; proposed: { formula: string; image: Living; popular: boolean }[] };
 export type Shown = { shown: number[]; aside: Record<number, string> };
 export type Part = 'form' | 'light' | 'colour' | 'motion';
 
@@ -130,7 +136,7 @@ function text(all: Uint8Array): string {
 export const api = {
   /** Has formulas written for some words: to begin, or to change some images. */
   imagine: (text: string, images: string[] = [], keep: Part[] = []) => ask<{ id: string }>('POST', '/words', { text, images, keep }),
-  first: (b: Beginning, seed?: number) => ask<{ seed: number; source: Living | null; images: Living[] }>('POST', '/first', { ...b, seed }),
+  first: (b: Beginning, seed?: number) => ask<{ seed: number; source: Living | null; images: Living[]; symbionts: string[] }>('POST', '/first', { ...b, seed }),
   begin: (b: Beginning, seed: number, s: Shown) => ask<Evolution>('POST', '/evolutions', { ...b, seed, ...s }),
   evolution: (id: string, generation?: string | null) =>
     ask<Evolution>('GET', `/evolutions/${id}${generation ? `?generation=${generation}` : ''}`),
@@ -151,9 +157,21 @@ export const api = {
   undo: () => ask<Draft>('POST', '/playground/undo'),
   /** Goes on in the playground from an image. */
   take: (image: string) => ask<Draft>('POST', `/playground/images/${image}`),
-  offers: (text: string, path: string, around: boolean) => ask<(Picture & { gene: string })[]>('POST', '/playground/offers', { text, path, around }),
+  offers: (text: string, path: string, around: boolean) => ask<{ genes: (Picture & { gene: string })[]; alone: boolean }>('POST', '/playground/offers', { text, path, around }),
   /** Makes an image of what is written, to be named and kept. */
   plant: () => ask<{ image: string }>('POST', '/playground/keep'),
+  pond: () => ask<Symbiont[]>('GET', '/pond'),
+  stirring: () => ask<Stirring>('GET', '/pond/stirring'),
+  /** Some of what was proposed drops in, or none. */
+  drop: (formulas: string[]) => ask<Symbiont[]>('POST', '/pond/stirring', { formulas }),
+  /** Puts a part of what is written into the pond. `image` is where it came from. */
+  putIn: (text: string, path: string, image: string | null) => ask<{ symbiont: string }>('POST', '/pond', { text, path, image }),
+  /** What a symbiont was, the oldest first, then as it is. */
+  line: (symbiont: string) => ask<Living[]>('GET', `/pond/${symbiont}/line`),
+  takeOut: (symbiont: string) => ask<void>('DELETE', `/pond/${symbiont}`),
+  /** An image as it would be with a symbiont in it: another each time. Then the same as an image of its own. */
+  settle: (symbiont: string, image: string) => ask<Living & { seed: number }>('POST', `/pond/${symbiont}/settle`, { image }),
+  settled: (symbiont: string, image: string, seed: number) => ask<{ image: string }>('POST', `/pond/${symbiont}/settled`, { image, seed }),
   garden: () => ask<Glimpse[]>('GET', '/evolutions'),
   kept: () => ask<Kept[]>('GET', '/kept'),
   keep: (image: string, name: string) => ask<Kept>('PUT', '/kept', { image, name }),

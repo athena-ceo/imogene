@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from imogene_genome import FAMILIES, SAMPLES, ExpressionError, Node, offers, parse, shown, write
 from imogene_genome.language import get
+from imogene_genome.pond import lives_alone
 
 from . import photos
 from .account import Admitted, Database, Known, Visitor, Welcome
@@ -165,6 +166,11 @@ class Offer(ImageOut):
     gene: str
 
 
+class Offered(BaseModel):
+    genes: list[Offer]  # those that fit there, each as the whole image it would give
+    alone: bool  # whether the part that is there could live in the pond
+
+
 def readable(text: str) -> Node:
     try:
         return parse(text).node
@@ -173,14 +179,15 @@ def readable(text: str) -> Node:
 
 
 @router.post("/offers")
-def offered(p: Place) -> list[Offer]:
-    """The genes that fit at a place in a formula, each as the whole image it would give."""
+def offered(p: Place) -> Offered:
+    """What can be done at a place in a formula."""
     root, path = readable(p.text), tuple(map(int, p.path.split(".")))
     try:
-        get(root, path)
+        there = get(root, path)
     except IndexError:
         raise refuse(422, "formula", message="There is nothing at this place.") from None
-    return [Offer(gene=gene, **image_out(n).model_dump()) for gene, n in offers(root, path, p.around)]
+    genes = [Offer(gene=gene, **image_out(n).model_dump()) for gene, n in offers(root, path, p.around)]
+    return Offered(genes=genes, alone=lives_alone(there))
 
 
 class Planted(BaseModel):

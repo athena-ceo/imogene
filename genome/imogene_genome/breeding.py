@@ -27,6 +27,7 @@ from .language import (
     image,
     leads_on,
     number,
+    outline,
     photos,
     put,
     scope_at,
@@ -70,6 +71,8 @@ class Rules:
     keep: frozenset[str] = frozenset()  # parts that stay as they are: form, light, colour
     genes: frozenset[str] | None = None  # the genes allowed; None for all
     boldness: float = 0.4  # from 0, stay close, to 1, surprise me
+    pond: tuple[tuple[Node, float], ...] = ()  # parts that a child may take in, and how often each is met: see pond.py
+    share: float = 0.0  # of the children, how many take one in
 
 
 SHAPES = ("island", "horizon")  # genes that draw one large shape
@@ -421,6 +424,26 @@ def _until(make: Callable[[], Birth], rules: Rules, seen: Collection[str] = (), 
     return None
 
 
+# ---- parts that live whole inside an image, see pond.py
+
+
+def _whole(root: Node, rules: Rules) -> dict[Path, Node]:
+    """Where the parts stand that came from the pond, or could have."""
+    kinds = {outline(n) for n, _ in rules.pond}
+    return {p: n for p, n in walk(root) if outline(n) in kinds} if kinds else {}
+
+
+def _around(path: Path, whole: Collection[Path]) -> Path | None:
+    """The part from the pond that a place is inside of, if it is inside one."""
+    return next((p for p in sorted(whole, key=len) if len(p) < len(path) and path[: len(p)] == p), None)
+
+
+def _everywhere(root: Node, old: Node, new: Node) -> Node:
+    if root == old:
+        return new
+    return Node(root.name, tuple(_everywhere(a, old, new) for a in root.args)) if root.args else root
+
+
 # ---- from one parent, after Sims 1991
 
 
@@ -469,6 +492,13 @@ def _mutate_once(root: Node, rng: Random, rules: Rules) -> tuple[Node, Change] |
             after = grower.over(name, before)
             return put(root, (2, 0), after), Change("wrapped", write(before), write(after))
     path, slot, n = rng.choice(places)
+    whole = _whole(root, rules)
+    host = _around(path, whole)
+    if host is not None:
+        # what came from the pond only changes by its constants, and in all its places at once
+        if n.value is None or (new := _nudge(n, slot, rng, rules.boldness)) == n:
+            return None
+        return _everywhere(root, whole[host], put(whole[host], path[len(host) :], new)), Change("nudged", write(n), write(new))
     if n.value is not None and (isinstance(slot, Setting) or rng.random() < 0.8):
         what, new = "nudged", _nudge(n, slot, rng, rules.boldness)
     elif isinstance(slot, Setting):
@@ -478,6 +508,8 @@ def _mutate_once(root: Node, rng: Random, rules: Rules) -> tuple[Node, Change] |
         same = [a for a, s in zip(n.args, slots(n)) if not isinstance(s, Setting) and type_of(a) == slot] if n.args else []
         if roll < 0.14 + 0.18 * rules.boldness:
             what, new = "replaced", grower.grow(slot, 2, scope)
+        elif path in whole and roll < 0.86 and not 0.5 <= roll < 0.66:
+            return None  # it is there whole, or not at all
         elif roll < 0.5 and n.args:
             alike = [g for g in GENES.values() if g.name != n.name and n.name in GENES and _alike(g, GENES[n.name]) and grower.can(g.name) and g.name not in BY_HAND]
             if not alike:
@@ -495,7 +527,7 @@ def _mutate_once(root: Node, rng: Random, rules: Rules) -> tuple[Node, Change] |
         elif roll < 0.86 and same:
             what, new = "shortened", rng.choice(same)
         else:
-            others = [m for p, s, m in places if s == slot and m != n]
+            others = [m for p, s, m in places if s == slot and m != n and _around(p, whole) is None]
             if not others:
                 return None
             what, new = "copied", rng.choice(others)
@@ -527,12 +559,12 @@ def mutate(root: Node, rng: Random, rules: Rules = Rules()) -> Birth | None:
 # ---- from two parents
 
 
-def _mix(a: Node, b: Node, rng: Random, taken: list[tuple[Node, Node]]) -> Node:
+def _mix(a: Node, b: Node, rng: Random, taken: list[tuple[Node, Node]], whole: Collection[Node] = ()) -> Node:
     """Sims' first mating: where the two agree, keep; where they differ, take either."""
     if a == b:
         return a
-    if a.name == b.name and a.args and len(a.args) == len(b.args):
-        return Node(a.name, tuple(_mix(x, y, rng, taken) for x, y in zip(a.args, b.args)))
+    if a.name == b.name and a.args and len(a.args) == len(b.args) and a not in whole and b not in whole:
+        return Node(a.name, tuple(_mix(x, y, rng, taken, whole) for x, y in zip(a.args, b.args)))
     if rng.random() < 0.5 and type_of(a) == type_of(b):
         taken.append((a, b))
         return b
@@ -541,6 +573,7 @@ def _mix(a: Node, b: Node, rng: Random, taken: list[tuple[Node, Node]]) -> Node:
 
 def mate(a: Node, b: Node, rng: Random, rules: Rules = Rules()) -> Birth | None:
     """A child of two parents. Parts that are kept come from the first."""
+    own, other = _whole(a, rules), _whole(b, rules)
 
     def attempt() -> Birth:
         roll = rng.random()
@@ -551,19 +584,65 @@ def mate(a: Node, b: Node, rng: Random, rules: Rules = Rules()) -> Birth | None:
             return Birth(put(a, (i,), b.args[i]), (0, 1), (Change("part", write(a.args[i]), write(b.args[i]), 1),))
         if roll < 0.6 and (not both or not rules.keep) and a.name == b.name:
             taken: list[tuple[Node, Node]] = []
-            child = _mix(a, b, rng, taken)
+            child = _mix(a, b, rng, taken, {*own.values(), *other.values()})
             return Birth(child, (0, 1), tuple(Change("mixed", write(x), write(y), 1) for x, y in taken))
-        places = [(p, s, n) for p, s, n in _places(a, rules) if not isinstance(s, Setting)]
+        places = [(p, s, n) for p, s, n in _places(a, rules) if not isinstance(s, Setting) and _around(p, own) is None]
         if not places:
             return Birth(a)
         path, slot, old = rng.choice(places)
-        gifts = [n for _, s, n in _places(b, Rules()) if s == slot and n != old]
+        gifts = [n for p, s, n in _places(b, Rules()) if s == slot and n != old and _around(p, other) is None]
         if not gifts:
             return Birth(a)
         gift = rng.choice(gifts)
         return Birth(put(a, path, gift), (0, 1), (Change("grafted", write(old), write(gift), 1),))
 
     return _until(attempt, rules, {write(a), write(b)}, (a, b))
+
+
+# ---- from the pond
+
+BESIDE = ("max", "add", "blend")  # how a part from the pond may live beside what was there
+
+
+def settle(root: Node, guest: Node, rng: Random, rules: Rules = Rules()) -> Birth | None:
+    """An image that has taken in a part from the pond: in the place of one of its own, or beside it."""
+    kept = _whole(root, rules)
+    places = [(p, n) for p, s, n in _places(root, rules) if s == NUMBER and n.value is None and _around(p, kept) is None and n != guest]
+    if not places:
+        return None
+    # the form shows it best, and the nearer to its root the more of it is seen
+    weights = [(3 if p[0] == 0 else 1) / len(p) ** 2 for p, _ in places]
+
+    ways = [w for w in BESIDE if rules.genes is None or w in rules.genes and (w != "blend" or {"gate", "radius"} <= rules.genes)]
+
+    def attempt() -> Birth:
+        path, old = rng.choices(places, weights)[0]
+        how = rng.choice(ways) if ways and rng.random() < 0.55 else None
+        if how == "blend":
+            new = Node("blend", (old, guest, Node("gate", (Node("radius"), number(round(rng.uniform(0.35, 0.7), 3))))))
+        else:
+            new = Node(how, (old, guest)) if how else guest
+        return Birth(put(root, path, new), (0,), (Change("settled", write(old), write(guest)),))
+
+    return _until(attempt, rules, {write(root)}, (root,))
+
+
+def _meet(b: Birth, rng: Random, rules: Rules) -> Birth:
+    """A child on its way past the pond, where now and then it takes something in."""
+    if not rules.pond or not rules.share or rng.random() >= rules.share:
+        return b
+    fit = [(n, w) for n, w in rules.pond if rules.genes is None or all(m.name in rules.genes or m.name in ("", "here") for _, m in walk(n))]
+    if not fit:
+        return b
+    guest = rng.choices([n for n, _ in fit], [w for _, w in fit])[0]
+    met = None if hosts(b.expression, guest) else settle(b.expression, guest, rng, rules)
+    return Birth(met.expression, b.parents, b.changes + met.changes) if met else b
+
+
+def hosts(root: Node, part: Node) -> bool:
+    """Whether an image has a part of this kind already."""
+    kind = outline(part)
+    return any(outline(n) == kind for _, n in walk(root))
 
 
 # ---- a brood
@@ -579,6 +658,7 @@ def first(count: int, rng: Random, rules: Rules = Rules()) -> list[Birth]:
                 break  # both photos are there from the start, unless the genes allowed cannot bring them together
         if b is None:
             raise ExpressionError("few_genes")
+        b = _meet(b, rng, rules)
         seen.add(write(b.expression))
         brood.append(b)
     return brood
@@ -606,7 +686,10 @@ def breed(parents: Sequence[Node], count: int, rng: Random, rules: Rules = Rules
                 b = Birth(m.expression, b.parents, b.changes + m.changes)
         else:
             b, who = mutate(parents[i], rng, rules), (i,)
-        if b is None or write(b.expression) in seen:
+        if b is None:
+            continue
+        b = _meet(b, rng, rules)
+        if write(b.expression) in seen:
             continue
         seen.add(write(b.expression))
         brood.append(Birth(b.expression, who, b.changes))

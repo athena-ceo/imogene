@@ -122,6 +122,6 @@ def test_the_playground_takes_an_image_with_its_motion(visitor):
     # the tree is what is drawn; the text and its places have the motion too
     assert d["reading"]["tree"] == image["tree"] and len(d["reading"]["tree"]) == 4
     assert d["text"][slice(*d["reading"]["places"]["3"])].startswith("(motion ")
-    offered = visitor.post("/api/playground/offers", json={"text": d["text"], "path": "1.0"}).json()
+    offered = visitor.post("/api/playground/offers", json={"text": d["text"], "path": "1.0"}).json()["genes"]
     assert offered and all(motion_of(read(o["formula"])) == motion_of(read(image["formula"])) for o in offered)
-    assert visitor.post("/api/playground/offers", json={"text": d["text"], "path": "3.0"}).json() == []
+    assert visitor.post("/api/playground/offers", json={"text": d["text"], "path": "3.0"}).json()["genes"] == []

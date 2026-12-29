@@ -34,6 +34,6 @@ export function next(j: Journey): { on: Stage; say: Step; to: Place } {
   return { on: 'images', say: 'more', to: { screen: 'start' } };
 }
 
-const OF: Partial<Record<Place['screen'], Stage>> = { start: 'images', pool: 'images', garden: 'images', keep: 'images', return: 'images', genes: 'images', playground: 'images', menagerie: 'creatures', descent: 'creatures', island: 'island', life: 'life', portrait: 'album', album: 'album' };
+const OF: Partial<Record<Place['screen'], Stage>> = { start: 'images', pool: 'images', garden: 'images', keep: 'images', return: 'images', genes: 'images', pond: 'images', playground: 'images', menagerie: 'creatures', descent: 'creatures', island: 'island', life: 'life', portrait: 'album', album: 'album' };
 /** The part that a screen belongs to. */
 export const stageOf = (p: Place): Stage | null => OF[p.screen] ?? null;

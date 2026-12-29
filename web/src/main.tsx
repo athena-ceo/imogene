@@ -26,6 +26,7 @@ import { NewPassword } from './screens/NewPassword';
 import { People } from './screens/People';
 import { Playground } from './screens/Playground';
 import { Return } from './screens/Return';
+import { Pond } from './screens/Pond';
 import { Portrait } from './screens/Portrait';
 import { Pool } from './screens/Pool';
 import { SignIn } from './screens/SignIn';
@@ -120,6 +121,7 @@ function App() {
           {place.screen === 'album' && <Album open={place.portrait} />}
           {place.screen === 'keep' && <Keep key={place.image} image={place.image} />}
           {place.screen === 'genes' && <Genes gene={place.gene} />}
+          {place.screen === 'pond' && <Pond symbiont={place.symbiont} />}
           {place.screen === 'playground' && <Playground />}
           {place.screen === 'people' && <People />}
           {place.screen === 'guide' && <Guide />}

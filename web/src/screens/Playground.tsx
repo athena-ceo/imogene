@@ -6,8 +6,8 @@ import { Saver, type Reading, alone, colourOf, core, hexOf, nameOf, nearest, par
 import { type Tree, isCall } from '../drawing/plan';
 import { carry, flat, spoken } from '../formula';
 import { membrane, outline } from '../membrane';
-import { FormulaField, Picture, PhotoButton, Trouble, Waiting, useSize, useWork } from '../pieces';
-import { go } from '../place';
+import { FormulaField, Link, Picture, PhotoButton, Trouble, Waiting, useSize, useWork } from '../pieces';
+import { go, pond } from '../place';
 import { Sides } from './Garden';
 import { useSign } from '../trail';
 import { explain, useWords } from '../words';
@@ -180,7 +180,7 @@ export function Playground() {
           {t.play.undo}
         </button>
       </div>
-      {reading && draft && <Tray reading={reading} chosen={chosen} pair={draft.photos} inert={!!wrong} onSlide={slide} onBecome={become} />}
+      {reading && draft && <Tray reading={reading} chosen={chosen} pair={draft.photos} image={draft.image} inert={!!wrong} onSlide={slide} onBecome={become} />}
       <Waiting when={busy} />
     </main>
   );
@@ -243,18 +243,24 @@ function Part({ whole, path, width, height, pair }: { whole: Tree; path: string;
 }
 
 /** The chosen part: its settings, and the whole image with each gene that fits there. */
-function Tray({ reading, chosen, pair, inert, onSlide, onBecome }: { reading: Reading; inert: boolean; chosen: string; pair: Pair; onSlide: (path: string, value: string, part: Tree) => void; onBecome: (next: { text: string; tree: Tree }) => void }) {
+function Tray({ reading, chosen, pair, image, inert, onSlide, onBecome }: { reading: Reading; image: string | null; inert: boolean; chosen: string; pair: Pair; onSlide: (path: string, value: string, part: Tree) => void; onBecome: (next: { text: string; tree: Tree }) => void }) {
   const t = useWords();
   const [around, setAround] = useState(false);
   const [fits, setFits] = useState<(Img & { gene: string })[]>([]);
+  const [alone, setAlone] = useState<string | null>(null); // the part that could live in the pond, as it is written
+  const [inPond, setInPond] = useState<{ of: string; symbiont: string } | null>(null);
+  const { busy, trouble, work } = useWork();
   const row = useRef<HTMLDivElement>(null);
   const formula = flat(reading.text);
   const second = !!pair[1];
+  const key = `${chosen} ${formula}`;
   useEffect(() => {
     let gone = false;
     const look = async (): Promise<void> => {
-      const found = await api.offers(formula, chosen, around).catch(() => []);
-      if (!gone) setFits(found.filter((f) => second || f.gene !== 'photo2'));
+      const found = await api.offers(formula, chosen, around).catch(() => ({ genes: [], alone: false }));
+      if (gone) return;
+      setFits(found.genes.filter((f) => second || f.gene !== 'photo2'));
+      setAlone(found.alone ? key : null);
     };
     const timer = setTimeout(() => void look(), CALM);
     return () => {
@@ -302,6 +308,17 @@ function Tray({ reading, chosen, pair, inert, onSlide, onBecome }: { reading: Re
             {t.play.takeAway}
           </button>
         )}
+        {alone === key &&
+          (inPond?.of === key ? (
+            <Link className="quiet" to={pond(inPond.symbiont)}>
+              {t.pond.isIn}
+            </Link>
+          ) : (
+            <button className="quiet" disabled={busy} onClick={() => void work(async () => setInPond({ of: key, symbiont: (await api.putIn(formula, chosen, image)).symbiont }))}>
+              {t.pond.putIn}
+            </button>
+          ))}
+        <Trouble with={trouble} />
       </div>
       <div>
         <div className="tabs" role="group">

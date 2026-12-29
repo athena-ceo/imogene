@@ -6,6 +6,20 @@
 
 ### 2026-12-29
 
+- **The warm pond** (Harley: « a sea of named subformulas, reusable, that can be picked up like symbiotic bacteria in cells »). Parts of formulas
+  that did well wait there until another image takes them in. It has its own page, between the genes and the playground (`web/src/screens/Pond.tsx`,
+  `web/src/pond.ts`, `server/app/pond.py`, `genome/imogene_genome/pond.py`, migration 0022).
+  - Most get in by themselves (Harley: « shouldn't we sometimes put in bits of formulae that seem to be popular or interesting automatically? »).
+    The server finds the parts that are in three images one chose, or more, from two evolutions at least, and those of the images one kept. The
+    browser draws each alone and lets in the best one or two: they must be neither dull nor like another. An empty pond takes six. It holds 18;
+    then the one that lives in the fewest images sinks. What one puts in by hand, from the playground, stays until one takes it out.
+  - Two parts are of one kind when only their constants differ (`outline`). A symbiont shows the images it lives in and what it was before.
+  - It gets out into a kept image, which is seen first and is an image of its own, or into some of the images of a new evolution: none, a few (12%)
+    or many (35%). An evolution grown from a photo meets nothing, or the photo would be lost.
+  - Breeding never cuts what came from the pond: it goes from parent to child whole, and when a constant changes, it changes in every place of
+    the image that has it. With an empty pond, breeding gives exactly what it gave before.
+  - The name comes from a letter of Charles Darwin, which is one touch away. The guide has a step for the pond, and a section with Lynn Margulis and
+    John Koza under « Ideas behind it ».
 - **Formulas can choose, repeat and name** (Harley: « would it make sense to have control structures in the formula language? »). Chance and
   breeding use the new words too.
   - `if` chooses between two numbers, places or colours, by a truth, a new type with a degree from 0 to 1. `>` and `passes` compare, with a

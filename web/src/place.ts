@@ -27,6 +27,7 @@ export type Place =
   | { screen: 'album'; portrait: string | null } // the one that is open
   | { screen: 'keep'; image: string }
   | { screen: 'genes'; gene: string | null }
+  | { screen: 'pond'; symbiont: string | null } // the one that is open
   | { screen: 'playground' }
   | { screen: 'people' }
   | { screen: 'about' }
@@ -74,6 +75,7 @@ export function read(path: string, search = ''): Place {
   }
   if (kind === 'garden') return { screen: 'garden', kept: id === 'kept' };
   if (kind === 'genes') return { screen: 'genes', gene: id ? decodeURIComponent(id) : null };
+  if (kind === 'pond') return { screen: 'pond', symbiont: query.get('symbiont') };
   if (kind === 'playground' || kind === 'people' || kind === 'about' || kind === 'guide' || kind === 'ideas') return { screen: kind };
   if (kind === 'keep' && id) return { screen: 'keep', image: id };
   return { screen: 'home' };
@@ -85,6 +87,7 @@ export function write(p: Place): string {
   if (p.screen === 'password') return `${BASE}?password=${p.code}`;
   if (p.screen === 'data') return `${BASE}your-data`;
   if (p.screen === 'genes') return `${BASE}genes${p.gene ? `/${encodeURIComponent(p.gene)}` : ''}`;
+  if (p.screen === 'pond') return `${BASE}pond${p.symbiont ? `?${new URLSearchParams({ symbiont: p.symbiont })}` : ''}`;
   if (p.screen === 'playground' || p.screen === 'people' || p.screen === 'about' || p.screen === 'guide' || p.screen === 'ideas') return `${BASE}${p.screen}`;
   if (p.screen === 'keep') return `${BASE}keep/${p.image}`;
   if (p.screen === 'garden') return `${BASE}garden${p.kept ? '/kept' : ''}`;
@@ -134,6 +137,9 @@ export const island = (open: { image?: string; place?: string; reshape?: Shaping
 /** The menagerie, or some young or described creatures, with one open if it is said. */
 export const menagerie = (creature: string | null = null, young: Brood | Described | null = null): Place & { screen: 'menagerie' } => ({ screen: 'menagerie', creature, young });
 
+/** The warm pond, with one of those in it open if it is said. */
+export const pond = (symbiont: string | null = null): Place & { screen: 'pond' } => ({ screen: 'pond', symbiont });
+
 /** Where a creature comes from. */
 export const descent = (creature: string): Place => ({ screen: 'descent', creature });
 
@@ -156,6 +162,7 @@ export function above(p: Place): Place | null {
     return p.image || p.aside ? { screen: 'pool', evolution: p.evolution, generation: p.generation, image: null } : null;
   }
   if (p.screen === 'genes') return p.gene ? { screen: 'genes', gene: null } : null;
+  if (p.screen === 'pond') return p.symbiont ? pond() : null;
   if (p.screen === 'keep' || p.screen === 'return') return { screen: 'garden', kept: true };
   if (p.screen === 'menagerie') return p.young ? menagerie() : null;
   if (p.screen === 'descent') return menagerie(p.creature);
