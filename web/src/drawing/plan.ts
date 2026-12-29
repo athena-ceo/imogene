@@ -29,8 +29,27 @@ export function typeOf(t: Tree): Type {
   if (!isCall(t)) return 'colour';
   const gives = GENES[t[0]]?.gives;
   if (!gives) throw new Error(`Unknown gene: ${t[0]}`);
-  return gives === 'T' ? typeOf(t[1]!) : gives;
+  return gives === 'T' ? typeOf(t[1 + GENES[t[0]]!.takes.indexOf('T')] as Tree) : gives;
 }
+
+/** What names and starts stand for, from the inside out. */
+export type Around = { it?: Tree; start?: Tree };
+
+/** An expression in which each name that `with` gave is replaced by what it stands for. The same thing at the same place is
+ * worked out once, so nothing is lost by saying it again. */
+export function spelled(t: Tree, around: Around = {}): Tree {
+  if (!isCall(t)) return t;
+  if (t[0] === 'it') return around.it ?? t;
+  if (t[0] === 'start') return around.start ?? t;
+  if (t[0] === 'with') return spelled(t[1]!, { ...around, it: spelled(t[2]!, around) });
+  const { repeats } = GENES[t[0]] ?? {};
+  // inside a move that is made again, `start` is its own
+  return [t[0], ...(t.slice(1) as Tree[]).map((a, i) => spelled(a, i === repeats ? { it: around.it } : around))];
+}
+
+/** Whether an expression holds a word that means something only inside another: a name, or where a move began. */
+export const holds = (t: Tree, word: 'it' | 'start'): boolean =>
+  isCall(t) && (t[0] === word || (t.slice(1) as Tree[]).some((a, i) => !(word === 'it' ? t[0] === 'with' && i === 0 : GENES[t[0]]?.repeats === i) && holds(a, word)));
 
 const size = (t: Tree): number => (isCall(t) ? 1 + (t.slice(1) as Tree[]).reduce<number>((n, a) => n + size(a), 0) : 0);
 
@@ -47,18 +66,20 @@ function innerPath(form: Tree): number[] {
   const visit = (t: Tree, at: number[]): void => {
     if (!isCall(t)) return;
     const type = typeOf(t);
-    if (type === 'picture') return;
+    if (type === 'picture' || GENES[t[0]]?.repeats === 0) return;
     if (at.length > path.length && (type === 'number' || type === 'colour') && size(t) > most) {
       most = size(t);
       best = at;
     }
-    t.slice(1).forEach((a, i) => visit(a as Tree, [...at, i + 1]));
+    // what is made again is not at one place
+    t.slice(1).forEach((a, i) => i !== GENES[t[0]]?.repeats && visit(a as Tree, [...at, i + 1]));
   };
   visit(core, path);
   return best;
 }
 
-export function plan(expression: Tree): Plan {
+export function plan(written: Tree): Plan {
+  const expression = spelled(written);
   if (!isCall(expression)) throw new Error('An expression starts with image or free');
   const passes: Pass[] = [];
   const pictures = new Map<string, number>();
@@ -82,7 +103,8 @@ export function plan(expression: Tree): Plan {
       const settings = t.slice(2) as number[];
       pass = { kind: 'growth', law: t[0] as Law, program: program((b) => b.as(t[1]!, 0, 'number')), seed: settings.pop()!, settings, key };
     }
-    else pass = { kind: 'draw', program: program((b) => b.as(['at', ['look', t[1]!], t[2]!], 0, 'colour')) }; // a picture seen from another place
+    // a picture seen from another place, or one of two
+    else pass = { kind: 'draw', program: program((b) => b.as([t[0], ...(t.slice(1) as Tree[]).map((a): Tree => (typeOf(a) === 'picture' ? ['look', a] : a))], 0, 'colour')) };
     passes.push(pass);
     pictures.set(key, passes.length);
     return passes.length;
@@ -96,6 +118,7 @@ export function plan(expression: Tree): Plan {
 
   class Builder {
     ops: Op[] = [{ code: 'start', place: 0, args: [] }];
+    private starts: number[] = []; // where each move being made again began
     private known = new Map<string, number>();
 
     private add(op: Op): number {
@@ -138,13 +161,36 @@ export function plan(expression: Tree): Plan {
       if (name === 'form') return this.as(form!, place, 'number');
       if (name === 'inner') return this.inner(form!, place, toInner);
       if (name === 'at') return this.value(args[0]!, this.as(args[1]!, place, 'place'));
-      const { takes, softens } = GENES[name]!;
+      if (name === 'start') return this.starts.at(-1)!;
+      const { takes, softens, repeats, colours } = GENES[name]!;
+      if (repeats !== undefined) return this.again(name, args, repeats, place);
       const ids = args.map((a, i) => {
         if (i === softens) return this.as(['blur', args[0]!, a], place, 'colour');
         const want = takes[i]!;
-        return this.as(a, place, typeof want === 'object' ? 'number' : want === 'T' ? typeOf(a) : want);
+        return this.as(a, place, typeof want === 'object' ? 'number' : want === 'T' ? typeOf(t) : want);
       });
-      return this.add({ code: name, place, args: ids });
+      return this.add({ code: colours && typeOf(t) === 'colour' ? `${name}>colour` : name, place, args: ids });
+    }
+
+    /** A move made again and again, step after step: a graphics card keeps no count of its own here. */
+    private again(name: string, args: Tree[], move: number, place: number): number {
+      const number = (v: number): number => this.constant([v, v, v, v]);
+      const steps = args[move + 1] as number;
+      let [at, sum, most] = [place, -1, 0];
+      for (let i = 0; i < steps; i++) {
+        if (name === 'echoes') {
+          const loud = (args[move + 2] as number) ** i;
+          most += loud;
+          const echo = this.add({ code: 'mul', place: 0, args: [this.as(args[0]!, at, 'number'), number(loud)] });
+          sum = sum < 0 ? echo : this.add({ code: 'add', place: 0, args: [sum, echo] });
+          if (i === steps - 1) break;
+        }
+        this.starts.push(place);
+        at = this.as(args[move]!, at, 'place');
+        this.starts.pop();
+        if (name === 'escape') sum = this.add(sum < 0 ? { code: 'near', place: 0, args: [at] } : { code: 'still_near', place: 0, args: [at, sum] });
+      }
+      return name === 'repeat' ? at : this.add({ code: 'mul', place: 0, args: [sum, number(1 / (name === 'escape' ? steps : most))] });
     }
 
     private inner(t: Tree, place: number, path: number[]): number {

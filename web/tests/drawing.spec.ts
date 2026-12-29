@@ -65,10 +65,10 @@ const compare = (page: Page, trees: Tree[], block = 1): Promise<{ apart: number[
 test('every gene and every conversion draws, in both ways alike', async ({ page }) => {
   const samples = await page.evaluate(() => {
     const { GENES } = window.bench.catalogue;
-    const simple = { number: ['noise', 2, 7], place: ['turn', ['here'], 1], colour: { rgb: [0.9, 0.4, 0.3] }, picture: ['photo'] } as const;
+    const simple = { number: ['noise', 2, 7], place: ['turn', ['here'], 1], colour: { rgb: [0.9, 0.4, 0.3] }, picture: ['photo'], truth: ['>', ['x'], 0.5] } as const;
     const out: [string, unknown][] = [];
     for (const [name, g] of Object.entries(GENES)) {
-      if (name === 'form' || name === 'inner') continue;
+      if (name === 'form' || name === 'inner' || g.within) continue;
       const args = g.takes.map((t) => (typeof t === 'object' ? (t.whole ? Math.round((t.min + t.max) / 2) : (t.min + t.max) / 2) : t === 'T' ? simple.number : simple[t]));
       out.push([name, ['free', [name, ...args]]]);
       // in the free form anything may feed anything
@@ -83,6 +83,22 @@ test('every gene and every conversion draws, in both ways alike', async ({ page 
   const { apart, problem } = await compare(page, samples.map((s) => s[1] as Tree));
   expect(problem).toBe(0);
   expect(samples.map((s, i) => [s[0], apart[i]!] as const).filter(([, d]) => d > 0.01)).toEqual([]);
+});
+
+const CONTROL = [
+  '(image (form (if (passes (noise 0.9 8) 0.5 0.12) (veins 4 6) (seeds 12 137.508 0.6))) (light (relief form 0.5 2)) (colour (if (> form 0.5) teal coral)))',
+  '(image (form (at (cells 3 4) (if (and (> x 0.4) (not (> y 0.6))) (turn here 1) (zoom here 2)))) (light 0.9) (colour (palette form navy teal gold)))',
+  '(free (look (if (or (> x 0.6) (> y 0.6)) photo (edges photo))))',
+  '(image (form (at (noise 1.3 7) (repeat (warp here (noise 1.2 3) (noise 1.2 5)) 3))) (light (relief form 0.5 2)) (colour (palette form midnightblue teal aquamarine)))',
+  '(image (form (echoes (cells 1.6 6) (zoom (turn here 0.5) 1.9) 4 0.6)) (light (relief form 0.5 2)) (colour (palette inner midnightblue teal aquamarine)))',
+  '(image (form (escape (warp (square here) (at x start) (at y start)) 16)) (light 0.9) (colour (palette form navy teal gold)))',
+  '(image (form (with (add it (at it (zoom here 2.5))) (cells 2 6))) (light (relief form 0.5 2)) (colour (palette form navy teal gold)))',
+];
+
+test('choices, repeats and names draw in both ways alike', async ({ page }) => {
+  const { apart, problem } = await compare(page, read(CONTROL));
+  expect(problem).toBe(0);
+  expect(CONTROL.filter((_, i) => apart[i]! > 0.01)).toEqual([]);
 });
 
 for (const photos of [0, 1, 2])
@@ -379,7 +395,7 @@ const MOVING = [
 ];
 for (const rhythm of ['wander', 'breathe', 'beat'] as const)
   test(`an image sets off as it is when still, then moves: ${rhythm}`, async ({ page }) => {
-    const trees = [...read(MOVING), ...breed(8, 41).map((i) => i.tree), ...breed(5, 42, ['--photos', '1']).map((i) => i.tree)];
+    const trees = [...read(MOVING), ...breed(8, 43).map((i) => i.tree), ...breed(5, 42, ['--photos', '1']).map((i) => i.tree)];
     const seen = await page.evaluate(
       async ([treesText, rhythm]) => {
         const { engine, bench } = window;

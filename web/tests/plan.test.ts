@@ -74,6 +74,55 @@ describe('planning', () => {
     expect(p.passes.map((x) => x.kind)).toEqual(['draw', 'blur']);
   });
 
+  test('a name costs nothing: what it stands for is worked out once at each place', () => {
+    const named = plan(['free', ['grey', ['with', ['add', ['it'], ['at', ['it'], ['turn', ['here'], 1]]], ['noise', 2, 7]]]]);
+    const spelt = plan(['free', ['grey', ['add', ['noise', 2, 7], ['at', ['noise', 2, 7], ['turn', ['here'], 1]]]]]);
+    expect(named).toEqual(spelt);
+  });
+
+  test('a name inside another is its own, and stands for what it was given outside', () => {
+    const named = plan(['free', ['grey', ['with', ['with', ['add', ['it'], ['x']], ['sin', ['it']]], ['y']]]]);
+    expect(named).toEqual(plan(['free', ['grey', ['add', ['sin', ['y']], ['x']]]]));
+  });
+
+  test('a picture may hold a name', () => {
+    const grown = (t: Tree): Tree => ['tone', ['growth', t, 1, 1]];
+    expect(plan(['free', ['grey', ['with', grown(['it']), ['y']]]])).toEqual(plan(['free', ['grey', grown(['y'])]]));
+  });
+
+  test('a move is made again from where the last one ended', () => {
+    const { ops } = plan(['free', ['grey', ['at', ['noise', 2, 7], ['repeat', ['turn', ['here'], 1], 3]]]]).main;
+    const way: string[] = [];
+    for (let id = ops.find((o) => o.code === 'noise')!.place; id; id = ops[id]!.args[0] ?? ops[id]!.place) way.push(ops[id]!.code);
+    expect(way.filter((c) => c !== 'here')).toEqual(['turn', 'turn', 'turn']);
+  });
+
+  test('a move can look back to where it all began', () => {
+    const p = plan(['free', ['grey', ['at', ['noise', 2, 7], ['turn', ['repeat', ['at', ['start'], ['turn', ['here'], 1]], 3], 2]]]]);
+    const last = p.main.ops.filter((o) => o.code === 'turn').at(-1)!;
+    expect(last.args[0]).toBe(0);
+  });
+
+  test('echoes are heard at each step, fainter each time, and add up to no more than one', () => {
+    const p = plan(['free', ['grey', ['echoes', ['noise', 2, 7], ['turn', ['here'], 1], 3, 0.5]]]);
+    expect(codes(p.main).filter((c) => c === 'noise')).toHaveLength(3);
+    expect(codes(p.main).filter((c) => c === 'turn')).toHaveLength(2);
+    expect(p.main.ops.map((o) => o.constant?.[0])).toEqual(expect.arrayContaining([1, 0.5, 0.25, 1 / 1.75]));
+  });
+
+  test('a choice blends as the eye sees it between colours, and plainly between numbers and places', () => {
+    const between = (a: Tree, b: Tree): string => codes(plan(['free', ['if', ['>', ['x'], 0.5], a, b]]).main).find((c) => c.startsWith('if'))!;
+    expect([between(red, { rgb: [0, 0, 1] }), between(['y'], 1), between(['here'], ['invert', ['here']])]).toEqual(['if>colour', 'if', 'if']);
+  });
+
+  test('the inner layer is never looked for inside a move', () => {
+    const form: Tree = ['at', ['sin', ['x']], ['repeat', ['warp', ['here'], ['add', ['noise', 2, 7], ['noise', 2, 8]], ['noise', 2, 9]], 3]];
+    expect(plan(image(form, 1, ['grey', ['inner']])).main.ops.find((o) => o.code === 'grey')!.args[0]).toBeGreaterThan(0);
+    const echoed: Tree = ['echoes', ['x'], ['warp', ['here'], ['add', ['noise', 2, 7], ['noise', 2, 8]], ['noise', 2, 9]], 3, 0.5];
+    const p = plan(image(echoed, 1, ['grey', ['inner']]));
+    expect(p.main.ops[p.main.ops.find((o) => o.code === 'grey')!.args[0]!]!.code).toBe('x');
+  });
+
   test('a nudged number keeps the same shader', () => {
     const at = (v: number): Tree => ['free', ['grey', ['noise', v, 7]]];
     expect(ownShader(plan(at(2)).main)).toBe(ownShader(plan(at(3)).main));

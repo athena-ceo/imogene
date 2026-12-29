@@ -46,6 +46,25 @@ test('every gene is in the library, and one is taken to the playground as it was
   await expect(page.getByRole('heading', { name: 'swirl' })).toBeVisible();
 });
 
+test('choices, repeats and names have their pages, their cards and their place in the playground', async ({ page }) => {
+  await page.goto('/genes');
+  await page.getByRole('link', { name: '>', exact: true }).click();
+  await expect(page.getByRole('heading', { name: '>', exact: true })).toBeInViewport();
+  await page.reload(); // its address leads to it
+  await expect(page.getByRole('heading', { name: '>', exact: true })).toBeVisible();
+  await page.goto('/genes/repeat');
+  await expect(page.getByRole('slider', { name: 'How many times' })).toBeVisible();
+  await noSideways(page);
+  await words(page, 'Open in the playground').click();
+  await twig(page, 'repeat').click();
+  // what is offered around a value may give it a name
+  await twig(page, 'noise').first().click();
+  await words(page, 'Put around it').click();
+  await fit(page, 'with').click();
+  await expect.poll(() => written(page)).toMatch(/\(with \(.*\bit\b.*\) \(noise /);
+  await expect(page.locator('.mistake')).toHaveCount(0);
+});
+
 test('an image is changed piece by piece, undone, and still there on return', async ({ page }) => {
   await play(page);
   await expect(words(page, 'Undo')).toBeDisabled();

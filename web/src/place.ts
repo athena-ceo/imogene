@@ -73,7 +73,7 @@ export function read(path: string, search = ''): Place {
     return { screen: 'menagerie', ...(wear && { wear }), creature: query.get('creature'), young: words ? { words } : of && Number.isSafeInteger(seed) ? { of: of.split(',').slice(0, 2), seed } : null };
   }
   if (kind === 'garden') return { screen: 'garden', kept: id === 'kept' };
-  if (kind === 'genes') return { screen: 'genes', gene: id || null };
+  if (kind === 'genes') return { screen: 'genes', gene: id ? decodeURIComponent(id) : null };
   if (kind === 'playground' || kind === 'people' || kind === 'about' || kind === 'guide' || kind === 'ideas') return { screen: kind };
   if (kind === 'keep' && id) return { screen: 'keep', image: id };
   return { screen: 'home' };
@@ -84,7 +84,7 @@ export function write(p: Place): string {
   if (p.screen === 'start') return `${BASE}new${p.photo ? '?from=photo' : ''}`;
   if (p.screen === 'password') return `${BASE}?password=${p.code}`;
   if (p.screen === 'data') return `${BASE}your-data`;
-  if (p.screen === 'genes') return `${BASE}genes${p.gene ? `/${p.gene}` : ''}`;
+  if (p.screen === 'genes') return `${BASE}genes${p.gene ? `/${encodeURIComponent(p.gene)}` : ''}`;
   if (p.screen === 'playground' || p.screen === 'people' || p.screen === 'about' || p.screen === 'guide' || p.screen === 'ideas') return `${BASE}${p.screen}`;
   if (p.screen === 'keep') return `${BASE}keep/${p.image}`;
   if (p.screen === 'garden') return `${BASE}garden${p.kept ? '/kept' : ''}`;

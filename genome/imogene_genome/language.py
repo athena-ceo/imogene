@@ -3,7 +3,7 @@
 
 import re
 from collections.abc import Iterable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from difflib import get_close_matches
 
 from .catalogue import ANY, COLOUR, COLOUR_NAMES, COLOURS, GENES, LIMITS, MOTION, NUMBER, PICTURE, RHYTHMS, Gene, Setting, tidy
@@ -34,6 +34,8 @@ MISTAKES = {
     "wrong_type": "« {text} » gives a {given}, but a {wanted} is needed here.",
     "not_inside": "« {name} » cannot be inside another expression.",
     "wrong_part": "« {name} » can only be used in the light and colour parts.",
+    "not_repeated": "« {name} » can only be used in a move that is made again and again.",
+    "not_named": "« {name} » can only be used in the first argument of « with ».",
     "arguments": "« {name} » takes {takes} arguments, not {given}.",
     "plain_number": "« {name} » needs a plain number here, not « {text} ».",
     "whole_range": "« {name} » needs a whole number from {least:g} to {most:g}, not {value:g}.",
@@ -155,7 +157,7 @@ def parse(text: str) -> Reading:
     return Reading(node, places)
 
 
-_ABOUT_A_NAME = ("no_function", "arguments", "not_inside", "wrong_part", "bad_start", "three_parts", "free_one", "one_rhythm")
+_ABOUT_A_NAME = ("no_function", "arguments", "not_inside", "wrong_part", "not_repeated", "not_named", "bad_start", "three_parts", "free_one", "one_rhythm")
 
 
 def _number(token: str) -> float | None:
@@ -227,12 +229,13 @@ def type_of(n: Node) -> str:
     if gene is None:
         raise ExpressionError("no_function", name=n.name)
     if gene.gives == ANY:
-        return type_of(n.args[0]) if n.args else NUMBER
+        i = gene.takes.index(ANY)
+        return type_of(n.args[i]) if len(n.args) > i else NUMBER
     return gene.gives
 
 
 def slots(n: Node) -> tuple[str | Setting, ...]:
-    """What each argument must be. For `at`, the first argument's own type. A constant has no arguments."""
+    """What each argument must be. Where any type will do, that of the first such argument. A constant has no arguments."""
     if n.value is not None:
         return ()
     if n.name == "image":
@@ -253,11 +256,11 @@ def check(root: Node) -> None:
         if [a.name for a in root.args] != list(PARTS) or any(len(a.args) != 1 for a in root.args):
             raise ExpressionError("three_parts")
         for i, part in enumerate(root.args):
-            _check(part.args[0], PARTS[part.name], (i, 0), strict=True, parts=part.name != "form")
+            _check(part.args[0], PARTS[part.name], (i, 0), strict=True, scope=Scope(parts=part.name != "form"))
     elif root.name == "free":
         if len(root.args) != 1:
             raise ExpressionError("free_one")
-        _check(root.args[0], COLOUR, (0,), strict=False, parts=False)
+        _check(root.args[0], COLOUR, (0,), strict=False, scope=Scope())
     else:
         raise ExpressionError("bad_start", nearest=_nearest(root.name, ("image", "free")))
     if whole is not root:
@@ -299,7 +302,43 @@ def _known(root: Node) -> None:
             raise ExpressionError("no_function", path, nearest=_nearest(n.name, words), name=n.name)
 
 
-def _check(n: Node, wanted: str, path: Path, strict: bool, parts: bool) -> None:
+@dataclass(frozen=True)
+class Scope:
+    """What the words that need another around them can mean at some place."""
+
+    parts: bool = False  # the form, in the light and colour parts of an image
+    repeated: bool = False  # `start`, in a move made again and again
+    named: bool = False  # `it`, in what `with` is about
+
+
+def within(scope: Scope, gene: Gene, kind: str | Setting, i: int) -> Scope:
+    """What can be said in one argument of a gene, and of which kind it is, from what can be said where the gene is."""
+    if PICTURE in (gene.gives, kind):
+        # a drawn picture is an image of its own: the form around it means nothing inside, nor does a move
+        scope = Scope(named=scope.named)
+    if i == gene.repeats:
+        return replace(scope, repeated=True)
+    return replace(scope, named=True) if gene.name == "with" and i == 0 else scope
+
+
+def scope_at(root: Node, path: Path) -> Scope:
+    """What can be said at a place in an image."""
+    scope = Scope(parts=root.name == "image" and path[0] > 0)
+    first = 2 if root.name == "image" else 1
+    for k in range(first, len(path)):
+        scope = within(scope, GENES[(n := get(root, path[:k])).name], slots(n)[path[k]], path[k])
+    return scope
+
+
+_OUTSIDE = {"repeat": "not_repeated", "with": "not_named"}
+
+
+def fits(gene: Gene, scope: Scope) -> bool:
+    """Whether a gene means something there."""
+    return (scope.parts or not gene.part) and {"": True, "repeat": scope.repeated, "with": scope.named}[gene.within]
+
+
+def _check(n: Node, wanted: str, path: Path, strict: bool, scope: Scope) -> None:
     if n.name == MOTION and n.args:
         raise ExpressionError("not_inside", path, name=n.name)
     given = type_of(n)
@@ -310,15 +349,14 @@ def _check(n: Node, wanted: str, path: Path, strict: bool, parts: bool) -> None:
     if n.name in ("image", "free") or (n.name in PARTS and n.args):
         raise ExpressionError("not_inside", path, name=n.name)
     gene = GENES[n.name]
-    if gene.part and not parts:
-        raise ExpressionError("wrong_part", path, name=n.name)
+    if not fits(gene, scope):
+        raise ExpressionError(_OUTSIDE.get(gene.within, "wrong_part"), path, name=n.name)
     _check_count(n, gene, path)
     for i, (a, slot) in enumerate(zip(n.args, slots(n))):
         if isinstance(slot, Setting):
             _check_setting(n, a, slot, (*path, i))
         else:
-            # a drawn picture is an image of its own: the form around it means nothing inside
-            _check(a, slot, (*path, i), strict, parts and slot != PICTURE and gene.gives != PICTURE)
+            _check(a, slot, (*path, i), strict, within(scope, gene, slot, i))
 
 
 def _check_count(n: Node, gene: Gene, path: Path) -> None:
@@ -361,10 +399,68 @@ def measure(root: Node) -> dict[str, float]:
     return {
         "size": len(genes),
         "depth": max((d for d, _ in genes), default=0),
-        "cost": sum(GENES[n.name].cost for _, n in genes),
+        "cost": cost(root),
         "pictures": sum((GENES[n.name].gives == PICTURE and n.name not in PHOTOS) or GENES[n.name].softens for _, n in genes),
         "growth": sum(GENES[n.name].grows for _, n in genes),
     }
+
+
+def cost(root: Node) -> float:
+    """What an expression takes to draw. What is worked out again at another place counts again, as in a move that is
+    repeated or a value that has a name; at the same place it is worked out once, and a picture is drawn once."""
+    numbers: dict[tuple, int] = {}  # the same number for the same expression, wherever it stands
+    own: dict[int, int] = {}
+    done: set[tuple] = set()
+    total, far = 0.0, 10 * LIMITS["cost"]
+
+    def known(n: Node) -> int:
+        if id(n) not in own:
+            own[id(n)] = numbers.setdefault((n.name, n.value, *map(known, n.args)), len(numbers))
+        return own[id(n)]
+
+    def moved(by: Node, place: tuple, start: tuple) -> tuple:
+        return {"here": place, "start": start}.get(by.name, (known(by), place, start))
+
+    def visit(n: Node, place: tuple, start: tuple, named: tuple) -> None:
+        nonlocal total
+        if total > far:
+            return  # moves within moves could keep one counting for ever
+        gene = GENES.get(n.name)
+        if gene is None or (n.name in PARTS and n.args):
+            for a in n.args:
+                visit(a, place, start, named)
+            return
+        if gene.gives == PICTURE:
+            place = start = ()
+        key = (known(n), place, start, named)
+        if key in done:
+            return
+        done.add(key)
+        total += gene.cost
+        if n.name == "it" and named:
+            visit(named[0], place, start, named[1])
+        elif n.name == "with":
+            visit(n.args[0], place, start, (n.args[1], named))
+        elif n.name == "at":
+            visit(n.args[1], place, start, named)
+            visit(n.args[0], moved(n.args[1], place, start), start, named)
+        elif gene.repeats is not None:
+            move, steps = n.args[gene.repeats], int(n.args[gene.repeats + 1].value[0])
+            at = place
+            for i in range(steps):
+                total += 1  # to add an echo, or to see how far one has gone
+                for a in n.args[: gene.repeats]:
+                    visit(a, at, start, named)
+                if gene.repeats and i == steps - 1:
+                    break  # the last echo is heard where it is
+                visit(move, at, place, named)
+                at = moved(move, at, place)
+        else:
+            for a in n.args:
+                visit(a, place, start, named)
+
+    visit(root, (), (), ())
+    return total
 
 
 def photos(root: Node) -> int:
@@ -374,3 +470,35 @@ def photos(root: Node) -> int:
 
 def uses(root: Node, name: str) -> bool:
     return any(n.name == name for _, n in walk(root))
+
+
+def leads_on(n: Node) -> bool:
+    """Whether a move goes on from where it is and leads somewhere else, so that making it again is worth it."""
+
+    def stays(n: Node) -> bool:
+        return n.name == "here" or (n.name == "at" and all(map(stays, n.args)))
+
+    def fixed(n: Node) -> bool:  # the same at every step
+        return n.value is not None or n.name == "start" or (any(a.value is None for a in n.args) and all(map(fixed, n.args)))
+
+    def goes_on(n: Node) -> bool:
+        if n.name == "at":
+            return goes_on(n.args[1]) and not fixed(n.args[0])
+        return n.name == "here" or any(map(goes_on, n.args))
+
+    return goes_on(n) and not stays(n)
+
+
+def calls(n: Node) -> bool:
+    """Whether what « with » has named is used for something, and not only what another « with » inside has named."""
+
+    def used(n: Node) -> bool:
+        return n.name == "it" or any(map(used, n.args[1:] if n.name == "with" else n.args))
+
+    return n.name != "it" and used(n)
+
+
+def idle(root: Node) -> int:
+    """How many moves are made again for nothing, and how many names are given and never used."""
+    genes = [(n, GENES[n.name]) for _, n in walk(root) if n.name in GENES and n.args and n.name not in PARTS]
+    return sum((g.repeats is not None and not leads_on(n.args[g.repeats])) or (g.name == "with" and not calls(n.args[0])) for n, g in genes)

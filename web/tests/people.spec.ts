@@ -79,7 +79,7 @@ test('a frame never grows with the image drawn to fit it', async ({ page }) => {
       }
       return { frames: frames.length, grown: frames.filter((f, i) => f.offsetHeight !== before[i]).length };
     });
-  for (const [address, frames] of [['/', 1], ['/about', 4], ['/ideas', 4]] as const) {
+  for (const [address, frames] of [['/', 1], ['/about', 4], ['/ideas', 7]] as const) {
     await page.goto(address);
     await expect(page.locator('.organism canvas, .shot canvas')).toHaveCount(frames);
     expect(await grown(), address).toEqual({ frames, grown: 0 });

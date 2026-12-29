@@ -2,9 +2,9 @@
 // The gene catalogue is the Python library's own file: every gene is described once.
 import data from '../../../genome/imogene_genome/genes.json';
 
-export type Type = 'number' | 'place' | 'colour' | 'picture';
+export type Type = 'number' | 'place' | 'colour' | 'picture' | 'truth';
 export type Setting = { min: number; max: number; whole?: boolean; seed?: boolean; name?: string };
-export type Gene = { gives: Type | 'T'; takes: (Type | 'T' | Setting)[]; about: string; glsl: string; pass?: string; softens?: number };
+export type Gene = { gives: Type | 'T'; takes: (Type | 'T' | Setting)[]; about: string; glsl: string; pass?: string; softens?: number; repeats?: number; within?: string; colours?: string };
 
 export const GENES = data.genes as unknown as Record<string, Gene>;
 /** The names of colours, by their six hexadecimal digits. */

@@ -1,7 +1,7 @@
 {
  "copyright": "Copyright (c) 2026 Athena Decision Systems SAS. MIT licence, see LICENSE.",
  "version": 1,
- "note": "One description of every gene, read by the Python library and by the drawing library. In glsl: a b c d are the arguments and p the place, all as vec4 except p (vec2); N(v) repeats a number four times. An effect is one a photographer uses. A gene that softens draws its picture softened first: that place among its arguments is how far, and holds the softened colour in glsl.",
+ "note": "One description of every gene, read by the Python library and by the drawing library. In glsl: a b c d are the arguments and p the place, all as vec4 except p (vec2); N(v) repeats a number four times. An effect is one a photographer uses. A gene that softens draws its picture softened first: that place among its arguments is how far, and holds the softened colour in glsl. A truth has a degree, from 0 to 1. A gene that repeats takes the move to make again and again at that place among its arguments, and steps after it; one that belongs within another means something only there. Where a gene of any type has colours, that is its code for them.",
  "limits": {
   "size": 60,
   "depth": 14,
@@ -18,6 +18,13 @@
   "place>colour": "vec4(a.xy*.5+.5,.5,1.)",
   "picture>number": "N(dot(look(a.x,p).rgb,vec3(.299,.587,.114)))",
   "picture>colour": "look(a.x,p)",
+  "number>truth": "N(clamp(a.x,0.,1.))",
+  "place>truth": "N(clamp(a.x*.5+.5,0.,1.))",
+  "colour>truth": "N(dot(a.rgb,vec3(.299,.587,.114)))",
+  "picture>truth": "N(dot(look(a.x,p).rgb,vec3(.299,.587,.114)))",
+  "truth>number": "N(a.x)",
+  "truth>place": "vec4(a.xy*2.-1.,0.,1.)",
+  "truth>colour": "vec4(a.xxx,1.)",
   "picture>place": "vec4(look(a.x,p).xy*2.-1.,0.,1.)"
  },
  "motion": {
@@ -107,15 +114,28 @@
   "growth": {"gives": "picture", "takes": ["number", {"name": "symmetry", "min": 0, "max": 7, "whole": true}, {"min": 1, "max": 999, "whole": true, "seed": true}], "glsl": "", "cost": 40, "weight": 1.6, "pass": "growth", "about": "Tissue that grows, fine or broad as a value decides"},
   "diffusion": {"gives": "picture", "takes": ["number", {"name": "holes", "min": -1, "max": 1}, {"name": "many", "min": 2.5, "max": 11}, {"min": 1, "max": 999, "whole": true, "seed": true}], "glsl": "", "cost": 40, "weight": 1.2, "pass": "growth", "about": "Spots, labyrinths or holes, as on an animal's coat; a value leads from one to the other"},
   "stripes": {"gives": "picture", "takes": ["number", {"name": "direction", "min": 0, "max": 3.14}, {"name": "many", "min": 2.5, "max": 11}, {"min": 1, "max": 999, "whole": true, "seed": true}], "glsl": "", "cost": 40, "weight": 1.2, "pass": "growth", "about": "Stripes that flow around a value, as on a zebra or an angelfish: along its contours at 0, across them at 1.57"},
-  "reef": {"gives": "picture", "takes": ["number", {"name": "starts", "min": 1, "max": 6, "whole": true}, {"name": "fineness", "min": 2.5, "max": 7}, {"min": 1, "max": 999, "whole": true, "seed": true}], "glsl": "", "cost": 40, "weight": 1.0, "pass": "growth", "about": "Coral: branches that spread and divide from a few points, faster where a value is high"}
+  "reef": {"gives": "picture", "takes": ["number", {"name": "starts", "min": 1, "max": 6, "whole": true}, {"name": "fineness", "min": 2.5, "max": 7}, {"min": 1, "max": 999, "whole": true, "seed": true}], "glsl": "", "cost": 40, "weight": 1.0, "pass": "growth", "about": "Coral: branches that spread and divide from a few points, faster where a value is high"},
+  "square": {"gives": "place", "takes": ["place"], "glsl": "vec4(clamp(vec2(a.x*a.x-a.y*a.y,2.*a.x*a.y),-99.,99.),0.,1.)", "cost": 1, "weight": 0.5, "about": "Turned twice as far around the centre, and stretched as it goes out"},
+  ">": {"gives": "truth", "takes": ["number", "number"], "glsl": "N(smoothstep(-.06,.06,a.x-b.x))", "cost": 1, "weight": 0.6, "about": "True where the first value is the larger, with a narrow border"},
+  "passes": {"gives": "truth", "takes": ["number", "number", {"name": "border", "min": 0.05, "max": 0.5}], "glsl": "N(smoothstep(-c.x,c.x,a.x-b.x))", "cost": 1, "weight": 1.4, "about": "Truer and truer as the first value passes the second, over a border as wide as one likes"},
+  "and": {"gives": "truth", "takes": ["truth", "truth"], "glsl": "min(a,b)", "cost": 1, "weight": 0.5, "about": "True where both are"},
+  "or": {"gives": "truth", "takes": ["truth", "truth"], "glsl": "max(a,b)", "cost": 1, "weight": 0.5, "about": "True where either is"},
+  "not": {"gives": "truth", "takes": ["truth"], "glsl": "N(1.-a.x)", "cost": 1, "weight": 0.3, "about": "True where the other is not"},
+  "if": {"gives": "T", "takes": ["truth", "T", "T"], "glsl": "mix(c,b,a.x)", "colours": "vec4(oklab_mix(c.rgb,b.rgb,a.x),1.)", "cost": 2, "weight": 1.2, "harmony": true, "about": "One thing where something is true, and another where it is not"},
+  "repeat": {"gives": "place", "takes": ["place", {"name": "steps", "min": 2, "max": 6, "whole": true}], "glsl": "", "repeats": 0, "cost": 0, "weight": 1.2, "about": "A move made again and again, each time from where the last one ended"},
+  "echoes": {"gives": "number", "takes": ["number", "place", {"name": "steps", "min": 2, "max": 6, "whole": true}, {"name": "fade", "min": 0.4, "max": 0.95}], "glsl": "", "repeats": 1, "cost": 0, "weight": 1.2, "about": "A value and its echoes, each one moved on from the last, and fainter"},
+  "escape": {"gives": "number", "takes": ["place", {"name": "steps", "min": 6, "max": 24, "whole": true}], "glsl": "", "repeats": 0, "cost": 0, "weight": 0, "about": "How long a move can be made again and again before it flies away"},
+  "start": {"gives": "place", "takes": [], "glsl": "", "within": "repeat", "cost": 0, "weight": 0.6, "about": "In a move made again and again: where it all began"},
+  "with": {"gives": "T", "takes": ["T", "number"], "glsl": "", "cost": 0, "weight": 0.5, "about": "Gives a value the name « it », to be used as often as one likes in what comes first"},
+  "it": {"gives": "number", "takes": [], "glsl": "", "within": "with", "cost": 0, "weight": 3, "about": "The value that « with » has named"}
  },
  "unshown": ["form", "inner", "here", "brightness", "tone", "grey", "look", "photo2", "draw"],
  "characters": {
   "everything": null,
-  "tissue": ["noise", "add", "mul", "blend", "palette", "dissolve", "shade", "at", "here", "warp", "relief", "growth", "diffusion", "stripes", "reef", "seeds", "tone", "cells", "veins", "island", "swirl", "scatter", "sin", "ridge", "zoom"],
-  "land": ["noise", "add", "mul", "blend", "palette", "dissolve", "shade", "at", "here", "warp", "relief", "ridged", "horizon", "power", "zoom", "max", "min"],
-  "ink": ["noise", "add", "mul", "blend", "palette", "dissolve", "shade", "at", "here", "warp", "ink", "island", "petals", "shell", "chevrons", "tents", "swirl", "shift", "scatter", "cells", "ripple"],
-  "geometry": ["x", "y", "radius", "angle", "cells", "veins", "julia", "shell", "seeds", "chevrons", "tents", "petals", "tile", "invert", "spiral", "shift", "scatter", "turn", "sub", "min", "max", "bands", "ridge", "at", "here", "palette", "dissolve", "relief", "ink"]
+  "tissue": ["noise", "add", "mul", "blend", "palette", "dissolve", "shade", "at", "here", "warp", "relief", "growth", "diffusion", "stripes", "reef", "seeds", "tone", "cells", "veins", "island", "swirl", "scatter", "sin", "ridge", "zoom", "if", "passes", "repeat", "echoes", "start", "with", "it"],
+  "land": ["noise", "add", "mul", "blend", "palette", "dissolve", "shade", "at", "here", "warp", "relief", "ridged", "horizon", "power", "zoom", "max", "min", "if", "passes", "repeat", "echoes", "start", "with", "it"],
+  "ink": ["noise", "add", "mul", "blend", "palette", "dissolve", "shade", "at", "here", "warp", "ink", "island", "petals", "shell", "chevrons", "tents", "swirl", "shift", "scatter", "cells", "ripple", "if", ">", "passes", "repeat", "echoes", "start"],
+  "geometry": ["x", "y", "radius", "angle", "cells", "veins", "julia", "shell", "seeds", "chevrons", "tents", "petals", "tile", "invert", "spiral", "shift", "scatter", "turn", "sub", "min", "max", "bands", "ridge", "at", "here", "palette", "dissolve", "relief", "ink", "if", ">", "passes", "and", "or", "not", "square", "repeat", "echoes", "start", "with", "it"]
  },
  "colours": {
   "aliceblue": "f0f8ff",

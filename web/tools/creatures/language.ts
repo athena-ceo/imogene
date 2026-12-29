@@ -22,7 +22,9 @@ const gene = (name: string): string => {
   const { takes, gives, about } = GENES[name]!;
   return `(${[name, ...takes.map((t) => (isSetting(t) ? `<${t.whole ? 'whole ' : ''}${t.min} to ${t.max}>` : t))].join(' ')}) -> ${gives}: ${about}`;
 };
-const usable = Object.keys(GENES).filter((n) => SLOW.includes(n) || n === 'tone' || (!n.startsWith('photo') && GENES[n]!.gives !== 'picture' && !GENES[n]!.takes.includes('picture')));
+// a skin is small and written by the half dozen: names, and counting steps, would only make mistakes likelier
+const SPARED = ['with', 'escape'];
+const usable = Object.keys(GENES).filter((n) => !SPARED.includes(n) && !GENES[n]!.within && (SLOW.includes(n) || n === 'tone' || (!n.startsWith('photo') && GENES[n]!.gives !== 'picture' && !GENES[n]!.takes.includes('picture'))));
 const example = (about: string, plan: string, skin: number): string => {
   const { skin: _, poise: __, afloat: ___, ...rest } = PLANS[plan]!;
   return `${about}\n${JSON.stringify({ ...short(rest satisfies Partial<Creature>), skin: SKINS[skin]!.formula })}`;

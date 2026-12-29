@@ -6,6 +6,18 @@
 
 ### 2026-12-29
 
+- **Formulas can choose, repeat and name** (Harley: « would it make sense to have control structures in the formula language? »). Chance and
+  breeding use the new words too.
+  - `if` chooses between two numbers, places or colours, by a truth, a new type with a degree from 0 to 1. `>` and `passes` compare, with a
+    narrow border or one as wide as one likes; `and`, `or` and `not` are the smaller, the larger and the rest, after Lotfi Zadeh.
+  - `repeat` makes a move again and again, each time from where the last one ended, `echoes` adds up a value at each step, fainter and fainter, and
+    `start` is where it all began. The steps are a setting: chance moves seldom settle, so nothing waits for them to.
+  - `with` names a value `it`, to be used in several places, and mutated in all of them at once.
+  - `square` and `escape` draw Julia's and Mandelbrot's sets. By chance they are mostly flat, so `escape` is only ever written by hand.
+- What an expression costs is now what there is to work out: a repeated move counts at each step, and the same thing at the same place counts once
+  (`cost` in `language.py`). Breeding never makes a move again that leads nowhere, nor names what is not used (`idle`).
+- Each new word has its card, its page in the gene library, its words in English and French, and Claude is told of it. The guide explains them
+  under « Ideas behind it ».
 - **A formula tells what each of its words does** (Harley: « hovering over a node name for a bit would provide a pop-up description of what the node
   does »; « it should also work for colors and vectors and scalars »). Resting on a word, touching it or coming to it with the arrow keys opens a card:
   what goes in, what comes out, and a sentence. A colour or a vector shows its colour, its shares of red, green and blue and the nearest name; a number

@@ -3,8 +3,8 @@
 
 from collections.abc import Iterator
 
-from .catalogue import ANY, COLOUR, COLOURS, GENES, NUMBER, PICTURE, PLACE, Gene, Setting
-from .language import ExpressionError, Node, Path, check, colour, get, number, put, read, slots, type_of, walk
+from .catalogue import ANY, COLOUR, COLOURS, GENES, NUMBER, PICTURE, PLACE, TRUTH, TYPES, Gene, Setting
+from .language import ExpressionError, Node, Path, check, colour, get, idle, number, put, read, slots, type_of, walk
 
 
 def _relief(form: str, colours: str) -> str:
@@ -56,6 +56,7 @@ FAMILIES: dict[str, dict[str, str]] = {
         "shift": _bent("(shift here 0.4 0.2)"),
         "scatter": _bent("(scatter here 1.6 5)"),
         "spiral": _bent("(spiral here 1)"),
+        "square": _bent("(square here)"),
         "at": _flat("(at (cells 3 6) (swirl here 0.9))", _SEA),
     },
     "measures": {"x": _flat("x"), "y": _flat("y"), "radius": _flat("radius"), "angle": _flat("angle")},
@@ -71,6 +72,22 @@ FAMILIES: dict[str, dict[str, str]] = {
         "ridge": _flat("(ridge (noise 1.2 4))"),
         "gate": _flat("(gate (noise 1.6 4) y)"),
         "power": _flat("(power (noise 1.6 4) 2)"),
+    },
+    "choices": {
+        "if": "(image (form (if (passes (noise 0.9 8) 0.5 0.12) (veins 4 6) (seeds 12 137.508 0.6))) (light (relief form 0.5 2)) (colour (palette form midnightblue teal aquamarine)))",
+        ">": _flat("(if (> (noise 1.6 4) y) (cells 5 6) 0.1)"),
+        "passes": _flat("(if (passes (noise 1.6 4) y 0.4) (cells 5 6) 0.1)"),
+        "and": _flat("(if (and (> (noise 1.6 4) 0.5) (> x 0.4)) (cells 5 6) 0.1)"),
+        "or": _flat("(if (or (> (noise 1.6 4) 0.6) (> x 0.7)) (cells 5 6) 0.1)"),
+        "not": _flat("(if (not (> 0.45 radius)) (cells 5 6) 0.1)"),
+    },
+    "again": {
+        "repeat": _relief("(at (noise 1.3 7) (repeat (warp here (noise 1.2 3) (noise 1.2 5)) 3))", _SEA),
+        "echoes": _relief("(echoes (cells 1.6 6) (zoom (turn here 0.5) 1.9) 4 0.6)", _MOSS),
+        "start": _flat("(at (escape (warp (square here) (at x start) (at y start)) 20) (shift (zoom here 1.9) 0.6 0))", "midnightblue teal lightyellow"),
+        "escape": _flat("(escape (shift (square here) 0.39 -0.6) 20)", "midnightblue mediumvioletred lemonchiffon"),
+        "with": _relief("(with (add it (at it (zoom here 2.5))) (cells 2 6))", _SEA),
+        "it": _relief("(with (max it (at it (turn here 1.6))) (ridged 1.3 12))", _MOSS),
     },
     "light": {
         "relief": "(image (form (add (noise 1.4 5) (cells 3 2))) (light (relief form 0.8 2)) (colour rosybrown))",
@@ -116,7 +133,7 @@ def shown(gene: str, root: Node) -> Path:
 
 
 SAMPLES: dict[str, Node] = {gene: read(formula) for family in FAMILIES.values() for gene, formula in family.items()}
-_SPARE = {NUMBER: Node("noise", (number(1.4), number(7))), PLACE: Node("here"), COLOUR: colour(COLOURS["coral"]), PICTURE: Node("photo")}
+_SPARE = {NUMBER: Node("noise", (number(1.4), number(7))), PLACE: Node("here"), COLOUR: colour(COLOURS["coral"]), PICTURE: Node("photo"), TRUTH: Node(">", (Node("x"), number(0.5)))}
 
 
 def _ready(gene: Gene, was: Node, around: bool) -> Node:
@@ -132,7 +149,9 @@ def _ready(gene: Gene, was: Node, around: bool) -> Node:
             args.append(model[i] if model else number((slot.min + slot.max) / 2))
             continue
         kind = wanted if slot == ANY else slot
-        mine = next((a for a in held if type_of(a) == kind), None)
+        # what stood there is what gets a name, and the model says what to do with it
+        naming = gene.name == "with" and i == 0 and kind == NUMBER
+        mine = None if naming else next((a for a in held if type_of(a) == kind), None)
         if mine is not None:
             held.remove(mine)
             args.append(mine)
@@ -146,6 +165,8 @@ def offers(root: Node, path: Path, around: bool) -> Iterator[tuple[str, Node]]:
     """Every gene that fits at a place, as the whole expression it would give: only those within the rules and limits."""
     was = get(root, path)
     wanted = type_of(was)
+    if wanted not in TYPES:
+        return  # a motion has its own words
     order = [*SAMPLES, *(g for g in GENES if g not in SAMPLES)]
     for gene in map(GENES.__getitem__, order):
         if gene.name == was.name or gene.gives not in (wanted, ANY):
@@ -156,5 +177,7 @@ def offers(root: Node, path: Path, around: bool) -> Iterator[tuple[str, Node]]:
         try:
             check(new)
         except ExpressionError:
+            continue
+        if idle(new) > idle(root):
             continue
         yield gene.name, new

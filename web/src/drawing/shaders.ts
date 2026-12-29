@@ -98,6 +98,7 @@ vec2 petals(vec2 p,float n){float k=6.2831853/n,a=abs(mod(atan(p.y,p.x)+1.570796
 vec2 slope(float v){vec2 g=vec2(dFdx(v),dFdy(v))/unit;return g/(1.+.22*length(g));}
 float relief(float h,float s,float from){vec3 n=normalize(vec3(-slope(h)*s*.55,1.)),l=normalize(vec3(cos(from),sin(from),1.1));float d=max(dot(n,l),0.);return clamp(.12+.95*d+.5*pow(d,24.)-.1,0.,1.3);}
 float ink(float h,float n){float v=h*n,w=length(vec2(dFdx(v),dFdy(v)))/unit*.011+1e-4,f=min(fract(v),1.-fract(v));return mix(smoothstep(w*.45,w,f),1.,smoothstep(.12,.34,w));}
+float near(vec2 p){return 1.-smoothstep(1.,9.,dot(p,p));}
 vec4 sane(vec4 v){return any(isnan(v))||any(isinf(v))?vec4(0.):clamp(v,-1e4,1e4);}
 vec4 done(vec4 v){return vec4(clamp(v.rgb,0.,1.),1.);}
 `;
@@ -105,7 +106,11 @@ vec4 done(vec4 v){return vec4(clamp(v.rgb,0.,1.),1.);}
 /** The code of every operation. `lit` brings the three parts of an image together. */
 const CODES: Record<string, string> = {
   ...Object.fromEntries(Object.entries(GENES).flatMap(([name, g]) => (g.glsl.length > 1 ? [[name, g.glsl]] : []))),
+  ...Object.fromEntries(Object.entries(GENES).flatMap(([name, g]) => (g.colours ? [[`${name}>colour`, g.colours]] : []))),
   ...CONVERT,
+  // for how many steps a move that is made again has not flown away
+  near: 'N(near(a.xy))',
+  still_near: 'N(b.x+near(a.xy))',
   lit: 'vec4(oklab_mix(a.rgb*min(.18+.95*b.x,1.),vec3(1.),clamp(b.x-.95,0.,.35)),1.)',
 };
 const NUMBERS = new Map(['constant', ...Object.keys(CODES)].map((name, i) => [name, i]));

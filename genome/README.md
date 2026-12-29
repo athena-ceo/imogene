@@ -30,5 +30,9 @@ What a rhythm, its pace and its reach mean is written in `genes.json`, under `mo
 these expressions can move them in the same way. `still` takes the motion away; `motion_of` says how any image moves, also
 one where nothing is written.
 
+A truth is a type of its own, with a degree from 0 to 1, and only a truth can lead an `if`. `repeat`, `echoes` and `escape` make a move
+as many times as they say, never until something happens, so the cost of an expression is known before it is drawn. `start` means
+something only inside such a move, and `it` only inside `with`.
+
 The library lives inside the application's repository while both change together. It has no dependency on it, so it can
 move to its own.

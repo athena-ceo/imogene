@@ -276,6 +276,8 @@ const SITES: Record<string, string> = {
   'Genetic Images': 'https://www.karlsims.com/genetic-images.html',
   'Evolved Virtual Creatures': 'https://www.karlsims.com/evolved-virtual-creatures.html',
   'Connection Machine': 'https://tamikothiel.com/cm/', // by its designer
+  'Lotfi Zadeh': 'https://doi.org/10.1016/S0019-9958(65)90241-X',
+  'Inigo Quilez': 'https://iquilezles.org/articles/warp',
 };
 
 /** Paragraphs, in which a book's title stands between underscores, and the name of a site between stars. */
@@ -305,6 +307,10 @@ const GROWTH: Book[] = [
   ['John R. Koza', 'Genetic Programming: On the Programming of Computers by Means of Natural Selection', 1992, 'https://mitpress.mit.edu/9780262527910/genetic-programming/'],
   ['Hans Meinhardt', 'The Algorithmic Beauty of Sea Shells', 1995, 'https://doi.org/10.1007/978-3-662-13135-0'],
   ['Shigeru Kondo, Rihito Asai', 'A Reaction–Diffusion Wave on the Skin of the Marine Angelfish Pomacanthus', 1995, 'https://doi.org/10.1038/376765a0'],
+];
+const CHOICES: Book[] = [
+  ['Gaston Julia', 'Mémoire sur l’itération des fonctions rationnelles', 1918, 'https://numdam.org/item/JMPA_1918_8_1__47_0/'],
+  ['Lotfi Zadeh', 'Fuzzy Sets', 1965, 'https://doi.org/10.1016/S0019-9958(65)90241-X'],
 ];
 /** Each idea that the life of the island rests on (Harley, 2026-12-25). One that is no longer used there leaves the list. */
 const LIFE: Book[] = [
@@ -397,6 +403,18 @@ export function Ideas() {
           <Drawn text={LISP} label={ideas.drawn} />
         </div>
       </div>
+      <section className="nature">
+        <div>
+          <h2>{ideas.choices[0]}</h2>
+          <Said text={ideas.choices.slice(1)} />
+        </div>
+        <figure>
+          {(['border', 'folded', 'fractal'] as const).map((name, i) => (
+            <Organism key={name} name={name} label={ideas.chosen[i]} />
+          ))}
+        </figure>
+        <Reading books={CHOICES} />
+      </section>
       <section className="nature">
         <div>
           <h2>{ideas.nature[0]}</h2>

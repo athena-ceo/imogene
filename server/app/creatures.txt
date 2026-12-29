@@ -119,6 +119,15 @@ The skin is a typed Lisp expression in three parts: (image (form <number>) (ligh
 (diffusion number <-1 to 1> <2.5 to 11> <whole 1 to 999>) -> picture: Spots, labyrinths or holes, as on an animal's coat; a value leads from one to the other
 (stripes number <0 to 3.14> <2.5 to 11> <whole 1 to 999>) -> picture: Stripes that flow around a value, as on a zebra or an angelfish: along its contours at 0, across them at 1.57
 (reef number <whole 1 to 6> <2.5 to 7> <whole 1 to 999>) -> picture: Coral: branches that spread and divide from a few points, faster where a value is high
+(square place) -> place: Turned twice as far around the centre, and stretched as it goes out
+(> number number) -> truth: True where the first value is the larger, with a narrow border
+(passes number number <0.05 to 0.5>) -> truth: Truer and truer as the first value passes the second, over a border as wide as one likes
+(and truth truth) -> truth: True where both are
+(or truth truth) -> truth: True where either is
+(not truth) -> truth: True where the other is not
+(if truth T T) -> T: One thing where something is true, and another where it is not
+(repeat place <whole 2 to 6>) -> place: A move made again and again, each time from where the last one ended
+(echoes number place <whole 2 to 6> <0.4 to 0.95>) -> number: A value and its echoes, each one moved on from the last, and fainter
 Colours are written by name: midnightblue, rebeccapurple, dimgray, slategray, lightslategray, maroon, purple, olive, gray, aliceblue, antiquewhite, aquamarine, azure, beige, bisque, black, blanchedalmond, blue, blueviolet, brown, burlywood, cadetblue, chartreuse, chocolate, coral, cornflowerblue, cornsilk, crimson, cyan, darkblue, darkcyan, darkgoldenrod, darkgray, darkgreen, darkkhaki, darkmagenta, darkolivegreen, darkorange, darkorchid, darkred, darksalmon, darkseagreen, darkslateblue, darkslategray, darkturquoise, darkviolet, deeppink, deepskyblue, dodgerblue, firebrick, floralwhite, forestgreen, gainsboro, ghostwhite, gold, goldenrod, green, greenyellow, honeydew, hotpink, indianred, indigo, ivory, khaki, lavender, lavenderblush, lawngreen, lemonchiffon, lightblue, lightcoral, lightcyan, lightgoldenrodyellow, lightgray, lightgreen, lightpink, lightsalmon, lightseagreen, lightskyblue, lightsteelblue, lightyellow, lime, limegreen, linen, magenta, mediumaquamarine, mediumblue, mediumorchid, mediumpurple, mediumseagreen, mediumslateblue, mediumspringgreen, mediumturquoise, mediumvioletred, mintcream, mistyrose, moccasin, navajowhite, navy, oldlace, olivedrab, orange, orangered, orchid, palegoldenrod, palegreen, paleturquoise, palevioletred, papayawhip, peachpuff, peru, pink, plum, powderblue, red, rosybrown, royalblue, saddlebrown, salmon, sandybrown, seagreen, seashell, sienna, silver, skyblue, slateblue, snow, springgreen, steelblue, teal, thistle, tomato, turquoise, violet, wheat, white, whitesmoke, yellow, yellowgreen. At most one of diffusion, stripes, reef and growth in a skin, as they are slow.
 
 Examples, on lines shortened as yours should be, with everything that is as usual left out:

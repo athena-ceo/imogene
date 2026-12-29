@@ -42,10 +42,16 @@ EXAMPLES = {
     "a dahlia": [
         "(image (form (seeds 9 137.508 0.9)) (light (relief form 0.4 1)) (colour (dissolve (palette form maroon crimson lightpink) gold (gate 0.25 radius))))",
     ],
+    "folded silk": [
+        "(image (form (at (noise 1.3 7) (repeat (warp here (noise 1.2 3) (noise 1.2 5)) 3))) (light (relief form 0.55 0.9)) (colour (palette inner maroon coral antiquewhite)))",
+    ],
     "peonies drawn in ink": [
         "(image (form (at (cells 1.6 52) (petals (warp here (noise 2 8) (noise 2 9)) 7))) (light (ink form 5)) (colour (palette form crimson lightpink linen)))",
     ],
 }
+
+
+_ONLY = {"repeat": " Only in the place that repeat, echoes or escape takes.", "with": " Only in the first argument of with."}
 
 
 def _gene(name: str) -> str:
@@ -54,7 +60,7 @@ def _gene(name: str) -> str:
         f"<{'whole number' if t.whole else 'plain number'} {t.min:g} to {t.max:g}{', any: a seed' if t.seed else ''}>" if isinstance(t, Setting) else t
         for t in g.takes
     ]
-    where = " Only in the light and colour parts." if g.part else ""
+    where = " Only in the light and colour parts." if g.part else _ONLY.get(g.within, "")
     return f"{f'({name} {chr(32).join(takes)})' if takes else name} -> {g.gives}: {g.about}.{where}"
 
 
@@ -76,8 +82,8 @@ A formula is a typed Lisp expression in three parts, in this order:
 
 Inside light and colour, `form` is the value of the form at that point.
 
-The genes, with what they take and what they give. A number, a place, a colour and a picture are four types; T is any
-type, the same as what is given. An argument in <angle brackets> is written as a plain number within its range, never as
+The genes, with what they take and what they give. A number, a place, a colour, a picture and a truth are five types; T is
+any type, the same as what is given. An argument in <angle brackets> is written as a plain number within its range, never as
 an expression.
 
 {genes}
@@ -85,6 +91,10 @@ an expression.
 A number, place, colour or picture argument takes any gene that gives that type. A number may also be written plainly,
 and a colour by its name:
 {", ".join(COLOURS)}
+
+repeat and echoes fold a texture into fine, grown detail: 2 to 4 steps of a small move are enough, and more turn to grain. \
+What they hold is worked out once for each step, so keep it short. if draws two textures that grow into each other; passes \
+gives it a softer border than >.
 
 At most {LIMITS["size"]} genes and constants in a formula, nested at most {LIMITS["depth"]} deep, and at most {LIMITS["growth"]} of \
 {", ".join(GROWING)}, which are slow.

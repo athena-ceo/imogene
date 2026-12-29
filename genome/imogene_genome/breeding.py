@@ -10,25 +10,32 @@ from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, field
 from random import Random
 
-from .catalogue import ANY, COLOUR, COLOUR_NAMES, GENES, NUMBER, PICTURE, PLACE, SHADES, Gene, Setting, neighbours
+from .catalogue import ANY, COLOUR, COLOUR_NAMES, GENES, NUMBER, PICTURE, PLACE, SHADES, TRUTH, Gene, Setting, neighbours
 from .language import (
     PARTS,
     PHOTOS,
     ExpressionError,
     Node,
     Path,
+    Scope,
+    calls,
     check,
     colour,
+    fits,
     get,
+    idle,
     image,
+    leads_on,
     number,
     photos,
     put,
+    scope_at,
     slots,
     still,
     type_of,
     uses,
     walk,
+    within,
     write,
 )
 
@@ -71,6 +78,9 @@ CENTRED = ("shell", "seeds", "spiral", "swirl")  # genes that wind around a cent
 EFFECTS = tuple(g.name for g in GENES.values() if g.effect)
 TEXTURES = ("noise", "ridged", "cells", "veins", "chevrons", "tents")  # genes that cover the whole image evenly
 
+BY_HAND = frozenset(g.name for g in GENES.values() if not g.weight and not g.part and g.name not in PHOTOS)  # never by chance
+COMPARISONS = tuple(g.name for g in GENES.values() if g.gives == TRUTH and TRUTH not in g.takes)
+
 PATTERNS = frozenset((*SHAPES, *GROWING, *TEXTURES, *STRONG))
 
 # How a photo is treated. Harley finds effects better than patterns merged with it (2026-12-24).
@@ -93,26 +103,34 @@ class _Grower:
         self.rng, self.rules = rng, rules
         self.bare = True  # whether a large shape may be grown on its own, without what makes it a subject
 
-    def allowed(self, want: str, depth: int, parts: bool) -> list[Gene]:
+    def allowed(self, want: str, depth: int, scope: Scope) -> list[Gene]:
         found = []
         for g in GENES.values():
-            if g.gives not in (want, ANY) or (g.part and not parts):
+            if g.gives not in (want, ANY) or not fits(g, scope):
                 continue
+            if g.name in BY_HAND:
+                continue
+            if want == PICTURE and ANY in g.takes[1:]:
+                continue  # a choice, or a name, is for what is drawn and not for a whole picture
             if self.rules.genes is not None and g.name not in self.rules.genes and g.name not in ("here", "form"):
                 continue
             if g.name in PHOTOS[self.rules.photos :]:
                 continue
             if g.name in SHAPES and not self.bare:
                 continue
+            if TRUTH in (want, *g.takes) and not any(self.can(c) for c in COMPARISONS):
+                continue  # nothing could be compared
             if PICTURE in g.takes and not (self.rules.photos or self.can("draw") or any(map(self.can, GROWING))):
                 continue  # no picture could be made for it
+            if depth < 2 and (g.repeats is not None or g.name == "with"):
+                continue  # no room for something worth making again, or naming
             if depth >= max((_floor(t, want, self.rules.photos > 0) for t in g.takes if isinstance(t, str)), default=-1) + 1:
                 found.append(g)
         return found
 
-    def grow(self, want: str, depth: int, parts: bool = False, constants: bool = True) -> Node:
+    def grow(self, want: str, depth: int, scope: Scope = Scope(), constants: bool = True) -> Node:
         rng = self.rng
-        genes = self.allowed(want, depth, parts)
+        genes = self.allowed(want, depth, scope)
         leaves = [g for g in genes if all(isinstance(t, Setting) for t in g.takes)]
         if want == COLOUR and (depth <= 0 or (constants and rng.random() < 0.2)):
             return colour(rng.choice(SHADES).rgb)
@@ -123,7 +141,7 @@ class _Grower:
         if not genes:  # the genes allowed give nothing of this type
             return colour(rng.choice(SHADES).rgb) if want == COLOUR else number(round(rng.random(), 3))
         weights = [2.0 if g.part or g.name in PHOTOS else self.weight(g) for g in genes]
-        return self.fill(rng.choices(genes, weights)[0], want, depth, parts)
+        return self.fill(rng.choices(genes, weights)[0], want, depth, scope)
 
     def weight(self, gene: Gene) -> float:
         """How likely a gene is. A photo calls for what photographers do rather than for patterns (Harley, 2026-12-24)."""
@@ -131,15 +149,14 @@ class _Grower:
             return gene.weight
         return gene.weight * (12 if gene.effect else 0.3 if gene.name in PATTERNS or gene.gives == PLACE else 1)
 
-    def fill(self, gene: Gene, want: str, depth: int, parts: bool) -> Node:
-        parts = parts and gene.gives != PICTURE
-        shades = iter(self.harmony(gene.takes.count(COLOUR))) if gene.harmony else None
+    def fill(self, gene: Gene, want: str, depth: int, scope: Scope = Scope()) -> Node:
+        kinds = [want if t == ANY else t for t in gene.takes]
+        shades = iter(self.harmony(kinds.count(COLOUR))) if gene.harmony and COLOUR in kinds else None
         args: list[Node] = []
-        for t in gene.takes:
+        for i, t in enumerate(kinds):
             if isinstance(t, Setting):
                 args.append(self.setting(t))
                 continue
-            t = want if t == ANY else t
             if t == COLOUR and gene.effect and not args and self.rules.photos and self.can("look"):
                 # an effect is for the photo, not for a plain colour
                 args.append(self.effect(depth - 1) if depth > 1 and self.rng.random() < 0.4 else self.seen())
@@ -148,9 +165,19 @@ class _Grower:
                 args.append(colour(next(shades)))
             else:
                 varied = any(a.value is None for a, s in zip(args, gene.takes) if s == NUMBER)
-                args.append(self.grow(t, depth - 1, parts, constants=varied))
+                args.append(self.inside(gene, i, t, depth - 1, scope, varied))
         node = Node(gene.name, tuple(args))
         return self.elsewhere(node) if gene.name in CENTRED else node
+
+    def inside(self, gene: Gene, i: int, want: str, depth: int, scope: Scope, constants: bool) -> Node:
+        """One argument of a gene. A move made again must go on from where it was, and what has a name must be used."""
+        scope = within(scope, gene, want, i)
+        needs = leads_on if i == gene.repeats else calls if gene.name == "with" and i == 0 else None
+        for _ in range(TRIES if needs else 1):
+            arg = self.grow(want, depth, scope, constants)
+            if needs is None or needs(arg):
+                break
+        return arg
 
     def elsewhere(self, n: Node) -> Node:
         """Often move what winds around a centre away from the middle, or make many of it."""
@@ -202,7 +229,7 @@ class _Grower:
 
     def effect(self, depth: int) -> Node:
         genes = [GENES[g] for g in EFFECTS if self.can(g)]
-        return self.fill(self.rng.choice(genes), COLOUR, depth, False)
+        return self.fill(self.rng.choice(genes), COLOUR, depth)
 
     def over(self, name: str, seen: Node) -> Node:
         """An effect over what is seen so far."""
@@ -280,7 +307,7 @@ class _Grower:
             # tissue can draw a photo, being fine or broad, full or bare, as it is dark or light; coral is too sparse
             drawn = photo and [g for g in growing if g.name != "reef"] if self.can("gate") else []
             gene = rng.choices(drawn or growing, [g.weight for g in drawn or growing])[0]
-            grown = self.fill(gene, PICTURE, 3, False)
+            grown = self.fill(gene, PICTURE, 3)
             if drawn:
                 if gene.name == "stripes" and self.can("blur"):  # they flow around what is seen, not around its grain
                     tone = Node("tone", (Node("blur", (Node(one), number(round(rng.uniform(0.02, 0.06), 3)))),))
@@ -317,18 +344,18 @@ class _Grower:
         elif plan < 0.8:
             light = number(0.8)
         else:
-            light = self.grow(NUMBER, 2, parts=True, constants=False)
+            light = self.grow(NUMBER, 2, Scope(parts=True), constants=False)
 
         plan = rng.random()
-        guide = Node(rng.choice(("form", "form", "inner"))) if plan < 0.6 else self.grow(NUMBER, 2, parts=True, constants=False)
+        guide = Node(rng.choice(("form", "form", "inner"))) if plan < 0.6 else self.grow(NUMBER, 2, Scope(parts=True), constants=False)
         if not self.can("palette") or plan > 0.93:
-            return image(form, light, self.grow(COLOUR, 2, parts=True))
+            return image(form, light, self.grow(COLOUR, 2, Scope(parts=True)))
         hue = rng.uniform(-math.pi, math.pi)
         col = Node("palette", (Node("form") if subject else guide, *map(colour, self.harmony(3, hue))))
         plan = rng.random()
         if photo and plan < 0.75 and self.can("look"):
             seen = Node("look", (self.photo(other),))
-            seen = Node("at", (seen, self.grow(PLACE, 2, parts=True))) if plan < 0.5 and self.can("at") else seen
+            seen = Node("at", (seen, self.grow(PLACE, 2, Scope(parts=True)))) if plan < 0.5 and self.can("at") else seen
             # two photos may both be seen, one through the other
             behind = Node("look", (self.photo(one),)) if one != other else col
             mixed = self.can("dissolve") and rng.random() < (0.4 if one == other else 0.6)
@@ -362,7 +389,7 @@ def textured(n: Node) -> bool:
 
 def _floor(t: str, want: str, photo: bool) -> int:
     """The least depth from which a value of this type can be grown."""
-    return {PICTURE: 0 if photo else 1}.get(want if t == ANY else t, 0)
+    return {PICTURE: 0 if photo else 1, TRUTH: 1}.get(want if t == ANY else t, 0)
 
 
 def _seen(root: Node) -> tuple[Node, ...]:
@@ -372,20 +399,24 @@ def _seen(root: Node) -> tuple[Node, ...]:
     return root.args
 
 
-def _acceptable(n: Node, rules: Rules) -> bool:
+def _acceptable(n: Node, rules: Rules, idling: int = 0) -> bool:
     try:
         check(n)
     except ExpressionError:
+        return False
+    if idle(n) > idling:
         return False
     if rules.photos and not any(map(photos, _seen(n))):
         return False
     return sum(m.name in STRONG for _, m in walk(n)) <= MOST_STRONG
 
 
-def _until(make: Callable[[], Birth], rules: Rules, seen: Collection[str] = ()) -> Birth | None:
+def _until(make: Callable[[], Birth], rules: Rules, seen: Collection[str] = (), parents: Sequence[Node] = ()) -> Birth | None:
+    """What is made, once it is acceptable. Someone may have written what does nothing: only more of it is refused."""
+    idling = max(map(idle, parents), default=0)
     for _ in range(TRIES):
         b = make()
-        if _acceptable(b.expression, rules) and write(b.expression) not in seen:
+        if _acceptable(b.expression, rules, idling) and write(b.expression) not in seen:
             return b
     return None
 
@@ -410,10 +441,6 @@ def _places(root: Node, rules: Rules) -> list[tuple[Path, str | Setting, Node]]:
 
     visit(root, ())
     return found
-
-
-def _in_parts(root: Node, path: Path) -> bool:
-    return root.name == "image" and path[0] > 0
 
 
 def _nudge(n: Node, slot: str | Setting, rng: Random, boldness: float) -> Node:
@@ -447,22 +474,22 @@ def _mutate_once(root: Node, rng: Random, rules: Rules) -> tuple[Node, Change] |
     elif isinstance(slot, Setting):
         return None
     else:
-        parts, roll = _in_parts(root, path), rng.random()
+        scope, roll = scope_at(root, path), rng.random()
         same = [a for a, s in zip(n.args, slots(n)) if not isinstance(s, Setting) and type_of(a) == slot] if n.args else []
         if roll < 0.14 + 0.18 * rules.boldness:
-            what, new = "replaced", grower.grow(slot, 2, parts)
+            what, new = "replaced", grower.grow(slot, 2, scope)
         elif roll < 0.5 and n.args:
-            alike = [g for g in GENES.values() if g.name != n.name and n.name in GENES and _alike(g, GENES[n.name]) and grower.can(g.name)]
+            alike = [g for g in GENES.values() if g.name != n.name and n.name in GENES and _alike(g, GENES[n.name]) and grower.can(g.name) and g.name not in BY_HAND]
             if not alike:
                 return None
             gene = rng.choices(alike, [grower.weight(g) + 0.1 for g in alike])[0]
             args = tuple(grower.setting(t) if isinstance(t, Setting) and t != u else a for a, t, u in zip(n.args, gene.takes, GENES[n.name].takes))
             what, new = "exchanged", Node(gene.name, args)
         elif roll < 0.66:
-            wrapping = [g for g in grower.allowed(slot, 2, parts) if slot in g.takes or g.gives == ANY]
+            wrapping = [g for g in grower.allowed(slot, 2, scope) if slot in g.takes or g.gives == ANY]
             if not wrapping:
                 return None
-            shell = grower.fill(rng.choices(wrapping, [grower.weight(g) for g in wrapping])[0], slot, 2, parts)
+            shell = grower.fill(rng.choices(wrapping, [grower.weight(g) for g in wrapping])[0], slot, 2, scope)
             holes = [i for i, s in enumerate(slots(shell)) if s == slot]
             what, new = "wrapped", put(shell, (rng.choice(holes),), n)
         elif roll < 0.86 and same:
@@ -494,7 +521,7 @@ def mutate(root: Node, rng: Random, rules: Rules = Rules()) -> Birth | None:
                 changes.append(step[1])
         return Birth(n, (0,), tuple(changes))
 
-    return _until(attempt, rules, {write(root)})
+    return _until(attempt, rules, {write(root)}, (root,))
 
 
 # ---- from two parents
@@ -536,7 +563,7 @@ def mate(a: Node, b: Node, rng: Random, rules: Rules = Rules()) -> Birth | None:
         gift = rng.choice(gifts)
         return Birth(put(a, path, gift), (0, 1), (Change("grafted", write(old), write(gift), 1),))
 
-    return _until(attempt, rules, {write(a), write(b)})
+    return _until(attempt, rules, {write(a), write(b)}, (a, b))
 
 
 # ---- a brood

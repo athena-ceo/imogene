@@ -7,9 +7,10 @@ from dataclasses import dataclass
 from importlib.resources import files
 
 NUMBER, PLACE, COLOUR, PICTURE = "number", "place", "colour", "picture"
+TRUTH = "truth"  # how true something is, from 0 to 1
 MOTION = "motion"  # the part of an image that says how it moves, and what a rhythm gives
-TYPES = (NUMBER, PLACE, COLOUR, PICTURE)
-ANY = "T"  # `at` gives whatever type its first argument has
+TYPES = (NUMBER, PLACE, COLOUR, PICTURE, TRUTH)
+ANY = "T"  # a gene that gives any type gives that of the first argument of any type
 
 
 def tidy(value: float) -> float:
@@ -40,6 +41,8 @@ class Gene:
     grows: bool = False  # a pattern that develops over many small steps
     effect: bool = False  # what a photographer does to a photo
     softens: bool = False  # draws its picture once more, softened
+    repeats: int | None = None  # which argument is a move made again and again; how many times comes right after it
+    within: str = ""  # means something only inside this gene, or any that repeats
     about: str = ""
 
 
@@ -62,6 +65,8 @@ GENES: dict[str, Gene] = {
         g.get("pass") == "growth",
         g.get("effect", False),
         "softens" in g,
+        g.get("repeats"),
+        g.get("within", ""),
         g["about"],
     )
     for name, g in _data["genes"].items()

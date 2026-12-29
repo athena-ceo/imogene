@@ -6,7 +6,7 @@ import pytest
 
 from imogene_genome import CHARACTERS, GENES, Rules, breed, check, first, mate, mutate, photos, read, write
 from imogene_genome.breeding import EFFECTS, GROWING, SHAPES, UNLIT, textured
-from imogene_genome.language import PHOTOS, uses, walk
+from imogene_genome.language import PHOTOS, idle, uses, walk
 
 MANY = 1500
 
@@ -32,7 +32,8 @@ def test_chance_is_always_valid(photo):
 
 def test_every_gene_turns_up():
     seen = Counter(n.name for n, photos in ((3000, 0), (4000, 1), (200, 2)) for b in first(n, Random(2), Rules(photos=photos)) for _, n in walk(b.expression))
-    assert not [g for g in GENES if not seen[g]]
+    # what weighs nothing is only ever written by hand: most of what chance makes of it is flat
+    assert [g for g in GENES if not seen[g]] == ["escape"]
 
 
 @pytest.mark.parametrize("photo", [0, 1, 2])
@@ -60,6 +61,21 @@ def test_descendants_stay_valid_for_many_generations(photo, boldness):
             assert b.changes and b.parents
             assert not photo or photos(b.expression)
         pool = [b.expression for b in brood]
+
+
+def test_chance_and_breeding_never_repeat_or_name_for_nothing():
+    rng, rules = Random(21), Rules(boldness=0.7)
+    pool = [b.expression for b in first(300, rng)]
+    share = {g: sum(uses(n, g) for n in pool) / len(pool) for g in ("if", "repeat", "echoes", "with")}
+    assert all(0.01 < s < 0.2 for s in share.values()), share
+    for _ in range(12):
+        assert not any(map(idle, pool))
+        pool = [b.expression for b in breed(rng.sample(pool, 40), 60, rng, rules)]
+
+
+def test_what_someone_wrote_for_nothing_still_breeds():
+    written = read("(image (form (at (noise 1 2) (repeat here 3))) (light 0.8) (colour teal))")
+    assert len(breed([written], 24, Random(22))) == 24
 
 
 def test_expressions_do_not_swell():

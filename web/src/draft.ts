@@ -2,7 +2,7 @@
 // A formula being changed: its text, the tree it says and where each part of the tree stands in the text.
 import type { Draft, Places, Writing } from './api';
 import { COLOURS, COLOUR_NAMES, GENES, MOTION, type Setting, UNSHOWN, isSetting, rgbOf } from './drawing/catalogue';
-import { type Call, type Tree, isCall, typeOf } from './drawing/plan';
+import { type Around, type Call, type Tree, holds, isCall, spelled, typeOf } from './drawing/plan';
 import { carry, flat } from './formula';
 
 /** A text that could be read. Its places are empty until the server has said where things are. */
@@ -62,7 +62,12 @@ export function without(r: Reading, path: string, child: string): { text: string
 /** The part a gene could be taken away from around: the first that gives the same type. */
 export function core(tree: Tree, path: string): string | null {
   const part = partAt(tree, path)!;
-  const i = takes(part).findIndex((t, k) => !isSetting(t) && typeOf((part as Call)[k + 1] as Tree) === typeOf(part));
+  // what holds a name, or looks back to where a move began, means nothing without what is around it
+  const bound = (own: Tree, k: number): boolean => (isCall(part) && part[0] === 'with' && k === 0 && holds(own, 'it')) || (isCall(part) && GENES[part[0]]?.repeats === k && holds(own, 'start'));
+  const i = takes(part).findIndex((t, k) => {
+    const own = (part as Call)[k + 1] as Tree;
+    return !isSetting(t) && typeOf(own) === typeOf(part) && !bound(own, k);
+  });
   return i < 0 ? null : `${path}.${i}`;
 }
 
@@ -88,8 +93,14 @@ export function alone(tree: Tree, path: string): Tree {
   const root = tree as Call;
   const form = root[0] === 'image' ? partAt(root, '0.0')! : null;
   const whole = (t: Tree): Tree => (!isCall(t) ? t : form && (t[0] === 'form' || t[0] === 'inner') ? form : ([t[0], ...t.slice(1).map((a) => whole(a as Tree))] as Call));
-  const part = whole(partAt(tree, path)!);
-  const seen: Record<ReturnType<typeof typeOf>, Tree> = { number: ['grey', part], place: ['at', ['look', ['photo']], part], picture: ['look', part], colour: part };
+  // a name stands for what it was given to, and a move is seen as it is made for the first time
+  const around: Around = { start: ['here'] };
+  steps(path).forEach((i, k, all) => {
+    const mother = partAt(tree, all.slice(0, k).join('.')) as Call;
+    if (mother[0] === 'with' && i === 0) around.it = spelled(mother[2]!, around);
+  });
+  const part = whole(spelled(partAt(tree, path)!, around));
+  const seen: Record<ReturnType<typeof typeOf>, Tree> = { number: ['grey', part], truth: ['grey', part], place: ['at', ['look', ['photo']], part], picture: ['look', part], colour: part };
   return ['free', seen[typeOf(part)]];
 }
 
