@@ -1,11 +1,15 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
+import { Quaternion, Vector3 } from 'three';
 import { describe, expect, test } from 'vitest';
 import { WIDE } from '../src/ecosystem/country';
 import { Ecosystem, SETTLES } from '../src/ecosystem/ecosystem';
 import { LAWS, type Laws } from '../src/ecosystem/laws';
+import { footing } from '../src/ecosystem/near/grove';
 import { packed, unpacked } from '../src/ecosystem/packing';
 import { breadth, type Coral, drifted, opening, R, type Reef } from '../src/ecosystem/reefs';
 import { lookOf } from '../src/silica/look';
+import { nature } from '../src/world/nature';
+import { homeland } from '../src/world/terrain';
 import { country, middle, three } from './somewhere';
 
 const GENES = [0.5, 0.6, 0, 0.3, 0.2];
@@ -101,4 +105,21 @@ test('one can read on a skeleton whom it lets in and how far it reaches', () => 
   expect(at(R.reach, 1).length).toBeGreaterThan(at(R.reach, 0).length as number);
   expect(lookOf([1, 9], GENES)).toEqual(lookOf([1, 9], GENES));
   expect(lookOf([1, 9], GENES).seed).not.toBe(lookOf([1, 8], GENES).seed);
+});
+
+test('on a slope a reef leans with the ground, and its foot is nowhere in the air', () => {
+  const land = homeland(nature(3, { shape: 'towers' }));
+  const wide = 0.85;
+  let steep = 0;
+  for (let x = -60; x <= 60; x += 4)
+    for (let z = -60; z <= 60; z += 4) {
+      if (land.height(x, z) < 0.3 || land.slope(x, z) > 0.75) continue; // where nothing lives
+      const { y, up } = footing((a, b) => land.height(a, b), x, z, wide);
+      steep += Number(up.y < 0.9);
+      for (let a = 0; a < 6.28; a += 0.4) {
+        const foot = new Vector3(Math.cos(a), 0, Math.sin(a)).multiplyScalar(wide).applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), up));
+        expect(y + foot.y - land.height(x + foot.x, z + foot.z)).toBeLessThan(0.15);
+      }
+    }
+  expect(steep).toBeGreaterThan(10);
 });

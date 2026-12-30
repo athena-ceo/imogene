@@ -21,6 +21,20 @@ type Stand = { steps: number; near: THREE.BufferGeometry; far: THREE.BufferGeome
 const FALLS = `float falls=fract(sin(dot(root,vec3(12.99,78.23,37.72)))*43758.5)*.55+.45*rest_p.y; // the highest tiles, and some by chance, go first
 if(falls>left*1.02)discard;`;
 
+const UP = new THREE.Vector3(0, 1, 0);
+
+/** How something so wide stands on the ground there: it leans with the slope, as low as the lowest place around its foot. */
+export function footing(ground: (x: number, z: number) => number, x: number, z: number, wide: number): { y: number; up: THREE.Vector3 } {
+  const here = ground(x, z);
+  const [east, south] = [ground(x + wide, z) - ground(x - wide, z), ground(x, z + wide) - ground(x, z - wide)].map((d) => d / (2 * wide)) as [number, number];
+  let least = 0;
+  for (let a = 0; a < 12; a++) {
+    const [dx, dz] = [wide * Math.cos((a * Math.PI) / 6), wide * Math.sin((a * Math.PI) / 6)];
+    least = Math.min(least, ground(x + dx, z + dz) - here - east * dx - south * dz);
+  }
+  return { y: here + Math.max(least, -wide * 0.6) - 0.06, up: new THREE.Vector3(-east, 1, -south).normalize() };
+}
+
 export class Grove {
   private stands = new Map<number, Stand>();
   private asked = new Set<number>();
@@ -61,7 +75,9 @@ export class Grove {
       const wide = breadth(r.most);
       mesh.visible = true;
       // from the air it is shown a little larger than it is, but not so that it hides who lives there
-      mesh.position.set(x, this.low(x, z, wide * 0.7), z);
+      const { y, up } = footing(this.ground, x, z, wide * 0.7);
+      mesh.position.set(x, y, z);
+      mesh.quaternion.setFromUnitVectors(UP, up);
       const far = eye.distanceTo(mesh.position);
       mesh.scale.setScalar(wide * (1 + 0.5 * smooth(45, 115, far)));
       mesh.castShadow = far < SHADED;
@@ -88,13 +104,6 @@ export class Grove {
     this.busy = true;
     const [r] = this.queue as [Reef];
     this.worker.postMessage({ id: r.id, look: lookOf(r.line, r.genes) });
-  }
-
-  /** On a slope it stands as low as its lowest foot. */
-  private low(x: number, z: number, wide: number): number {
-    let least = this.ground(x, z);
-    for (let a = 0; a < 6; a++) least = Math.min(least, this.ground(x + wide * Math.cos(a * 1.047), z + wide * Math.sin(a * 1.047)));
-    return Math.max(least, this.ground(x, z) - wide * 0.4) - 0.06;
   }
 
   private raise(reef: Reef, { near, far, steps }: Grown): Stand {
