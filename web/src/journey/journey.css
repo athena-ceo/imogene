@@ -31,6 +31,7 @@ a:is(:hover,:focus-visible) .organ,button:is(:hover,:focus-visible) .organ{trans
 .bead{position:absolute;left:0;top:0;overflow:hidden;box-shadow:0 0 0 3px var(--shell);animation:swim 11s linear infinite;offset-rotate:0deg}@keyframes swim{to{offset-distance:100%}}
 .call{position:absolute;z-index:2;inset:auto 0 22px;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px 28px;padding:0 30px;text-align:center;pointer-events:none}.call>*{pointer-events:auto}.call p{margin:0;font-size:20px;text-wrap:balance}.call .go{font-size:21px;padding:17px 26px}
 .home .way{position:absolute;translate:-50% 0;display:grid;justify-items:center;gap:16px;animation:unfold .8s cubic-bezier(.2,1.2,.4,1) backwards}
+.home .what{position:absolute;z-index:2;top:clamp(12px,5%,48px);left:50%;translate:-50% 0;padding:15px 34px;font:400 25px/1.15 Federo,serif;white-space:nowrap;background:var(--deeper);border-radius:28px 34px 26px 32px/32px 26px 34px 28px;box-shadow:0 0 0 2.5px var(--kelp),var(--under)}.home .what:is(:hover,:focus-visible){background:var(--resting)}
 @keyframes unfold{from{transform:scale(.3);opacity:0}}
 .way>a:not(.go){display:grid;justify-items:center;gap:12px;text-align:center}
 .way span:not(.organ){max-width:min(230px,16.5vw);color:var(--mist);line-height:1.3;text-wrap:balance}.way b{display:block;color:var(--shell);font:400 30px/1.15 Federo,serif;margin-bottom:3px}
@@ -38,6 +39,7 @@ a:is(:hover,:focus-visible) .organ,button:is(:hover,:focus-visible) .organ{trans
 .home .way.here .organ{box-shadow:0 0 0 3px var(--deeper),0 0 0 8px var(--coral),var(--under)}.way.here .organ.closed :is(img,canvas){filter:none}
 .way .go{font-size:21px;padding:17px 26px;text-wrap:balance;line-height:1.15;max-width:min(270px,23vw)}
 .narrowed{min-height:0;flex:none;padding-bottom:110px}
+.narrowed .what{position:static;translate:none;display:block;width:max-content;margin:14px auto 6px;font-size:22px;padding:13px 28px}
 .narrowed .way{translate:none}.narrowed .way>a:not(.go){grid-template-columns:auto auto;align-items:center;justify-items:start;gap:0 16px;text-align:left}
 .narrowed .way span:not(.organ){max-width:calc(100vw - 222px)}.narrowed .way b{font-size:25px}.narrowed .organ{grid-row:1/3}
 .narrowed .way.left>a:not(.go){direction:rtl;text-align:right}.narrowed .left span{direction:ltr}

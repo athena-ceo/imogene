@@ -6,6 +6,8 @@
 
 ### 2026-12-30
 
+- **« What is Imogene? » is the first thing on the opening page** (Harley: « for people who just arrive and don't understand what's going on »). It
+  leads to the guide's opening page, and goes once one has kept an image.
 - **Living reefs** (Harley: « I like the silica objects. How can we connect them to creatures on the island? »). Skeletons of silica, after an
   idea of Pierre Feillet and written afresh (`web/src/silica/`), stand on the island. They live on the dead around them and a little on their
   guests, have young that differ from them, starve, and stay for a long time as ruins (`web/src/ecosystem/reefs.ts`). An animal that fits

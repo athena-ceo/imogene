@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // The way from a first image to an island of one's own: where Imogene opens, its menu, and what a kept image could become.
 import type { Page } from '@playwright/test';
-import { bud, expect, keeper, noSideways, part, test, way, words } from './watched';
+import { back, bud, expect, keeper, noSideways, part, test, way, words } from './watched';
 
 const onPhone = (): boolean => test.info().project.name === 'phone';
 const step = (page: Page, name: string) => page.getByRole('main').getByRole('link', { name, exact: true });
@@ -30,6 +30,34 @@ test('a newcomer sees the whole way, and every part of it opens', async ({ page 
   await noSideways(page);
   await page.getByRole('link', { name: 'Imogene', exact: true }).click();
   await expect(step(page, 'Grow your first image')).toBeVisible();
+});
+
+test('whoever has just arrived is told what Imogene is, until an image is theirs', async ({ page }) => {
+  await page.goto('/');
+  const what = step(page, 'What is Imogene?');
+  await expect(what).toBeInViewport({ ratio: 1 });
+  // it hides no part of the way
+  const box = async (l: ReturnType<Page['locator']>) => (await l.boundingBox())!;
+  await expect(async () => {
+    const w = await box(what);
+    for (const o of await page.locator('.ways .organ').all()) {
+      const b = await box(o);
+      expect(w.x + w.width <= b.x || b.x + b.width <= w.x || w.y + w.height <= b.y || b.y + b.height <= w.y).toBe(true);
+    }
+  }).toPass();
+  await noSideways(page);
+  await words(page, 'Français').click();
+  await expect(step(page, 'Qu’est-ce qu’Imogene ?')).toBeInViewport({ ratio: 1 });
+  await noSideways(page);
+  await words(page, 'English').click();
+  await what.click();
+  await expect(page.getByRole('heading', { name: 'Everything here evolves, and you steer it' })).toBeInViewport();
+  await back(page, 'Back to the opening page').click();
+  await expect(what).toBeVisible();
+  await keeper(page, 'Low tide');
+  await page.reload();
+  await expect(bud(page, 'Images')).toContainText('1 image kept');
+  await expect(what).toHaveCount(0);
 });
 
 test('a visitor goes on from the images they grew, and is asked for an account by the rest', async ({ page }) => {

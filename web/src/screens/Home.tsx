@@ -57,6 +57,12 @@ export function Home() {
     <main className={narrow ? 'home narrowed' : 'home'} ref={ref}>
       <h2 className="heard">{say.path}</h2>
       <Trouble with={trouble} />
+      {/* for whoever has just arrived, until they have an image of their own */}
+      {!own.images && (
+        <Link className="what" to={{ screen: 'about' }}>
+          {t.guide.whatIs}
+        </Link>
+      )}
       {width > 0 && (
         <div className="ways" ref={ways} style={{ height: tall }}>
           <svg aria-hidden="true">
