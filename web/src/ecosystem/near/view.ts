@@ -73,10 +73,10 @@ export class View {
   private constructor(stage: HTMLElement, private setting: Setting, private range: Range, private bodies: Bodies, asked: Asked) {
     const { scene } = range;
     this.herd = new Herd(scene, (kind) => {
-      const { gait, creature, skin } = bodies.made(kind)!;
+      const { gait, hides, creature, skin } = bodies.made(kind)!;
       setting.know(skin);
       this.wearers.set(kind, skin.id);
-      return { gait, worn: setting.skins.colour(skin.id), looks: creature };
+      return { gait, hides, worn: setting.skins.colour(skin.id), looks: creature };
     }, (kind) => {
       const id = this.wearers.get(kind)!;
       this.wearers.delete(kind);

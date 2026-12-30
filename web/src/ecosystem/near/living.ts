@@ -149,9 +149,11 @@ export class Living {
 
   // ---- coming and going
 
-  /** The nearest moment before a step is lived again up to it, away from the page. */
-  private async recall(until: number): Promise<Moment | null> {
-    const from = await this.chronicle.before(until);
+  /** The nearest moment before a step is lived again up to it, away from the page. All that is seen on the way is seen again,
+   * from a step `since` which one may ask for. */
+  private async recall(until: number, since = until): Promise<Moment | null> {
+    this.recalling = 0; // only the last to be asked for is lived again
+    const from = await this.chronicle.before(since);
     if (until < 1 || from?.tick === until) return from;
     return new Promise((yes) => {
       this.recalled = yes;
@@ -342,8 +344,9 @@ export class Living {
     const here = this.chronicle.sight(tick);
     if (here) return this.view.above(here, this.chronicle.sight(tick + EACH) ?? here, Math.min(1, Math.max(0, this.at - tick) / EACH));
     if (!this.landings.length || tick > this.chronicle.now || this.coming || this.holding || tick === this.recalling) return;
-    this.recalling = tick; // it was lived too long ago to be remembered, so it is lived again
-    void this.recall(Math.min(this.chronicle.now, tick + RECALLS));
+    // it was lived too long ago to be remembered, so it is lived again, from before it: a moment is not seen on the way from itself
+    void this.recall(Math.min(this.chronicle.now, tick + RECALLS), tick - 1);
+    this.recalling = tick;
   }
 
   private look(): void {

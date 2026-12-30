@@ -2,19 +2,17 @@
 // Every animal in sight, drawn a kind of body at a time: the graphics card itself bends each one as it walks, grazes,
 // strikes or falls, so that their number costs little. Those further away have a coarser skin.
 import * as THREE from 'three';
-import { ball, LAID, sockets } from '../../creatures/animal';
+import { LAID } from '../../creatures/animal';
 import { drawn, IRIS, PEN } from '../../creatures/drawn';
-import { flesh } from '../../creatures/flesh';
 import type { Creature } from '../../creatures/genes';
 import { lips, MOUTHED } from '../../creatures/mouth';
 import { hazy } from '../../world/looks';
 import { FRAMES, type Gait } from './gait';
+import { type Hide, LEVELS, LISTS } from './hide';
 
 /** One animal at one instant. `phase` is where it is in its beat, `effort` how much of the beat it makes, from 0, standing
  * still, and `bow` how far its head is down, in radians. The last three are what it makes of the skin of its kind (coats.ts). */
 export type Figure = { at: THREE.Vector3; turn: THREE.Quaternion; long: number; phase: number; effort: number; bow: number; coat: THREE.Color; larger: number; stronger: number };
-/** How fine a skin is, and from how many times its own length away the next one will do. */
-const LEVELS = [{ fine: 64, eye: 16, until: 9 }, { fine: 26, eye: 8, until: 32 }, { fine: 12, eye: 4, until: Infinity }];
 const MOST = 1600;
 
 const BENT = `attribute vec4 ring,share;attribute vec3 manner;uniform sampler2D poses;uniform vec3 shape;
@@ -43,7 +41,7 @@ class Kind {
   private own: { manner: THREE.InstancedBufferAttribute; pattern: THREE.InstancedBufferAttribute }[];
   private pose: THREE.DataTexture;
 
-  constructor(gait: Gait, worn: THREE.Texture, { grain, pupil, mouth }: Looks, scene: THREE.Scene) {
+  constructor(gait: Gait, hides: readonly Hide[], worn: THREE.Texture, { grain, pupil, mouth }: Looks, scene: THREE.Scene) {
     const { body, poses, rings } = gait;
     this.long = body.size;
     this.stride = gait.stride;
@@ -83,8 +81,10 @@ if(eyed.a>.5)diffuseColor.rgb=iris(normalize(eyed.xyz),pupil);`);
     shade.onBeforeCompile = (s) => bend(s, uniforms, false);
 
     this.own = [];
-    this.meshes = LEVELS.map(({ fine, eye }, level) => {
-      const g = skinned(gait, fine, eye);
+    this.meshes = hides.map((hide, level) => {
+      const g = new THREE.BufferGeometry();
+      for (const [name, numbers] of Object.entries(LISTS)) g.setAttribute(name, new THREE.BufferAttribute(hide[name as keyof typeof LISTS], numbers));
+      g.setIndex(new THREE.BufferAttribute(hide.index, 1));
       const each = (name: string, numbers: number): THREE.InstancedBufferAttribute => {
         const list = new THREE.InstancedBufferAttribute(new Float32Array(MOST * numbers), numbers);
         list.setUsage(THREE.DynamicDrawUsage);
@@ -143,31 +143,7 @@ if(eyed.a>.5)diffuseColor.rgb=iris(normalize(eyed.xyz),pupil);`);
   }
 }
 
-/** The skin of a body with its eyes, each point knowing the rings it follows. */
-function skinned({ body }: Gait, fine: number, round: number): THREE.BufferGeometry {
-  const { position, index, rings, weights } = flesh(body, fine);
-  const [p, i, ring, share, eye] = [Array.from(position), Array.from(index), Array.from(rings), Array.from(weights), new Array((position.length / 3) * 4).fill(0) as number[]];
-  const eyeball = ball(round);
-  const looks = eyeball.getAttribute('position'); // where each point of an eye is on its ball
-  for (const { ring: r, home } of sockets(body)) {
-    const placed = eyeball.clone().applyMatrix4(home).getAttribute('position');
-    const first = p.length / 3;
-    i.push(...Array.from(eyeball.index!.array, (v) => v + first));
-    for (let k = 0; k < placed.count; k++) {
-      p.push(placed.getX(k), placed.getY(k), placed.getZ(k));
-      ring.push(r, 0, 0, 0);
-      share.push(1, 0, 0, 0);
-      eye.push(looks.getX(k), looks.getY(k), looks.getZ(k), 1);
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  for (const [name, list, size] of [['position', p, 3], ['ring', ring, 4], ['share', share, 4], ['eye', eye, 4]] as const) g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
-  g.setIndex(i);
-  g.computeVertexNormals();
-  return g;
-}
-
-export type Dressed = { gait: Gait; worn: THREE.Texture; looks: Looks };
+export type Dressed = { gait: Gait; hides: Hide[]; worn: THREE.Texture; looks: Looks };
 
 const MANY = 24; // kinds ready to be drawn at once
 
@@ -185,8 +161,8 @@ export class Herd {
       if (!there.has(f.kind)) {
         there.add(f.kind);
         if (!kind) {
-          const { gait, worn, looks } = this.dressed(f.kind);
-          kind = new Kind(gait, worn, looks, this.scene);
+          const { gait, hides, worn, looks } = this.dressed(f.kind);
+          kind = new Kind(gait, hides, worn, looks, this.scene);
         }
         this.kinds.delete(f.kind);
         this.kinds.set(f.kind, kind);

@@ -12,6 +12,7 @@ import { clamp, G } from '../genes';
 import BodyWorker from './body.worker?worker';
 import { type Look, unlikeGenes, type Weaver } from './coats';
 import { type Gait, learn } from './gait';
+import { type Hide, hides } from './hide';
 
 export type Embodied = { creature: Creature; gait: Gait };
 /** What the genes of a kind have become, against those of the kind it comes from. */
@@ -42,13 +43,20 @@ export function embody({ creature, young }: Wish): Embodied {
   return { creature: own, gait: learn(own) };
 }
 
-let hands: Hands<Wish, Embodied> | undefined;
-const work = (): Hands<Wish, Embodied> => (hands ??= new Hands(() => new BodyWorker(), embody));
+/** Ready to be drawn. */
+type Finished = Embodied & { hides: Hide[] };
+export function finish(wish: Wish): Finished {
+  const made = embody(wish);
+  return { ...made, hides: hides(made.gait.body) };
+}
+
+let hands: Hands<Wish, Finished> | undefined;
+const work = (): Hands<Wish, Finished> => (hands ??= new Hands(() => new BodyWorker(), finish));
 
 /** The skin of a kind, and how it looks on its body. */
 type Worn = { skin: Cloth; look: Look };
 /** A kind as it is seen. */
-export type Dressed = Embodied & Worn;
+export type Dressed = Finished & Worn;
 export type Eye = {
   /** Some images as they look on a body where they are repeated so many times. */
   looks: (skins: readonly Cloth[], grain: number) => Look[];

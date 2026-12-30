@@ -12,6 +12,7 @@ import { Bodies, type Drift, type Eye, embody, traits } from '../src/ecosystem/n
 import { coatOf, cut, type Look, lookOf, type Weaver } from '../src/ecosystem/near/coats';
 import type { Cloth } from '../src/creatures/garden';
 import { FRAMES } from '../src/ecosystem/near/gait';
+import { heavy, hides, LEVELS, LISTS } from '../src/ecosystem/near/hide';
 import { lengthOf, Visit } from '../src/ecosystem/near/visit';
 import { mapped, packed, unmapped, unpacked } from '../src/ecosystem/packing';
 import { country, like, three } from './somewhere';
@@ -315,6 +316,26 @@ describe('bodies', () => {
       const steps = Array.from({ length: FRAMES }, (_, f) => step(f));
       expect(steps.at(-1)!).toBeLessThan(2 * Math.max(...steps.slice(0, -1)));
     }
+  });
+
+  test('its skin is ready to be drawn, coarser from further away, with every point of its eyes on their balls', () => {
+    const body = grow(walkers[0]![1]);
+    const all = hides(body);
+    expect(all).toHaveLength(LEVELS.length);
+    all.forEach((h, level) => {
+      const many = h.position.length / 3;
+      for (const [name, numbers] of Object.entries(LISTS)) expect(h[name as keyof typeof LISTS]).toHaveLength(many * numbers);
+      expect(h.index.every((v) => v < many)).toBe(true);
+      expect(h.position.every(Number.isFinite)).toBe(true);
+      const of = (list: Float32Array, k: number, n: number): number => Math.hypot(...list.subarray(k * n, k * n + 3));
+      const points = Array.from({ length: many }, (_, k) => k);
+      expect(points.filter((k) => !h.eye[k * 4 + 3] && Math.abs(of(h.normal, k, 3) - 1) > 0.01)).toEqual([]);
+      const eyes = points.filter((k) => h.eye[k * 4 + 3]);
+      expect(eyes.length).toBeGreaterThan(0);
+      expect(eyes.every((k) => Math.abs(of(h.eye, k, 4) - 1) < 1e-5 && h.share[k * 4] === 1)).toBe(true);
+      if (level) expect(many).toBeLessThan(all[level - 1]!.position.length / 3);
+    });
+    expect(new Set(heavy(all)).size).toBe(all.length * (Object.keys(LISTS).length + 1)); // each is handed over once
   });
 
   test('a new kind has the body of the one it comes from until its own is bred, always the same one', async () => {

@@ -32,6 +32,22 @@ const leave = async (page: Page): Promise<void> => {
   await expect.poll(async () => (await known(page)).last?.tick ?? 0).toBeGreaterThanOrEqual(last);
 };
 
+test('far back on the timeline, what was forgotten is lived again and shown', async ({ page }) => {
+  await keeper(page);
+  await open(page);
+  await words(who(page), 'Put them ashore').click();
+  await expect(families(page)).toHaveCount(6);
+  await lives(page, 5000);
+  for (const [tick, seen] of [[2000, 2000], [1230, 1200], [2000, 2000]] as const) {
+    await page.evaluate((to) => {
+      (living.chronicle as unknown as { sights: Map<number, unknown> }).sights.clear(); // as after a much longer life
+      living.pace.above = 0;
+      living.move(to, true);
+    }, tick);
+    await page.waitForFunction((n) => living.chronicle.sight(n), seen, { timeout: 30_000 });
+  }
+});
+
 test('creatures go ashore from the island, live there, and are found again where they were', async ({ page }) => {
   await keeper(page);
   await page.goto('/garden/island');
