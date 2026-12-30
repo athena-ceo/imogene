@@ -78,6 +78,7 @@ test('one more is sent from the menagerie, and joins those who are there', async
 test('an animal is kept in the menagerie, with where it comes from', async ({ page }) => {
   test.slow();
   await keeper(page);
+  await page.request.put('/api/island', { data: { seed: 3 } }); // an island where life lasts: on a few, all of it dies out
   await open(page);
   await words(who(page), 'Put them ashore').click();
   await lives(page, 7000);
