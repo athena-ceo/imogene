@@ -2,6 +2,7 @@
 // Lives an island on, away from the page, which goes on moving meanwhile. It goes no further than it is asked to.
 import { EACH, live, sight, type Lived } from './chronicle';
 import type { Country } from './country';
+import { drifted } from './reefs';
 import { Ecosystem, type Landing, type Moment } from './ecosystem';
 
 export type Asked =
@@ -21,7 +22,7 @@ let waiting = false;
 let past: { e: Ecosystem; until: number } | null = null;
 
 const fresh = (from: Moment | null): Ecosystem => {
-  const e = new Ecosystem(begun!.seed, begun!.country, begun!.landings);
+  const e = new Ecosystem(begun!.seed, begun!.country, begun!.landings, {}, drifted(begun!.seed, begun!.country));
   return from ? e.restore(from) : e;
 };
 

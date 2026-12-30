@@ -9,7 +9,9 @@ import type { Fashion } from './living';
 const [INK, SOFT] = ['#f3d9c4', '#b9cfc4'];
 /** What an animal lives on, as a colour. */
 export const [GRAZERS, HUNTERS] = ['#35a0c8', '#ee6a4d'];
+export const [REEFS, RUINS] = ['#f0cf8e', '#8d8f8c'];
 const FONT = "16px 'Alegreya Sans',sans-serif";
+const STRIP = 20; // pixels for the reefs, at the foot
 const [TOP, SAID] = [20, 13]; // where the drawing begins, and the line that is written above it
 
 /** The canvas at the size it is shown, ready to be drawn in its own pixels. */
@@ -27,7 +29,7 @@ export function timeline(canvas: HTMLCanvasElement, all: Chronicle, at: number, 
   const { c, w, h } = ready(canvas);
   const { pages } = all;
   if (!pages.length) return;
-  const [top, foot] = [TOP, h - 3];
+  const [top, foot] = [TOP, h - 5 - STRIP];
   const most = Math.max(200, ...pages.map((p) => p.census.count.grazers + p.census.count.both));
   const x = along(all, w);
   const y = (n: number): number => foot - (n / most) * (foot - top);
@@ -45,6 +47,17 @@ export function timeline(canvas: HTMLCanvasElement, all: Chronicle, at: number, 
     c.fillStyle = colour;
     c.fill();
     c.globalAlpha = 1;
+  }
+  // the reefs are few beside the animals, so they have a strip and a scale of their own: the living, and the ruins on them
+  const tallest = Math.max(12, ...pages.map((p) => p.census.reefs.living + p.census.reefs.ruins));
+  const high = (n: number): number => h - 2 - (n / tallest) * STRIP;
+  for (const [colour, value] of [[RUINS, (p: (typeof pages)[number]) => p.census.reefs.living + p.census.reefs.ruins], [REEFS, (p: (typeof pages)[number]) => p.census.reefs.living]] as const) {
+    c.beginPath();
+    c.moveTo(x(pages[0]!.tick), h - 2);
+    pages.forEach((p, k) => (k % step === 0 || k === pages.length - 1) && c.lineTo(x(p.tick), high(value(p))));
+    c.lineTo(x(all.now), h - 2);
+    c.fillStyle = colour;
+    c.fill();
   }
   // what changed the island for good is said where there is room for it, the latest first
   let room = w;
@@ -66,7 +79,7 @@ export function timeline(canvas: HTMLCanvasElement, all: Chronicle, at: number, 
     c.fillText(said, at, SAID);
     room = at - 14;
   }
-  here(c, x(at), w, foot);
+  here(c, x(at), w, h - 2);
 }
 
 const along = (all: Chronicle, w: number) => (tick: number): number => (tick / Math.max(1, all.now)) * w;

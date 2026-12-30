@@ -13,7 +13,7 @@ export const living = (a: { genes: ArrayLike<number> }): Living => livingOn(a.ge
  * are. `shown` is how far off one of the line is made out where it stands, against one in plain sight. */
 export type Lead = { kind: number; of: number; many: number; shown: number; generation: number; living: Living };
 /** `lines` is how many descend from each landing's creature. */
-export type Census = { generation: number; count: Record<Living, number>; lines: Record<number, number>; skins: Record<number, Lead> };
+export type Census = { generation: number; count: Record<Living, number>; lines: Record<number, number>; skins: Record<number, Lead>; reefs: { living: number; ruins: number } };
 
 export function census(e: Ecosystem): Census {
   const { animals } = e;
@@ -29,6 +29,9 @@ export function census(e: Ecosystem): Census {
     line.generation += a.generation;
     line.diet += a.genes[G.diet]!;
   }
+  const standing = e.reefs.all.length;
+  const alive = e.reefs.living().length;
+  const reefs = { living: alive, ruins: standing - alive };
   const lines: Census['lines'] = {};
   const skins: Census['skins'] = {};
   let generation = 0;
@@ -38,7 +41,7 @@ export function census(e: Ecosystem): Census {
     skins[line] = { kind, of: e.kinds.get(kind)!.of, many, shown: shown / n, generation: g / n, living: livingOn(diet / n) };
     generation += g;
   }
-  return { generation: animals.length ? generation / animals.length : 0, count, lines, skins };
+  return { generation: animals.length ? generation / animals.length : 0, count, lines, skins, reefs };
 }
 
 /** Why a family looks as it does: it is seen from afar, those that stand out are caught first, or it is hard to see. */

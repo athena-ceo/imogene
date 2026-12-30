@@ -28,6 +28,7 @@ export type Growing = Speech & {
   beyond: (whose: Whose, share: string, ring: boolean, there: string, before: string) => string;
   slope: (whose: Whose, ring: boolean, from: string, to: string) => string;
   wavy: (times: number, ring: boolean, low: string, high: string) => string;
+  trip: (ring: boolean, first: string, middle: string, last: string) => string;
   sets: (x: string, what: Ruled) => string;
   take: (x: string, what: Ruled) => string;
   percent: (n: number) => string;
@@ -36,6 +37,13 @@ export type Growing = Speech & {
 const listens = (t: Thought): string[] => (typeof t === 'string' ? [t] : isCall(t) ? (t.slice(1) as Thought[]).flatMap(listens) : []);
 const isNumber = (t: Thought | undefined): t is number => typeof t === 'number';
 const SAME = 0.05;
+const chooses = (t: Thought): boolean => isCall(t) && (['if', '>', 'and', 'or', 'not'].includes(t[0] as string) || (t.slice(1) as Thought[]).some(chooses));
+/** Whether amounts, from first to last, go steadily from the first to the one halfway, and from there to the last: those three then tell it all. */
+const simple = (all: number[]): boolean => {
+  const half = (all.length - 1) / 2;
+  const steady = (some: number[]): boolean => [1, -1].some((way) => some.every((v, i) => !i || (v - some[i - 1]!) * way > -0.001));
+  return steady(all.slice(0, half + 1)) && steady(all.slice(half));
+};
 
 /** A rule in one sentence. The shapes that rules are born with have a sentence of their own. */
 export function grows({ whose, what, rule: t }: Ruling, say: Growing): string {
@@ -59,6 +67,7 @@ export function grows({ whose, what, rule: t }: Ruling, say: Growing): string {
       if (isCall(x!) && x[0] === 'wave' && isCall(x[1]!) && x[1][0] === 'mul' && typeof x[1][1] === 'string' && isNumber(x[1][2]) && Number.isInteger(x[1][2]) && x[1][2] > 0) return `${opened(say.wavy(x[1][2], ring, like(a), like(a + (much as number))))}.`;
     }
   }
+  if (heard.size === 1 && !heard.has('odd') && !chooses(t) && simple(Array.from({ length: 21 }, (_, i) => decided(what, t, { along: i / 20, around: i / 20, odd: 0 })))) return `${opened(say.trip(ring, at(0), at(0.5), at(1)))}.`;
   const words = (x: Thought): string => plain(x, say, (s) => say.seats[s]!, (y) => (isCall(y) && y[0] === 'wave' ? say.wave(words(y[1]!)) : null), [0]); // never the whole rule
   const follows = (x: Thought): string => (isNumber(x) ? like(x) : isCall(x) && x[0] === 'if' ? say.if(words(x[1]!), follows(x[2]!), follows(x[3]!)) : isCall(x) ? say.take(words(x), what) : say.sets(words(x), what));
   return `${opened(follows(t))}.`;
@@ -94,6 +103,7 @@ export const inEnglish: Growing = {
   beyond: (w, share, ring, there, before) => `if ${A(w)} is more than ${share} of the way ${ring ? 'around' : 'back'}, ${there}; otherwise, ${before}`,
   slope: (w, ring, from, to) => `if ${A(w)} is ${ring ? 'the first of the ring' : 'right in front'}, ${from}; from there it changes little by little, and ${ring ? 'for the last' : 'at the back'}, ${to}`,
   wavy: (times, ring, low, high) => `${ring ? 'around the ring' : 'from front to back'}, this comes round ${nth(times)}: ${low}, then ${high}, and back again`,
+  trip: (ring, first, middle, last) => (ring ? `at the start of the ring, ${first}; halfway around, ${middle}; at the end, ${last}` : `in front, ${first}; in the middle, ${middle}; at the back, ${last}`),
   sets: (x, what) => `${x} sets its ${QUANTITY[what]}`,
   take: (x, what) => `take ${x}: that sets its ${QUANTITY[what]}`,
   percent: (n) => `${n}%`,
@@ -129,6 +139,7 @@ export const inFrench: Growing = {
   beyond: (w, share, ring, there, before) => `si ${UNE[w]} se trouve à plus de ${share} ${ring ? 'du tour' : 'du chemin vers l’arrière'}, ${there} ; sinon, ${before}`,
   slope: (w, ring, from, to) => `si ${UNE[w]} est ${ring ? 'au début de l’anneau' : 'tout à l’avant'}, ${from} ; elle change ensuite peu à peu, et ${ring ? 'à la fin' : 'tout à l’arrière'}, ${to}`,
   wavy: (times, ring, low, high) => `${ring ? 'autour de l’anneau' : 'd’avant en arrière'}, ceci revient ${times === 1 ? 'une fois' : `${nombre(times)} fois`} : ${low}, puis ${high}, et ainsi de suite`,
+  trip: (ring, first, middle, last) => (ring ? `au début de l’anneau, ${first} ; à mi-tour, ${middle} ; à la fin, ${last}` : `à l’avant, ${first} ; au milieu, ${middle} ; à l’arrière, ${last}`),
   sets: (x, what) => `${x} règle ${SA[what]}`,
   take: (x, what) => `prenons ${x} : cela règle ${SA[what]}`,
   percent: (n) => `${n} %`,

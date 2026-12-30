@@ -18,6 +18,8 @@ import { type Bodies, lengthOf } from './bodies';
 import { cut, type Look, lookOf } from './coats';
 import { type Figure, Herd } from './herd';
 import { Range } from './range';
+import { Grove } from './grove';
+import { breadth, type Reef } from '../reefs';
 import { GRAZERS, HUNTERS } from './timeline';
 import type { Seen, Visit } from './visit';
 
@@ -44,6 +46,10 @@ export class View {
   readonly camera: THREE.PerspectiveCamera;
   readonly controls: OrbitControls;
   private herd: Herd;
+  private grove: Grove;
+  /** The reefs that are shown, and the one that is looked at. */
+  reefs: readonly Reef[] = [];
+  reef: number | null = null;
   private marks: THREE.InstancedMesh;
   private halos: THREE.InstancedMesh; // round each hunter seen from the air: a few among hundreds have to be found at once
   private rings: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[]; // round the one followed, and the one it is after or flees
@@ -76,6 +82,7 @@ export class View {
       this.wearers.delete(kind);
       if (![...this.wearers.values()].includes(id)) setting.skins.shed(id);
     });
+    this.grove = new Grove(scene, range.ground);
     this.marks = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 7), new THREE.MeshBasicMaterial(), MARKS);
     this.marks.setColorAt(0, PREY);
     this.marks.frustumCulled = false;
@@ -145,7 +152,10 @@ export class View {
   }
   portrait(sitter: Sitter): Promise<string | null> {
     this.setting.know(sitter.skin);
-    const taken = portrait(this.setting, sitter);
+    const signs = [this.marks, this.halos, ...this.rings].filter((o) => o.visible); // they are of the map, not of the island
+    for (const o of signs) o.visible = false;
+    const taken = portrait(this.setting, sitter); // it is drawn at once, and only then turned into a file
+    for (const o of signs) o.visible = true;
     this.resize();
     return taken;
   }
@@ -171,6 +181,9 @@ export class View {
     }
     return best;
   }
+
+  /** The reef that covers a place. */
+  reefAt = (x: number, y: number): Reef | undefined => this.reefs.find((r) => Math.hypot(r.x - x, r.y - y) < breadth(r.most) + 0.6);
 
   /** The ground under a place of the screen, in cells. */
   private spot(x: number, y: number): { x: number; y: number } | null {
@@ -208,6 +221,7 @@ export class View {
       for (let k = 0; k < b.all.length; k += NUMBERS) this.before.set(b.all[k]!, k);
       this.range.grown((into) => this.cellsOf((k, i) => (into[k] = a.plant[i]!)));
     }
+    this.reefs = a.reefs;
     let n = (this.halos.count = 0);
     for (let k = 0; k < a.all.length && n < MARKS; k += NUMBERS) {
       const next = this.before!.get(a.all[k]!);
@@ -254,6 +268,7 @@ export class View {
     this.visit = visit;
     this.beforeOf = null;
     const { plant } = visit.island.ground;
+    this.reefs = visit.island.reefs.all;
     this.range.grown((into) => this.cellsOf((k) => (into[k] = plant[k]! * 255)));
     let n = (this.halos.count = 0);
     for (const s of visit.seen.values()) if (n < MARKS && s.fallen < 0) this.mark(n++, s.x, s.y, s.animal.genes[G.diet]!, 1.4 * lengthOf(s.animal.mass, 1));
@@ -293,7 +308,7 @@ export class View {
 
   private figure(s: Seen, worn: Look): Figure {
     const { genes, mass } = s.animal;
-    const long = lengthOf(mass, s.grown);
+    const long = lengthOf(mass, s.grown) * (1 - 0.55 * s.gone); // what is eaten of it is seen to go
     const at = this.placed(s, new THREE.Vector3());
     const up = this.upright(s.x, s.y, 0.8);
     const right = new THREE.Vector3().crossVectors(up, new THREE.Vector3(s.hx, 0, s.hy)).normalize();
@@ -303,7 +318,7 @@ export class View {
       // it falls on its side, and the ground takes it back
       const down = smooth(0, 3, s.fallen);
       turn.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 1.5 * down));
-      at.y += long * (0.12 * down - 0.4 * smooth(25, 60, s.fallen));
+      at.y += long * (0.12 * down - 0.4 * s.sunk);
     }
     const { shade, ...pattern } = cut(genes, worn);
     return { at, turn, long, phase: s.phase, effort: s.effort, bow: s.bow, coat: new THREE.Color(...shade), ...pattern };
@@ -407,6 +422,7 @@ export class View {
     this.camera.lookAt(this.controls.target);
     thin(1 - 0.5 * smooth(30, 110, this.far));
     this.range.shade(this.far);
+    this.grove.show(this.reefs, this.camera.position);
     this.range.moment(this.time, this.controls.target);
     this.setting.draw(this.camera);
     // a slower machine draws fewer dots rather than fewer moments
@@ -420,6 +436,7 @@ export class View {
   close(): void {
     removeEventListener('resize', this.resize);
     this.controls.dispose();
+    this.grove.close();
     this.setting.close();
   }
 }

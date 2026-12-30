@@ -8,6 +8,7 @@ import { alike, clamp, flesh, G, type Genome, leaves, mass, narrow, reach, signe
 import type { Country } from './country';
 import { EVERY, Ground, type Season, WIDE } from './ground';
 import { LAWS, type Laws } from './laws';
+import { type Coral, type Reef, Reefs } from './reefs';
 import { BORN_WITH, lately, type Mind, moved, taught, type Thinking } from './mind';
 
 /** What a child inherits. */
@@ -30,7 +31,7 @@ export type Animal = {
 export type Mood = 'wander' | 'graze' | 'feed' | 'herd' | 'flee' | 'hunt' | 'rest';
 /** What happened in the last step, for whoever watches. */
 export type Event =
-  | { what: 'strike'; by: number; on: number; hit: boolean; wounds: boolean }
+  | { what: 'strike'; by: number; on: number; hit: boolean; wounds: boolean; taken: number; meal: number } // the part of the prey it eats, and the steps that takes
   | { what: 'birth'; id: number; of: number }
   | { what: 'death'; id: number; animal: Animal; eaten: boolean };
 /** Animals that look alike, because they have not grown far from the first of them. A new kind descends from another, or
@@ -39,7 +40,7 @@ export type Kind = { id: number; of: number; line: number; first: Genome; from: 
 /** Some come ashore: the only thing a person does here. All of them descend from one creature. */
 export type Landing = { at: number; line: number; genes: readonly number[]; x: number; y: number; many: number };
 /** A whole moment, from which everything after can be lived again. */
-export type Moment = { tick: number; animals: Animal[]; season: Season; kinds: Kind[]; kills: number; births: number; next: number; nextKind: number };
+export type Moment = { tick: number; animals: Animal[]; season: Season; reefs: { all: Reef[]; next: number }; kinds: Kind[]; kills: number; births: number; next: number; nextKind: number };
 
 const AROUND = [0, 1, -1, WIDE, -WIDE, WIDE + 1];
 const BIN = 8;
@@ -54,6 +55,7 @@ export const SETTLES = 250;
 export class Ecosystem {
   readonly laws: Laws;
   readonly ground: Ground;
+  readonly reefs: Reefs;
   animals: Animal[] = [];
   tick = 0;
   kills = 0;
@@ -66,9 +68,10 @@ export class Ecosystem {
   private seen: Animal[] = [];
 
   /** `landings` are all those there ever were, and may be added to from now on. */
-  constructor(readonly seed: number, country: Country, readonly landings: Landing[] = [], laws: Partial<Laws> = {}) {
+  constructor(readonly seed: number, country: Country, readonly landings: Landing[] = [], laws: Partial<Laws> = {}, readonly corals: Coral[] = []) {
     this.laws = { ...LAWS, ...laws };
     this.ground = new Ground(seed, this.laws, country);
+    this.reefs = new Reefs(this.ground, this.laws);
   }
 
   /** What each felt when it last thought, only where someone watches. Nothing that lives depends on it, and it is not kept. */
@@ -76,19 +79,20 @@ export class Ecosystem {
 
   save(): Moment {
     const { tick, kills, births, next, nextKind } = this;
-    return { tick, kills, births, next, nextKind, kinds: [...this.kinds.values()], animals: this.animals.map(apart), season: this.ground.save() };
+    return { tick, kills, births, next, nextKind, kinds: [...this.kinds.values()], animals: this.animals.map(apart), season: this.ground.save(), reefs: this.reefs.save() };
   }
 
   /** The same island at a moment it was saved. What is lived from there changes nothing in what was saved. */
-  restore({ animals, season, kinds, ...counts }: Moment): this {
+  restore({ animals, season, kinds, reefs, ...counts }: Moment): this {
     Object.assign(this, counts, { animals: animals.map(apart), kinds: new Map(kinds.map((k) => [k.id, k])) });
     this.ground.restore(season);
+    this.reefs.restore(reefs);
     return this;
   }
 
   /** Everything there is, living or not. It never changes, but by a person's hand. */
   total(): number {
-    return this.animals.reduce((sum, a) => sum + a.mass + a.store, this.ground.total());
+    return this.animals.reduce((sum, a) => sum + a.mass + a.store, this.ground.total() + this.reefs.total());
   }
 
   step(): void {
@@ -96,6 +100,15 @@ export class Ecosystem {
     this.events = [];
     const c = chance(Math.imul(this.seed ^ 0x5bd1e995, 0x9e3779b1) ^ Math.imul(this.tick, 0x85ebca6b));
     if (this.tick % EVERY === 0) this.ground.grow(c);
+    // reefs have a chance of their own, so that an island without any lives as it always did
+    if (this.corals.length) {
+      for (const r of this.corals) if (r.at === this.tick) this.reefs.plant(r, this.tick);
+      if (this.tick % EVERY === 0) {
+        const own = chance(Math.imul(this.seed ^ 0x2545f491, 0x9e3779b1) ^ Math.imul(this.tick, 0xc2b2ae35));
+        this.reefs.drift(this.tick, own);
+        this.reefs.live(this.tick, EVERY, own);
+      }
+    }
     for (const b of this.bins) b.length = 0;
     for (const a of this.animals) this.bins[Math.floor(a.y / BIN) * BINS + Math.floor(a.x / BIN)]!.push(a);
     for (const l of this.landings) if (l.at === this.tick) this.land(l, c);
@@ -141,6 +154,7 @@ export class Ecosystem {
 
   private settle(): void {
     this.ground.settle();
+    this.reefs.settle();
     for (const a of this.animals) {
       for (const n of ['hx', 'hy', 'wx', 'wy', 'pace', 'store', 'tired', 'hurt'] as const) a[n] = Math.fround(a[n]);
       a.memory = a.memory.map(Math.fround);
@@ -171,11 +185,16 @@ export class Ecosystem {
     const { ground, laws } = this;
     const off = laws.hiding ? clamp(unblended(a.genes, ground, k, laws.woven) / laws.plain) : 1;
     const shows = off + (1 - off) * laws.stirs * pace;
-    return (laws.glimpse + (1 - laws.glimpse) * shows) * (ground.thicket[k] ? 0.4 : 1);
+    return (laws.glimpse + (1 - laws.glimpse) * shows) * (ground.thicket[k] || this.reefs.shelters(k, a.mass) ? 0.4 : 1);
   }
   /** How much it cares to be in this place: for the meal and, if its genes say so, for being hard to see there. */
   private lure(a: Animal, k: number): number {
     return this.meal(a, k) * (1 + 3 * a.genes[G.hide]! * (1 - this.plain(a, k, 0)));
+  }
+  /** How well a strike goes in on one that may be sheltered: a lattice too fine for the hunter keeps it out. */
+  private exposed(a: Animal, b: Animal): number {
+    const k = this.ground.at(b.x, b.y);
+    return this.reefs.shelters(k, b.mass) && !this.reefs.shelters(k, a.mass) ? this.laws.refuge : 1;
   }
   private sees(a: Animal, b: Animal, dx: number, dy: number, d: number): boolean {
     if (d < this.laws.touch) return true;
@@ -226,17 +245,19 @@ export class Ecosystem {
     // the best prey: a good meal, near, and on its own
     for (const b of seen) {
       const d = Math.sqrt(sq(b.x - a.x) + sq(b.y - a.y)) + 1e-9;
-      const worth = ((Math.min(b.mass + b.store, laws.full * a.mass - a.store) * a.flesh) / (d + 3) / this.crowd(b)) * (1 - laws.heeds * (1 - this.plain(b, ground.at(b.x, b.y), b.pace))) * (1 + laws.picks * b.hurt);
+      const worth = ((Math.min(b.mass + b.store, laws.full * a.mass - a.store) * a.flesh) / (d + 3) / this.crowd(b)) * (1 - laws.heeds * (1 - this.plain(b, ground.at(b.x, b.y), b.pace))) * (1 + laws.picks * b.hurt) * this.exposed(a, b);
       if (worth > best) [best, prey, far] = [worth, b, d];
     }
     // the best leaves, or remains, among a few places it can see
     const here = this.lure(a, ground.at(a.x, a.y));
     let [tx, ty, food] = [0, 0, here / 2];
+    let [sx, sy, safe] = [0, 0, Infinity];
     for (let k = 2 + Math.floor(a.sight / 2); k > 0; k--) { // good eyes see more places, and further
       const [ux, uy] = away(c);
       const d = 1 + c() * c() * Math.max(1, a.sight - 1);
       const [x, y] = [a.x + ux * d, a.y + uy * d];
       if (!ground.dry(x, y) || (d > this.laws.touch && ux * a.hx + uy * a.hy < a.edge)) continue;
+      if (d < safe && this.reefs.shelters(ground.at(x, y), a.mass)) [sx, sy, safe] = [ux, uy, d];
       const worth = this.lure(a, ground.at(x, y)) / (d + 2);
       if (worth > food) [food, tx, ty] = [worth, ux, uy];
     }
@@ -244,10 +265,15 @@ export class Ecosystem {
     const [eat, hunt, flee, herd, rest] = laws.minds
       ? moved(a.mind, {
           hunger: hungry, danger: clamp(afraid * 3), prey: clamp(best * 3), food: clamp(Math.max(here, food * 3)), company: kin / (kin + 4), tired: a.tired, age: a.age / a.span,
-          hidden: 1 - this.plain(a, at, 0), sheltered: ground.thicket[at] ? 1 : 0, ripe: a.age < GROWN ? 0 : clamp(a.store / a.mass / 2), hurt: a.hurt,
+          hidden: 1 - this.plain(a, at, 0), sheltered: ground.thicket[at] || this.reefs.shelters(at, a.mass) ? 1 : 0, ripe: a.age < GROWN ? 0 : clamp(a.store / a.mass / 2), hurt: a.hurt,
         }, a.memory) as [number, number, number, number, number]
       : [hungry, 1, 1, 1, 0];
     if (laws.minds) this.thoughts?.set(a.id, lately());
+    if (a.busy && !afraid) {
+      a.mood = 'rest'; // it stays at its prey, or where it missed it
+      a.pace = 0;
+      return;
+    }
     let [wx, wy] = [a.hx * 0.35, a.hy * 0.35];
     let pace = 0.35;
     a.mood = a.busy ? 'rest' : 'wander';
@@ -280,9 +306,12 @@ export class Ecosystem {
     if (afraid) {
       const w = Math.sqrt(fx * fx + fy * fy) + 1e-9;
       const fear = g[G.fear]! * 5 * flee;
-      wx += (fx / w) * fear;
-      wy += (fy / w) * fear;
-      pace = Math.max(pace, Math.min(1, fear / 2));
+      const inside = this.reefs.shelters(at, a.mass);
+      if (!inside) {
+        wx += (fx / w) * fear + sx * fear * 1.5; // away, and to a lattice that lets it in if it sees one
+        wy += (fy / w) * fear + sy * fear * 1.5;
+      }
+      pace = inside ? 0.05 : Math.max(pace, Math.min(1, fear / 2)); // it keeps still inside
       a.mood = 'flee';
       a.about = threat;
     }
@@ -332,12 +361,17 @@ export class Ecosystem {
   private strike(a: Animal, b: Animal, c: Chance): void {
     const covered = this.ground.thicket[this.ground.at(b.x, b.y)] ? 0.35 : 1;
     a.pace = 0;
-    const aim = (this.laws.aim * covered * a.mass) / (a.mass + 0.6 * b.mass) / this.crowd(b);
+    const d = Math.sqrt(sq(b.x - a.x) + sq(b.y - a.y)) + 1e-9;
+    [a.wx, a.wy] = [(b.x - a.x) / d, (b.y - a.y) / d];
+    const aim = (this.laws.aim * covered * this.exposed(a, b) * a.mass) / (a.mass + 0.6 * b.mass) / this.crowd(b);
     const by = c() / aim; // up to 1 it kills, and a little further off it wounds
     const wounds = this.laws.wounding && by > 1 && by <= 1 + this.laws.grazes;
     if (wounds) b.hurt = Math.min(1, b.hurt + this.laws.gash * (0.5 + c()));
     const hit = by <= 1 || b.hurt >= 1;
-    this.events.push({ what: 'strike', by: a.id, on: b.id, hit, wounds: wounds && !hit });
+    const most = Math.max(0, this.laws.full * a.mass - a.store) / a.flesh;
+    const eaten = Math.min(most, b.mass + b.store);
+    const [taken, meal] = hit ? [eaten / (b.mass + b.store), Math.round(this.laws.sits + (this.laws.chews * eaten) / a.mass)] : [0, 0];
+    this.events.push({ what: 'strike', by: a.id, on: b.id, hit, wounds: wounds && !hit, taken, meal });
     if (!hit) {
       a.busy = 10; // it missed, and has to get its breath back
       return;
@@ -347,10 +381,8 @@ export class Ecosystem {
     this.events.push({ what: 'death', id: b.id, animal: b, eaten: true });
     const k = this.ground.at(b.x, b.y);
     this.ground.remains[k] = this.ground.remains[k]! + b.mass + b.store;
-    const most = Math.max(0, this.laws.full * a.mass - a.store) / a.flesh;
-    const eaten = Math.min(most, b.mass + b.store);
     a.store += this.ground.scavenge(k, eaten, a.flesh);
-    a.busy = 12 + Math.round((30 * eaten) / a.mass);
+    a.busy = meal;
   }
 
   private live(a: Animal, c: Chance, born: Animal[]): void {
@@ -361,7 +393,7 @@ export class Ecosystem {
     [hx, hy] = [hx / w, hy / w];
     const v = a.top * a.pace * (1 - this.laws.tires * a.tired) * (1 - this.laws.lames * a.hurt);
     a.tired = clamp(a.tired + this.laws.winded * sq(a.pace) - this.laws.breath * sq(1 - a.pace));
-    if (ground.dry(a.x + hx * v, a.y + hy * v)) {
+    if (ground.dry(a.x + hx * v, a.y + hy * v) && !this.reefs.stops(ground.at(a.x, a.y), ground.at(a.x + hx * v, a.y + hy * v), a.mass)) {
       a.x += hx * v;
       a.y += hy * v;
     } else [hx, hy] = away(c);
@@ -372,7 +404,7 @@ export class Ecosystem {
     a.hurt -= healed;
     const cost = Math.min(a.store, a.burn * (1 + this.laws.ills * a.kin) + this.laws.work * a.mass * v * v + this.laws.mending * a.mass * healed);
     a.store -= cost;
-    ground.soil[k] = ground.soil[k]! + cost;
+    ground.soil[k] = ground.soil[k]! + this.reefs.lodged(k, cost);
     a.age++;
     // eat
     const room = this.laws.full * a.mass - a.store;

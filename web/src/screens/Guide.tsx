@@ -25,6 +25,7 @@ import hunt from './story/hunt.webp';
 import land from './story/land.webp';
 import meet from './story/meet.webp';
 import portrait from './story/portrait.webp';
+import reef from './story/reef.webp';
 import reshape from './story/reshape.webp';
 import round from './story/round.webp';
 import rules from './story/rules.webp';
@@ -223,6 +224,7 @@ export function Guide() {
     settle: seen(settle),
     watch: seen(watch),
     mind: <Example />,
+    reefs: seen(reef),
     home: seen(home),
     round: seen(round),
   } satisfies Record<Step, ReactNode>;
@@ -283,6 +285,8 @@ function Drawn({ text, label }: { text: string; label: string }) {
 }
 
 const SITES: Record<string, string> = {
+  'Growing a Silica Skeleton in Code': 'https://medium.com/@pierrefeillet/growing-a-silica-skeleton-in-code-local-rules-no-master-plan-c35ea963a01b',
+  'Alan Turing': 'https://doi.org/10.1098/rstb.1952.0012',
   'Lewis Wolpert': 'https://embryo.asu.edu/pages/french-flag-model',
   'Karl Sims': 'https://www.karlsims.com/',
   'Genetic Images': 'https://www.karlsims.com/genetic-images.html',
@@ -330,6 +334,13 @@ const POND: Book[] = [
   ['John R. Koza', 'Genetic Programming II: Automatic Discovery of Reusable Programs', 1994, 'https://mitpress.mit.edu/9780262111898/genetic-programming-ii/'],
 ];
 const BODIES: Book[] = [['Lewis Wolpert', 'Positional Information and the Spatial Pattern of Cellular Differentiation', 1969, 'https://embryo.asu.edu/pages/french-flag-model']];
+const REEFS: Book[] = [
+  ['Pierre Feillet', 'Growing a Silica Skeleton in Code: Local Rules, No Master Plan', 2026, 'https://medium.com/@pierrefeillet/growing-a-silica-skeleton-in-code-local-rules-no-master-plan-c35ea963a01b'],
+  ['Ernst Haeckel', 'Kunstformen der Natur', 1904, 'https://archive.org/details/KunstformenderN00Haec'],
+  ['John E. Pearson', 'Complex Patterns in a Simple System', 1993, 'https://arxiv.org/abs/patt-sol/9304003'],
+  ['Clive Jones, John Lawton, Moshe Shachak', 'Organisms as Ecosystem Engineers', 1994, 'https://doi.org/10.2307/3545850'],
+  ['Robert MacArthur, Edward Wilson', 'The Theory of Island Biogeography', 1967, 'https://press.princeton.edu/isbn/9780691088365'],
+];
 const MINDS: Book[] = [
   ['Jerome Lettvin, Humberto Maturana, Warren McCulloch, Walter Pitts', 'What the Frog’s Eye Tells the Frog’s Brain', 1959, 'https://courses.csail.mit.edu/6.803/pdf/lettvin.pdf'],
   ['Lotfi Zadeh', 'Fuzzy Sets', 1965, 'https://doi.org/10.1016/S0019-9958(65)90241-X'],
@@ -485,6 +496,16 @@ export function Ideas() {
           <img src={rules} alt={ideas.ruled} loading="lazy" style={{ borderRadius: outline(membrane('rules')) }} />
         </figure>
         <Reading books={BODIES} />
+      </section>
+      <section className="nature">
+        <div>
+          <h2>{ideas.reefs[0]}</h2>
+          <Said text={ideas.reefs.slice(1)} />
+        </div>
+        <figure>
+          <img src={reef} alt={ideas.reefed} loading="lazy" style={{ borderRadius: outline(membrane('reef')) }} />
+        </figure>
+        <Reading books={REEFS} />
       </section>
       <section className="nature">
         <div>

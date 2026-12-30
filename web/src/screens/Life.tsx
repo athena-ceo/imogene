@@ -9,8 +9,8 @@ import { type Kind, type Wardrobe, called, dressOf, nursery, whole } from '../cr
 import { type Census, type Lead, reason } from '../ecosystem/census';
 import type { Country } from '../ecosystem/country';
 import type { Landing } from '../ecosystem/ecosystem';
-import type { Coming, Fashion, Heard, Living, Look, One, Past, Settler } from '../ecosystem/near/living';
-import { GRAZERS, HUNTERS, TILE, ribbon, timeline } from '../ecosystem/near/timeline';
+import type { Coming, Fashion, Heard, Lattice, Living, Look, One, Past, Settler } from '../ecosystem/near/living';
+import { GRAZERS, HUNTERS, REEFS, RUINS, TILE, ribbon, timeline } from '../ecosystem/near/timeline';
 import type { Where } from '../ecosystem/near/view';
 import { membrane, outline } from '../membrane';
 import { Link, Picture, Trouble, Waiting, useWork } from '../pieces';
@@ -69,6 +69,11 @@ export function Life({ alive, first, lands, open, onChosen, onBrought, children 
   const faces = useFaces(living, alive);
   const [small, setSmall] = useState(() => innerWidth < NARROW); // on a phone it would hide what one came to see
   const [inside, setInside] = useState(false); // its mind is open, and stays so from one animal to the next
+  const [sought, setSought] = useState<'reef' | 'ruin' | 'hunt' | 'birth' | null>(null); // what one asked to see last
+  useEffect(() => {
+    if (look?.there === 'above' || (look?.there === 'below' && !look.one && !look.reef)) setSought(null);
+  }, [look?.there, !look?.one && !look?.reef]); // eslint-disable-line
+  const watched = look?.reef ? (look.reef.ruin ? 'ruin' : 'reef') : sought; // only that is highlighted
   const strip = useRef<HTMLCanvasElement>(null);
   const of = (line: number): Settler | undefined => settlers.find((s) => s.line === line);
   /** Two families of one creature are told apart by what they came in. */
@@ -145,6 +150,7 @@ export function Life({ alive, first, lands, open, onChosen, onBrought, children 
         <>
           <p className="when" role="status">
             {look.now === 0 ? say.first : grazers + hunters === 0 ? say.empty : `${say.generation(Math.round(census!.generation))} · ${late ? say.huntersLater(grazers) : say.count(grazers, hunters)}`}
+            {census && census.reefs.living + census.reefs.ruins > 0 && ` · ${say.reefs.count(census.reefs.living, census.reefs.ruins)}`}
           </p>
           <div className="families" role="group" aria-label={say.families}>
             {settlers.map((s) => {
@@ -174,7 +180,7 @@ export function Life({ alive, first, lands, open, onChosen, onBrought, children 
           ) : look.one ? <Followed look={look} living={living} small={small} onSmall={setSmall} name={nameOf(look.one.line)} old={old} onFamily={() => (living.leave(), setFamily(look.one!.line))}>
               <button aria-pressed={inside} onClick={() => setInside(!inside)}>{say.mind.open}</button>
               {alive?.keeping && look.one.branched && (kept[look.one.kind] ? <Link to={kept[look.one.kind]!}>{say.kept}</Link> : <button disabled={busy} onClick={() => keep(look.one!)}>{say.keep}</button>)}
-            </Followed> : !below && !arrived && <p className="hint">{look.there === 'coming' ? say.coming : say.touch}</p>}
+            </Followed> : look.reef ? <Reef reef={look.reef} living={living} small={small} onSmall={setSmall} /> : !below && !arrived && <p className="hint">{look.there === 'coming' ? say.coming : say.touch}</p>}
           {inside && look.one && family === null && <Mind one={look.one} onCover={living.beside} onShut={() => setInside(false)} />}
           <footer>
             <div className="acts">
@@ -184,12 +190,26 @@ export function Life({ alive, first, lands, open, onChosen, onBrought, children 
                   {say.bringHunters}
                 </button>
               )}
+              {look.reefs && (
+                <button aria-pressed={watched === 'reef'} onClick={() => (setSought('reef'), living.reef())}>
+                  {say.reefs.visit}
+                </button>
+              )}
+              {look.ruins && (
+                <button aria-pressed={watched === 'ruin'} onClick={() => (setSought('ruin'), living.ruin())}>
+                  {say.reefs.ruins}
+                </button>
+              )}
               {look.hunt && (
-                <button className={huntless ? undefined : 'go'} onClick={() => living.scene('hunt')}>
+                <button aria-pressed={watched === 'hunt'} onClick={() => (setSought('hunt'), living.scene('hunt'))}>
                   {say.hunt}
                 </button>
               )}
-              {look.birth && <button onClick={() => living.scene('birth')}>{say.birth}</button>}
+              {look.birth && (
+                <button aria-pressed={watched === 'birth'} onClick={() => (setSought('birth'), living.scene('birth'))}>
+                  {say.birth}
+                </button>
+              )}
               {below && (
                 <>
                   <button onClick={living.earlier}>{say.earlier}</button>
@@ -204,6 +224,10 @@ export function Life({ alive, first, lands, open, onChosen, onBrought, children 
                   {say.grazers}
                   <i style={{ background: HUNTERS }} />
                   {say.hunters}
+                  <i style={{ background: REEFS }} />
+                  {say.reefs.key}
+                  <i style={{ background: RUINS }} />
+                  {say.reefs.ruinsKey}
                 </p>
               )}
             </div>
@@ -297,6 +321,36 @@ function Followed({ look: { one }, living, small, onSmall, name, old, onFamily, 
             <button onClick={onFamily}>{say.back}</button>
             {children}
             <button onClick={living.leave}>{say.leave}</button>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** A reef, or what is left of one: whom it lets in, what it has lived on, and where it comes from. */
+function Reef({ reef, living, small, onSmall }: { reef: Lattice; living: Living; small: boolean; onSmall: (on: boolean) => void }) {
+  const t = useWords().life;
+  const say = t.reefs;
+  return (
+    <section className={`one reef${small ? ' small' : ''}`}>
+      <button className="fold" aria-expanded={!small} onClick={() => onSmall(!small)}>
+        <h2>{reef.ruin ? say.ruin : say.living}</h2>
+        <i />
+      </button>
+      <p className="doing">{reef.ruin ? say.dead(reef.left) : say.guests(reef.guests)}</p>
+      {!small && (
+        <>
+          <p>{say.lets(reef.lets.grazers, reef.lets.hunters)}</p>
+          <p>{say.fed(reef.dead)}</p>
+          <p>
+            {say.line(reef.generation, reef.young)} {say.age(reef.age)}
+          </p>
+          <div>
+            {reef.parent > 0 && <button onClick={living.origin}>{say.parent}</button>}
+            {reef.others.reefs && <button onClick={living.reef}>{reef.ruin ? say.visit : say.next}</button>}
+            {reef.others.ruins && <button onClick={living.ruin}>{reef.ruin ? say.nextRuin : say.ruins}</button>}
+            <button onClick={living.leave}>{t.leave}</button>
           </div>
         </>
       )}

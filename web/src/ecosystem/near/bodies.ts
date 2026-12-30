@@ -128,7 +128,7 @@ export class Bodies {
 }
 
 /** Metres from end to end, for a mass and how much of its growth is done. */
-export const lengthOf = (m: number, grown: number): number => 1.25 * Math.cbrt(m) * (0.36 + 0.64 * grown);
+export { lengthOf } from './visit';
 
 /** What it takes to come ashore, read from a creature: its size, the pace of its muscles, its eyes and the look of its skin. The
  * rest is the same for all, and what becomes of it is for the island to say. */

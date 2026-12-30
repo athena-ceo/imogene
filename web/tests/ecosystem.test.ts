@@ -190,7 +190,7 @@ test('the census counts everyone once', () => {
 
 describe('why a family looks as it does', () => {
   const was: Lead = { kind: 1, of: 0, many: 9, shown: 0.9, generation: 0, living: 'grazers' };
-  const [hunted, alone] = [3, 0].map((hunters) => ({ generation: 9, count: { grazers: 9, both: 0, hunters }, lines: {}, skins: {} }));
+  const [hunted, alone] = [3, 0].map((hunters) => ({ generation: 9, count: { grazers: 9, both: 0, hunters }, lines: {}, skins: {}, reefs: { living: 0, ruins: 0 } }));
   test.each([
     [0.9, 0.88, 'seen'],
     [0.9, 0.6, 'sorted'],

@@ -4,6 +4,7 @@
 import { type Census, census, living } from './census';
 import { Ecosystem, type Kind, type Moment } from './ecosystem';
 import { G, sq } from './genes';
+import type { Reef } from './reefs';
 
 export const EACH = 50; // steps between two sights of the whole island
 export const CHAPTER = 1000; // steps that are saved together, with the moment at their end
@@ -13,7 +14,7 @@ const SEEN = 600; // sights kept, the latest: the others can be seen again
 
 /** Everyone seen from very high: `NUMBERS` for each, who it is, x, y, what it lives on, and its line. */
 export const NUMBERS = 5;
-export type Sight = { tick: number; all: Float32Array; plant: Uint8Array };
+export type Sight = { tick: number; all: Float32Array; plant: Uint8Array; reefs: Reef[] };
 /** Something worth coming down for, and how many steps before it begins. */
 export type Scene = { what: 'hunt' | 'birth'; tick: number; who: number; x: number; y: number; lead: number };
 /** What changed the island for good. A line is all that descends from one creature that came ashore. */
@@ -100,7 +101,7 @@ function turned(e: Ecosystem, was: Map<number, number>, now: Map<number, number>
 export function sight(e: Ecosystem): Sight {
   const all = new Float32Array(e.animals.length * NUMBERS);
   e.animals.forEach((a, k) => all.set([a.id, a.x, a.y, a.genes[G.diet]!, a.line], k * NUMBERS));
-  return { tick: e.tick, all, plant: Uint8Array.from(e.ground.cells, (k) => Math.round(e.ground.plant[k]! * 255)) };
+  return { tick: e.tick, all, reefs: e.reefs.save().all, plant: Uint8Array.from(e.ground.cells, (k) => Math.round(e.ground.plant[k]! * 255)) };
 }
 
 /** Which moments are worth keeping, from all those there are: fewer the longer the history, and always the last. */

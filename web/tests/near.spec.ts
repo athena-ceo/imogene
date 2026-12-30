@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // Life on the island, in a real browser with a graphics card.
 import { expect, type Page, test } from '@playwright/test';
-import type { PerspectiveCamera, Vector3 } from 'three';
+import type { InstancedMesh, PerspectiveCamera, Vector3 } from 'three';
+import type { Creature } from '../src/creatures/genes';
 import type { Living } from '../src/ecosystem/near/living';
 import type { View } from '../src/ecosystem/near/view';
 import type { Visit } from '../src/ecosystem/near/visit';
@@ -166,3 +167,42 @@ for (const [width, height] of [[390, 844], [360, 640]] as const)
     expect(troubles).toEqual([]);
     await page.close();
   });
+
+test('no dot of the map gets into a portrait taken while animals live there', async ({ page }) => {
+  const troubles = await open(page, 1500);
+  await page.getByRole('button', { name: 'Pause' }).click();
+  const [seen, without, after] = await page.evaluate(async () => {
+    const from = <T>(path: string): Promise<T> => import(path) as Promise<T>;
+    const { nursery } = await from<typeof import('../src/creatures/home')>('/src/creatures/home.ts');
+    const { SKINS } = await from<typeof import('../src/creatures/wardrobe')>('/src/creatures/wardrobe.ts');
+    const { default: founders } = await from<{ default: { creature: Creature }[] }>('/src/creatures/founders.json');
+    const { creature } = founders.find((f) => !(f.creature as Creature & { afloat?: boolean }).afloat)!;
+    const born = await nursery().ask({ kind: 'flesh', creature });
+    const marks = (living.view as unknown as { marks: InstancedMesh }).marks;
+    /** How much of a portrait has the colour of a grazer's dot. */
+    const blue = async (): Promise<number> => {
+      const img = new Image();
+      img.src = (await living.view.portrait({ key: 'one', born, skin: SKINS[creature.skin]! }))!;
+      await img.decode();
+      const pen = new OffscreenCanvas(100, 100).getContext('2d')!;
+      pen.drawImage(img, 0, 0, 100, 100);
+      const { data } = pen.getImageData(0, 0, 100, 100);
+      let n = 0;
+      for (let i = 0; i < data.length; i += 4) if (data[i]! < 70 && Math.abs(data[i + 1]! - 155) < 30 && data[i + 2]! > 180) n++;
+      return n;
+    };
+    // a dot right behind the one that sits, whatever chance has made of the herd
+    const { x, y, z } = (living.view as unknown as { range: { home: Vector3 } }).range.home;
+    marks.setMatrixAt(0, marks.matrixWorld.clone().makeScale(3, 3, 3).setPosition(x, y, z));
+    marks.instanceMatrix.needsUpdate = true;
+    const seen = await blue();
+    marks.visible = false;
+    const without = await blue();
+    marks.visible = true;
+    await blue();
+    return [seen, without, marks.visible] as const;
+  });
+  expect(Math.abs(seen - without)).toBeLessThan(20);
+  expect(after).toBe(true);
+  expect(troubles).toEqual([]);
+});

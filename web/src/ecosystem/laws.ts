@@ -18,6 +18,8 @@ export const LAWS = {
   seeing: 0.4, // what the best eyes cost, against the body
   ills: 0.08, // what the parasites of each neighbour of its own line cost, against living
   full: 3, // the store it can carry, against its mass
+  sits: 8, // steps a hunter stays at its prey, however small
+  chews: 12, // and as many more for each time its own mass that it eats
   touch: 1, // nearer than this nobody needs eyes, and a hunter can strike
   crowd: 2.5, // how near to its prey others confuse a hunter
   loose: 2.5, // how far from the middle of its herd one is at ease
@@ -43,6 +45,17 @@ export const LAWS = {
   picks: 1, // how much more a hunter goes for one that is badly wounded
   woven: 0.5, // how much a pattern unlike that of the ground shows, against another shade
   stirs: 0.2, // how much one that moves as fast as it can shows, whatever its coat (Hall and others 2013)
+  // living reefs
+  draws: 0.08, // the part of the dead in its reach that one takes in a step
+  still: 0.00015, // what standing still costs in a step, for a mass of 1
+  builds: 0.02, // how fast it builds
+  lodging: 0.1, // the part it keeps of what is given off inside it
+  brings: 1500, // every so many steps the sea brings another one
+  spaces: 5, // metres around one in which no young one settles
+  refuge: 0.1, // how well a strike goes in on one inside a lattice too fine for the hunter
+  weathers: 0.00006, // the part of a ruin that is lost in a step
+  reefOften: 0.35, // how often a gene of a reef changes
+  reefFar: 0.2, // and how far at most
   // what an experiment can switch off
   confusion: true, // a hunter that sees many prey together often misses
   hiding: true, // a coat like the ground, in shade and in pattern, is harder to see

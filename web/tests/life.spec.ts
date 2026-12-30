@@ -236,8 +236,55 @@ test('hunters who are on their way are announced, and their family is not taken 
   await noSideways(page);
   await lives(page, 2600);
   await expect(awaited).toHaveCount(0);
-  await expect(status).toHaveText(/, \d+ hunters?$/);
+  await expect(status).toHaveText(/, \d+ hunters? · \d+ living reefs?(, \d+ ruins?)?$/);
   await expect(words(page, 'Bring hunters ashore')).toHaveCount(0);
+});
+
+test('one visits a reef and a ruin, and reads how each has lived', async ({ page }) => {
+  await keeper(page);
+  await open(page);
+  await words(who(page), 'Put them ashore').click();
+  await lives(page, 2600); // the first reefs have come, and live on what they brought
+  const fold = page.locator('.fold');
+  const footer = page.locator('footer');
+  const card = page.locator('.one.reef');
+  const pressed = footer.locator('button[aria-pressed=true]');
+  /** The others that stand there, as the test needs them: chance decides nothing. */
+  const others = (state: 'living' | 'ruins'): Promise<void> =>
+    page.evaluate((s) => {
+      for (const r of living.view.reefs) if (r.id !== living.view.reef) Object.assign(r, { died: s === 'ruins' ? 1 : 0 });
+    }, state);
+  const unfold = async (): Promise<void> => {
+    await expect(fold).toBeVisible();
+    if ((await fold.getAttribute('aria-expanded')) === 'false') await fold.click();
+  };
+  await words(footer, 'See a reef').click();
+  await expect(fold).toBeVisible();
+  await words(footer, 'Pause').click();
+  await expect(pressed).toHaveText('See a reef'); // only what one looks at is highlighted
+  await others('living');
+  await unfold();
+  await expect(card.getByRole('heading', { name: 'A living reef' })).toBeVisible();
+  await expect(card).toContainText(/Its mesh lets in .+ grazers?/);
+  await expect(card).toContainText('It has lived on the dead for');
+  await expect(words(card, 'See a ruin')).toHaveCount(0);
+  await noSideways(page);
+  const seen = await page.evaluate(() => living.view.reef);
+  await words(card, 'Another reef').click();
+  await expect.poll(() => page.evaluate(() => living.view.reef)).not.toBe(seen);
+  // the last one that lives leads to no other, but to what is left of them
+  await others('ruins');
+  await expect(words(card, 'Another reef')).toHaveCount(0);
+  await words(card, 'See a ruin').click();
+  await expect(card.getByRole('heading', { name: 'A ruin' })).toBeVisible();
+  await expect(card).toContainText(/\d+% of its skeleton still stands/);
+  await expect(words(card, 'See a reef')).toBeVisible();
+  await noSideways(page);
+  await fold.click(); // on a phone the card covers the buttons until it is folded
+  await expect(pressed).toHaveText('See a ruin');
+  await words(page, 'Back up').click();
+  await expect(card).toHaveCount(0);
+  await expect(pressed).toHaveCount(0);
 });
 
 test('where nobody hunts, hunters are brought ashore, from the air or from among the animals', async ({ page }) => {

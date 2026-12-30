@@ -13,6 +13,7 @@ import type { Asked, Told } from '../life.worker';
 import LifeWorker from '../life.worker?worker';
 import type { Mind, Thinking } from '../mind';
 import { Bodies, traits } from './bodies';
+import { breadth, drifted, opening, type Reef } from '../reefs';
 import type { Weaver } from './coats';
 import { type Covered, View, type Where } from './view';
 import { type Seen, Visit } from './visit';
@@ -38,8 +39,11 @@ export type Coming = Settler & { hunts: boolean };
 export type Doing = Mood | 'strike' | 'caught' | 'died';
 /** The animal that is followed. */
 export type One = { id: number; diet: Diet; doing: Doing; lived: number; hurt: number; line: number; generation: number; other: 'prey' | 'hunter' | null; young: boolean; parent: boolean; kind: number; branched: boolean; mind: Mind; now?: Thinking };
+/** The reef that is looked at. `lets` is how many of the grazers and of the hunters there are now could go inside; `age` in
+ * generations of animals; `others`: whether there is another one to go to. */
+export type Lattice = { id: number; ruin: boolean; left: number; generation: number; age: number; guests: number; dead: number; young: number; parent: number; others: { reefs: boolean; ruins: boolean }; lets: { grazers: [number, number]; hunters: [number, number] } };
 /** What the screen says, a few times a second. */
-export type Look = { tick: number; now: number; page?: Page; there: 'above' | 'coming' | 'below'; playing: boolean; hunt: boolean; birth: boolean; one: One | null; ashore: number[]; hunters: boolean };
+export type Look = { tick: number; now: number; page?: Page; there: 'above' | 'coming' | 'below'; playing: boolean; hunt: boolean; birth: boolean; one: One | null; reef: Lattice | null; reefs: boolean; ruins: boolean; ashore: number[]; hunters: boolean };
 /** All that is kept of a life. `pages` and `moments` only go as far as `last`, from which it goes on. */
 export type Past = { landings: Landing[]; pages: Page[]; moments: number[]; last: Moment | null };
 export type Heard = { onLook: (l: Look) => void; onLost: () => void; onLived?: (l: Lived) => void; fetch?: (tick: number) => Promise<Moment>; weaver?: Weaver };
@@ -73,7 +77,9 @@ export class Living {
     const l = new Living(seed, settlers, past, heard);
     l.view = await View.open(stage, where, l.bodies, {
       onPick: (id, spot) => {
+        const reef = spot && l.view.reefAt(spot.x, spot.y);
         if (l.visit && id !== null) l.follow(id);
+        else if (reef) l.stand(reef);
         else if (!l.visit && spot && l.landings.length) void l.come(l.at, null, spot);
       },
       onRise: l.rise,
@@ -119,7 +125,7 @@ export class Living {
     this.frame = requestAnimationFrame(this.next);
   }
   private tell = (a: Asked): void => this.worker.postMessage(a);
-  private empty = (): Ecosystem => new Ecosystem(this.seed, this.country, this.landings);
+  private empty = (): Ecosystem => new Ecosystem(this.seed, this.country, this.landings, {}, drifted(this.seed, this.country));
 
   // ---- who lives here
 
@@ -154,14 +160,14 @@ export class Living {
   }
 
   /** Be there at a step: beside someone, or at a place. */
-  async come(tick: number, who: number | null, spot: { x: number; y: number } | null): Promise<void> {
+  async come(tick: number, who: number | null, spot: { x: number; y: number } | null, far = 16): Promise<void> {
     const wanted = Math.max(1, Math.min(this.chronicle.now - 3, Math.floor(tick)));
     const asked = ++this.asked;
     const coming = (this.coming = { visit: null as Visit | null, who, spot });
     if (!this.visit) this.at = wanted;
     if (spot) {
-      this.view.followed = null;
-      this.view.fly(spot, this.visit ? undefined : 16);
+      this.view.followed = this.view.reef = null;
+      this.view.fly(spot, this.visit ? undefined : far);
     }
     this.look();
     const from = await this.recall(wanted - 2);
@@ -181,20 +187,50 @@ export class Living {
     const near = spot && [...visit.seen.values()].map((s) => ({ s, d: Math.hypot(s.x - spot.x, s.y - spot.y) })).filter(({ d }) => d < 7).sort((a, b) => a.d - b.d)[0]?.s;
     const found = (who !== null && visit.seen.get(who)) || near;
     this.playing = true;
-    if (found) this.follow(found.animal.id);
+    if (found && this.view.reef === null) this.follow(found.animal.id);
     this.look();
+  }
+
+  /** Go and stand before a reef. */
+  stand = (r: Reef): void => {
+    this.view.followed = null;
+    const far = Math.max(8, breadth(r.most) * 4.2);
+    if (!this.visit) void this.come(this.at, null, r, far);
+    else this.view.fly(r, far);
+    this.view.reef = r.id;
+    this.look();
+  };
+  /** The reef with the most animals inside, then the next. */
+  reef = (): void => {
+    const inside = this.inside();
+    const all = this.view.reefs.filter((r) => !r.died).sort((a, b) => (inside.get(b.id) ?? 0) - (inside.get(a.id) ?? 0) || b.guests - a.guests);
+    if (all.length) this.stand(all[(all.findIndex((r) => r.id === this.view.reef) + 1) % all.length]!);
+  };
+  ruin = (): void => {
+    const all = this.view.reefs.filter((r) => r.died).sort((a, b) => b.mass - a.mass);
+    if (all.length) this.stand(all[(all.findIndex((r) => r.id === this.view.reef) + 1) % all.length]!);
+  };
+  origin = (): void => {
+    const { reefs, reef } = this.view;
+    const from = reefs.find((r) => r.id === reefs.find((o) => o.id === reef)?.parent);
+    if (from) this.stand(from);
+  };
+  private inside(): Map<number, number> {
+    const all = this.visit ? [...this.visit.seen.values()].filter((s) => s.fallen < 0) : [];
+    return new Map(this.view.reefs.map((r) => [r.id, all.filter((s) => Math.hypot(s.x - r.x, s.y - r.y) < breadth(r.most) && opening(r.genes) > s.animal.mass).length]));
   }
 
   follow = (id: number): void => {
     const s = this.visit?.seen.get(id);
     if (!s) return;
     this.view.followed = id;
+    this.view.reef = null;
     this.view.fly(s);
     this.look();
   };
   /** What covers the screen: what is looked at stands in the middle of the rest. */
   beside = (covered: Covered): void => void (this.view.covered = covered);
-  leave = (): void => void ((this.view.followed = null), this.look());
+  leave = (): void => void ((this.view.followed = this.view.reef = null), this.look());
 
   rise = (): void => {
     if (!this.visit && !this.coming) return;
@@ -202,6 +238,7 @@ export class Living {
     this.asked++;
     this.visit = this.coming = null;
     this.playing = false;
+    this.view.reef = null;
     this.view.fly(null);
     this.look();
   };
@@ -317,7 +354,25 @@ export class Living {
     // whoever is counted has come: what is said of them changes with the count
     const later = this.landings.filter((l) => l.at > (page?.tick ?? 0));
     const ashore = this.landings.filter((l) => !later.includes(l)).map((l) => l.line);
-    this.heard.onLook({ tick, now: chronicle.now, page, ashore, hunters: later.some((l) => living(l) === 'hunters'), there: this.coming ? 'coming' : this.visit ? 'below' : 'above', playing: this.playing, hunt: has('hunt'), birth: has('birth'), one: s ? this.one(s) : null });
+    this.heard.onLook({ tick, now: chronicle.now, page, ashore, hunters: later.some((l) => living(l) === 'hunters'), there: this.coming ? 'coming' : this.visit ? 'below' : 'above', playing: this.playing, hunt: has('hunt'), birth: has('birth'), one: s ? this.one(s) : null, reef: this.lattice(), reefs: this.view.reefs.some((r) => !r.died), ruins: this.view.reefs.some((r) => r.died) });
+  }
+
+  private lattice(): Lattice | null {
+    const { reefs, reef } = this.view;
+    const r = reefs.find((o) => o.id === reef);
+    if (!r || !this.visit) return null;
+    const all = [...this.visit.seen.values()].filter((x) => x.fallen < 0);
+    const lets = (hunts: boolean): [number, number] => {
+      const some = all.filter((x) => (living(x.animal) === 'hunters') === hunts);
+      return [some.filter((x) => opening(r.genes) > x.animal.mass).length, some.length];
+    };
+    const at = (tick: number): number => this.chronicle.page(tick)?.census.generation ?? 0;
+    const fed = r.dead + r.guests;
+    return {
+      id: r.id, ruin: r.died > 0, left: r.mass / r.most, generation: r.generation, age: Math.max(0, Math.round(at(this.tick) - at(r.born))), guests: this.inside().get(r.id) ?? 0, dead: fed ? r.dead / fed : 1,
+      young: reefs.filter((o) => o.parent === r.id).length, parent: reefs.some((o) => o.id === r.parent) ? r.parent : 0,
+      others: { reefs: reefs.some((o) => o !== r && !o.died), ruins: reefs.some((o) => o !== r && o.died) }, lets: { grazers: lets(false), hunters: lets(true) },
+    };
   }
 
   private one(s: Seen): One {

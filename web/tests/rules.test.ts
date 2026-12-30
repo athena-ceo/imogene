@@ -107,6 +107,13 @@ describe('from parent to child', () => {
   });
 });
 
+test('a trunk’s rule is read beside the trunk or inside it', () => {
+  const outline: Thought = ['add', 0.65, ['mul', 0.8, 'along']];
+  expect(read({ trunk: { length: 1.5 }, outline }, 0).outline).toEqual(outline);
+  expect(read({ trunk: { length: 1.5, outline } }, 0).outline).toEqual(outline);
+  expect(read({ trunk: { length: 1.5, outline: 'danger' } }, 0).outline).toBeUndefined();
+});
+
 describe('in words', () => {
   const told = (what: Ruling['what'], rule: Thought, say: Growing = inEnglish, whose: Ruling['whose'] = 'leg'): string => grows({ whose, what, rule, site: what === 'trunk' ? null : ROW }, say);
   test('where one sits comes first, and what it is like last', () => {
@@ -114,7 +121,9 @@ describe('in words', () => {
     expect(told('length', ['if', ['>', 'odd', 0.5], 0.5, 1.8], inEnglish, 'spine')).toBe('If a spine is the second, the fourth and so on, it has 0.5 times its usual length; otherwise, it has 1.8 times its usual length.');
     expect(told('trunk', ['add', 0.65, ['mul', 0.8, ['wave', ['mul', 'along', 2]]]], inEnglish, 'trunk')).toBe('From front to back, this comes round twice: it has 0.65 times its usual thickness, then it has 1.45 times its usual thickness, and back again.');
     expect(told('length', ['add', 0.7, ['mul', 0.7, 'along']], inFrench)).toBe('Si une patte est tout à l’avant, sa longueur est 0,7 fois celle d’habitude ; elle change ensuite peu à peu, et tout à l’arrière, sa longueur est 1,4 fois celle d’habitude.');
-    expect(told('thick', ['max', ['less', 1, 'along'], 'along'])).toBe('Take the larger of its place from front to back and 1 minus its place from front to back: that sets its thickness.');
+    expect(told('length', ['add', 0.45, ['mul', 1.2, ['wave', 'along']]], inEnglish, 'spine')).toBe('In front, it has 0.45 times its usual length; in the middle, it has 1.65 times its usual length; at the back, it has 0.45 times its usual length.');
+    expect(told('thick', ['max', ['less', 1, 'along'], 'along'], inFrench)).toBe('À l’avant, son épaisseur est comme d’habitude ; au milieu, son épaisseur est 0,5 fois celle d’habitude ; à l’arrière, son épaisseur est comme d’habitude.');
+    expect(told('thick', ['mul', 'along', ['wave', ['mul', 'along', 2]]])).toBe('Take its place from front to back times the wave of its place from front to back times 2: that sets its thickness.');
   });
 
   test('legs are told from spines and from the trunk', () => {

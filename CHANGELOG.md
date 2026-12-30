@@ -6,6 +6,21 @@
 
 ### 2026-12-30
 
+- **Living reefs** (Harley: « I like the silica objects. How can we connect them to creatures on the island? »). Skeletons of silica, after an
+  idea of Pierre Feillet and written afresh (`web/src/silica/`), stand on the island. They live on the dead around them and a little on their
+  guests, have young that differ from them, starve, and stay for a long time as ruins (`web/src/ecosystem/reefs.ts`). An animal that fits
+  their mesh is nearly safe inside from a hunter that does not.
+  - « See a reef » and « See a ruin » lead to them; a card says whom the mesh lets in, what the reef has lived on and where it comes from. The
+    history of the island has a strip for them. Only the button of what one is looking at is highlighted.
+  - The sea brings another one every 1,500 steps, however many there are. Reefs then lasted on 24 trial islands out of 24, against 18 without.
+    Hunters were alive at the end on 21 (22 without), and on 23 of the same islands without any reef: no more than chance would do.
+  - Life on every island begins again with them (migration 0025); the land and the menagerie stay. The guide has a step and a section.
+- **A hunter eats what it has caught** (Harley: « The hunter doesn't seem to consume its prey after the hunt »). It stays at its prey, which
+  dwindles, for as long as the meal is large; it used to have all of its energy at once and walk off.
+- The dots that stand for animals on the map no longer get into the small portraits of families on « Life on the island ».
+- **A trunk's rule is no longer lost when Claude writes it inside the trunk** instead of beside it: one of six plump cats came without its round
+  behind, and nothing said so. A rule that is a sum along the body, such as a sail highest in the middle, now says what a part is like in front, in the
+  middle and at the back.
 - **Bodies grow from formulas too** (Harley: « design it and then we will build it for the whole shebang »). A row of legs or spines, or a ring of
   arms, can have rules: formulas that say how long, thick, high, leant or curled each one is, from where it sits (`along`, `around`, `odd`). A
   trunk can have one for its outline (`web/src/creatures/rules.ts`). About one young in five is born with a rule; rules change, are passed on

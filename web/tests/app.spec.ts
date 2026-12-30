@@ -270,9 +270,9 @@ test('one reads what Imogene is and how to use it, then begins', async ({ page }
   await noSideways(page);
   await page.getByRole('link', { name: 'How to use it' }).last().click();
   await expect(page.locator('.part')).toHaveCount(3);
-  await expect(page.locator('.step')).toHaveCount(21);
+  await expect(page.locator('.step')).toHaveCount(22);
   expect(await page.evaluate(() => scrollY)).toBe(0);
-  await pictured(page, 13);
+  await pictured(page, 14);
   await words(page, 'Your island').click();
   await expect(page.getByRole('heading', { name: 'Your island' })).toBeInViewport();
   await noSideways(page);
@@ -282,8 +282,8 @@ test('one reads what Imogene is and how to use it, then begins', async ({ page }
   await page.getByRole('link', { name: 'Les idées derrière' }).click();
   await expect(page.locator('main h2').first()).toHaveText('Qu’est-ce que l’évolution ?');
   await expect(page.locator('.idea .mark').first()).toBeVisible();
-  await pictured(page, 2);
-  await expect(page.locator('.reading li')).toHaveCount(29);
+  await pictured(page, 3);
+  await expect(page.locator('.reading li')).toHaveCount(34);
   expect((await page.locator('.idea .mark').allTextContents()).join('')).toBe('(veins 3 7)');
   await noSideways(page);
   await page.getByRole('link', { name: 'Comment s’en servir' }).click();

@@ -25,7 +25,7 @@ function part(o: Loose, depth = 0): Part {
 
 /** The creature that some genes describe, whatever is missing or beyond measure in them. */
 export const read = (o: Loose, skin: number): Creature =>
-  make.settle({
+  make.settle({ // a trunk's rule is asked for beside it, and is as often written inside it
     trunk: part((o.trunk ?? {}) as Loose), mouth: { wide: 0.5, round: 0, bite: 0, ...numbers(o.mouth) }, skin, afloat: false, // land comes first
-    poise: number(o.poise, 0), pace: number(o.pace, 0.8), snap: number(o.snap, 0.3), balance: number(o.balance, 0), grain: number(o.grain, 1.4), pupil: number(o.pupil, 0), outline: o.outline as Thought,
+    poise: number(o.poise, 0), pace: number(o.pace, 0.8), snap: number(o.snap, 0.3), balance: number(o.balance, 0), grain: number(o.grain, 1.4), pupil: number(o.pupil, 0), outline: (o.outline ?? (o.trunk as Loose | undefined)?.outline) as Thought,
   });

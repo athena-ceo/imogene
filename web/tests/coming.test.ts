@@ -12,7 +12,7 @@ import { Bodies, type Drift, type Eye, embody, traits } from '../src/ecosystem/n
 import { coatOf, cut, type Look, lookOf, type Weaver } from '../src/ecosystem/near/coats';
 import type { Cloth } from '../src/creatures/garden';
 import { FRAMES } from '../src/ecosystem/near/gait';
-import { Visit } from '../src/ecosystem/near/visit';
+import { lengthOf, Visit } from '../src/ecosystem/near/visit';
 import { mapped, packed, unmapped, unpacked } from '../src/ecosystem/packing';
 import { country, like, three } from './somewhere';
 
@@ -116,7 +116,7 @@ describe('any moment of the history', () => {
   test('is found among pages of any length, and old sights make room', () => {
     const c = new Chronicle();
     const page = all.pages.at(-1)!;
-    const sight = (tick: number): Sight => ({ tick, all: new Float32Array(), plant: new Uint8Array() });
+    const sight = (tick: number): Sight => ({ tick, all: new Float32Array(), plant: new Uint8Array(), reefs: [] });
     for (const tick of [1000, 2000, 3000]) c.add({ page: { ...page, tick } });
     for (let tick = 3000 + EACH; tick <= 60_000; tick += EACH) c.add({ page: { ...page, tick }, sight: sight(tick) });
     for (const [at, found] of [[10, 1000], [1999, 1000], [2000, 2000], [3020, 3000], [3051, 3050], [1e9, 60_000]] as const) expect(c.page(at)!.tick).toBe(found);
@@ -208,6 +208,24 @@ describe('a visit', () => {
       before = new Map([...v.seen].map(([id, s]) => [id, [s.x, s.y] as const]));
     }
     expect(trace(v.island) === truth.get(tick)).toBe(true);
+  });
+
+  test('keeps a hunter at its prey while it eats, with its mouth on it, and the prey dwindles', async () => {
+    const { tick, who } = hunt();
+    const v = await arrive(tick - 3);
+    while (v.tick < tick) v.advance(0.1);
+    const on = v.seen.get(who)!.about;
+    let gone = 0;
+    for (let k = 0; k < 40; k++) {
+      v.advance(0.25);
+      const [s, prey] = [v.seen.get(who)!, v.seen.get(on)!];
+      expect(prey.gone).toBeGreaterThanOrEqual(gone);
+      gone = prey.gone;
+      if (k < 12) continue;
+      expect(s.mood).toBe('feed');
+      expect(Math.hypot(s.x - prey.x, s.y - prey.y)).toBeLessThan(0.75 * lengthOf(s.animal.mass, 1));
+    }
+    expect(gone).toBeGreaterThan(0.1);
   });
 
   test('shows a hunt: the chase, the leap, the fall and the meal', async () => {

@@ -11,13 +11,18 @@ export type Seen = {
   phase: number; effort: number; bow: number; // see Figure in herd.ts
   grown: number; // from 0 to 1: the young are smaller
   fallen: number; // steps since it died, or -1
+  gone: number; // the part of it that was eaten, from 0 to 1
+  sunk: number; // how far the ground has taken it back, from 0 to 1
   up: number; // how far off the ground, in a leap
 };
 type Stand = { animal: Animal; x: number; y: number; hx: number; hy: number; mood: Mood; about: number };
 type Step = { tick: number; where: Map<number, Stand>; events: Event[]; thoughts: ReadonlyMap<number, Thinking> };
-type Manner = { phase: number; effort: number; bow: number };
+type Manner = { phase: number; effort: number; bow: number; nearX: number; nearY: number }; // the last two: how far it has gone to its prey, to eat
 
-const LIES = 60; // steps a body stays to be seen
+/** How long an animal is, in metres. */
+export const lengthOf = (m: number, grown: number): number => 1.25 * Math.cbrt(m) * (0.36 + 0.64 * grown);
+const [LIES, SINKS] = [25, 35]; // steps a body stays to be seen, or stays after the meal, and in which the ground takes it back
+const BITES = 0.45; // how near a hunter comes to its prey to eat, against its own length
 const GROWS = 70;
 const NOD: Record<Mood, number> = { graze: 0.5, feed: 0.55, wander: 0, herd: 0, flee: -0.12, hunt: 0.1, rest: 0.12 };
 const KEEPS = 40; // steps between two moments that are kept
@@ -36,7 +41,7 @@ export class Visit {
   private steps: Step[] = [];
   private part = 0;
   private manners = new Map<number, Manner>();
-  private fallen = new Map<number, { stand: Stand; at: number }>();
+  private fallen = new Map<number, { stand: Stand; at: number; by: number; taken: number; meal: number }>();
   readonly seen = new Map<number, Seen>();
   /** Those there have been since one came, also of those who only lie there now. */
   readonly kinds = new Map<number, Kind>();
@@ -101,7 +106,11 @@ export class Visit {
       if (this.island.tick % KEEPS === 0) this.keep(this.island.save());
       const [, now] = this.steps as [Step, Step];
       this.events.push(...now.events);
-      for (const e of now.events) if (e.what === 'death') this.fallen.set(e.id, { stand: now.where.get(e.id)!, at: now.tick });
+      for (const e of now.events) {
+        if (e.what !== 'death') continue;
+        const by = now.events.find((s) => s.what === 'strike' && s.hit && s.on === e.id) as Extract<Event, { what: 'strike' }> | undefined;
+        this.fallen.set(e.id, { stand: now.where.get(e.id)!, at: now.tick, by: by?.by ?? 0, taken: by?.taken ?? 0, meal: by?.meal ?? 0 });
+      }
     }
     this.show(steps);
   }
@@ -117,8 +126,9 @@ export class Visit {
       const far = Math.hypot(c.x - b.x, c.y - b.y);
       const said = t < 0.5 ? b : c;
       // whoever has just caught its prey is eating it
-      const mood = said.mood === 'rest' && this.fallen.has(said.about) ? { ...said, mood: 'feed' as const } : said;
-      const manner = this.manners.get(id) ?? { phase: (id * 0.618) % 1, effort: 0, bow: 0 };
+      const meal = said.mood === 'rest' || said.mood === 'hunt' ? this.fallen.get(said.about) : undefined;
+      const mood = meal?.by === id && this.tick - meal.at <= meal.meal ? { ...said, mood: 'feed' as const } : said;
+      const manner = this.manners.get(id) ?? { phase: (id * 0.618) % 1, effort: 0, bow: 0, nearX: 0, nearY: 0 };
       const share = 1 - Math.exp(-2.5 * steps);
       manner.phase = (manner.phase + steps * Math.min(BEATS, far / this.stride(b.animal, this.kinds))) % 1;
       manner.effort = toward(manner.effort, clamp(far / 0.12), share);
@@ -128,19 +138,40 @@ export class Visit {
       this.manners.set(id, manner);
       const limps = LIMP * b.animal.hurt * manner.effort * Math.max(0, Math.sin(manner.phase * 2 * Math.PI)); // it goes down on one side of its beat
       this.seen.set(id, {
-        animal: b.animal, mood: mood.mood, about: mood.about, ...manner, bow: manner.bow + limps, fallen: -1, up: 0,
+        animal: b.animal, mood: mood.mood, about: mood.about, ...manner, bow: manner.bow + limps, fallen: -1, gone: 0, sunk: 0, up: 0,
         x: through(a.x, b.x, c.x, d.x, t), y: through(a.y, b.y, c.y, d.y, t), hx: toward(b.hx, c.hx, t), hy: toward(b.hy, c.hy, t),
         grown: clamp((this.tick - b.animal.born) / GROWS),
       });
     }
-    for (const [id, { stand: s, at }] of this.fallen) {
+    for (const [id, { stand: s, at, taken, meal }] of this.fallen) {
       const fallen = this.tick - at;
-      if (fallen > LIES) this.fallen.delete(id);
-      else this.seen.set(id, { ...s, phase: 0, effort: 0, bow: 0, grown: clamp((at - s.animal.born) / GROWS), fallen, up: 0 });
+      if (fallen > meal + LIES + SINKS) this.fallen.delete(id);
+      else this.seen.set(id, { ...s, phase: 0, effort: 0, bow: 0, grown: clamp((at - s.animal.born) / GROWS), fallen, gone: meal ? taken * clamp(fallen / meal) : 0, sunk: clamp((fallen - meal - LIES) / SINKS), up: 0 });
     }
     for (const id of this.manners.keys()) if (!now.where.has(id)) this.manners.delete(id);
+    this.dine(1 - Math.exp(-1.2 * steps));
     this.leap(now, t);
     this.leap(next, t - 1);
+  }
+
+  /** Whoever eats its prey stands with its mouth on it, and tears at it. */
+  private dine(share: number): void {
+    for (const [id, s] of this.seen) {
+      const manner = this.manners.get(id);
+      if (!manner || s.fallen >= 0) continue;
+      const prey = s.mood === 'feed' ? this.seen.get(s.about) : undefined;
+      let [x, y] = [0, 0];
+      if (prey && prey.fallen >= 0) {
+        const [dx, dy] = [prey.x - s.x, prey.y - s.y];
+        const d = Math.hypot(dx, dy) + 1e-6;
+        const come = Math.max(0, d - BITES * lengthOf(s.animal.mass, s.grown));
+        [x, y] = [(dx / d) * come, (dy / d) * come];
+        Object.assign(s, { hx: toward(s.hx, dx / d, clamp(prey.fallen / 2)), hy: toward(s.hy, dy / d, clamp(prey.fallen / 2)), bow: s.bow + 0.16 * clamp(prey.fallen / 2) * Math.sin(this.tick * 2.4 + id) });
+      }
+      [manner.nearX, manner.nearY] = [toward(manner.nearX, x, share), toward(manner.nearY, y, share)];
+      s.x += manner.nearX;
+      s.y += manner.nearY;
+    }
   }
 
   /** A strike: the hunter springs at its prey, and falls back if it missed. `since` is from one step before to one after. */
