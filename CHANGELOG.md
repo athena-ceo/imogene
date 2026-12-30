@@ -60,6 +60,11 @@
   eleventh sense, which any formula may come to listen to: nobody is born listening to it. Hunters lasted on 12 trial islands out of 12. Life on
   every island begins again (migration 0024). The guide credits Meritxell Genovart and her colleagues.
 - The test of bringing hunters ashore waits for its dialog before it looks for the buttons in it: on GitHub it could look too early.
+- **Imogene stays at <https://imogene.athenadecisions.com/>** (Harley: « instead of sticking with the URL I prefer »), at the top of an address
+  of its own; it used to pass visitors on to `apps.athenadecisions.com/imogene/`. Links to there, invitations and new passwords included, now
+  lead to the same page here. People sign in once more, as a browser keeps each address apart.
+  - The address is written once, in `web/address`: for the build, the links that `./imogene.sh` prints and the small signature on images.
+  - On the server, once, right after the deploy: `./imogene.sh nginx prod`. It changes the file of this address only, and keeps certbot's part.
 
 ### 2026-12-29
 

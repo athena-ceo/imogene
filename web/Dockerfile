@@ -6,8 +6,8 @@ COPY web/package.json web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY genome/imogene_genome /imogene/genome/imogene_genome
 COPY web .
-RUN npm run check && npx vite build --base /imogene/
+RUN npm run check && npx vite build && sed -i "s/ADDRESS/$(cat address)/" nginx.conf
 
 FROM nginx:1-alpine
-COPY web/nginx.conf /etc/nginx/conf.d/default.conf
-COPY --from=build /imogene/web/dist /usr/share/nginx/html/imogene
+COPY --from=build /imogene/web/nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /imogene/web/dist /usr/share/nginx/html

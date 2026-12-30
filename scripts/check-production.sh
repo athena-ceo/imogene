@@ -5,13 +5,19 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 SITE="http://localhost:${WEB_PORT:-3070}"
 ./imogene.sh health prod
-page="$(curl -fsS "$SITE/imogene/")"
-[ "$page" = "$(curl -fsS "$SITE/imogene/garden/kept")" ]
-script="$(grep -o '/imogene/assets/[^"]*\.js' <<<"$page" | head -1)"
+page="$(curl -fsS "$SITE/")"
+[ "$page" = "$(curl -fsS "$SITE/garden/kept")" ]
+script="$(grep -o '/assets/[^"]*\.js' <<<"$page" | head -1)"
 curl -fsS -o /dev/null "$SITE$script"
-curl -fsS -o /dev/null "$SITE/imogene/sample.jpg"
+curl -fsS -o /dev/null "$SITE/sample.jpg"
+# links to where Imogene lived first lead to the same page at its address, whatever they carry
+leads() { [ "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$SITE$1")" = "302 https://$(cat web/address)$2" ] || { echo "$1 does not lead to $2"; exit 1; }; }
+leads /imogene /
+leads "/imogene/?invite=a-B_9" "/?invite=a-B_9"
+leads "/imogene/?password=a-B_9" "/?password=a-B_9"
+leads "/imogene/evolution/1?image=a%2Fb&large=" "/evolution/1?image=a%2Fb&large="
 # nobody comes in without an invitation, and an invitation lets one in
-api="$SITE/imogene/api"
+api="$SITE/api"
 curl -s "$api/characters" | grep -q invitation_needed
 curl -fsS "$api/account" | grep -q '"contact":"contact@athenadecisions.com"'
 code="$(./imogene.sh invite prod "the check of production" | sed 's/.*invite=//')"

@@ -26,27 +26,27 @@ images and image filters.
 
 ## Online
 
-Production runs at <https://apps.athenadecisions.com/imogene/>, by invitation. The first time, on the server, beside the
-other applications:
+Production runs at <https://imogene.athenadecisions.com/>, by invitation. The address is written once, in `web/address`,
+and must have a DNS record that points at the server. The first time, on the server, beside the other applications:
 
 ```bash
 git clone https://github.com/athena-ceo/imogene.git && cd imogene
 (umask 077; echo "DB_PASSWORD=$(openssl rand -hex 24)" > .env)
 ./imogene.sh deploy prod
-./imogene.sh nginx prod                      # adds /imogene/ to the site, and leaves the rest of its file alone
+site=imogene.athenadecisions.com
+sudo cp nginx/$site /etc/nginx/sites-available/
+sudo ln -s /etc/nginx/sites-available/$site /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d $site                # adds https to the installed file
 ./imogene.sh invite prod "Ana"               # open the link it prints, then My garden, and open an account
 ./imogene.sh admin prod ana@example.com      # that account now invites the others, on the People screen
 ```
 
-The short address, <https://imogene.athenadecisions.com/>, leads there too. It needs a DNS record of that name pointing
-at the server, and then, once:
+Later changes to the marked part of that file go in with `./imogene.sh nginx prod`, which keeps what certbot added, shows
+the change, and puts the old file back if nginx refuses the new one.
 
-```bash
-sudo cp nginx/imogene.athenadecisions.com /etc/nginx/sites-available/
-sudo ln -s /etc/nginx/sites-available/imogene.athenadecisions.com /etc/nginx/sites-enabled/
-sudo nginx -t && sudo systemctl reload nginx
-sudo certbot --nginx -d imogene.athenadecisions.com
-```
+Imogene lived at `apps.athenadecisions.com/imogene/` until the end of 2026. The part that leads there stays in the nginx
+file of that site: Imogene itself sends whoever comes that way on to the same page at its own address.
 
 In the public beta, the first 20 people open an account without an invitation; the People screen shows how many places
 are left, adds some, or ends it. In `.env`, `CLAUDE_A_DAY` is the most to spend on Claude in a day, in dollars, and

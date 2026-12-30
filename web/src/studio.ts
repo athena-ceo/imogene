@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // The one place where images are drawn and sorted: a page has a single drawing engine.
+import address from '../address?raw';
 import { CHECKS, type Fault, type Look, difference, fault } from './drawing/checks';
 import { Engine } from './drawing/engine';
 import type { Tree } from './drawing/plan';
@@ -96,7 +97,7 @@ async function work(): Promise<void> {
 const blobOf = (canvas: HTMLCanvasElement, type: string): Promise<Blob> =>
   new Promise((done, failed) => canvas.toBlob((b) => (b ? done(b) : failed(new Error('no image'))), type, 0.95));
 
-const ADDRESS = 'imogene.athenadecisions.com';
+const ADDRESS = address.trim();
 
 /** A copy of an image with our address, small, in its lower right corner. */
 async function sign(image: HTMLCanvasElement): Promise<HTMLCanvasElement> {

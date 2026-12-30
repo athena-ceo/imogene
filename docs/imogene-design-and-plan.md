@@ -301,7 +301,7 @@ The mock-up shows the pool on a computer and a phone. The other places need thei
 | Database | Postgres | An expression is a few hundred bytes. Images can always be redrawn; only thumbnails and private photos are stored, as files. |
 | Public generations (step 6) | A worker container: the genetic engine, plus the drawing library in a headless browser | Breeds when a vote closes, discards dull images and makes the thumbnails with nobody watching. |
 | Words to seeds | Claude, expressions checked by the parser and by triage | See below. |
-| Running it | `imogene.sh`, Docker compose, ports 8070 and 3070, `apps.athenadecisions.com/imogene/` | Same pattern as xCape; no sibling project uses these ports. |
+| Running it | `imogene.sh`, Docker compose, ports 8070 and 3070, `imogene.athenadecisions.com` | Same pattern as xCape; no sibling project uses these ports. |
 
 **How a generation is born.** The person's choices go to the server, which breeds more children than needed, about 30,
 and sends their expressions, a few kilobytes in all. The browser draws them very small, drops the dull ones, shows the

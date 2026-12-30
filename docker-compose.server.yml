@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 #
-# Production, for https://apps.athenadecisions.com/imogene/. The site's nginx sends /imogene/ to the web port
-# (nginx/imogene-apps-location.conf); nothing else is reachable from outside.
+# Production, for the address in web/address. The site's nginx sends all of it to the web port
+# (nginx/imogene.athenadecisions.com); nothing else is reachable from outside.
 services:
   db:
     image: postgres:17-alpine
@@ -54,7 +54,7 @@ services:
       server:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1/imogene/"]
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1/"]
       interval: 5s
       timeout: 5s
       retries: 30

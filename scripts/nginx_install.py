@@ -1,19 +1,21 @@
 # Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
-"""Put Imogene's part into the nginx file of a site that serves other applications too.
+"""Put Imogene's part into the installed nginx file of its address, which certbot has added https to.
 
     python3 scripts/nginx_install.py SITE > NEW      ./imogene.sh nginx prod does this, checks it and reloads
 
-The part goes at the end of the https server block for apps.athenadecisions.com, between two markers, and takes the
-place of an earlier copy. Everything else in the file stays as it was. When in doubt, nothing is written.
+The part goes at the end of the https server block for the address in web/address, between two markers, and takes the
+place of an earlier copy, or of the redirect to apps.athenadecisions.com that was there first. Everything else in the file stays as it was. When in doubt, nothing is written.
 """
 
 import re
 import sys
 from pathlib import Path
 
-NAME = "apps.athenadecisions.com"
-CONF = Path(__file__).parent.parent / "nginx" / "imogene-apps-location.conf"
+ROOT = Path(__file__).parent.parent
+NAME = (ROOT / "web" / "address").read_text().strip()
+CONF = ROOT / "nginx" / NAME
 PART = re.compile(r"^[ \t]*# BEGIN imogene$.*?^[ \t]*# END imogene\n", re.S | re.M)
+REDIRECT = re.compile(r"^[ \t]*location / \{\s*return 302 https://apps\.athenadecisions\.com/imogene\$request_uri;\s*\}\n", re.M)
 
 
 def bare(text: str) -> str:
@@ -36,11 +38,11 @@ def servers(text: str) -> list[tuple[int, int]]:
 
 def install(site: str, conf: str) -> str:
     part = PART.search(conf)
-    assert part, "the markers are missing from the location file"
-    site = PART.sub("", site)
+    assert part, f"the markers are missing from {CONF.name}"
+    site = REDIRECT.sub("", PART.sub("", site))
     plain = bare(site)
-    if re.search(r"location[^{]*/imogene", plain):
-        raise SystemExit("This site already has a location for /imogene, outside the markers. Remove it, then run this again.")
+    if re.search(r"\blocation\s+/\s*\{", plain):
+        raise SystemExit("This site already says where / leads, outside the markers. Remove that, then run this again.")
     blocks = [
         end
         for start, end in servers(plain)

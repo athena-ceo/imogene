@@ -2,7 +2,7 @@
 # Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 #
 # Everything routine about running Imogene: ./imogene.sh <command> [dev|prod]
-# dev is this computer, with the code read as it changes; prod is what the server at apps.athenadecisions.com runs.
+# dev is this computer, with the code read as it changes; prod is what the public server runs, at the address in web/address.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -15,9 +15,9 @@ case "${1:-}" in dev|prod) ENVIRON="$1"; shift ;; esac
 WEB="http://localhost:${WEB_PORT:-3070}"
 if [ "$ENVIRON" = prod ]; then
   COMPOSE="docker compose -p imogene -f docker-compose.server.yml"
-  WEB="$WEB/imogene"
   API="$WEB/api"
-  SITE="https://apps.athenadecisions.com/imogene"
+  ADDRESS="$(cat web/address)"
+  SITE="https://$ADDRESS"
 else
   COMPOSE="docker compose -p imogene-dev -f docker-compose.dev.yml"
   API="http://localhost:${SERVER_PORT:-8070}/api"
@@ -87,7 +87,7 @@ case "$CMD" in
     $COMPOSE up -d --build --wait --remove-orphans && health && urls ;;
   nginx)  # on the server: our part of the site's nginx file, checked before it is used, and taken back if it is wrong
     only prod " prod"
-    site="$(readlink -f "${NGINX_SITE:-/etc/nginx/sites-enabled/apps.athenadecisions.com}")"
+    site="$(readlink -f "${NGINX_SITE:-/etc/nginx/sites-enabled/$ADDRESS}")"
     [ -f "$site" ] || { echo "No nginx file at $site: set NGINX_SITE to the site's file."; exit 1; }
     old="backups/nginx-$(date +%Y-%m-%d-%H%M%S).conf"
     sudo cat "$site" > "$old"
@@ -126,7 +126,7 @@ case "$CMD" in
   gate                 the tests that draw, on the last commit; every push runs them first
 
   deploy prod          on the server: pull, back up, rebuild, restart, check
-  nginx prod           on the server: add /imogene/ to the site, once
+  nginx prod           on the server: send the public address to Imogene, once
   rollback prod        on the server: back to the build the last deploy replaced
 EOF
   ;;
