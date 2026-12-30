@@ -243,6 +243,7 @@ test('hunters who are on their way are announced, and their family is not taken 
 test('where nobody hunts, hunters are brought ashore, from the air or from among the animals', async ({ page }) => {
   await keeper(page);
   await open(page);
+  await expect(who(page)).toBeVisible(); // the buttons are looked for once, and come with it
   for (const grazes of await words(who(page), 'Grazes').all()) await grazes.click();
   await words(who(page), 'Put them ashore').click();
   await lives(page, 300);

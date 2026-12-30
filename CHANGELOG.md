@@ -30,6 +30,7 @@
   a wound. The wounded are slower, limp, and are hunted first; a wound closes sooner when they keep still, and healing burns energy. Pain is an
   eleventh sense, which any formula may come to listen to: nobody is born listening to it. Hunters lasted on 12 trial islands out of 12. Life on
   every island begins again (migration 0024). The guide credits Meritxell Genovart and her colleagues.
+- The test of bringing hunters ashore waits for its dialog before it looks for the buttons in it: on GitHub it could look too early.
 
 ### 2026-12-29
 
