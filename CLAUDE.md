@@ -19,6 +19,11 @@ Specific to Imogene:
 - **This repository is public.** Nothing goes in that is someone else's copyright (papers, third-party code without a
   licence), a secret, or a personal photo.
 - **`original/` is read-only history.** Never edit, reformat or build on those files in place.
+- **Commits are free here; pushes wait for Harley's go** (Harley, 2026-12-30). Tested work may be committed without
+  asking, and commits may stack up. A push is slow, so it happens only when Harley says so; "push the latest", or words
+  like it, covers every commit that is waiting, with no need to name a branch or a commit. This replaces the commit and
+  push rule in `general.md`, for this project only. Deploying, writing to production and deleting Harley's data still
+  need a go-ahead each time.
 - **The backlog and the issues are private** (Harley, 2026-12-22): they are the GitHub Issues of
   `athena-ceo/imogene-backlog`. Open none in this public repository, and do not copy theirs into it. A problem found
   and not fixed at once, an idea put off and a question for Harley each get one there; close it when it is done.

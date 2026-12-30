@@ -6,6 +6,7 @@
 
 ### 2026-12-30
 
+- In this project, tested work may be committed without asking, and a push waits for Harley's go (`CLAUDE.md`).
 - **« What is Imogene? » is the first thing on the opening page** (Harley: « for people who just arrive and don't understand what's going on »). It
   leads to the guide's opening page, and goes once one has kept an image.
 - **Living reefs** (Harley: « I like the silica objects. How can we connect them to creatures on the island? »). Skeletons of silica, after an
