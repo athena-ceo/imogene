@@ -303,7 +303,7 @@ test('where nobody hunts, hunters are brought ashore, from the air or from among
     scenes.push = () => 0;
   });
   const bring = words(page, 'Bring hunters ashore');
-  await expect(page.locator('.when')).toHaveText(/ grazers, 0 hunters$/);
+  await expect(page.locator('.when')).toHaveText(/ grazers, 0 hunters( · |$)/);
   await expect(words(page, 'See a hunt')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /has not come ashore yet$/ })).toHaveCount(0);
   const chosen = async (): Promise<void> => {
@@ -335,7 +335,7 @@ test('where nobody hunts, hunters are brought ashore, from the air or from among
   await expect.poll(async () => (await known(page)).landings.length).toBe(7);
   expect((await known(page)).landings.at(-1).genes[0]).toBeGreaterThan(0.65);
   await lives(page, await page.evaluate(() => living.chronicle.now + 100));
-  await expect(page.locator('.when')).toHaveText(/, [1-9]\d* hunters?$/);
+  await expect(page.locator('.when')).toHaveText(/, [1-9]\d* hunters?( · |$)/);
   await expect(bring).toHaveCount(0);
 });
 
