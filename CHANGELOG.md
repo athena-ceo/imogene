@@ -14,6 +14,7 @@
     history of the island has a strip for them. Only the button of what one is looking at is highlighted.
   - The sea brings another one every 1,500 steps, however many there are. Reefs then lasted on 24 trial islands out of 24, against 18 without.
     Hunters were alive at the end on 21 (22 without), and on 23 of the same islands without any reef: no more than chance would do.
+  - No spine grows where it would lie on the ground or run into it: on 17 of 24 it did, and looked like a lump at the foot.
   - Life on every island begins again with them (migration 0025); the land and the menagerie stay. The guide has a step and a section.
 - **A hunter eats what it has caught** (Harley: « The hunter doesn't seem to consume its prey after the hunt »). It stays at its prey, which
   dwindles, for as long as the meal is large; it used to have all of its energy at once and walk off.

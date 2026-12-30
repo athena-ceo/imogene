@@ -127,6 +127,13 @@ export function grown(g: Genome): Skeleton {
     return tiles[i]!.corners.reduce((a, k) => (bright(k) > bright(a) ? k : a));
   };
 
+  const foot = usable.reduce((m, i) => Math.min(m, ...tiles[i]!.corners.map((k) => corners[k]!.p[1])), Infinity);
+  /** Whether a spine there would lie on the ground, or run into it. */
+  const grounded = (k: number): boolean => {
+    const { p, n: out } = corners[k]!;
+    return p[1] + Math.min(0, out[1] * 1.3 * g.length) < foot + 0.15;
+  };
+
   let step = 0;
   const edge = new Set<number>();
   const put = (i: number): void => {
@@ -177,7 +184,7 @@ export function grown(g: Genome): Skeleton {
       if (g.spines > 0)
         for (const i of usable) {
           const strong = signal.at(i);
-          if (built[i]! < 0 || step - built[i]! < 3 || spined[i] || strong < 0.45 || standing(i) < 3) continue;
+          if (built[i]! < 0 || step - built[i]! < 3 || spined[i] || strong < 0.45 || standing(i) < 3 || grounded(brightest(i))) continue;
           if (c() > g.spines * strong ** 3 || crowded(i, Math.round(g.reach)) || !pay(i, COST.spine * Math.min(1, g.silica - 1))) continue;
           spined[i] = 1;
           spines.push({ i, c: brightest(i), born: step, strong: 0.65 + 0.35 * strong, way: [0, 0, 0] });

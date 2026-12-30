@@ -44,6 +44,14 @@ describe('a skeleton', () => {
     for (const i of has) for (const j of tiles[i]!.near) for (const k of [j, ...tiles[j]!.near]) expect(k !== i && has.has(k)).toBe(false);
   });
 
+  test('stands on its tiles, never on a spine', () => {
+    for (let id = 1; id <= 12; id++) {
+      const { kind, position } = laced(grown(reef([id], 0.4, 0.7)), { rings: 4, sides: 10 });
+      const lowest = (spine: number): number => position.reduce((m, y, k) => (k % 3 === 1 && kind[((k - 1) / 3) * 2] === spine ? Math.min(m, y) : m), Infinity);
+      expect(lowest(1)).toBeGreaterThan(lowest(0) + 0.05);
+    }
+  });
+
   test('is one surface of real points, coarser from afar, and the same for the same genes', () => {
     for (const s of firsts) {
       const [near, far] = [laced(s, { rings: 5, sides: 14 }), laced(s, { rings: 3, sides: 6 })];
