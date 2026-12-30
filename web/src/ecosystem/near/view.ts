@@ -37,6 +37,9 @@ type Flight = { far: number; polar: number; turn: number | null };
 export type Where = { isle: Isle; worn: Readonly<Record<Role, Image>>; country?: Country };
 export type Asked = { onPick: (id: number | null, spot: { x: number; y: number } | null) => void; onRise: () => void; onFall: (spot: { x: number; y: number }) => void; onLost: () => void };
 
+const FOOT = 0.07; // what is written covers the foot of the screen, when nothing more does
+export type Covered = { right: number; bottom: number };
+
 export class View {
   readonly camera: THREE.PerspectiveCamera;
   readonly controls: OrbitControls;
@@ -373,19 +376,31 @@ export class View {
     return false;
   }
 
+  private shift = { x: 0, y: FOOT }; // shares of the screen
+  /** So many more pixels are covered at the right than at the left, and at the bottom than at the top: the middle of the picture
+   * moves to the middle of the rest. */
+  covered: Covered = { right: 0, bottom: 0 };
   private resize = (): void => {
     this.setting.resize(innerWidth, innerHeight, this.ratio);
     this.camera.aspect = innerWidth / innerHeight;
     this.camera.fov = this.camera.aspect < 0.8 ? 66 : 48;
-    // what is written covers the foot of the screen
-    this.camera.setViewOffset(innerWidth, innerHeight, 0, Math.round(innerHeight * 0.07), innerWidth, innerHeight);
-    this.camera.updateProjectionMatrix();
+    this.centre();
   };
+  private centre(): void {
+    this.camera.setViewOffset(innerWidth, innerHeight, Math.round(innerWidth * this.shift.x), Math.round(innerHeight * this.shift.y), innerWidth, innerHeight);
+    this.camera.updateProjectionMatrix();
+  }
 
   /** One image, so many seconds after the last. */
   moment(dt: number): void {
     this.time += dt;
     this.follow(dt);
+    const [x, y] = [this.covered.right / 2 / innerWidth - this.shift.x, (this.covered.bottom ? this.covered.bottom / 2 / innerHeight : FOOT) - this.shift.y];
+    if (Math.abs(x) + Math.abs(y) > 0.0005) {
+      const share = Math.min(1, dt * 5);
+      this.shift = { x: this.shift.x + x * share, y: this.shift.y + y * share };
+      this.centre();
+    }
     this.controls.update(dt);
     const { position } = this.camera;
     position.y = Math.max(position.y, this.range.ground(position.x, position.z) + 0.35, 0.5);

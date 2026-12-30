@@ -8,16 +8,20 @@ import { alike, clamp, flesh, G, type Genome, leaves, mass, narrow, reach, signe
 import type { Country } from './country';
 import { EVERY, Ground, type Season, WIDE } from './ground';
 import { LAWS, type Laws } from './laws';
+import { BORN_WITH, lately, type Mind, moved, taught, type Thinking } from './mind';
 
+/** What a child inherits. */
+export type Heir = { genes: Genome; mind: Mind };
 export type Animal = {
   id: number; parent: number; generation: number; genes: Genome; kind: number; line: number;
   x: number; y: number; hx: number; hy: number; // where it is, and which way it faces
   wx: number; wy: number; pace: number; // which way it wishes to go, and how fast
   kin: number; // how many of its line are near
   store: number; // matter it can burn; its body is `mass` more
-  age: number; span: number; busy: number; alive: boolean; unborn: Genome | null;
+  age: number; span: number; busy: number; alive: boolean; unborn: Heir | null;
   // what its genes are worth, worked out once at birth
   born: number; // the step it was born in
+  mind: Mind; memory: number[]; tired: number; hurt: number; // how it decides, what its senses have got used to, how out of breath it is, and how badly wounded
   // what it is doing, for whoever watches: nothing here depends on it
   mood: Mood; about: number; // and the one it is about, if there is one
   mass: number; top: number; sight: number; edge: number; leaves: number; flesh: number; burn: number; wide: number;
@@ -26,7 +30,7 @@ export type Animal = {
 export type Mood = 'wander' | 'graze' | 'feed' | 'herd' | 'flee' | 'hunt' | 'rest';
 /** What happened in the last step, for whoever watches. */
 export type Event =
-  | { what: 'strike'; by: number; on: number; hit: boolean }
+  | { what: 'strike'; by: number; on: number; hit: boolean; wounds: boolean }
   | { what: 'birth'; id: number; of: number }
   | { what: 'death'; id: number; animal: Animal; eaten: boolean };
 /** Animals that look alike, because they have not grown far from the first of them. A new kind descends from another, or
@@ -67,14 +71,17 @@ export class Ecosystem {
     this.ground = new Ground(seed, this.laws, country);
   }
 
+  /** What each felt when it last thought, only where someone watches. Nothing that lives depends on it, and it is not kept. */
+  thoughts: Map<number, Thinking> | null = null;
+
   save(): Moment {
     const { tick, kills, births, next, nextKind } = this;
-    return { tick, kills, births, next, nextKind, kinds: [...this.kinds.values()], animals: this.animals.map((a) => ({ ...a })), season: this.ground.save() };
+    return { tick, kills, births, next, nextKind, kinds: [...this.kinds.values()], animals: this.animals.map(apart), season: this.ground.save() };
   }
 
   /** The same island at a moment it was saved. What is lived from there changes nothing in what was saved. */
   restore({ animals, season, kinds, ...counts }: Moment): this {
-    Object.assign(this, counts, { animals: animals.map((a) => ({ ...a })), kinds: new Map(kinds.map((k) => [k.id, k])) });
+    Object.assign(this, counts, { animals: animals.map(apart), kinds: new Map(kinds.map((k) => [k.id, k])) });
     this.ground.restore(season);
     return this;
   }
@@ -113,7 +120,7 @@ export class Ecosystem {
       const [dx, dy] = away(c);
       const far = c() * SPREAD;
       const [ax, ay] = this.ground.dry(x + dx * far, y + dy * far) ? [x + dx * far, y + dy * far] : [x, y];
-      this.animals.push(this.birth(own, ax, ay, mass(own), null, kind, c));
+      this.animals.push(this.birth({ genes: own, mind: BORN_WITH }, ax, ay, mass(own), null, kind, c));
     }
   }
 
@@ -135,7 +142,8 @@ export class Ecosystem {
   private settle(): void {
     this.ground.settle();
     for (const a of this.animals) {
-      for (const n of ['hx', 'hy', 'wx', 'wy', 'pace', 'store'] as const) a[n] = Math.fround(a[n]);
+      for (const n of ['hx', 'hy', 'wx', 'wy', 'pace', 'store', 'tired', 'hurt'] as const) a[n] = Math.fround(a[n]);
+      a.memory = a.memory.map(Math.fround);
       for (const n of ['x', 'y'] as const) {
         const v = Math.fround(a[n]);
         a[n] = Math.floor(v) === Math.floor(a[n]) ? v : Math.fround(v - 1 / 65536); // it stays where it stands
@@ -147,12 +155,12 @@ export class Ecosystem {
     for (const k of this.kinds.keys()) if (!needed.has(k)) this.kinds.delete(k);
   }
 
-  private birth(genes: Genome, x: number, y: number, store: number, parent: Animal | null, kind: Kind, c: Chance): Animal {
+  private birth({ genes, mind }: Heir, x: number, y: number, store: number, parent: Animal | null, kind: Kind, c: Chance): Animal {
     const m = mass(genes);
     const slow = Math.sqrt(Math.sqrt(m)); // the larger, the slower it lives (Kleiber 1932)
     const [hx, hy] = away(c);
     return {
-      id: this.next++, parent: parent?.id ?? 0, generation: parent ? parent.generation + 1 : 0, genes, kind: kind.id, line: kind.line, x, y, hx, hy, wx: hx, wy: hy, pace: 0.3, kin: 0, store, age: 0, busy: 0, alive: true, unborn: null, born: this.tick, mood: 'wander', about: 0,
+      id: this.next++, parent: parent?.id ?? 0, generation: parent ? parent.generation + 1 : 0, genes, kind: kind.id, line: kind.line, x, y, hx, hy, wx: hx, wy: hy, pace: 0.3, kin: 0, store, age: 0, busy: 0, alive: true, unborn: null, born: this.tick, mood: 'wander', about: 0, mind, memory: [], tired: 0, hurt: 0,
       span: Math.floor(this.laws.span * slow * (0.7 + 0.6 * c())), mass: m, wide: Math.min(AROUND.length, Math.round(2 * m)), top: topSpeed(genes) * slow, sight: reach(genes), edge: narrow(genes),
       leaves: leaves(genes) * this.laws.fromLeaves, flesh: flesh(genes) * this.laws.fromFlesh, burn: this.laws.burn * (m / slow) * (1 + this.laws.seeing * sq(genes[G.sight]!)),
     };
@@ -218,7 +226,7 @@ export class Ecosystem {
     // the best prey: a good meal, near, and on its own
     for (const b of seen) {
       const d = Math.sqrt(sq(b.x - a.x) + sq(b.y - a.y)) + 1e-9;
-      const worth = ((Math.min(b.mass + b.store, laws.full * a.mass - a.store) * a.flesh) / (d + 3) / this.crowd(b)) * (1 - laws.heeds * (1 - this.plain(b, ground.at(b.x, b.y), b.pace)));
+      const worth = ((Math.min(b.mass + b.store, laws.full * a.mass - a.store) * a.flesh) / (d + 3) / this.crowd(b)) * (1 - laws.heeds * (1 - this.plain(b, ground.at(b.x, b.y), b.pace))) * (1 + laws.picks * b.hurt);
       if (worth > best) [best, prey, far] = [worth, b, d];
     }
     // the best leaves, or remains, among a few places it can see
@@ -232,10 +240,18 @@ export class Ecosystem {
       const worth = this.lure(a, ground.at(x, y)) / (d + 2);
       if (worth > food) [food, tx, ty] = [worth, ux, uy];
     }
+    const at = ground.at(a.x, a.y);
+    const [eat, hunt, flee, herd, rest] = laws.minds
+      ? moved(a.mind, {
+          hunger: hungry, danger: clamp(afraid * 3), prey: clamp(best * 3), food: clamp(Math.max(here, food * 3)), company: kin / (kin + 4), tired: a.tired, age: a.age / a.span,
+          hidden: 1 - this.plain(a, at, 0), sheltered: ground.thicket[at] ? 1 : 0, ripe: a.age < GROWN ? 0 : clamp(a.store / a.mass / 2), hurt: a.hurt,
+        }, a.memory) as [number, number, number, number, number]
+      : [hungry, 1, 1, 1, 0];
+    if (laws.minds) this.thoughts?.set(a.id, lately());
     let [wx, wy] = [a.hx * 0.35, a.hy * 0.35];
     let pace = 0.35;
     a.mood = a.busy ? 'rest' : 'wander';
-    if (prey && best > food * 0.5) {
+    if (prey && best * hunt > food * 0.5) {
       a.mood = 'hunt';
       a.about = prey.id;
       if (far < this.laws.touch) return this.strike(a, prey, c);
@@ -243,15 +259,15 @@ export class Ecosystem {
       wy += ((prey.y - a.y) / far) * 2;
       pace = 1;
     } else {
-      wx += tx * hungry * 1.5;
-      wy += ty * hungry * 1.5;
+      wx += tx * eat * 1.5;
+      wy += ty * eat * 1.5;
       if (!tx && !ty && here > 0.1) {
         pace = 0.08; // it stays where it eats well
         a.mood = a.leaves > a.flesh ? 'graze' : 'feed';
       }
     }
     if (kin && laws.herding) {
-      const much = 1.2 * (afraid ? laws.alarm : laws.ease); // a herd closes up when a hunter comes (Hamilton 1971)
+      const much = herd * 1.2 * (afraid ? laws.alarm : laws.ease); // a herd closes up when a hunter comes (Hamilton 1971)
       const [apart, along, together] = [g[G.apart]! * 2.4, signed(g[G.along]!) * much, signed(g[G.together]!) * much];
       const [m, w] = [Math.sqrt(mx * mx + my * my) + 1e-9, Math.sqrt(gx * gx + gy * gy) + 1e-9];
       const off = clamp((m / kin - laws.loose) / 3); // nobody hurries to where it already is
@@ -263,7 +279,7 @@ export class Ecosystem {
     }
     if (afraid) {
       const w = Math.sqrt(fx * fx + fy * fy) + 1e-9;
-      const fear = g[G.fear]! * 5;
+      const fear = g[G.fear]! * 5 * flee;
       wx += (fx / w) * fear;
       wy += (fy / w) * fear;
       pace = Math.max(pace, Math.min(1, fear / 2));
@@ -279,7 +295,8 @@ export class Ecosystem {
     const w = Math.sqrt(wx * wx + wy * wy) + 1e-9;
     a.wx = wx / w;
     a.wy = wy / w;
-    a.pace = pace;
+    a.pace = pace * (1 - clamp(rest));
+    if (rest > 0.5 && a.mood !== 'flee') a.mood = 'rest';
   }
 
   /** The part it can use of the plants of a place. Sand, meadow and rock each have their own, and nobody is at home on all:
@@ -315,8 +332,12 @@ export class Ecosystem {
   private strike(a: Animal, b: Animal, c: Chance): void {
     const covered = this.ground.thicket[this.ground.at(b.x, b.y)] ? 0.35 : 1;
     a.pace = 0;
-    const hit = c() <= (this.laws.aim * covered * a.mass) / (a.mass + 0.6 * b.mass) / this.crowd(b);
-    this.events.push({ what: 'strike', by: a.id, on: b.id, hit });
+    const aim = (this.laws.aim * covered * a.mass) / (a.mass + 0.6 * b.mass) / this.crowd(b);
+    const by = c() / aim; // up to 1 it kills, and a little further off it wounds
+    const wounds = this.laws.wounding && by > 1 && by <= 1 + this.laws.grazes;
+    if (wounds) b.hurt = Math.min(1, b.hurt + this.laws.gash * (0.5 + c()));
+    const hit = by <= 1 || b.hurt >= 1;
+    this.events.push({ what: 'strike', by: a.id, on: b.id, hit, wounds: wounds && !hit });
     if (!hit) {
       a.busy = 10; // it missed, and has to get its breath back
       return;
@@ -338,7 +359,8 @@ export class Ecosystem {
     let [hx, hy] = [a.hx + a.wx * 0.3, a.hy + a.wy * 0.3];
     const w = Math.sqrt(hx * hx + hy * hy) + 1e-9;
     [hx, hy] = [hx / w, hy / w];
-    const v = a.top * a.pace;
+    const v = a.top * a.pace * (1 - this.laws.tires * a.tired) * (1 - this.laws.lames * a.hurt);
+    a.tired = clamp(a.tired + this.laws.winded * sq(a.pace) - this.laws.breath * sq(1 - a.pace));
     if (ground.dry(a.x + hx * v, a.y + hy * v)) {
       a.x += hx * v;
       a.y += hy * v;
@@ -346,7 +368,9 @@ export class Ecosystem {
     [a.hx, a.hy] = [hx, hy];
     const k = ground.at(a.x, a.y);
     // burn
-    const cost = Math.min(a.store, a.burn * (1 + this.laws.ills * a.kin) + this.laws.work * a.mass * v * v);
+    const healed = Math.min(a.hurt, this.laws.heals * sq(1 - a.pace)); // the stiller, the sooner
+    a.hurt -= healed;
+    const cost = Math.min(a.store, a.burn * (1 + this.laws.ills * a.kin) + this.laws.work * a.mass * v * v + this.laws.mending * a.mass * healed);
     a.store -= cost;
     ground.soil[k] = ground.soil[k]! + cost;
     a.age++;
@@ -375,8 +399,13 @@ export class Ecosystem {
    * smallest would always be the first one could afford, and size would never be a choice. */
   private breed(a: Animal, c: Chance, born: Animal[]): void {
     if (a.age < GROWN || a.store < a.mass) return;
-    a.unborn ??= young(a.genes, c() < MATING ? (this.mate(a)?.genes ?? null) : null, c, this.laws.often, this.laws.far);
-    const genes = a.unborn;
+    if (!a.unborn) {
+      const other = c() < MATING ? this.mate(a) : null;
+      const { often, far, rethinks } = this.laws;
+      a.unborn = { genes: young(a.genes, other?.genes ?? null, c, often, far), mind: taught(a.mind, other?.mind ?? null, c, rethinks, far) };
+    }
+    const heir = a.unborn;
+    const { genes } = heir;
     const m = mass(genes);
     const gift = m * (0.5 + 0.6 * genes[G.gift]!);
     const needs = m + gift + 0.2 * a.mass;
@@ -385,7 +414,7 @@ export class Ecosystem {
     a.unborn = null;
     a.store -= m + gift;
     this.births++;
-    const child = this.birth(genes, a.x, a.y, gift, a, this.kindOf(genes, a), c);
+    const child = this.birth(heir, a.x, a.y, gift, a, this.kindOf(genes, a), c);
     this.events.push({ what: 'birth', id: child.id, of: a.id });
     born.push(child);
   }
@@ -402,6 +431,9 @@ export const unblended = (g: Genome, ground: Ground, k: number, woven: number): 
 
 /** They herd with, breed with and spare only their own. */
 export const ofAKind = (a: Animal, b: Animal): boolean => a.line === b.line && alike(a.genes, b.genes);
+
+/** One that goes on by itself: its memory is the only part of it that is written over. */
+const apart = (a: Animal): Animal => ({ ...a, memory: [...a.memory] });
 
 /** Some direction, all as likely. */
 function away(c: Chance): [number, number] {

@@ -17,6 +17,7 @@ import { Link, Picture, Trouble, Waiting, useWork } from '../pieces';
 import { type Place, type Settling, cameFrom } from '../place';
 import { paint } from '../studio';
 import { useWords } from '../words';
+import { Mind } from './Mind';
 
 const MOST = 8; // creatures that come ashore together
 const PROPOSED = 6;
@@ -46,20 +47,20 @@ export function Life({ alive, first, lands, open, onChosen, onBrought, children 
   const { busy, trouble, work } = useWork();
   const [living, stage, look, unseen] = useLiving(alive);
   const [settlers, setSettlers] = useState<Settler[]>([]);
-  const [choosing, setChoosing] = useState(false);
+  const [choosing, setChoosing] = useState<'any' | 'hunters' | null>(null); // who else may come ashore
   const [family, setFamily] = useState<number | null>(null); // whose card is open
   const [arrived, setArrived] = useState<string | null>(null); // who has just come back in another skin
   useEffect(() => {
     if (!alive || !living) return;
     setSettlers(alive.settlers);
-    setChoosing(!alive.past.landings.length);
+    setChoosing(alive.past.landings.length ? null : 'any');
     setFamily(alive.settlers.find((s) => s.line === open)?.line ?? null);
   }, [alive, living]); // eslint-disable-line
   const landed = useRef(false);
   useEffect(() => {
     if (!living || !first) return;
     const kind = alive!.kinds.find((k) => k.key === first);
-    if (!lands || !kind) return setChoosing(true);
+    if (!lands || !kind) return setChoosing('any');
     if (landed.current) return;
     landed.current = true;
     land([{ kind, hunts: lands === 'hunts' }], alive!.settlers);
@@ -67,6 +68,7 @@ export function Life({ alive, first, lands, open, onChosen, onBrought, children 
   }, [living, first]); // eslint-disable-line
   const faces = useFaces(living, alive);
   const [small, setSmall] = useState(() => innerWidth < NARROW); // on a phone it would hide what one came to see
+  const [inside, setInside] = useState(false); // its mind is open, and stays so from one animal to the next
   const strip = useRef<HTMLCanvasElement>(null);
   const of = (line: number): Settler | undefined => settlers.find((s) => s.line === line);
   /** Two families of one creature are told apart by what they came in. */
@@ -87,14 +89,14 @@ export function Life({ alive, first, lands, open, onChosen, onBrought, children 
     if (!living) return;
     const key = (e: KeyboardEvent): void => {
       if ((e.target as HTMLElement).closest('button,input,a')) return;
-      const does = { ' ': living.play, Escape: living.rise, ArrowLeft: living.earlier }[e.key];
+      const does = { ' ': living.play, Escape: inside ? () => setInside(false) : living.rise, ArrowLeft: living.earlier }[e.key];
       if (!does) return;
       e.preventDefault();
       does();
     };
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
-  }, [living]);
+  }, [living, inside]);
 
   // whoever is touched on the island is shown in place of the family
   useEffect(() => {
@@ -115,7 +117,7 @@ export function Life({ alive, first, lands, open, onChosen, onBrought, children 
     });
   };
   const shut = (): void => {
-    setChoosing(false);
+    setChoosing(null);
     onChosen?.();
   };
   const keep = (one: One): void =>
@@ -126,6 +128,8 @@ export function Life({ alive, first, lands, open, onChosen, onBrought, children 
 
   const census = look?.page?.census;
   const [grazers, hunters] = census ? [census.count.grazers + census.count.both, census.count.hunters] : [0, 0];
+  const late = !!look && !hunters && look.hunters; // they are on their way
+  const huntless = grazers > 0 && !hunters && !late; // with nobody to hunt, they would starve
   const lively = living && look && settlers.length > 0 && !choosing;
   const below = look?.there === 'below';
   const fashion = look && (fashions.findLast((f) => f.tick <= look.tick) ?? fashions[0]);
@@ -136,25 +140,26 @@ export function Life({ alive, first, lands, open, onChosen, onBrought, children 
       <div className="sea" ref={stage} />
       {children}
       <Trouble with={unseen ?? trouble} />
-      {living && choosing && alive && <Who kinds={alive.kinds} faces={faces} first={first} more={settlers.length > 0} onLand={(who) => land(who, settlers)} onShut={shut} busy={busy} />}
+      {living && choosing && alive && <Who kinds={alive.kinds} faces={faces} first={choosing === 'hunters' ? sharpest(alive.kinds)!.key : first} hunts={choosing === 'hunters'} more={settlers.length > 0} onLand={(who) => land(who, settlers)} onShut={shut} busy={busy} />}
       {lively && (
         <>
           <p className="when" role="status">
-            {look.now === 0 ? say.first : grazers + hunters === 0 ? say.empty : `${say.generation(Math.round(census!.generation))} · ${say.count(grazers, hunters)}`}
+            {look.now === 0 ? say.first : grazers + hunters === 0 ? say.empty : `${say.generation(Math.round(census!.generation))} · ${late ? say.huntersLater(grazers) : say.count(grazers, hunters)}`}
           </p>
           <div className="families" role="group" aria-label={say.families}>
             {settlers.map((s) => {
               const { line, name } = s;
               const n = census?.lines[line] ?? 0;
+              const awaited = !n && !look.ashore.includes(line);
               return (
-                <button key={line} aria-label={say.family(nameOf(line), n)} title={nameOf(line)} aria-pressed={line === family} disabled={!n} onClick={() => (setArrived(null), setFamily(line === family ? null : line))}>
+                <button key={line} className={awaited ? 'awaited' : undefined} aria-label={awaited ? say.awaited(nameOf(line)) : say.family(nameOf(line), n)} title={awaited ? say.awaited(nameOf(line)) : nameOf(line)} aria-pressed={line === family} disabled={!n} onClick={() => (setArrived(null), setFamily(line === family ? null : line))}>
                   <Face name={name} url={faces[faceOf(s)]} />
-                  {n}
+                  {awaited ? '…' : n}
                 </button>
               );
             })}
           </div>
-          {arrived && family === null && <Arrived name={arrived} onMore={() => setChoosing(true)} />}
+          {arrived && family === null && <Arrived name={arrived} onMore={() => setChoosing('any')} />}
           {family !== null && fashion ? (
             <Family fashions={fashions} at={fashion} name={nameOf(family)} first={of(family)!.skin} count={living.chronicle.page(fashion.tick)!.census} onShut={() => setFamily(null)}>
               {alive?.keeping && fashion.lead && fashion.skin.id !== of(family)!.skin.id && (
@@ -167,25 +172,31 @@ export function Life({ alive, first, lands, open, onChosen, onBrought, children 
               </button>
             </Family>
           ) : look.one ? <Followed look={look} living={living} small={small} onSmall={setSmall} name={nameOf(look.one.line)} old={old} onFamily={() => (living.leave(), setFamily(look.one!.line))}>
+              <button aria-pressed={inside} onClick={() => setInside(!inside)}>{say.mind.open}</button>
               {alive?.keeping && look.one.branched && (kept[look.one.kind] ? <Link to={kept[look.one.kind]!}>{say.kept}</Link> : <button disabled={busy} onClick={() => keep(look.one!)}>{say.keep}</button>)}
             </Followed> : !below && !arrived && <p className="hint">{look.there === 'coming' ? say.coming : say.touch}</p>}
+          {inside && look.one && family === null && <Mind one={look.one} onCover={living.beside} onShut={() => setInside(false)} />}
           <footer>
             <div className="acts">
               <button onClick={living.play}>{look.playing ? say.pause : say.play}</button>
-              <button className="go" disabled={!look.hunt} onClick={() => living.scene('hunt')}>
-                {say.hunt}
-              </button>
-              <button disabled={!look.birth} onClick={() => living.scene('birth')}>
-                {say.birth}
-              </button>
-              {below ? (
+              {huntless && (
+                <button className="go" onClick={() => setChoosing('hunters')}>
+                  {say.bringHunters}
+                </button>
+              )}
+              {look.hunt && (
+                <button className={huntless ? undefined : 'go'} onClick={() => living.scene('hunt')}>
+                  {say.hunt}
+                </button>
+              )}
+              {look.birth && <button onClick={() => living.scene('birth')}>{say.birth}</button>}
+              {below && (
                 <>
                   <button onClick={living.earlier}>{say.earlier}</button>
                   <button onClick={living.rise}>{say.up}</button>
                 </>
-              ) : (
-                <button onClick={() => setChoosing(true)}>{say.more}</button>
               )}
+              <button onClick={() => setChoosing('any')}>{say.more}</button>
               <Tempo key={String(below)} living={living} where={below ? 'below' : 'above'} />
               {!fashions.length && (
                 <p className="key">
@@ -262,9 +273,10 @@ function Arrived({ name, onMore }: { name: string; onMore: () => void }) {
   );
 }
 
+const SHOWS = 0.05; // less than this of a wound is as good as healed
 function Followed({ look: { one }, living, small, onSmall, name, old, onFamily, children }: { look: Look; living: Living; small: boolean; onSmall: (on: boolean) => void; name: string; old: boolean; onFamily: () => void; children: React.ReactNode }) {
   const say = useWords().life;
-  const { diet, doing, lived, generation, other, young, parent } = one!;
+  const { diet, doing, lived, hurt, generation, other, young, parent } = one!;
   return (
     <section className={`one${small ? ' small' : ''}`}>
       <button className="fold" aria-expanded={!small} onClick={() => onSmall(!small)}>
@@ -277,6 +289,7 @@ function Followed({ look: { one }, living, small, onSmall, name, old, onFamily, 
           <p>{say.of(name, generation)}</p>
           {old && <p>{say.oldWhy}</p>}
           <p>{say.lived(lived)}</p>
+          {hurt > SHOWS && <p>{say.hurt(hurt > 0.5)}</p>}
           <div>
             {other && <button onClick={living.about}>{say[other]}</button>}
             {young && <button onClick={living.young}>{say.young}</button>}
@@ -299,13 +312,16 @@ function Face({ name, url }: { name: string; url?: string }) {
   );
 }
 
+/** The one with the sharpest teeth. */
+const sharpest = (kinds: Kind[]): Kind | undefined => kinds.toSorted((a, b) => b.genes.mouth.bite - a.genes.mouth.bite)[0];
+
 /** Which creatures come ashore. Some are proposed: the latest, of which the one with the sharpest teeth hunts. */
-function Who({ kinds, faces, first, more, busy, onLand, onShut }: { kinds: Kind[]; faces: Record<string, string>; first: string | null; more: boolean; busy: boolean; onLand: (who: { kind: Kind; hunts: boolean }[]) => void; onShut: () => void }) {
+function Who({ kinds, faces, first, hunts, more, busy, onLand, onShut }: { kinds: Kind[]; faces: Record<string, string>; first: string | null; hunts: boolean; more: boolean; busy: boolean; onLand: (who: { kind: Kind; hunts: boolean }[]) => void; onShut: () => void }) {
   const say = useWords().life;
   const [chosen, setChosen] = useState<Record<string, Settling>>(() => {
-    if (first) return { [first]: 'grazes' };
+    if (first) return { [first]: hunts ? 'hunts' : 'grazes' };
     const some = more ? [] : kinds.slice(-PROPOSED);
-    const [hunter] = some.toSorted((a, b) => b.genes.mouth.bite - a.genes.mouth.bite);
+    const hunter = sharpest(some);
     return Object.fromEntries(some.map((k) => [k.key, k === hunter ? 'hunts' : 'grazes']));
   });
   const many = Object.keys(chosen).length;

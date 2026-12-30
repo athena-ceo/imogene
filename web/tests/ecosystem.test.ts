@@ -98,13 +98,17 @@ describe('families', () => {
   });
 
   test('two families that eat the plants of different grounds share the island: each lives on its own', () => {
-    const e = lived(1, 5000, {}, [coming(1, 1, { taste: 0.5 }), coming(2, 1, { taste: 0.14 })]);
-    const ground = (line: number): number => {
-      const its = e.animals.filter((a) => a.line === line).map((a) => country.hue[Math.floor(a.y) * WIDE + Math.floor(a.x)]!);
-      expect(its.length).toBeGreaterThan(20);
-      return its.reduce((x, y) => x + y) / its.length;
-    };
-    expect(ground(2)).toBeLessThan(ground(1) - 0.1);
+    // one island alone may go another way, so three are looked at together
+    const apart = [1, 2, 3].map((seed) => {
+      const e = lived(seed, 5000, {}, [coming(1, 1, { taste: 0.5 }), coming(2, 1, { taste: 0.14 })]);
+      const ground = (line: number): number => {
+        const its = e.animals.filter((a) => a.line === line).map((a) => country.hue[Math.floor(a.y) * WIDE + Math.floor(a.x)]!);
+        expect(its.length).toBeGreaterThan(20);
+        return its.reduce((x, y) => x + y) / its.length;
+      };
+      return ground(1) - ground(2);
+    });
+    expect(apart.reduce((x, y) => x + y) / 3).toBeGreaterThan(0.1);
   });
 
   test('the parasites of a crowd of its own line cost it: it stays less numerous than without them', () => {

@@ -4,9 +4,9 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import founders from '../src/creatures/founders.json';
 import type { Creature } from '../src/creatures/genes';
 import { grow } from '../src/creatures/growth';
-import { CHAPTER, Chronicle, chapter, EACH, live, type Page, type Sight, worth } from '../src/ecosystem/chronicle';
+import { CHAPTER, Chronicle, chapter, EACH, live, type Mark, type Page, type Sight, worth } from '../src/ecosystem/chronicle';
 import { WIDE } from '../src/ecosystem/country';
-import { type Animal, Ecosystem, type Kind, type Moment } from '../src/ecosystem/ecosystem';
+import { type Animal, Ecosystem, type Kind, type Landing, type Moment } from '../src/ecosystem/ecosystem';
 import { G } from '../src/ecosystem/genes';
 import { Bodies, type Drift, type Eye, embody, traits } from '../src/ecosystem/near/bodies';
 import { coatOf, cut, type Look, lookOf, type Weaver } from '../src/ecosystem/near/coats';
@@ -131,6 +131,39 @@ test('the first hunters come once, however often they are nearly gone', () => {
   expect(c.marks).toEqual([{ what: 'hunters', tick: 1000 }]);
 });
 
+describe('a family that came to graze and turns to hunting', () => {
+  const marks = (seed: number, landings: Landing[], until: number): Mark[] => {
+    const c = new Chronicle();
+    for (const lived of live(new Ecosystem(seed, country, landings))) {
+      c.add(lived);
+      if (c.now >= until) break;
+    }
+    // found again from what was saved, a chapter at a time or not, nothing is said twice
+    for (const page of [...c.pages]) c.add({ page });
+    return c.marks.filter((m) => m.what === 'turned');
+  };
+
+  test.each([6, 8])('is told of once, by itself, on island %i', (seed) => {
+    const all = marks(seed, three().slice(0, 2), 4000);
+    expect(all.length).toBeGreaterThan(0);
+    const lines = all.map((m) => m.what === 'turned' && m.line);
+    expect(new Set(lines).size).toBe(lines.length);
+    for (const line of lines) expect([1, 2]).toContain(line);
+  });
+
+  test('is not one that came to hunt', () => {
+    for (const seed of [4, 7]) expect(marks(seed, three(), 5000).some((m) => m.what === 'turned' && m.line === 3)).toBe(false);
+    expect(all.marks.some((m) => m.what === 'hunters')).toBe(true); // there were hunters to speak of
+  });
+
+  test('is told of again for another family, and not for the same', () => {
+    const c = new Chronicle();
+    const page = all.pages.at(-1)!;
+    for (const [tick, line] of [[1000, 1], [2000, 1], [3000, 2]] as const) c.add({ page: { ...page, tick, marks: [{ what: 'turned', tick, line }] } });
+    expect(c.marks).toEqual([{ what: 'turned', tick: 1000, line: 1 }, { what: 'turned', tick: 3000, line: 2 }]);
+  });
+});
+
 test('the scenes one is taken to did happen, then and to them', () => {
   const [hunts, births] = [all.scenes.filter((s) => s.what === 'hunt'), all.scenes.filter((s) => s.what === 'birth')];
   expect(births.length).toBeGreaterThan(50);
@@ -195,6 +228,20 @@ describe('a visit', () => {
     expect(tense).toEqual(new Set([false, true]));
     expect(up).toBeGreaterThan(0.1);
     expect(fallen).toBe(true);
+  });
+
+  test('one that is wounded limps, and others do not', async () => {
+    const down = async (hurt: number): Promise<number> => {
+      const v = await arrive(1000);
+      let most = 0;
+      while (v.tick < 1012) {
+        for (const a of v.island.animals) a.hurt = hurt;
+        v.advance(0.1);
+        for (const s of v.seen.values()) if (s.fallen < 0 && s.up === 0 && s.mood === 'wander') most = Math.max(most, s.bow);
+      }
+      return most;
+    };
+    expect(await down(0.9)).toBeGreaterThan((await down(0)) + 0.05);
   });
 
   test('shows a birth: a small one, beside its parent, that grows', async () => {

@@ -3,6 +3,7 @@
 // them everyone moves smoothly, so what is shown is a little behind what is known. Nothing here draws.
 import type { Animal, Ecosystem, Event, Kind, Moment, Mood } from '../ecosystem';
 import { clamp } from '../genes';
+import type { Thinking } from '../mind';
 
 export type Seen = {
   animal: Animal; mood: Mood; about: number;
@@ -13,13 +14,14 @@ export type Seen = {
   up: number; // how far off the ground, in a leap
 };
 type Stand = { animal: Animal; x: number; y: number; hx: number; hy: number; mood: Mood; about: number };
-type Step = { tick: number; where: Map<number, Stand>; events: Event[] };
+type Step = { tick: number; where: Map<number, Stand>; events: Event[]; thoughts: ReadonlyMap<number, Thinking> };
 type Manner = { phase: number; effort: number; bow: number };
 
 const LIES = 60; // steps a body stays to be seen
 const GROWS = 70;
 const NOD: Record<Mood, number> = { graze: 0.5, feed: 0.55, wander: 0, herd: 0, flee: -0.12, hunt: 0.1, rest: 0.12 };
 const KEEPS = 40; // steps between two moments that are kept
+const LIMP = 0.3; // how far a wounded one goes down as it walks, in radians: much more, and a low one has its head in the ground
 const BEATS = 2; // at most, in one step
 
 const stand = (animal: Animal): Stand => ({ animal, x: animal.x, y: animal.y, hx: animal.hx, hy: animal.hy, mood: animal.mood, about: animal.about });
@@ -46,6 +48,7 @@ export class Visit {
    * going back a little is quick. */
   constructor(readonly island: Ecosystem, tick: number, private stride: (a: Animal, kinds: ReadonlyMap<number, Kind>) => number, private keep: (m: Moment) => void = () => undefined) {
     this.wanted = Math.max(tick, island.tick + 1);
+    island.thoughts = new Map();
   }
 
   /** Lives on towards the moment that was asked for, for so many milliseconds at most. Whether it is there. */
@@ -71,6 +74,9 @@ export class Visit {
     return this.steps.slice(1).some((s) => s.events.some((e) => e.what === 'strike' && (e.by === id || e.on === id)));
   }
 
+  /** What it feels at the moment that is shown. */
+  thinking = (id: number): Thinking | undefined => this.steps[this.part < 0.5 ? 1 : 2]?.thoughts.get(id);
+
   private step(): void {
     for (const [id, k] of this.island.kinds) this.kinds.set(id, k);
     this.island.step();
@@ -81,7 +87,7 @@ export class Visit {
     const { tick, animals, events } = this.island;
     const where = new Map(animals.map((a) => [a.id, stand(a)]));
     for (const e of events) if (e.what === 'death') where.set(e.id, stand(e.animal));
-    this.steps.push({ tick, where, events });
+    this.steps.push({ tick, where, events, thoughts: new Map(this.island.thoughts) });
     if (this.steps.length > 4) this.steps.shift();
   }
 
@@ -120,8 +126,9 @@ export class Visit {
       const looks = mood.mood === 'graze' && Math.sin((this.tick + id * 7) * 0.4) > 0.75;
       manner.bow = toward(manner.bow, looks ? 0 : NOD[mood.mood], share);
       this.manners.set(id, manner);
+      const limps = LIMP * b.animal.hurt * manner.effort * Math.max(0, Math.sin(manner.phase * 2 * Math.PI)); // it goes down on one side of its beat
       this.seen.set(id, {
-        animal: b.animal, mood: mood.mood, about: mood.about, ...manner, fallen: -1, up: 0,
+        animal: b.animal, mood: mood.mood, about: mood.about, ...manner, bow: manner.bow + limps, fallen: -1, up: 0,
         x: through(a.x, b.x, c.x, d.x, t), y: through(a.y, b.y, c.y, d.y, t), hx: toward(b.hx, c.hx, t), hy: toward(b.hy, c.hy, t),
         grown: clamp((this.tick - b.animal.born) / GROWS),
       });

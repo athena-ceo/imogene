@@ -4,6 +4,33 @@
 
 ## [Unreleased]
 
+### 2026-12-30
+
+- **The animals of the island decide with formulas of their own** (Harley: « a boolean type with boolean operators and a set of boolean primitives
+  representing what we can detect in the environment »; « [(if (> hunger fatigue) 'eat 'sleep) for example] »). Each has five, one for each
+  urge: to eat, hunt, flee, herd and rest (`web/src/ecosystem/mind.ts`). A child gets each urge from one parent or the other, and now and then a
+  part of it changes. Life on every island begins again with them (migration 0023); the land and the menagerie stay.
+  - A formula listens to ten senses and to what each urge was a moment before. All urges pull at once: minds that chose one thing at a time lost
+    every hunter on 45 islands out of 45. `>`, `and`, `or` and `not` give a truth with a degree.
+  - Senses can notice change (Harley: « most of the sensing is actually of deltas in time rather than a current state »): `rising` is only
+    what grows, and a gene for each sense says how much it gets used to what stays the same. With change alone, hunters starve.
+  - Running makes an animal short of breath, and it runs slower until it gets it back. Hunters lasted on 12 trial islands out of 12.
+- **« Its mind »**, on the panel of an animal one follows, opens its brain beside it (`web/src/brain.ts`, `web/src/screens/Mind.tsx`): senses
+  of the world on one side, of its body below, its urges on the other, all swelling as it lives. A node on the way says what it does, and shows
+  the whole rule in plain words, condition first, with a name for the part it stands for (`web/src/telling.ts`). The guide has a step and a
+  section about it, with Valentino Braitenberg and Jerome Lettvin. On a phone it is a sheet at the foot of the screen, and the animal
+  stands in the middle of what stays in sight above it.
+- **Hunters that are missing are explained, and can be brought** (Harley: « there are no hunters left but there is a "See a hunt" button which
+  does nothing »). « See a hunt » and « See a birth » show only where there is one to see. Where nobody hunts, « Bring hunters ashore » opens
+  the choice of who comes, with the sharpest teeth already set to hunt; hunters still on their way are announced instead, and a family that
+  has not landed no longer looks like one that died out. « Put others ashore » is there among the animals too.
+- **The history says when a family of grazers turns to hunting** (`turned`, `web/src/ecosystem/chronicle.ts`), once for each. It already
+  happened by the drift of the diet gene, and nobody was told.
+- **Wounds** (Harley: « Is there any notion of "health" that is impacted by eating (or not), being hunted »). A strike that nearly kills leaves
+  a wound. The wounded are slower, limp, and are hunted first; a wound closes sooner when they keep still, and healing burns energy. Pain is an
+  eleventh sense, which any formula may come to listen to: nobody is born listening to it. Hunters lasted on 12 trial islands out of 12. Life on
+  every island begins again (migration 0024). The guide credits Meritxell Genovart and her colleagues.
+
 ### 2026-12-29
 
 - **The warm pond** (Harley: « a sea of named subformulas, reusable, that can be picked up like symbiotic bacteria in cells »). Parts of formulas

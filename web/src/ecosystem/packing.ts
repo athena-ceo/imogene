@@ -41,13 +41,13 @@ async function unpack(bytes: Uint8Array<ArrayBuffer>): Promise<[unknown, Float32
 const plain = <T extends { [k: string]: unknown }>(v: T): object => Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x instanceof Float64Array ? [...x] : x]));
 
 export const packed = ({ season, animals, kinds, ...counts }: Moment): Promise<Uint8Array<ArrayBuffer>> =>
-  pack({ ...counts, animals: animals.map(plain), kinds: kinds.map(plain) }, LAYERS.map((l) => season[l]));
+  pack({ ...counts, animals: animals.map((a) => ({ ...plain(a), unborn: a.unborn && plain(a.unborn) })), kinds: kinds.map(plain) }, LAYERS.map((l) => season[l]));
 export async function unpacked(bytes: Uint8Array<ArrayBuffer>): Promise<Moment> {
   const [words, lists] = await unpack(bytes);
   const { animals, kinds, ...counts } = words as Moment;
   return {
     ...counts,
-    animals: animals.map((a) => ({ ...a, genes: Float64Array.from(a.genes), unborn: a.unborn && Float64Array.from(a.unborn) })),
+    animals: animals.map((a) => ({ ...a, genes: Float64Array.from(a.genes), unborn: a.unborn && { ...a.unborn, genes: Float64Array.from(a.unborn.genes) } })),
     kinds: kinds.map((k) => ({ ...k, first: Float64Array.from(k.first) })),
     season: Object.fromEntries(LAYERS.map((l, i) => [l, lists[i]!])) as Moment['season'],
   };

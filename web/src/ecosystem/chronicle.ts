@@ -17,7 +17,7 @@ export type Sight = { tick: number; all: Float32Array; plant: Uint8Array };
 /** Something worth coming down for, and how many steps before it begins. */
 export type Scene = { what: 'hunt' | 'birth'; tick: number; who: number; x: number; y: number; lead: number };
 /** What changed the island for good. A line is all that descends from one creature that came ashore. */
-export type Mark = { what: 'ashore' | 'gone'; tick: number; line: number } | { what: 'hunters'; tick: number };
+export type Mark = { what: 'ashore' | 'gone' | 'turned'; tick: number; line: number } | { what: 'hunters'; tick: number };
 export type Page = { tick: number; census: Census; scenes: Scene[]; marks: Mark[] };
 /** `kinds` are those that most of a line has become, each with all it descends from, the first time that it is so. */
 export type Lived = { page: Page; sight: Sight; kinds: Kind[]; moment?: Moment };
@@ -26,13 +26,13 @@ const APART = 4; // metres around a scene in which few others are in the way
 const [CHASE, LONGEST] = [3, 45]; // metres run after a prey, and steps, for a hunt worth seeing
 const ROCK = 0.65; // the colour of the ground from which it is steep
 const BIRTH = 5;
-const SETTLED = 10; // hunters, before one says that there are some
+const SETTLED = 10; // hunters, before one says that there are some, or that a family of grazers has turned to hunting
 type Chase = { from: number; x: number; y: number };
 
 /** Lives an island on, a page at a time. */
 export function* live(e: Ecosystem): Generator<Lived, never> {
   const chases = new Map<number, Chase>();
-  let before = census(e);
+  let [before, hunted] = [census(e), hunting(e)];
   const told = new Set<number>();
   for (;;) {
     const best: Partial<Record<Scene['what'], Scene & { open: number }>> = {};
@@ -58,9 +58,9 @@ export function* live(e: Ecosystem): Generator<Lived, never> {
       }
       for (const v of e.events) if (v.what === 'death') chases.delete(v.id);
     }
-    const now = census(e);
-    const page = { tick: e.tick, census: now, scenes: Object.values(best).map(({ open: _, ...s }) => s), marks: marks(e, before, now) };
-    before = now;
+    const [now, hunt] = [census(e), hunting(e)];
+    const page = { tick: e.tick, census: now, scenes: Object.values(best).map(({ open: _, ...s }) => s), marks: [...marks(e, before, now), ...turned(e, hunted, hunt)] };
+    [before, hunted] = [now, hunt];
     yield { page, sight: sight(e), kinds: leading(e, now, told), ...(e.tick % CHAPTER === 0 && { moment: e.save() }) };
   }
 }
@@ -83,6 +83,18 @@ function marks(e: Ecosystem, was: Census, now: Census): Mark[] {
     ...[...lines].filter((l) => !now.lines[l]).map((line): Mark => ({ what: 'gone', tick: e.tick, line })),
     ...(was.count.hunters < SETTLED && now.count.hunters >= SETTLED ? [{ what: 'hunters', tick: e.tick } as const] : []),
   ];
+}
+
+/** How many of each line hunt. */
+function hunting({ animals }: Ecosystem): Map<number, number> {
+  const all = new Map<number, number>();
+  for (const a of animals) if (living(a) === 'hunters') all.set(a.line, (all.get(a.line) ?? 0) + 1);
+  return all;
+}
+/** The lines that came ashore to graze, and of which enough now hunt. */
+function turned(e: Ecosystem, was: Map<number, number>, now: Map<number, number>): Mark[] {
+  const came = new Set(e.landings.filter((l) => l.at <= e.tick && living(l) === 'hunters').map((l) => l.line));
+  return [...now].filter(([line, n]) => n >= SETTLED && (was.get(line) ?? 0) < SETTLED && !came.has(line)).map(([line]) => ({ what: 'turned', tick: e.tick, line }));
 }
 
 export function sight(e: Ecosystem): Sight {
@@ -121,8 +133,9 @@ export class Chronicle {
   add({ page, sight, moment }: { page: Page; sight?: Sight; moment?: Moment }): void {
     this.pages.push(page);
     this.scenes.push(...page.scenes);
-    // hunters are few again now and then: only the first time is worth saying
-    this.marks.push(...page.marks.filter((m) => m.what !== 'hunters' || !this.marks.some((x) => x.what === 'hunters')));
+    // hunters are few again now and then: only the first time is worth saying, and once for each family that turns to it
+    const said = (m: Mark): boolean => this.marks.some((x) => x.what === m.what && (m.what !== 'turned' || (x.what === 'turned' && x.line === m.line)));
+    for (const m of page.marks) if ((m.what !== 'hunters' && m.what !== 'turned') || !said(m)) this.marks.push(m);
     if (sight) this.see(sight);
     if (moment) this.has(moment.tick, moment);
   }

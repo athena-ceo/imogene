@@ -9,6 +9,7 @@ import { membrane, outline } from '../membrane';
 import { Formula } from '../Explained';
 import { Link, Picture, SAMPLE, useMe, useSize } from '../pieces';
 import { type Words, useWords } from '../words';
+import { Example } from './Mind';
 import { Letter } from './Pond';
 import family from './family.json';
 import { PHOTO } from '../photo';
@@ -220,6 +221,7 @@ export function Guide() {
     words: seen(described),
     settle: seen(settle),
     watch: seen(watch),
+    mind: <Example />,
     home: seen(home),
     round: seen(round),
   } satisfies Record<Step, ReactNode>;
@@ -325,6 +327,11 @@ const POND: Book[] = [
   ['Lynn Sagan (Margulis)', 'On the Origin of Mitosing Cells', 1967, 'https://doi.org/10.1016/0022-5193(67)90079-3'],
   ['John R. Koza', 'Genetic Programming II: Automatic Discovery of Reusable Programs', 1994, 'https://mitpress.mit.edu/9780262111898/genetic-programming-ii/'],
 ];
+const MINDS: Book[] = [
+  ['Jerome Lettvin, Humberto Maturana, Warren McCulloch, Walter Pitts', 'What the Frog’s Eye Tells the Frog’s Brain', 1959, 'https://courses.csail.mit.edu/6.803/pdf/lettvin.pdf'],
+  ['Lotfi Zadeh', 'Fuzzy Sets', 1965, 'https://doi.org/10.1016/S0019-9958(65)90241-X'],
+  ['Valentino Braitenberg', 'Vehicles: Experiments in Synthetic Psychology', 1984, 'https://search.worldcat.org/title/18269344'],
+];
 /** Each idea that the life of the island rests on (Harley, 2026-12-25). One that is no longer used there leaves the list. */
 const LIFE: Book[] = [
   ['Max Kleiber', 'Body Size and Metabolism', 1932, 'https://doi.org/10.3733/hilg.v06n11p315'],
@@ -339,6 +346,7 @@ const LIFE: Book[] = [
   ['Larry Yaeger', 'PolyWorld: Life in a New Context', 1994, 'https://shinyverse.org/larryy/Yaeger.ALife3.pdf'],
   ['Alan Bond, Alan Kamil', 'Visual Predators Select for Crypticity and Polymorphism in Virtual Prey', 2002, 'https://doi.org/10.1038/415609a'],
   ['Joanna Hall and others', 'Camouflage, Detection and Identification of Moving Targets', 2013, 'https://doi.org/10.1098/rspb.2013.0064'],
+  ['Meritxell Genovart and others', 'The Young, the Weak and the Sick: Evidence of Natural Selection by Predation', 2010, 'https://pmc.ncbi.nlm.nih.gov/articles/PMC2841644/'],
   ['Randal Olson, Arend Hintze, Fred Dyer, David Knoester, Christoph Adami', 'Predator Confusion Is Sufficient to Evolve Swarming Behaviour', 2013, 'https://doi.org/10.1098/rsif.2013.0305'],
 ];
 
@@ -464,6 +472,14 @@ export function Ideas() {
           <img src={alive} alt={ideas.alive} loading="lazy" style={{ borderRadius: outline(membrane('alive')) }} />
         </figure>
         <Reading books={LIFE} />
+      </section>
+      <section className="nature">
+        <div>
+          <h2>{ideas.minds[0]}</h2>
+          <Said text={ideas.minds.slice(1)} />
+        </div>
+        <Example label={ideas.minded} />
+        <Reading books={MINDS} />
       </section>
       <section className="past">
         <h2>{ideas.history[0]}</h2>

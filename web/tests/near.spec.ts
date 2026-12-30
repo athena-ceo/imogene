@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // Life on the island, in a real browser with a graphics card.
 import { expect, type Page, test } from '@playwright/test';
+import type { PerspectiveCamera, Vector3 } from 'three';
 import type { Living } from '../src/ecosystem/near/living';
 import type { View } from '../src/ecosystem/near/view';
 import type { Visit } from '../src/ecosystem/near/visit';
@@ -128,3 +129,40 @@ test('on a phone and in French, everything fits', async ({ browser }) => {
   expect(troubles).toEqual([]);
   await page.close();
 });
+
+for (const [width, height] of [[390, 844], [360, 640]] as const)
+  test(`on a phone of ${width} by ${height}, an animal is seen above its mind`, async ({ browser }) => {
+    const page = await browser.newPage({ viewport: { width, height }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+    const troubles = await open(page, 600, 'fr');
+    await page.evaluate(() => void (living.pace.above = 1));
+    await page.locator('.families button:not(:disabled)').first().click();
+    await page.getByRole('button', { name: 'Aller en voir un' }).click();
+    await there(page);
+    await page.waitForFunction(() => living.view.followed);
+    const fold = page.locator('.fold');
+    if ((await fold.getAttribute('aria-expanded')) === 'false') await fold.click();
+    await page.getByRole('button', { name: 'Dans sa tête' }).click();
+    const mind = page.locator('.mind');
+    await expect(mind.locator('canvas')).toBeVisible();
+    const top = (await mind.boundingBox())!.y;
+    const said = (await page.locator('.when').boundingBox())!;
+    expect(top).toBeGreaterThanOrEqual(height * 0.4);
+    const seen = (): Promise<{ x: number; y: number }> =>
+      page.evaluate(() => {
+        const { view, visit } = living;
+        const inner = view as unknown as { camera: PerspectiveCamera; placed(s: object, into: Vector3): Vector3 };
+        const { x, y } = inner.placed(visit!.seen.get(view.followed!)!, inner.camera.position.clone()).project(inner.camera);
+        return { x: ((x + 1) / 2) * innerWidth, y: ((1 - y) / 2) * innerHeight };
+      });
+    await expect.poll(async () => {
+      const { x, y } = await seen();
+      return x > width * 0.2 && x < width * 0.8 && y > said.y + said.height && y < top;
+    }, { timeout: 20_000 }).toBe(true);
+    // what a node says stays in the part of the sheet that is in sight
+    await mind.locator('[data-node]').first().click();
+    const note = (await mind.locator('.note').boundingBox())!;
+    expect(note.y).toBeGreaterThanOrEqual(top);
+    expect(note.y + note.height).toBeLessThanOrEqual(height);
+    expect(troubles).toEqual([]);
+    await page.close();
+  });

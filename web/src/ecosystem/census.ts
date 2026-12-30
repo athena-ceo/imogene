@@ -1,13 +1,13 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // What can be said of the island at one moment. It only looks.
-import type { Animal, Ecosystem } from './ecosystem';
+import type { Ecosystem } from './ecosystem';
 import { G } from './genes';
 
 /** By what they live on. The line is ours, drawn to count them: the animals know nothing of it. */
 export const LIVINGS = ['grazers', 'both', 'hunters'] as const;
 export type Living = (typeof LIVINGS)[number];
 const livingOn = (diet: number): Living => (diet < 0.35 ? 'grazers' : diet < 0.65 ? 'both' : 'hunters');
-export const living = (a: Pick<Animal, 'genes'>): Living => livingOn(a.genes[G.diet]!);
+export const living = (a: { genes: ArrayLike<number> }): Living => livingOn(a.genes[G.diet]!);
 
 /** What most of a line is: of which kind, the one that this descends from (0 when they are as they came ashore), and how many
  * are. `shown` is how far off one of the line is made out where it stands, against one in plain sight. */

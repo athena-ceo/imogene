@@ -28,15 +28,27 @@ export const LAWS = {
   span: 1100, // how long a life can be, for a mass of 1
   often: 0.18, // how often a gene changes
   far: 0.16, // and how far at most
+  rethinks: 0.08, // how often an urge changes, or how much a sense gets used to things
+  tires: 0.5, // how much slower one is that is out of breath
+  winded: 0.012, // how soon one that runs is out of breath, in a step
+  breath: 0.02, // and how soon it gets it back, standing still
+  grazes: 0.6, // how much more often a strike wounds than it kills, when it doesn't kill
+  gash: 0.4, // how badly
+  lames: 0.5, // how much slower one is that is as wounded as can be
+  heals: 0.006, // how much of a wound closes in a step, standing still
+  mending: 0.6, // what closing a whole wound costs, for a mass of 1
   plain: 0.45, // how unlike the ground a coat is that hides nothing
   glimpse: 0.1, // from how far one is seen that hides as well as can be, against one in plain sight
   heeds: 1, // how much a hunter that sees several goes for the one that stands out
+  picks: 1, // how much more a hunter goes for one that is badly wounded
   woven: 0.5, // how much a pattern unlike that of the ground shows, against another shade
   stirs: 0.2, // how much one that moves as fast as it can shows, whatever its coat (Hall and others 2013)
   // what an experiment can switch off
   confusion: true, // a hunter that sees many prey together often misses
   hiding: true, // a coat like the ground, in shade and in pattern, is harder to see
   hunting: true,
+  wounding: true, // a strike that nearly kills leaves a wound
   herding: true,
+  minds: true, // each decides as its own formulas say; without, all do as animals do by nature
 };
 export type Laws = typeof LAWS;

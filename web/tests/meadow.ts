@@ -11,9 +11,10 @@ import type { Visit } from '../src/ecosystem/near/visit';
 const PLAIN = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9'%3E%3Crect width='9' height='9' fill='teal'/%3E%3C/svg%3E";
 type Spot = { x: number; y: number };
 
-export class View implements Pick<Real, 'country' | 'followed' | 'stride' | 'looks' | 'ready' | 'landing' | 'portrait' | 'sow' | 'middle' | 'fly' | 'above' | 'below' | 'moment' | 'close' | 'far'> {
+export class View implements Pick<Real, 'country' | 'followed' | 'stride' | 'looks' | 'ready' | 'landing' | 'portrait' | 'sow' | 'middle' | 'fly' | 'above' | 'below' | 'moment' | 'close' | 'far' | 'covered'> {
   followed: number | null = null;
   far = 170;
+  covered = { right: 0, bottom: 0 };
   private canvas = document.createElement('canvas');
   private first: Spot | null = null;
   private visit: Visit | null = null;
