@@ -120,7 +120,7 @@ test('on a phone and in French, everything fits', async ({ browser }) => {
   await there(page);
   await page.locator('.fold').click();
   await expect(page.getByRole('button', { name: 'Le laisser' })).toBeVisible();
-  const [card, foot] = [await page.locator('.one').boundingBox(), await page.locator('footer .acts').boundingBox()];
+  const [card, foot] = [await page.locator('.one').boundingBox(), await page.locator('footer .time').boundingBox()];
   expect(card!.y + card!.height).toBeLessThan(foot!.y - 100); // there is room left to see the animals
   for (const b of await page.locator('button:visible').all()) {
     const box = (await b.boundingBox())!;

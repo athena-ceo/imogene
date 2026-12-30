@@ -338,8 +338,8 @@ body:has(.isle){overflow:hidden;overscroll-behavior:none}#root:has(.isle){positi
 .eats{display:flex;justify-content:center}.eats button{min-height:36px;padding:0 5px;font-size:16px;color:var(--mist);border-bottom:2px solid transparent}.eats [aria-pressed=true]{color:var(--shell);border-color:var(--coral)}.who .acts{display:flex;align-items:center;gap:24px;margin-top:14px}
 @media(max-width:860px){.life>.when{margin:0 20px;font-size:17px}.families{margin:6px 0 0;padding:3px 16px;gap:10px;max-width:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.families button{width:44px;flex:none}.one{margin:8px 12px 0;width:auto;padding:0 16px 4px}.one:not(.small){align-self:stretch}.one div{flex-flow:row wrap;gap:0 18px;margin-top:0}.life footer{padding:34px 16px 10px}.life footer .acts{gap:4px 18px}.key{margin-left:0}.time{height:70px}.life .acts .go{font-size:19px;padding:11px 18px}.life .hint{bottom:calc(var(--way,0px) + 270px)}
  .who{bottom:calc(var(--way,0px) + 8px);width:calc(100vw - 16px);padding:16px 16px 14px;max-height:calc(100dvh - var(--way,0px) - 70px)}.who h2{font-size:25px}.who .choices{grid-template-columns:repeat(3,1fr);gap:6px 8px}.eats button{min-height:40px}.who .acts{position:sticky;bottom:-14px;margin:8px -16px -14px;padding:10px 16px 12px;background:#0a1a30}}
-/* on a small phone there is no room for both: what is said of an animal or a family, or what can be done */
-@media(max-width:860px) and (max-height:760px){.life:has(.one:not(.small)) footer{padding:8px 16px}.life:has(.one:not(.small)) footer .acts{display:none}}
+/* on a phone there is no room for both: what is said of an animal, a family or a reef, or what can be done */
+@media(max-width:860px){.life:has(.one:not(.small)) footer{padding:8px 16px}.life:has(.one:not(.small)) footer .acts{display:none}}
 
 /* the mind of the animal one follows: beside it, while it lives on */
 .mind{position:fixed;right:20px;top:76px;width:min(840px,60vw);max-height:calc(100dvh - 92px);overflow:auto;padding:8px 20px 20px;background:#0a1a30e8;border-radius:36px 28px 40px 30px;box-shadow:0 0 0 2px rgb(243 217 196/.27),0 18px 40px -8px #0008;scrollbar-color:var(--resting) transparent}
@@ -376,7 +376,7 @@ div.urge{display:grid;grid-template-columns:1fr 1fr;gap:6px 28px;padding:16px 6p
 .picked-part>.quiet+.quiet{margin-left:26px}.shares{align-items:center;margin:18px 0 20px 8px;padding-top:12px;border-top:2px solid var(--resting);max-width:300px}.shares span{flex:1 0 100%;font:400 24px/1.2 Federo,serif}@media(max-width:860px){.start .shares{flex-wrap:wrap;width:auto;margin-left:0}}
 @media(max-width:940px){.pond-stage{grid-template-columns:minmax(0,1fr)}.pond{height:500px}.pond-ways{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:860px){.pond{height:430px}.pond-top,.pond-stage,.pond-ways{padding-left:20px;padding-right:20px}.pond-of>.trouble{padding:0 20px 14px}.tabs.sides-of{flex-wrap:wrap}}
-.one.reef:not(.small){width:270px}.one.reef:not(.small) p+p{margin-top:7px}@media(max-width:860px){.one.reef:not(.small){width:auto}.life:has(.reef:not(.small)) footer .acts{display:none}}
+.one.reef:not(.small){width:270px}.one.reef:not(.small) p+p{margin-top:7px}@media(max-width:860px){.one.reef:not(.small){width:auto}}
 .key i:nth-of-type(n+3){margin-left:12px}
 .life .time{height:98px}
 @media(min-width:861px){.one.reef{max-height:calc(100dvh - 400px);overflow:auto;scrollbar-width:thin}}

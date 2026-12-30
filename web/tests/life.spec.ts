@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // Someone's creatures go to live on their island, and all that happens there is found again.
 import type { Page } from '@playwright/test';
-import type { Living } from '../src/ecosystem/near/living';
+import type { Living, Look } from '../src/ecosystem/near/living';
 import type { View } from '../src/ecosystem/near/view';
 import type { Visit } from '../src/ecosystem/near/visit';
 import { expect, keeper, noSideways, part, test, words } from './watched';
@@ -363,11 +363,12 @@ test('on a phone, however small, nothing lies over what is said of a family or o
   await words(who(page), 'Put them ashore').click();
   await lives(page, 600);
   await page.evaluate(() => void (living.pace.above = 1));
-  const apart = async (): Promise<void> => {
+  /** Nothing lies over the card; on a phone of the usual size there is `room` left between it and the foot, to see the animals. */
+  const apart = async (room = 0): Promise<void> => {
     for (const [width, height] of [[390, 844], [375, 667], [360, 640]] as const) {
       await page.setViewportSize({ width, height });
       const [card, foot] = [(await page.locator('.one').boundingBox())!, await page.locator('footer .acts, footer .time').evaluateAll((all) => Math.min(...all.map((e) => e.getBoundingClientRect()).filter((r) => r.height).map((r) => r.y)))];
-      expect(card.y + card.height, `${width} by ${height}`).toBeLessThanOrEqual(foot);
+      expect(card.y + card.height, `${width} by ${height}`).toBeLessThanOrEqual(foot - (height > 800 ? room : 0));
     }
   };
   await families(page).and(page.locator(':enabled')).first().click();
@@ -378,6 +379,14 @@ test('on a phone, however small, nothing lies over what is said of a family or o
   await expect(fold).toBeVisible();
   if ((await fold.getAttribute('aria-expanded')) === 'false') await fold.click();
   await apart();
+  // wounded, in the middle of a chase, with a parent and a young one: as much as can be said of an animal
+  await page.evaluate(() => {
+    const { heard } = living as unknown as { heard: { onLook(look: Look): void } };
+    const on = heard.onLook;
+    heard.onLook = (look) => on(look.one ? { ...look, one: { ...look.one, doing: 'hunt', other: 'prey', young: true, parent: true, hurt: 0.9 } } : look);
+  });
+  await expect(words(page, 'Its prey')).toBeVisible();
+  await apart(100);
   // folded away, it leaves room for what can be done
   await fold.click();
   await expect(words(page, 'Back up')).toBeVisible();

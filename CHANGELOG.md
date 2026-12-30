@@ -21,6 +21,8 @@
 - Coming down on the island pauses for less long: the skins of its animals are made away from the page (`web/src/ecosystem/near/hide.ts`), as their
   bodies were already. They are the same, point by point.
 - Far back on the timeline of a long life, the island seen from above no longer stays as it was: what was forgotten is lived again from early enough.
+- On a phone, the card of an animal has the room it needs, also in the middle of a chase: while it is open, the buttons at the foot make way for it, as
+  they did for a reef. Fold the card and they are back.
 - The dots that stand for animals on the map no longer get into the small portraits of families on « Life on the island ».
 - **A trunk's rule is no longer lost when Claude writes it inside the trunk** instead of beside it: one of six plump cats came without its round
   behind, and nothing said so. A rule that is a sum along the body, such as a sail highest in the middle, now says what a part is like in front, in the
