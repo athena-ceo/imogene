@@ -126,9 +126,9 @@ test('young are bred, are the same when the page is loaded again, and one is kep
   for (const name of names) expect(name).toMatch(/^\p{Lu}\p{Ll}+ [\p{Ll}-]+$/u); // two words, and no number
   const third = names[2]!;
   await choose(page, third);
-  const genes = await card(page).locator('pre').textContent();
+  const genes = await card(page).locator('pre').last().textContent();
   await page.reload();
-  await expect(card(page).locator('pre')).toHaveText(genes!);
+  await expect(card(page).locator('pre').last()).toHaveText(genes!);
   expect(await page.locator('.names button').allTextContents()).toEqual(names); // on a phone, the card hides them
   await words(card(page), 'Keep it in the menagerie').click();
   await expect(words(card(page), 'Keep it in the menagerie')).toHaveCount(0);
@@ -136,7 +136,7 @@ test('young are bred, are the same when the page is loaded again, and one is kep
   await words(card(page), 'Close').click(); // the card that it was opened from is found again
   await expect(creatures(page)).toHaveCount(FIRST + 1);
   await choose(page, third);
-  await expect(card(page).locator('pre')).toHaveText(genes!);
+  await expect(card(page).locator('pre').last()).toHaveText(genes!);
   const { creatures: all } = await (await page.request.get('/api/creatures')).json();
   const [pip, child] = ['Pip', third].map((name) => all.find((c: { name: string }) => c.name === name));
   expect(child.parents).toEqual([pip.id]);
@@ -258,15 +258,15 @@ test('creatures come of words: they learn to walk, one is kept in its own skin, 
   await noSideways(page);
   await words(card(page), 'Keep it in the menagerie').click();
   await expect(words(card(page), 'Keep it in the menagerie')).toHaveCount(0);
-  const genes = await card(page).locator('pre').textContent();
+  const genes = await card(page).locator('pre').last().textContent();
   await page.reload(); // nobody is asked again: it learns the same, and is known
-  await expect(card(page).locator('pre')).toHaveText(genes!, { timeout: 90_000 });
+  await expect(card(page).locator('pre').last()).toHaveText(genes!, { timeout: 90_000 });
   await expect(words(card(page), 'Keep it in the menagerie')).toHaveCount(0);
   await words(card(page), 'Close').click();
   await back(page, 'Back to the menagerie').click();
   await expect(creatures(page)).toHaveCount(FIRST + 1);
   await choose(page, 'Hush');
-  await expect(card(page).locator('pre')).toHaveText(genes!);
+  await expect(card(page).locator('pre').last()).toHaveText(genes!);
   // its relatives descend from it, and wear its skin unless they were told otherwise
   await words(card(page), 'Change it in words').click();
   await card(page).getByRole('textbox', { name: 'What should change in Hush?' }).fill('a quick tortoise, all ears');
@@ -293,4 +293,21 @@ test('words nobody comes of are said to be so, and others can be tried', async (
   await expect(speak(page)).toHaveCount(0);
   await page.goto(`/garden/menagerie?words=${crypto.randomUUID()}`);
   await expect(page).toHaveURL(/garden\/menagerie$/);
+});
+
+test('a creature says how its body grows, word by word', async ({ page }) => {
+  await keeper(page);
+  const { skin: _, ...genes } = structuredClone(founders.find((f) => f.name === 'Hundred')!.creature);
+  (genes.trunk.limbs[0] as unknown as { rules: unknown }).rules = { raise: ['if', ['>', 'along', 0.3], 1, 1.9] };
+  expect((await page.request.post('/api/creatures', { data: { genes, name: 'Mantle', skin: { own: 'Blue cells' }, parents: [], kept: true } })).ok()).toBe(true);
+  await open(page);
+  await choose(page, 'Hundred');
+  await expect(card(page).getByText('How its body grows')).toHaveCount(0); // it has no rule
+  await choose(page, 'Mantle');
+  await card(page).getByText('How its body grows').click();
+  await expect(card(page).getByRole('heading', { name: 'How high each leg grows' })).toBeVisible();
+  await expect(card(page).getByText('If a leg is more than 30% of the way back, it grows as high as usual; otherwise, it grows 57° higher than usual.')).toBeVisible();
+  await card(page).locator('.body-rule [data-word]').getByText('along', { exact: true }).click();
+  await expect(card(page).locator('.body-rule').getByRole('status')).toHaveText('along Where it sits, from 0 in front to 1 at the back.');
+  await noSideways(page);
 });

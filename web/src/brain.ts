@@ -2,13 +2,13 @@
 // The picture of a mind: a brain, and in it smooth organs joined by fibres. What the animal senses comes in from the world
 // at the front and from its body below, and its urges go out at the back. Every word of a formula is a node on the way.
 import { clamp } from './ecosystem/genes';
-import { HEARD, isCall, type Mind, SENSES, type Sense, strength, type Thinking, type Thought, URGES } from './ecosystem/mind';
+import { HEARD, type Mind, SENSES, type Sense, strength, type Thinking, URGES } from './ecosystem/mind';
+import { isCall, type Thought, type Way } from './thought';
 
 /** What comes from the world around it, from the top down. The other senses are of its own body. */
 export const WORLD: readonly Sense[] = ['danger', 'prey', 'food', 'company', 'hidden', 'sheltered'];
 export type Labels = { senses: Record<string, string>; urges: Record<string, string>; world: string; body: string };
 /** The way to a part of a formula: which word after the name, at each step. */
-export type Way = readonly number[];
 export type Point = { x: number; y: number };
 type Curve = readonly [number, number, number, number, number, number, number, number];
 type Outside = { tag: Point & { side: CanvasTextAlign }; nerve: Curve };

@@ -249,6 +249,12 @@ test('where nobody hunts, hunters are brought ashore, from the air or from among
   await lives(page, 300);
   // so early that all are as they came: later, one may be born that hunts
   await page.evaluate(() => ((living.pace.above = 1), living.move(20, true)));
+  // what is lived ahead may hold the hunt of one born later: here it holds none
+  await page.evaluate(() => {
+    const { scenes } = living.chronicle;
+    scenes.splice(0);
+    scenes.push = () => 0;
+  });
   const bring = words(page, 'Bring hunters ashore');
   await expect(page.locator('.when')).toHaveText(/ grazers, 0 hunters$/);
   await expect(words(page, 'See a hunt')).toHaveCount(0);

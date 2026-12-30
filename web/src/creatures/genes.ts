@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // What a creature inherits: a body, a movement and a skin. Nothing here draws or simulates.
+import { said, type Thought } from '../thought';
 import type { Chance } from './exact';
+import { altered, anyRule, begun, between as apart, DECIDES, type Decides, type Rules, settled, settledRules } from './rules';
 
 /** Every number a part can carry, with its range and how far one mutation usually moves it. One table, so that chance,
  * mutation and what is written of a creature cannot disagree. */
@@ -42,14 +44,15 @@ export type Place = keyof typeof PLACES;
 
 /** What is `hard`, as a shell is, has no muscle. */
 export type Part = Record<Trait, number> & { eye: boolean; hard: boolean; limbs: Limb[] };
-export type Limb = Record<Place, number> & { part: Part };
+/** `rules` say how those of a row, or of a ring, are not all alike (`rules.ts`). */
+export type Limb = Record<Place, number> & { part: Part; rules?: Rules };
 /** `wide` is how far back it goes, `round` whether it is a slit or a ring, and `bite` what is in it, from the flat teeth of
  * one who grazes to the points of one who hunts. */
 const MOUTH = { wide: [0, 1, 0.2], round: [0, 1, 0.15], bite: [0, 1, 0.2] } as const;
 export type Mouth = Record<keyof typeof MOUTH, number>;
 /** `pace` is in beats a second, `poise` how far it stands up from lying flat, in radians, `snap` how sudden each beat is, `balance` how firmly it keeps itself upright, as those with a spine do, `afloat` whether it lives in open water,
- * `pupil` which of its kinds an eye has (`drawn.ts`). */
-export type Creature = { trunk: Part; mouth: Mouth; poise: number; pace: number; snap: number; balance: number; afloat: boolean; skin: number; grain: number; pupil: number };
+ * `pupil` which of its kinds an eye has (`drawn.ts`), and `outline` the rule of how thick its trunk is along it, if it has one. */
+export type Creature = { trunk: Part; mouth: Mouth; poise: number; pace: number; snap: number; balance: number; afloat: boolean; skin: number; grain: number; pupil: number; outline?: Thought };
 
 /** What is inherited but the skin, which is an image and is kept as one. */
 export type Genes = Omit<Creature, 'skin'>;
@@ -77,6 +80,10 @@ const part = (some: Partial<Part>): Part => ({
 });
 const limb = (some: Partial<Record<Place, number>>, p: Part): Limb => ({ from: 0.5, to: 0.5, rows: 1, around: 2, out: 0, lean: 0, shrink: 1, follow: 0, against: 0, ...some, part: p });
 export const make = { part, limb, settle: (k: Creature): Creature => settle(k) };
+
+const LOW = 0.6; // no leg grows higher than this on its side
+/** The limbs it may stand on, those in front first. */
+export const legs = (k: Creature): Limb[] => k.trunk.limbs.filter((l) => l.around === 2 && l.out < LOW && !l.part.eye && !l.part.hard && l.part.length > 0.4).sort((a, b) => a.from - b.from);
 
 /** How many parts it will have once grown. */
 export const count = (p: Part): number => 1 + p.limbs.reduce((n, l) => n + l.rows * l.around * count(l.part), 0);
@@ -134,9 +141,18 @@ function settle(k: Creature): Creature {
     else if (widest!.around > 2) widest!.around--;
     else widest!.part.limbs.pop();
   }
+  for (const l of limbs(k.trunk)) {
+    const rules = settledRules(l.rules, l);
+    if (rules) l.rules = rules;
+    else delete l.rules;
+  }
+  const outline = settled('trunk', k.outline, null);
+  if (outline === undefined) delete k.outline;
+  else k.outline = outline;
   return k;
 }
 
+const [BEGINS, CHANGES, ENDS] = [0.35, 0.6, 0.1]; // how often a rule does, at the most surprising
 const MOVEMENT = new Set<string>(['sway', 'lift', 'squeeze', 'reach', 'waves', 'turn', 'apart', 'follow', 'against', 'pace', 'snap']);
 
 /** One child of one parent. `much` goes from 0, stay close, to 1, surprise me. A body can be kept as it is while its
@@ -167,7 +183,25 @@ export function mutate(parent: Creature, c: Chance, skins: number, much = 0.4, b
     }
   }
   for (const [n, [, , step]] of Object.entries(MOUTH) as [keyof Mouth, Range][]) if (c() < 2 * often) k.mouth[n] += nudge(c) * step * far;
+  ruled(k, c, much);
   return settle(k);
+}
+
+/** Rules begin, change and are lost. */
+function ruled(k: Creature, c: Chance, much: number): void {
+  const [begins, changes, ends] = [BEGINS * much, CHANGES * much, ENDS * much];
+  for (const l of limbs(k.trunk)) {
+    if (l.part.eye || l.rows * (l.around === 2 ? 1 : l.around) < 2) continue;
+    const rules: Rules = {};
+    for (const [n, t] of Object.entries(l.rules ?? {}) as [Decides, Thought][]) if (c() >= ends) rules[n] = c() < changes ? altered(t, c, l) : t;
+    if (c() < begins) {
+      const n = anyRule(c);
+      rules[n] ??= begun(n, c, l);
+    }
+    l.rules = rules;
+  }
+  if (k.outline !== undefined) k.outline = c() < ends ? undefined : c() < changes ? altered(k.outline, c, null) : k.outline;
+  else if (c() < begins) k.outline = begun('trunk', c, null);
 }
 
 /** One child of two: the trunk of one, and limbs, movement and skin from either. Like is exchanged for like. */
@@ -176,6 +210,7 @@ export function mate(a: Creature, b: Creature, c: Chance): Creature {
   const [mine, theirs] = [k.trunk.limbs, copy(b.trunk.limbs)];
   k.trunk.limbs = Array.from({ length: Math.max(mine.length, theirs.length) }, (_, i) => (c() < 0.5 ? mine[i] : theirs[i])).filter((l) => l !== undefined);
   for (const n of Object.keys(NUMBERS) as Trait[]) if (c() < 0.35) k.trunk[n] = b.trunk[n];
+  if (c() < 0.35) k.outline = b.outline;
   for (const n of ['pace', 'snap', 'balance', 'grain', 'skin', 'pupil'] as const) if (c() < 0.5) k[n] = b[n];
   for (const n of Object.keys(MOUTH) as (keyof Mouth)[]) if (c() < 0.5) k.mouth[n] = b.mouth[n];
   return settle(k);
@@ -189,7 +224,8 @@ export function unlike(a: Creature, b: Creature): number {
     for (const [n, [low, high]] of Object.entries(NUMBERS) as [Trait, Range][]) d += (Math.abs(x![i]!.p[n] - y![i]!.p[n]) / (high - low)) * (i ? 0.5 : 1);
   const [l, m] = [limbs(a.trunk), limbs(b.trunk)];
   for (let i = 0; i < Math.min(l.length, m.length); i++) d += Math.abs(l[i]!.rows - m[i]!.rows) * 0.2 + Math.abs(l[i]!.around - m[i]!.around) * 0.2;
-  return d;
+  for (let i = 0; i < Math.min(l.length, m.length); i++) if (l[i]!.rules || m[i]!.rules) for (const n of Object.keys(DECIDES) as Decides[]) d += apart(n, l[i]!.rules?.[n], m[i]!.rules?.[n], l[i]!);
+  return d + apart('trunk', a.outline, b.outline, null);
 }
 
 /** A creature as it would be written in the language of Imogene. Values that change nothing are left out. */
@@ -197,6 +233,7 @@ export function written(k: Creature, skin = 'skin'): string {
   const shape: Trait[] = ['length', 'radius', 'taper', 'bulge', 'flat', 'curl', 'veer'];
   const muscle: Trait[] = ['sway', 'lift', 'squeeze', 'reach'];
   const say = (n: string, v: number): string => `(${n} ${Math.round(v * 100) / 100})`;
+  const ruling = (rules: Rules | undefined, pad: string): string => Object.entries(rules ?? {}).map(([n, t]) => `(rule ${n} ${said(t)})\n${pad}`).join('');
   const one = (p: Part, pad: string): string => {
     const wave = (p.hard ? [] : muscle).filter((n) => Math.abs(p[n]) > 0.02).map((n) => say(n, p[n]));
     return [
@@ -205,7 +242,8 @@ export function written(k: Creature, skin = 'skin'): string {
       ...(p.eye ? ['(eye)'] : []),
       ...(p.hard ? ['(hard)'] : []),
       ...(wave.length ? [`(muscle ${wave.join(' ')} ${say('waves', p.waves)})`] : []),
-      ...p.limbs.map((l) => `(${l.around === 2 ? 'pairs' : 'ring'} ${l.around === 2 ? l.rows : l.around}${l.around !== 2 && l.rows > 1 ? ` ${l.rows}` : ''}\n${pad}  ${one(l.part, `${pad}  `)})`),
+      ...(p === k.trunk && k.outline !== undefined ? [`(outline ${said(k.outline)})`] : []),
+      ...p.limbs.map((l) => `(${l.around === 2 ? 'pairs' : 'ring'} ${l.around === 2 ? l.rows : l.around}${l.around !== 2 && l.rows > 1 ? ` ${l.rows}` : ''}\n${pad}  ${ruling(l.rules, `${pad}  `)}${one(l.part, `${pad}  `)})`),
     ].join(`\n${pad}`);
   };
   return `(creature\n  (body\n    ${one(k.trunk, '    ')})\n  (movement (${k.snap > 0.5 ? 'beat' : 'breathe'} ${k.pace} ${k.snap}) ${k.afloat ? '(swims)' : '(crawls)'})\n  (skin ${skin}))`;

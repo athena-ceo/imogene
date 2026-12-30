@@ -262,6 +262,7 @@ body:has(.isle){overflow:hidden;overscroll-behavior:none}#root:has(.isle){positi
 .wardrobe span{overflow:hidden;box-shadow:var(--rim)}.wardrobe [aria-pressed=true] span{box-shadow:0 0 0 3px var(--deeper),0 0 0 7px var(--coral)}
 .homes{display:flex;flex-wrap:wrap;gap:2px 20px;margin:0 4px}.homes h4{flex:0 0 100%}.card h4{font:inherit;color:var(--mist);margin:10px 0 0}.card div:not(.homes)>h4{margin-left:4px}.card p a{display:inline-block;line-height:44px;border-bottom:2px solid var(--kelp);color:var(--shell)}.homes button{min-height:44px;border-bottom:2px solid var(--kelp)}.homes [aria-pressed=true]{border-color:var(--coral)}
 .card summary{line-height:44px;margin:6px 4px 0;color:var(--mist);cursor:pointer}.card .formula{width:auto;padding:0 4px;font-size:13px}
+.body-rule{margin:0 4px 20px}.card .body-rule h4{margin:0 0 3px;color:var(--shell);font-size:18px}.body-rule p{margin:0 0 6px;font-size:17px;line-height:1.35}.card .body-rule .formula{padding:0}.body-rule small{display:block;min-height:42px;margin-top:6px;color:var(--mist);font-size:15px;line-height:1.35}.body-rule small b{color:var(--shell)}
 .shut{position:absolute;right:26px;top:26px;width:44px;height:44px;border-radius:var(--bud);font-size:24px;line-height:1;text-align:center;background:#0a1a30d0}
 
 .beach>h2{margin:0 40px;font-size:30px}.beach .shore{width:100%;margin-bottom:max(20px,env(safe-area-inset-bottom));gap:14px}

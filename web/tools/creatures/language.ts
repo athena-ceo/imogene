@@ -5,6 +5,7 @@ import { PLANS } from '../../src/creatures/founders';
 import { type Creature, NUMBERS, PLACES, type Place, type Trait } from '../../src/creatures/genes';
 import { USUAL, short } from '../../src/creatures/spoken';
 import { SKINS } from '../../src/creatures/wardrobe';
+import { DECIDES, type Decides, SEATS, SPOKEN } from '../../src/creatures/rules';
 import { COLOUR_NAMES, GENES, isSetting } from '../../src/drawing/catalogue';
 
 /** Every gene of a part and of its place has its line here, or this doesn't compile. */
@@ -16,6 +17,8 @@ const ABOUT: Record<Trait | Place, string> = {
   from: 'where along its parent the first row grows: 0 is the front, 1 the end', to: 'and the last', rows: 'how many rows', around: '2 for a pair, left and right; 1 for a single one; 3 to 10 for a ring', out: 'how high on the side it grows: 1.571 on top, 0 at the side, -1.2 underneath', lean: 'negative towards the front, positive towards the back',
   shrink: 'the size of the last row against the first', follow: 'the time between one row and the next', against: 'the time between left and right: 3.14 for legs that take turns',
 };
+const DECIDED: Record<Decides, string> = { length: 'how long it is', thick: 'how thick it is', raise: 'how high on the side it grows: 2 is 63° higher, 0 is 63° lower', lean: '2 is 52° further back, 0 is 52° further forward', curl: 'how far it bends' };
+const SITS: Record<(typeof SEATS)[number], string> = { along: 'from 0 for the front row to 1 for the last', around: 'from 0 to 1 round a ring', odd: '1 for every second one, 0 for the others' };
 const table = (rows: Partial<Record<Trait | Place, readonly [number, number, number]>>): string => Object.entries(rows).map(([n, [low, high]]) => `- ${n}, ${low} to ${high}, ${USUAL[n]} if left out: ${ABOUT[n as Trait | Place]}`).join('\n');
 const SLOW = ['diffusion', 'stripes', 'reef', 'growth'];
 const gene = (name: string): string => {
@@ -43,11 +46,16 @@ ${table(NUMBERS)}
 A limb is also written with where it grows on its parent:
 ${table(PLACES)}
 - part: the part itself
+- rules, only where there are several rows or a ring, and only when they are not all alike. Each says what one of them is like, against its other genes, where 1 is no change:
+${(Object.keys(DECIDES) as Decides[]).map((d) => `  - ${d}, ${DECIDES[d][0]} to ${DECIDES[d][1]}: ${DECIDED[d]}`).join('\n')}
+  A rule is a formula in JSON lists, the name of the function first: ${Object.entries(SPOKEN).map(([n, { takes, gives }]) => `${n} takes ${takes.join(', ')} and gives ${gives === 'truth' ? 'a truth' : 'an amount'}`).join('; ')}. wave goes from 0 to 1 and back for every whole number. It listens to ${SEATS.map((s) => `"${s}", ${SITS[s]}`).join('; ')}.
+  Front legs raised like the arms of a mantis: "rules": {"raise": ["if", [">", "along", 0.2], 1, 2.2]}. Spines longest in the middle, as a sail: "rules": {"length": ["add", 0.7, ["mul", 0.9, ["wave", "along"]]]}.
 
 And the whole creature has:
 - mouth: wide 0 to 1, how far back it goes; round 0 to 1, a slit or a ring; bite 0 to 1, from the flat teeth of a grazer to the points of a hunter
 - pace 0.25 to 1.5, its beats a second; snap 0 to 1, how sudden each is
 - balance: 0.7 for one with a neck, a head and firm legs, 0 for one that crawls on many legs or on its belly
+- outline, only for a trunk that needs it: a rule for how thick it is at a place along it, 0.35 to 1.9 times its other genes, such as two humps: ["add", 0.65, ["mul", 0.8, ["wave", ["mul", "along", 2]]]]
 - grain 0.35 to 3: how small the pattern is on its skin
 - pupil: 0 a slit, 1 a bar, 2 a bead
 - skin: an image, as a formula

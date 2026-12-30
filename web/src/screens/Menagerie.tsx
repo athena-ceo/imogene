@@ -5,6 +5,9 @@ import { type Beast, Refusal, api } from '../api';
 import { type Cloth, cloth } from '../creatures/garden';
 import { AFTER } from '../creatures/founders';
 import { genesOf, same, written } from '../creatures/genes';
+import { grows, type Ruling, rulings } from '../growing';
+import { Reading } from '../Reading';
+import { isCall, partAt, rounded, type Way } from '../thought';
 import { type Beach, type Home, type Kind, type Wardrobe, callIt, callThem, called, dressOf, everyone, gather, keyOf, nursery, relatives, remember, whole, wornBy } from '../creatures/home';
 import { short } from '../creatures/spoken';
 import type { Menagerie as Stage, Shown } from '../creatures/menagerie';
@@ -283,6 +286,24 @@ function Beach({ creature, young, wear }: At) {
   );
 }
 
+/** One rule of a body: what it decides, in plain words, and its formula. */
+function BodyRule({ ruling }: { ruling: Ruling }) {
+  const t = useWords();
+  const { seats, restOn, growing } = t.menagerie;
+  const [way, setWay] = useState<Way | null>(null);
+  const rule = useMemo(() => rounded(ruling.rule), [ruling]);
+  const part = way && partAt(rule, way);
+  const word = isCall(part ?? 0) ? (part as readonly [string])[0] : typeof part === 'string' ? part : 'number';
+  return (
+    <div className="body-rule">
+      <h4>{growing.title[ruling.what](ruling.whose)}</h4>
+      <p>{grows({ ...ruling, rule }, growing)}</p>
+      <Reading thought={rule} way={way} onWord={setWay} />
+      <small role="status">{part === null ? restOn : <><b>{word === 'number' ? growing.number(part as number) : word}</b> {seats[word] ?? t.life.mind.about[word]}</>}</small>
+    </div>
+  );
+}
+
 type Dressing = { kind: Kind; photos: Photos; wardrobe: Wardrobe; /** What takes the place of the acts for now. */ instead: React.ReactNode; dressing: boolean; onDressing: (on: boolean) => void; onDress: (c: Cloth) => void; onShut: () => void; children: React.ReactNode };
 
 /** A creature, what it wears, and what can be done with it. */
@@ -311,11 +332,22 @@ function CreatureCard({ kind, photos, wardrobe, instead, dressing, onDressing, o
       )}
     </>
   );
+  const rules = rulings(whole(kind, wardrobe));
   const genes = (
-    <details>
+    <>
+      {rules.length > 0 && (
+        <details>
+          <summary>{say.grows}</summary>
+          {rules.map((r, k) => (
+            <BodyRule key={`${kind.key} ${k}`} ruling={r} />
+          ))}
+        </details>
+      )}
+      <details>
       <summary>{say.genes}</summary>
       <pre className="formula">{written(whole(kind, wardrobe), own ? skin.formula : `“${called(skin, t)}”`)}</pre>
-    </details>
+      </details>
+    </>
   );
   const row = (title: string, some: Cloth[], more?: React.ReactNode) => (
     <div role="group" aria-label={title}>

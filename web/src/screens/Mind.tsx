@@ -2,14 +2,15 @@
 // What goes on in the mind of the animal one follows: a brain where its senses are joined to its urges, live, and the
 // formula of the urge one touches, in its own words and in plain ones.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { type Brain, SIGNS, type Way, beside, brain, draw } from '../brain';
+import { type Brain, SIGNS, beside, brain, draw } from '../brain';
 import { clamp } from '../ecosystem/genes';
-import { BORN_WITH, HEARD, SENSES, type Sense, type Thinking, type Thought, URGES, type Urge, isCall, long, rounded, said, strength } from '../ecosystem/mind';
+import { BORN_WITH, HEARD, SENSES, type Sense, type Thinking, URGES, type Urge, strength } from '../ecosystem/mind';
 import type { One } from '../ecosystem/near/living';
 import type { Covered } from '../ecosystem/near/view';
-import { pretty, standing } from '../formula';
-import { Toned, useColumns, useSize } from '../pieces';
-import { type Said, gauge, partAt, rule } from '../telling';
+import { useSize } from '../pieces';
+import { type Said, gauge, rule } from '../telling';
+import { type Thought, type Way, isCall, long, partAt, rounded, said } from '../thought';
+import { Reading } from '../Reading';
 import { useWords } from '../words';
 
 const HUNTS = URGES.indexOf('hunt');
@@ -126,7 +127,7 @@ export function Mind({ one: { id, mind, now, diet }, onCover, onShut }: Props) {
       <div className="urge">
         <h3>{say.urges[URGES[urge]!]}</h3>
         <div>
-          <Words thought={thought} way={way} onWord={setWay} />
+          <Reading thought={thought} way={way} onWord={setWay} />
           <p className="was">
             {said(thought) === said(first) ? say.same : <>{say.first} <code>{said(first)}</code></>}
           </p>
@@ -223,31 +224,5 @@ function Note({ brain, node, thought }: { brain: Brain; node: Brain['nodes'][num
       <Rule urge={node.urge} thought={thought} way={node.way} />
       <Level urge={node.urge} thought={thought} way={node.way} />
     </div>
-  );
-}
-
-/** The formula of an urge. Resting on a word, or touching it, tells what it does. */
-function Words({ thought, way, onWord }: { thought: Thought; way: Way | null; onWord: (way: Way) => void }) {
-  const t = useWords();
-  const [ref, { width }] = useSize<HTMLPreElement>();
-  const columns = useColumns(ref, width);
-  const text = said(thought);
-  // the words of a part are counted from none after its name, in the language of images
-  const all = useMemo(() => standing(text).map((s) => ({ ...s, way: s.path ? s.path.split('.').map((k) => Number(k) + 1) : [] })), [text]);
-  const its = way && all.find((s) => s.way.join() === way.join());
-  return (
-    <pre className="formula" ref={ref} aria-label={t.formula}>
-      <Toned
-        text={pretty(text, columns)}
-        mark={[0, 0]}
-        each={(w, n) => {
-          const covered = its && n >= its.from && n < its.to && 'covered';
-          if (w.kind === 'bracket') return { className: covered || undefined };
-          const s = all[n]!;
-          const tell = (): void => onWord(s.way);
-          return { className: [covered, s === its || (its && s.way.join() === its.way.join()) ? 'told' : false].filter(Boolean).join(' '), 'data-word': n, role: 'button', tabIndex: 0, onClick: tell, onPointerEnter: (e) => e.pointerType !== 'touch' && tell(), onKeyDown: (e) => e.key === 'Enter' && tell() };
-        }}
-      />
-    </pre>
   );
 }

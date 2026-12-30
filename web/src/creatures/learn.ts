@@ -2,8 +2,8 @@
 // A body that was only described learns to walk: it tries the ways the first creatures walk, then its movement evolves from
 // the best of them, and its stance with it. Its shape stays as it was described. The same seed teaches it the same.
 import type { Chance } from './exact';
-import { legs, lent } from './gait';
-import { type Creature, make, mutate, nudge } from './genes';
+import { lent } from './gait';
+import { type Creature, legs, make, mutate, nudge } from './genes';
 import { type Known, judge } from './trial';
 
 const LENT = 16; // of the first creatures' ways, those that suit its legs best

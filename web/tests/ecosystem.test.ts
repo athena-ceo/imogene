@@ -29,7 +29,7 @@ describe('a history', () => {
   });
 
   test('is written in exact arithmetic only, so that every browser lives the same one', () => {
-    const sources = import.meta.glob(['../src/ecosystem/*.ts', '!../src/ecosystem/*.worker.ts'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+    const sources = import.meta.glob(['../src/ecosystem/*.ts', '!../src/ecosystem/*.worker.ts', '../src/thought.ts', '../src/creatures/rules.ts'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
     expect(Object.keys(sources).length).toBeGreaterThan(6);
     for (const [file, text] of Object.entries(sources)) {
       const code = text.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');

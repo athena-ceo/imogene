@@ -1,7 +1,9 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // Creatures as Claude reads and writes them: with what is as usual left out. What it wrote is data, brought here within the
 // ranges of the genes.
+import type { Thought } from '../thought';
 import { type Creature, type Limb, type Part, make } from './genes';
+import type { Rules } from './rules';
 
 const { limbs: _, ...plain } = make.part({});
 const { part: __, ...placed } = make.limb({}, make.part({}));
@@ -17,7 +19,7 @@ const numbers = (o: unknown): Record<string, number> => Object.fromEntries(Objec
 
 function part(o: Loose, depth = 0): Part {
   const limbs = depth < DEEPEST && Array.isArray(o.limbs) ? (o.limbs as Loose[]).filter((l) => l?.part && typeof l.part === 'object') : [];
-  const grown = limbs.map((l): Limb => make.limb({ ...(typeof l.from === 'number' && { to: l.from }), ...numbers(l) }, part(l.part as Loose, depth + 1)));
+  const grown = limbs.map((l): Limb => make.limb({ ...(typeof l.from === 'number' && { to: l.from }), ...numbers(l) }, part(l.part as Loose, depth + 1))).map((l, i): Limb => (limbs[i]!.rules ? { ...l, rules: limbs[i]!.rules as Rules } : l)); // what is no rule is left out when all is settled
   return make.part({ ...numbers(o), eye: o.eye === true, hard: o.hard === true, limbs: grown });
 }
 
@@ -25,5 +27,5 @@ function part(o: Loose, depth = 0): Part {
 export const read = (o: Loose, skin: number): Creature =>
   make.settle({
     trunk: part((o.trunk ?? {}) as Loose), mouth: { wide: 0.5, round: 0, bite: 0, ...numbers(o.mouth) }, skin, afloat: false, // land comes first
-    poise: number(o.poise, 0), pace: number(o.pace, 0.8), snap: number(o.snap, 0.3), balance: number(o.balance, 0), grain: number(o.grain, 1.4), pupil: number(o.pupil, 0),
+    poise: number(o.poise, 0), pace: number(o.pace, 0.8), snap: number(o.snap, 0.3), balance: number(o.balance, 0), grain: number(o.grain, 1.4), pupil: number(o.pupil, 0), outline: o.outline as Thought,
   });

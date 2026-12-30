@@ -2,14 +2,15 @@
 // A rule of a mind said in plain words: what it senses comes first, and the urge that follows from it last (Harley,
 // 2026-12-30). A part one points at gets a name, made from what is in it, and is spoken of by that name.
 import { WORLD } from './brain';
-import { giving, isCall, SENSES, type Sense, type Thought, type Urge } from './ecosystem/mind';
+import { SENSES, type Sense, type Urge } from './ecosystem/mind';
+import { giving, isCall, partAt, type Thought, type Way } from './thought';
 
 /** Words that stand out: `world` and `body` for what it senses, `urge` for what it wants, `name` for a part that has one. */
 export type Tone = 'world' | 'body' | 'urge' | 'name';
 export type Said = { text: string; tone?: Tone }[];
 /** While a sentence is put together, a word that stands out is between these. */
-const mark = (tone: Tone, text: string): string => `‹${tone}:${text}›`;
-const spoken = (text: string): Said =>
+export const mark = (tone: Tone, text: string): string => `‹${tone}:${text}›`;
+export const spoken = (text: string): Said =>
   text
     .split(/(‹.*?›)/)
     .filter(Boolean)
@@ -17,20 +18,23 @@ const spoken = (text: string): Said =>
       const [, tone, its] = /^‹(\w+):(.*)›$/.exec(part) ?? [];
       return tone ? { text: its!, tone: tone as Tone } : { text: part };
     });
-const opened = (text: string): string => text.replace(/^(‹\w+:)?(\p{L})/u, (_, before: string | undefined, first: string) => (before ?? '') + first.toUpperCase());
+export const opened = (text: string): string => text.replace(/^(‹\w+:)?(\p{L})/u, (_, before: string | undefined, first: string) => (before ?? '') + first.toUpperCase());
 
 type Two = (a: string, b: string) => string;
-/** How a language says it. What is given to these is already said, and may begin with a mark. */
-export type Telling = {
+/** How a language says any formula. What is given to these is already said, and may begin with a mark. */
+export type Speech = {
   number: (n: number) => string;
   nothing: string;
+  two: Record<'add' | 'less' | 'mul' | 'max' | 'min' | '>' | 'and' | 'or', Two>;
+  not: (a: string) => string;
+  if: (truth: string, then: string, otherwise: string) => string;
+};
+/** And the formula of an urge. */
+export type Telling = Speech & {
   felt: Record<Sense, string>;
   wish: Record<Urge, string>; // the urge
   none: Record<Urge, string>; // it has none
-  two: Record<'add' | 'less' | 'mul' | 'max' | 'min' | '>' | 'and' | 'or', Two>;
-  not: (a: string) => string;
   rising: (a: string) => string;
-  if: (truth: string, then: string, otherwise: string) => string;
   /** The names that parts are given: from what they are made of, without the article. */
   name: (t: Thought) => string;
   /** An amount, and a truth, spoken of by name. */
@@ -43,38 +47,39 @@ export type Telling = {
 };
 
 const same = (a: Way | null, b: Way): boolean => !!a && a.length > 0 && a.join() === b.join();
-type Way = readonly number[];
-export const partAt = (t: Thought, way: Way): Thought => way.reduce<Thought>((x, k) => (x as readonly Thought[])[k]!, t);
 
 const called = (t: Thought, say: Telling): string => (giving(t) === 'truth' ? say.there : say.the)(mark('name', say.name(t)));
 const heard = (s: string, say: Telling): string => ((SENSES as readonly string[]).includes(s) ? mark(WORLD.includes(s as Sense) ? 'world' : 'body', say.felt[s as Sense]) : mark('urge', say.wish[s as Urge]));
 
-function plain(t: Thought, say: Telling, named: Way | null, way: Way = []): string {
+/** A formula in words. `hear` says what it listens to, and `other` may say a part of it in another way. */
+export function plain(t: Thought, say: Speech, hear: (name: string) => string, other: (t: Thought, way: Way) => string | null = () => null, way: Way = []): string {
   if (typeof t === 'number') return t ? say.number(t) : say.nothing;
-  if (typeof t === 'string') return heard(t, say);
-  if (same(named, way)) return called(t, say);
+  if (typeof t === 'string') return hear(t);
+  const own = other(t, way);
+  if (own !== null) return own;
   // of two parts, the short one is said first where the order does not matter
   const flips = ['add', 'mul', 'max', 'min', 'and', 'or'].includes(t[0]) && isCall(t[1]!) && !isCall(t[2]!);
-  const [a, b, c] = (flips ? [2, 1] : t.slice(1).map((_, i) => i + 1)).map((i) => plain(t[i]!, say, named, [...way, i])) as [string, string, string];
+  const [a, b, c] = (flips ? [2, 1] : t.slice(1).map((_, i) => i + 1)).map((i) => plain(t[i]!, say, hear, other, [...way, i])) as [string, string, string];
   if (t[0] === 'if') return way.length ? `(${say.if(a, b, c)})` : say.if(a, b, c); // inside another part, it has to be seen where it ends
-  if (t[0] === 'not' || t[0] === 'rising') return say[t[0]](a);
-  return say.two[t[0] as keyof Telling['two']](a, b);
+  return t[0] === 'not' ? say.not(a) : say.two[t[0] as keyof Speech['two']](a, b);
 }
+const told = (t: Thought, say: Telling, named: Way | null, way: Way = []): string =>
+  plain(t, say, (s) => heard(s, say), (x, at) => (same(named, at) ? called(x, say) : isCall(x) && x[0] === 'rising' ? say.rising(heard(x[1] as string, say)) : null), way);
 
 /** The whole rule, in one sentence, or in two when a part of it is pointed at. */
 export function rule(urge: Urge, t: Thought, part: Way | null, say: Telling): Said[] {
   const wish = mark('urge', say.wish[urge]);
   const follows = (x: Thought, way: Way, alone: boolean): string => {
     if (typeof x === 'number') return x ? (alone ? say.always : say.is)(wish, say.number(x)) : say.none[urge].replace(/\*(.*)\*/, (_, w: string) => mark('urge', w));
-    if (typeof x === 'string' || same(part, way)) return say.sets(plain(x, say, part, way), wish);
-    if (x[0] !== 'if') return say.take(plain(x, say, part, way), wish);
+    if (typeof x === 'string' || same(part, way)) return say.sets(told(x, say, part, way), wish);
+    if (x[0] !== 'if') return say.take(told(x, say, part, way), wish);
     const [, truth, then, otherwise] = x as readonly [string, Thought, Thought, Thought];
     const first = follows(then, [...way, 2], false);
     const last = typeof then === 'number' && then && typeof otherwise === 'number' && otherwise ? say.too(say.number(otherwise)) : follows(otherwise, [...way, 3], false);
-    return say.if(plain(truth, say, part, [...way, 1]), isCall(then) && then[0] === 'if' && !same(part, [...way, 2]) ? `(${first})` : first, last);
+    return say.if(told(truth, say, part, [...way, 1]), isCall(then) && then[0] === 'if' && !same(part, [...way, 2]) ? `(${first})` : first, last);
   };
   const its = part?.length ? partAt(t, part) : null;
-  const defined = its !== null && isCall(its) ? [(giving(its) === 'truth' ? say.letTruth : say.letAmount)(mark('name', say.name(its)), plain(its, say, null))] : [];
+  const defined = its !== null && isCall(its) ? [(giving(its) === 'truth' ? say.letTruth : say.letAmount)(mark('name', say.name(its)), told(its, say, null))] : [];
   return [...defined, `${follows(t, [], true)}.`].map((s) => spoken(opened(s)));
 }
 

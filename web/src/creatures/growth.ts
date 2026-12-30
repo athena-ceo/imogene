@@ -1,7 +1,9 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // From genes to a body at rest: rows of rings along each part, held by springs, some of which are muscles.
 import { cos, sin } from './exact';
+import type { Thought } from '../thought';
 import type { Creature, Part } from './genes';
+import { outlined, seated } from './rules';
 
 type V = [number, number, number];
 /** Three directions: to the right, up, and along the part. */
@@ -54,11 +56,12 @@ const PAST = 0.15; // how far a knee may go past straight, in radians
 const HARDEST = 0.42; // no muscle shortens or stretches more than this
 
 /** How thick a part is at `s`, from 0 at its start to 1 at its end. */
-const thick = (p: Part, s: number, trunk: boolean): number => {
+const thick = (p: Part, s: number, trunk: boolean, outline: Thought | undefined): number => {
   const body = 1 + (p.taper - 1) * s + p.bulge * 4 * s * (1 - s) * (0.6 + 0.4 * p.taper);
   const ribs = p.ribs > 2 ? 1 + p.ribbing * cos(s * p.ribs * 6.2832) : 1;
   const round = trunk ? Math.min(1, 0.55 + s * 4) : 1; // a head is rounder than a cut
-  return Math.max(TIP, p.radius * body * ribs * round);
+  const own = trunk && outline !== undefined ? outlined(outline, s) : 1;
+  return Math.max(TIP, p.radius * body * ribs * round * own);
 };
 
 /** A body, whose legs are known by where they reach: on land, what comes down to the ground has bones in it. */
@@ -132,7 +135,7 @@ function build(k: Creature, legs: ReadonlySet<number>): Body {
         f = yaw(pitch(f, (p.curl * thin[i - 1]!) / bends), (p.veer * side) / (n - 1));
         place = add(place, f.f, step);
       }
-      const w = thick(p, s, trunk) * scale;
+      const w = thick(p, s, trunk, k.outline) * scale;
       const h = Math.max(TIP, w * p.flat);
       const ring = rings.length;
       rings.push({ w, h, before: i ? ring - 1 : -1, on: i ? -1 : (hold[0] ?? -1), limb, knob: !leg || !knees.size || !i ? 1 : knees.has(i) || i === n - 1 ? KNOB : SHIN });
@@ -178,17 +181,18 @@ function build(k: Creature, legs: ReadonlySet<number>): Body {
         const along: V = [u[1] * r[2] - u[2] * r[1], u[2] * r[0] - u[0] * r[2], u[0] * r[1] - u[1] * r[0]];
         for (let i = 0; i < l.around; i++) {
           const pair = l.around === 2;
-          const angle = pair ? (i ? 3.14159265 - l.out : l.out) : (i / l.around) * 6.2831853 + l.out;
+          const { part, out, lean } = seated(l, row, i);
+          const angle = pair ? (i ? 3.14159265 - out : out) : (i / l.around) * 6.2831853 + out;
           const away = mix(r, cos(angle), u, sin(angle));
           const over = mix(r, -sin(angle), u, cos(angle)); // round the parent
-          const way = mix(away, cos(l.lean), along, sin(l.lean));
-          const back = mix(along, cos(l.lean), away, -sin(l.lean));
+          const way = mix(away, cos(lean), along, sin(lean));
+          const back = mix(along, cos(lean), away, -sin(lean));
           const grown = scale * (1 + ((l.shrink - 1) * row) / Math.max(1, l.rows - 1));
           // a pair stands with its up side up, on both flanks; a ring opens outwards like a flower
           const left = pair && i === 1;
           const f2: Frame = pair ? { f: way, u: left ? mix(over, -1, over, 0) : over, r: left ? back : mix(back, -1, back, 0) } : { f: way, r: over, u: back };
           const root = add(middle, away, 0.55 * Math.min(w / Math.max(Math.abs(cos(angle)), 0.001), h / Math.max(Math.abs(sin(angle)), 0.001)));
-          raise(l.part, root, f2, grown, late + row * l.follow + (left ? l.against : 0), [here, beside], pair && left ? -1 : 1, false);
+          raise(part, root, f2, grown, late + row * l.follow + (left ? l.against : 0), [here, beside], pair && left ? -1 : 1, false);
         }
       }
   };

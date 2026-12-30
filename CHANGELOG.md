@@ -6,6 +6,17 @@
 
 ### 2026-12-30
 
+- **Bodies grow from formulas too** (Harley: « design it and then we will build it for the whole shebang »). A row of legs or spines, or a ring of
+  arms, can have rules: formulas that say how long, thick, high, leant or curled each one is, from where it sits (`along`, `around`, `odd`). A
+  trunk can have one for its outline (`web/src/creatures/rules.ts`). About one young in five is born with a rule; rules change, are passed on
+  by either parent and are lost. Of 596 young, 25% of those with a rule walked well enough at once, and 30% of the others.
+  - The card of a creature has « How its body grows »: each rule in plain words, where it sits first, and its formula with a word for each of its
+    words (`web/src/growing.ts`). Claude may write rules for a creature described in words.
+  - Minds and bodies share one language (`web/src/thought.ts`), and the same way to be read (`web/src/Reading.tsx`). Minds evolve exactly as before.
+  - The guide has a section about it, with Lewis Wolpert.
+  - Chance is now asked for more at each birth, so a kind that branched off on an island before this can have another body than it had. Creatures
+    that are kept stay as they are.
+- The test that looks for « See a hunt » where nobody hunts no longer depends on a hunt that chance may have put in the island's history.
 - **The animals of the island decide with formulas of their own** (Harley: « a boolean type with boolean operators and a set of boolean primitives
   representing what we can detect in the environment »; « [(if (> hunger fatigue) 'eat 'sleep) for example] »). Each has five, one for each
   urge: to eat, hunt, flee, herd and rest (`web/src/ecosystem/mind.ts`). A child gets each urge from one parent or the other, and now and then a

@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 import { describe, expect, test } from 'vitest';
 import { Ecosystem } from '../src/ecosystem/ecosystem';
-import { BORN_WITH, type Feeling, giving, HEARD, LONGEST, long, type Mind, moved, SENSES, type Thought, taught, URGES, WORDS } from '../src/ecosystem/mind';
+import { BORN_WITH, type Feeling, HEARD, LONGEST, type Mind, moved, SENSES, taught, URGES } from '../src/ecosystem/mind';
+import { giving, long, type Thought, WORDS } from '../src/thought';
 import { packed, unpacked } from '../src/ecosystem/packing';
 import { chance } from '../src/world/land';
 import { country, three } from './somewhere';

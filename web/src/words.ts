@@ -8,6 +8,7 @@ import type { Doing } from './ecosystem/near/living';
 import type { Stage, Step } from './journey/stages';
 import type { Calling } from './creatures/calling';
 import type { Naming } from './naming';
+import { inEnglish, inFrench } from './growing';
 import { english, french } from './telling';
 import type { Role } from './world/places';
 
@@ -287,6 +288,11 @@ const en = {
     first: 'Put its first skin back',
     yours: 'From your garden',
     genes: 'Its genes',
+    grows: 'How its body grows',
+    /** What a formula of a body listens to. The other words are as in a mind. */
+    seats: { along: 'Where it sits, from 0 in front to 1 at the back.', around: 'Where it sits on its ring, from 0 to 1.', odd: '1 for the second, the fourth and so on, and 0 for the others.', wave: 'Rises from 0 to 1 and comes back to 0, once for each whole number.' } as Record<string, string>,
+    restOn: 'Rest on a word, or touch it, to see what it does.',
+    growing: inEnglish,
     origin: 'Where it comes from',
     originOf: (animal: string) => `Where ${animal} comes from`,
     childOf: 'Child of',
@@ -631,7 +637,7 @@ const en = {
       },
       creatures: {
         meet: ['Meet them', '*Creatures*, in the menu, starts with nineteen of them, on the beach of your island. Some have a spine and four legs or two, some have many legs, and one slithers. Ten are inspired by real prehistoric animals. Twelve at most are out at once: choose any other by its name and it comes.'],
-        young: ['Breed them', '*See its young* shows six, each a little different. *Cross it with another* mixes two creatures. Keep the young you like, and breed from them in turn.'],
+        young: ['Breed them', '*See its young* shows six, each a little different. *Cross it with another* mixes two creatures. Keep the young you like, and breed from them in turn. Some are born with a rule for their body: *How its body grows*, on the card, says in plain words what it does to their legs, their spines or their trunk.'],
         words: ['Describe them', '', '*Describe a creature*, and Claude writes the genes, the skin and the name of six that suggest it. Each one learns to walk, then comes ashore. *Change it in words*, on any creature, gives six of its relatives, changed as you say.'],
         dress: ['Change their skin', '*Change its skin* offers every image you have kept, your photos as they are, and some of Imogene’s own. To grow a skin out of a photo, *Make one from a photo*, keep the image you like, then *Dress a creature in it*.'],
         family: ['Follow the family', '*Where it comes from* draws its family tree, back to the first ancestors.'],
@@ -707,6 +713,13 @@ const en = {
         'A strike can kill, miss, or wound. A wounded animal is slower, and hunters go for it first, as Meritxell Genovart and her colleagues saw when falcons hunted gulls: they caught the young and the sick more often than chance would. A wound closes with time, sooner when the animal keeps still, and healing takes energy it could have spent on its young.',
         'A coat has a shade and a pattern, and so has the ground: fine and even on sand, coarse and blotched on rock. The more they are alike, the later a hunter sees the animal, and among several it goes for the one that stands out. Alan Bond and Alan Kamil had blue jays hunt moths on a screen, whose young took after those the birds had missed: generation after generation, they became harder to find. Moving gives an animal away, as Joanna Hall and her colleagues measured. When a family branches off, young of its image are bred, and the new kind wears the one nearest to what its genes have become. Its body is chosen in the same way: long legs for the quick, large eyes for those that see far, points in the mouth for those that hunt.',
       ],
+      bodies: [
+        'Bodies made of formulas',
+        'How does a finger know it is not a thumb? In 1969 *Lewis Wolpert* proposed that cells can tell where they are in the body, and that the same genes then build different things in different places. His example was a flag: one rule, three colours.',
+        'The bodies here can grow in the same way. A row of legs or spines may have a rule, a small formula that knows where each one sits: how far back, and whether it is every second one. It decides how long that one is, how thick, how high it grows, how far it leans or how much it curls. One _if_ is enough to raise the first legs as the arms of a mantis. One wave makes a sail of a row of spines, and another gives a trunk two humps.',
+        'Rules begin, change and disappear from parent to child, like any gene. In our trials on some six hundred young, those with a rule could walk nearly as often as the others: a formula changes many legs at once, but together.',
+      ],
+      ruled: 'Four creatures shaped by rules: raised arms, a sail, heavy hindquarters, and spines long and short in turn',
       minds: [
         'Minds made of formulas',
         'Every animal on the island decides with five small formulas, one for each urge, in the same language as the images. They compare what it senses, choose, add and subtract, and one urge can listen to another. In his _Vehicles_ of 1984, Valentino Braitenberg showed how a few wires from senses to wheels already look like fear, or love. Here nobody draws the wires: everyone comes ashore with the same simple mind, and children inherit it with changes.',
@@ -1038,6 +1051,10 @@ const fr: typeof en = {
     first: 'Remettre sa première peau',
     yours: 'De votre jardin',
     genes: 'Ses gènes',
+    grows: 'Comment pousse son corps',
+    seats: { along: 'Sa place, de 0 tout à l’avant à 1 tout à l’arrière.', around: 'Sa place sur son anneau, de 0 à 1.', odd: '1 pour le deuxième, le quatrième et ainsi de suite, et 0 pour les autres.', wave: 'Monte de 0 à 1 et revient à 0, une fois pour chaque nombre entier.' },
+    restOn: 'Arrêtez-vous sur un mot, ou touchez-le, pour voir ce qu’il fait.',
+    growing: inFrench,
     origin: 'D’où elle vient',
     originOf: (animal) => `D’où vient ${animal}`,
     childOf: 'Petit de',
@@ -1476,7 +1493,7 @@ const fr: typeof en = {
       },
       creatures: {
         meet: ['Faites leur connaissance', '*Créatures*, dans le menu, en compte dix-neuf au départ, sur la plage de votre île. Certaines ont une colonne vertébrale et quatre pattes ou deux, d’autres des pattes par dizaines, et l’une d’elles rampe. Dix s’inspirent de vrais animaux préhistoriques. Douze au plus sortent à la fois : choisissez une autre par son nom et elle arrive.'],
-        young: ['Faites-les se reproduire', '*Voir ses petits* en montre six, chacun un peu différent. *Croiser avec une autre* mêle deux créatures. Gardez les petits qui vous plaisent, et repartez d’eux.'],
+        young: ['Faites-les se reproduire', '*Voir ses petits* en montre six, chacun un peu différent. *Croiser avec une autre* mêle deux créatures. Gardez les petits qui vous plaisent, et repartez d’eux. Certains naissent avec une règle pour leur corps : *Comment pousse son corps*, sur la fiche, dit avec des mots simples ce qu’elle fait de leurs pattes, de leurs épines ou de leur tronc.'],
         words: ['Décrivez-les', '', '*Décrire une créature* : Claude écrit les gènes, la peau et le nom de six créatures qui l’évoquent. Chacune apprend à marcher, puis arrive sur la plage. *La changer avec des mots*, sur n’importe quelle créature, donne six de ses parentes, changées comme vous le dites.'],
         dress: ['Changez leur peau', '*Changer sa peau* propose toutes les images que vous avez gardées, vos photos telles quelles, et quelques-unes d’Imogene. Pour faire pousser une peau à partir d’une photo, choisissez *En faire une à partir d’une photo*, gardez l’image qui vous plaît, puis *En habiller une créature*.'],
         family: ['Remontez la famille', '*D’où elle vient* dessine son arbre généalogique, jusqu’aux premiers ancêtres.'],
@@ -1552,6 +1569,13 @@ const fr: typeof en = {
         'Une attaque peut tuer, manquer, ou blesser. Un animal blessé va moins vite, et les chasseurs vont d’abord vers lui, comme Meritxell Genovart et ses collègues l’ont vu quand des faucons chassaient des goélands : ils prenaient les jeunes et les malades plus souvent que le hasard. Une blessure se referme avec le temps, plus tôt si l’animal reste tranquille, et guérir prend une énergie qu’il aurait pu donner à ses petits.',
         'Un pelage a une teinte et un motif, et le sol aussi : fin et uni sur le sable, large et tacheté sur la roche. Plus ils se ressemblent, plus le chasseur tarde à voir l’animal, et parmi plusieurs il va vers celui qui se remarque. Alan Bond et Alan Kamil ont fait chasser à des geais bleus des papillons sur un écran, dont les petits tenaient de ceux que les oiseaux avaient manqués : de génération en génération, ils sont devenus plus difficiles à trouver. Bouger trahit un animal, comme l’ont mesuré Joanna Hall et ses collègues. Quand une famille se divise, son image a des petits, et la nouvelle espèce porte celui qui ressemble le plus à ce que ses gènes sont devenus. Son corps est choisi de même : de longues pattes pour les rapides, de grands yeux pour ceux qui voient loin, des pointes dans la bouche pour ceux qui chassent.',
       ],
+      bodies: [
+        'Des corps faits de formules',
+        'Comment un doigt sait-il qu’il n’est pas un pouce ? En 1969, *Lewis Wolpert* a proposé que les cellules savent où elles se trouvent dans le corps, et que les mêmes gènes construisent alors des choses différentes à des endroits différents. Son exemple était le drapeau français : une seule règle, trois couleurs.',
+        'Les corps d’ici peuvent pousser de la même façon. Une rangée de pattes ou d’épines peut avoir une règle, une petite formule qui sait où se trouve chacune : à quelle distance de l’avant, et si elle est de rang pair. Elle décide de sa longueur, de son épaisseur, de la hauteur où elle pousse, de son inclinaison ou de sa courbure. Un seul _if_ suffit pour lever les premières pattes comme les bras d’une mante. Une vague fait une voile d’une rangée d’épines, et une autre donne deux bosses à un tronc.',
+        'Les règles apparaissent, changent et disparaissent d’une génération à l’autre, comme tout gène. Dans nos essais, sur quelque six cents petits, ceux qui avaient une règle savaient marcher presque aussi souvent que les autres : une formule change beaucoup de pattes à la fois, mais ensemble.',
+      ],
+      ruled: 'Quatre créatures façonnées par des règles : des bras levés, une voile, un arrière-train puissant, et des épines tour à tour longues et courtes',
       minds: [
         'Des têtes faites de formules',
         'Chaque animal de l’île décide avec cinq petites formules, une par envie, dans la même langue que les images. Elles comparent ce qu’il perçoit, choisissent, ajoutent et retranchent, et une envie peut en écouter une autre. Dans ses _Vehicles_ de 1984, Valentino Braitenberg montrait que quelques fils entre des capteurs et des roues ressemblent déjà à de la peur, ou à de l’amour. Ici, personne ne pose les fils : tous débarquent avec la même tête toute simple, et leurs petits en héritent avec des changements.',

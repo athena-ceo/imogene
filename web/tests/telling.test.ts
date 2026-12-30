@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 import { describe, expect, test } from 'vitest';
-import { BORN_WITH, HEARD, isCall, type Thought, taught, URGES } from '../src/ecosystem/mind';
-import { english, french, gauge, partAt, rule, type Said, type Telling } from '../src/telling';
+import { BORN_WITH, HEARD, taught, URGES } from '../src/ecosystem/mind';
+import { english, french, gauge, rule, type Said, type Telling } from '../src/telling';
+import { isCall, partAt, type Thought } from '../src/thought';
 import { chance } from '../src/world/land';
 
 const plain = (s: Said): string => s.map((x) => x.text).join('');
