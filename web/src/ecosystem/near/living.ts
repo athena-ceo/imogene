@@ -234,6 +234,7 @@ export class Living {
   };
   /** What covers the screen: what is looked at stands in the middle of the rest. */
   beside = (covered: Covered): void => void (this.view.covered = covered);
+  whereabouts = (): { x: number; y: number } | null => this.view.whereabouts();
   leave = (): void => void ((this.view.followed = this.view.reef = null), this.look());
 
   rise = (): void => {

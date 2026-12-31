@@ -5,7 +5,7 @@ import { Refusal, api } from '../api';
 import { pictureOf, pictured } from '../creatures/faces';
 import { type Rows, sitters } from '../creatures/family';
 import { frameOf } from '../creatures/frame';
-import { type Home, type Kind, gather, nursery, relatives, whole } from '../creatures/home';
+import { type Home, type Kind, gather, nursery, relatives, remember, whole } from '../creatures/home';
 import type { Sitter } from '../creatures/portraits';
 import type { Sitting } from '../creatures/sitting';
 import { useMine } from '../journey/mine';
@@ -67,7 +67,8 @@ function Studio({ creature, alone }: At) {
   const take = (): void =>
     void work(async () => {
       const shot = await sitting!.taken(frame.current!);
-      await api.hang(shot, title);
+      const sitter = single ?? about!;
+      await api.hang(shot, title, (sitter.beast ?? (await remember(sitter, {}))).id);
       setHung(true);
       again();
       await fly(shot, picture.current!);

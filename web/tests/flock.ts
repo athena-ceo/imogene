@@ -30,6 +30,13 @@ export class Menagerie implements Pick_<Real> {
     this.canvas.dataset.followed = key ?? '';
   }
 
+  covered = 0;
+
+  whereabouts(): { x: number; y: number } | null {
+    const n = this.shown.findIndex((s) => s.key === this.canvas.dataset.followed);
+    return n < 0 ? null : { x: ((n + 0.5) / this.shown.length) * innerWidth, y: innerHeight * 0.4 };
+  }
+
   start(): void {}
 
   close(): void {
@@ -37,4 +44,4 @@ export class Menagerie implements Pick_<Real> {
   }
 }
 
-type Pick_<T> = { [K in Extract<keyof T, 'show' | 'look' | 'start' | 'close' | 'keyOf'>]: T[K] };
+type Pick_<T> = { [K in Extract<keyof T, 'show' | 'look' | 'start' | 'close' | 'keyOf' | 'covered' | 'whereabouts'>]: T[K] };

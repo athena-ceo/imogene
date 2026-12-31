@@ -2,7 +2,7 @@
 // An evolution is still or moving (Harley, 2026-12-24). One image moves at a time, and never without being asked where the
 // device wants less motion.
 import type { Page } from '@playwright/test';
-import { expect, noSideways, test, words } from './watched';
+import { act, expect, noSideways, test, words } from './watched';
 
 const turn = (page: Page, name = 'Moving images') => page.getByRole('switch', { name });
 const moving = (page: Page) => page.locator('.mover.on');
@@ -86,7 +86,7 @@ test('the opened image moves until it is held still', async ({ page }) => {
   await expect(page.locator('.mover')).toHaveCount(0);
   await words(page, 'Let it move').click();
   await expect(moving(page)).toHaveCount(1);
-  await words(page, 'Formula').click();
+  await act(page, 'Inside');
   await expect(page.locator('.formula')).toContainText(/\(motion\s+\((wander|breathe|beat) /);
   await page.keyboard.press('Escape');
   await expect(page.locator('.heart')).toHaveCount(0);

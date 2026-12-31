@@ -6,6 +6,8 @@ import { flower } from '../arrange';
 import type { Tree } from '../drawing/plan';
 import { type Branch, branches } from '../formula';
 import { membrane, outline } from '../membrane';
+import { Icon } from '../menu/Menu';
+import { ACTS } from '../menu/acts';
 import { Formula } from '../Explained';
 import { Link, Picture, SAMPLE, useMe, useSize } from '../pieces';
 import { type Words, useWords } from '../words';
@@ -201,6 +203,16 @@ export function Guide() {
         <Organism name="cells" />
         <Organism name="whorl" />
         <Organism name="reef" />
+      </span>
+    ),
+    menu: (
+      <span className="eight">
+        {ACTS.map((act) => (
+          <span key={act}>
+            <Icon of={act} />
+            {t.menu.acts[act]}
+          </span>
+        ))}
       </span>
     ),
     back: (

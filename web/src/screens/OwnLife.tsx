@@ -2,13 +2,13 @@
 // What lives on someone's own island: their creatures come ashore, and all of it is remembered.
 import { useEffect, useRef, useState } from 'react';
 import { type Beast, Refusal, api } from '../api';
-import { type Home, callThem, dressOf, everyone, gather, keyOf, nameFor, remember, whole, wornBy } from '../creatures/home';
+import { type Home, callThem, dressOf, everyone, gather, keyOf, nameFor, nameOf, remember, whole, wornBy } from '../creatures/home';
 import { keepLine } from '../ecosystem/near/descent';
 import { Keeper, type Kept, fetched, recall } from '../ecosystem/near/keeper';
 import { OwnWeaver } from '../ecosystem/near/weaver';
 import { useMine } from '../journey/mine';
 import { Trouble, useMe, useWork } from '../pieces';
-import { type Settling, descent, go, homecoming, life } from '../place';
+import { type Settling, go, homecoming, life } from '../place';
 import { dropping, hosted } from '../symbionts';
 import { type Words, useWords } from '../words';
 import { each } from '../world/garden';
@@ -54,6 +54,10 @@ function Remembered({ creature, lands, family }: Asked) {
       void keeper?.flush();
     };
   }, [times]); // eslint-disable-line
+  // one that joined the menagerie meanwhile can come ashore too, once everything is read again
+  useEffect(() => {
+    if (creature && alive && !alive.kinds.some((k) => k.key === creature)) alive.keeping!.again();
+  }, [creature]); // eslint-disable-line
   return (
     <Life alive={alive} first={creature} lands={lands} open={family} onChosen={() => creature && go(life(), true)} onBrought={go}>
       <Trouble with={trouble ?? unsaved} />
@@ -68,11 +72,10 @@ function living(home: Home, kept: Kept, isle: Alive['where']['isle'], keeper: Ke
     beasts = [...beasts.filter((x) => x.id !== b.id), b];
     return b;
   };
-  const nameOf = (b: Beast): string => (b.founder && t.menagerie.names[b.founder]) || b.name;
   const settlers = [...new Map(kept.landings.map((l) => [l.line, l]))].map(([line, came]) => {
     const b = beasts.find((x) => x.id === came.creature)!;
     const skin = wornBy(wardrobe, came.skin);
-    return { line, key: keyOf(b), name: nameOf(b), skin, creature: whole({ genes: b.genes, skin }, wardrobe) };
+    return { line, key: keyOf(b), name: nameOf(b, t), skin, creature: whole({ genes: b.genes, skin }, wardrobe) };
   });
   const kinds = everyone(home, t);
   const weaver = new OwnWeaver(kept.coats, keeper);
@@ -83,9 +86,11 @@ function living(home: Home, kept: Kept, isle: Alive['where']['isle'], keeper: Ke
     past: kept,
     settlers,
     kinds,
+    home,
     wardrobe,
     keeping: {
       again: () => void keeper.flush().then(again),
+      onBeasts: (now) => void (beasts = now),
       fetch: fetched,
       weaver,
       onLived: (l) => keeper.lived(l),
@@ -95,7 +100,7 @@ function living(home: Home, kept: Kept, isle: Alive['where']['isle'], keeper: Ke
         for (const key of keys) if (!beastOf(key)) put(await remember(kinds.find((k) => k.key === key)!, {}));
       },
       onLanded: (landings, country) => void keeper.landed(landings.map(({ key, ...l }) => ({ ...l, creature: beastOf(key)!.id })), country).then(grown),
-      keep: async ({ key, skin }, line) => descent(keyOf(put(await keepLine({ ...beastOf(key)!, skin: dressOf(skin) }, line, beasts, (some) => callThem(some, beasts, t), weaver.home)))),
+      keep: async ({ key, skin }, line) => put(await keepLine({ ...beastOf(key)!, skin: dressOf(skin) }, line, beasts, (some) => callThem(some, beasts, t), weaver.home)),
       bring: async (skin, { kind, generation, living }) => {
         const name = await nameFor(skin, kind.toString(16).padStart(4, '0'), t);
         return homecoming(await weaver.bring(skin, name, { generations: Math.round(generation), hunts: living === 'hunters' }));

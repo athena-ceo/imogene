@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // The way from a first image to an island of one's own: where Imogene opens, its menu, and what a kept image could become.
 import type { Page } from '@playwright/test';
-import { back, bud, expect, keeper, noSideways, part, test, way, words } from './watched';
+import { act, acts, back, bud, called, expect, keeper, menu, noSideways, part, test, way, words } from './watched';
 
 const onPhone = (): boolean => test.info().project.name === 'phone';
 const step = (page: Page, name: string) => page.getByRole('main').getByRole('link', { name, exact: true });
@@ -92,8 +92,9 @@ test('the way grows with what one makes, one step after the other', async ({ pag
   await noSideways(page);
   const who = (await offers(page).getByRole('button').first().innerText()).trim().replace('’s skin', '');
   await offers(page).getByRole('button').first().click();
-  await expect(page.getByRole('dialog').getByText('Wears “Low tide”')).toBeVisible();
-  await expect(page.getByRole('dialog').getByRole('heading', { level: 2 })).toHaveText(who);
+  await called(page, who);
+  await act(page, 'Change', 'Its skin');
+  await expect(menu(page).getByText('Wears “Low tide”')).toBeVisible();
 
   await page.goto('/');
   await expect(bud(page, 'Creatures')).toContainText(`${who} wears Low tide`);
@@ -128,11 +129,11 @@ test('an image is offered other lives as soon as it is kept, and the menu knows 
   await words(page, 'Begin').click();
   await words(page, 'Look closer at image 2').click();
   await words(page, 'Larger, to keep or share it').click();
-  await expect(words(page, 'Keep it')).toBeEnabled();
+  await expect(acts(page, 'Keep')).toBeEnabled();
   await expect(offers(page)).toHaveCount(0);
   // on a phone the image is over the menu
   await expect(page.locator('header .leg.alive')).toHaveCount(0);
-  await words(page, 'Keep it').click();
+  await act(page, 'Keep');
   await expect(offers(page).getByRole('button')).toHaveCount(2);
   await expect(offers(page).locator('.organ.grew')).toHaveCount(3);
   await expect(page.locator('header .leg.alive')).toHaveCount(1);

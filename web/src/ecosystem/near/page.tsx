@@ -12,7 +12,9 @@ import type { Founder, Kind } from '../../creatures/home';
 import { SKINS } from '../../creatures/wardrobe';
 import { type Alive, Life } from '../../screens/Life';
 import '../../style.css';
+import '../../menu/menu.css';
 import { LANGUAGES, type Language, WordsContext, firstLanguage } from '../../words';
+import { each } from '../../world/garden';
 import { isle, wild } from '../../world/isle';
 
 const land = { seed: Number(new URLSearchParams(location.search).get('seed')) || 3 };
@@ -23,10 +25,13 @@ const kinds = (founders as unknown as Founder[]).filter((f) => !f.creature.afloa
   return { key: name, name, genes: genesOf(creature), skin, first: skin, founder: name, parents: [] };
 });
 
+// nobody's: what the menu of an animal reads of a garden is empty
+const home = { beasts: [], founders: founders as unknown as Founder[], wardrobe, photos: [], beach: { land, worn: each((r) => ({ worn: wild(land)[r] })) } };
+
 function Page() {
   const [language, setLanguage] = useState<Language>(firstLanguage);
   const t = LANGUAGES[language];
-  const alive = useMemo((): Alive => ({ seed: land.seed, where: { isle: isle(land), worn: wild(land) }, past: nothing, settlers: [], kinds, wardrobe }), []);
+  const alive = useMemo((): Alive => ({ seed: land.seed, where: { isle: isle(land), worn: wild(land) }, past: nothing, settlers: [], kinds, wardrobe, home }), []);
   return (
     <WordsContext value={t}>
       <header>

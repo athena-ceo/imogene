@@ -1,17 +1,20 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // Someone's island, which grows from the images they kept. Imogene proposes what each becomes, and they choose otherwise.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Refusal, api } from '../api';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type Individual, Refusal, api } from '../api';
+import { type Here, useImage } from '../menu/image';
+import { Stem, type Way } from '../menu/Menu';
+import { PhotoMenu } from '../menu/photo';
+import { type Photos, Places, Wardrobe } from '../menu/Wear';
 import { Link, Trouble, Waiting, useMe, useGathered, useWork } from '../pieces';
 import { photoOf } from '../photo';
 import { type Place, type Shaping, go, island, life } from '../place';
 import { useWords } from '../words';
-import { type Each, type Garden, type Keepsake, type Making, type Own, type Wearable, dress, each, gather, grownWild, isOwn, keepsakes } from '../world/garden';
-import { ROLES, type Role } from '../world/places';
+import { type Each, type Garden, type Keepsake, type Making, type Own, type Wearable, dress, each, gather, gatherAgain, grownWild, isOwn, isWild, keepsakes } from '../world/garden';
+import { ROLES, type Role, imagesFor } from '../world/places';
 import type { Seedling } from '../world/terrain';
 import type { Hint, World } from '../world/world';
 import { Outside } from './Garden';
-import { ImageCard, PlaceCard, type Photos } from './IslandCard';
 import { photosOf } from './Pool';
 import { Reshape } from './Reshape';
 
@@ -26,7 +29,7 @@ export function Island(at: At) {
 
 function Grown({ ashore, image, place, reshape }: At) {
   const t = useWords();
-  const { trouble, work } = useWork();
+  const { busy, trouble, work } = useWork();
   const [garden, setGarden] = useGathered(async () => gather(await api.kept()), work);
 
   const { images = NONE, chosen = {}, own } = garden ?? {};
@@ -37,26 +40,39 @@ function Grown({ ashore, image, place, reshape }: At) {
 
   const role = ROLES.find((r) => r === place);
   const open = images.find((k) => k.id === image);
-  const covered = !!(role || open || reshape);
+  const key = role ?? open?.id ?? image ?? '';
+  // what was let go stays in the menu, which says so and brings it back, until something else is touched
+  const [gone, setGone] = useState<{ key: string; it: Wearable } | null>(null);
+  const subject = reshape ? undefined : gone?.key === key ? gone.it : role ? dressed?.[role] : open;
+  const covered = !!(subject || reshape);
   const shut = useCallback((): void => {
     world?.show(null);
     go(island({}, ashore), true);
   }, [world, ashore]);
   useEffect(() => {
-    if (world) world.aside = covered;
     if (!covered) return;
     const key = (e: KeyboardEvent): void => void (e.key === 'Escape' && shut());
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
   }, [world, covered, shut]);
+  useEffect(() => {
+    if (world && reshape) world.covers = innerWidth < innerHeight * UPRIGHT ? { right: 0, bottom: innerHeight * 0.54 } : { right: 400, bottom: 0 };
+    return () => void (world && (world.covers = NOTHING));
+  }, [world, !!reshape]); // eslint-disable-line
   // an image that is opened is shown where it grows
   const home = open && dressed && ROLES.find((r) => dressed[r] === open);
   useEffect(() => void (home && world?.show(home)), [world, open]); // eslint-disable-line
 
+  const again = async (): Promise<void> => {
+    const now = await gatherAgain(garden!);
+    setGone((was) => (was || !subject || !('kept' in subject) || now.images.some((k) => k.kept === subject.kept) ? null : { key, it: subject }));
+    setGarden(now);
+  };
   const wear = async (r: Role, image: Keepsake | Own | null): Promise<void> => {
     const its = image ? (isOwn(image) ? { own: image.own } : { kept: image.kept }) : undefined;
     await (its ? api.wear(r, its) : api.asProposed(r));
     setGarden((g) => g && { ...g, chosen: { ...g.chosen, [r]: its } });
+    setGone(null);
     if (open) world?.show(r);
   };
   const choose = (r: Role, image: Keepsake | Own | null): void => void work(() => wear(r, image));
@@ -69,6 +85,7 @@ function Grown({ ashore, image, place, reshape }: At) {
     }
     await wear(r, image);
   };
+  const named = (k: Keepsake): Keepsake => ({ ...k, name: k.name || t.untitled });
   const photosFor = (r: Role): Photos => ({
     photos: garden?.photos ?? [],
     onPhoto: (id) => void work(() => wearPhoto(r, id)),
@@ -131,8 +148,30 @@ function Grown({ ashore, image, place, reshape }: At) {
           )}
         </>
       )}
-      {dressed && role && <PlaceCard key={role} role={role} on={dressed[role]} images={images} own={Object.values(own!)} chosen={!!chosen[role]} photos={photosFor(role)} onChoose={(image) => choose(role, image)} onShut={shut} />}
-      {dressed && !role && open && <ImageCard key={open.id} image={open} places={ROLES.filter((r) => dressed[r] === open)} onChoose={(r) => choose(r, open)} onShut={shut} />}
+      {garden && dressed && subject && (
+        <Worn
+          at={key}
+          it={subject}
+          role={role}
+          places={ROLES.filter((r) => dressed[r] === subject)}
+          wardrobe={
+            role && (
+              <Wardrobe<(Keepsake | Own) & { name: string }> on={subject.id} photo={isOwn(subject) || isWild(subject) ? undefined : photoOf(subject)} yours={imagesFor(role, images.filter((i) => !photoOf(i))).map(named)} imogenes={imagesFor(role, Object.values(own!)).map((i) => ({ ...i, name: t.island.names[i.own] }))} photos={photosFor(role)} busy={busy} onWear={(i) => choose(role, i)}>
+                {chosen[role] && (
+                  <button type="button" className="quiet" onClick={() => choose(role, null)}>
+                    {t.island.proposed}
+                  </button>
+                )}
+              </Wardrobe>
+            )
+          }
+          onChoose={(r) => choose(r, subject as Keepsake | Own)}
+          onAgain={() => void work(again)}
+          onShut={shut}
+          onCover={(bottom) => world && (world.covers = { right: 0, bottom })}
+        />
+      )}
+      {world && subject && <Stem at={() => world.whereabouts(role ?? home ?? null)} />}
       {garden && reshape && <Reshape alive={garden.alive} making={garden.making} mine={garden.land} shown={land} tried={tried} from={typeof reshape === 'object' && 'from' in reshape ? reshape.from : null} images={images.filter((k) => !photoOf(k))} onSettle={settle} onShut={shut} />}
       <Waiting when={!world && !trouble && !unseen} />
     </main>
@@ -140,6 +179,32 @@ function Grown({ ashore, image, place, reshape }: At) {
 }
 
 const NONE: Keepsake[] = [];
+
+type WornProps = { at: string; it: Wearable; role: Role | undefined; places: Role[]; wardrobe: ReactNode; onChoose: (role: Role) => void; onAgain: () => void; onShut: () => void; onCover: (bottom: number) => void };
+/** The menu of an image of the island, whether a place that wears it was touched or it is looking for a place. */
+function Worn({ at, it, role, places, wardrobe, onChoose, onAgain, onShut, onCover }: WornProps) {
+  const t = useWords();
+  const say = t.island;
+  const given = isWild(it) || isOwn(it);
+  const photo = given ? undefined : photoOf(it);
+  const names = places.map((r) => say.places[r]).join(', ');
+  // one that grew with the land joins the garden before it goes anywhere else
+  const there: Way | undefined = isWild(it) ? undefined : { shows: () => <Places of={it} on={places} onChoose={onChoose} /> };
+  const here: Here & Record<'onShut' | 'onCover', unknown> = {
+    at,
+    about: role ? t.menu.wornBy(say.places[role]) : names ? say.on(names) : say.notOn,
+    also: wardrobe ? { act: 'change', label: t.menu.here, way: { shows: () => wardrobe } } : undefined,
+    island: there,
+    first: role ? null : { act: 'place', way: 'island' },
+    onShut,
+    onCover,
+  };
+  const imogenes = isWild(it) ? say.born : isOwn(it) ? say.names[it.own] : undefined;
+  const subject = { image: it as unknown as Individual, photos: it.urls, shape: 1, imogenes };
+  const { menu, signIn } = useImage(photo ? null : subject, { ...here, onKept: onAgain, onLeft: onAgain });
+  if (photo) return <PhotoMenu {...here} key={photo} id={photo} name={t.yourPhoto} first={role ? undefined : { act: 'place', way: 'island' }} onLeft={onAgain} />;
+  return signIn ?? menu;
+}
 
 /** The land to show: the person's, or one that is tried, which takes a moment when it is read from an image. Then those
  * that were tried by chance, the latest first. */
@@ -177,6 +242,8 @@ function Told({ mouse, fingers }: { mouse: string; fingers: string }) {
   );
 }
 
+const UPRIGHT = 0.8; // a screen narrower than this for its height shows the reshaping at its foot
+const NOTHING = { right: 0, bottom: 0 };
 const PAINTED = 40; // milliseconds after which a choice is seen, before the page is held up by the land it asks for
 
 /** The island on the screen, for as long as the screen is there. The code that draws it is only fetched here. While another

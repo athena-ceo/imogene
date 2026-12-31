@@ -40,6 +40,15 @@ export async function gather(kept: Kept[]): Promise<Garden> {
   const [{ land, worn, free, alive }, photos, images, { OWN }, making] = await Promise.all([api.island(), api.photos(), keepsakes(kept.toReversed()), import('./own'), import('./isle')]);
   return { images, photos, land, free, chosen: worn, own: each((r) => ({ ...given(r, OWN[r]), own: r })), making, alive };
 }
+/** The same garden after something was kept, renamed or let go: what did not change is the same object, so that nothing is drawn again. */
+export async function gatherAgain(was: Garden): Promise<Garden> {
+  const now = await gather(await api.kept());
+  const images = now.images.map((k) => {
+    const old = was.images.find((o) => o.kept === k.kept);
+    return !old || old.name === k.name ? (old ?? k) : { ...old, name: k.name };
+  });
+  return { ...now, images, own: was.own, land: now.land.seed === was.land.seed ? was.land : now.land };
+}
 export const each = <T,>(of: (r: Role) => T): Each<T> => Object.fromEntries(ROLES.map((r) => [r, of(r)])) as Record<Role, T>;
 const given = (r: Role, worn: Image): Given => ({ ...PLACES[r], id: r, urls: [], formula: worn.formula, tree: worn.tree, worn });
 

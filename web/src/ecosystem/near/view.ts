@@ -163,6 +163,18 @@ export class View {
     this.range.sow(thicket);
   }
 
+  /** Where on the screen the one that is followed is, or the reef that is looked at, if it is in sight. */
+  whereabouts(): { x: number; y: number } | null {
+    const p = new THREE.Vector3();
+    const s = this.followed === null ? undefined : this.visit?.seen.get(this.followed);
+    const reef = this.reefs.find((r) => r.id === this.reef);
+    if (s) this.placed(s, p);
+    else if (reef && this.visit) p.set(metres(reef.x), 0, metres(reef.y)).setY(this.range.ground(metres(reef.x), metres(reef.y)) + 0.5);
+    else return null;
+    p.project(this.camera);
+    return p.z < 1 ? { x: ((p.x + 1) / 2) * innerWidth, y: ((1 - p.y) / 2) * innerHeight } : null;
+  }
+
   /** The animal seen nearest to a place of the screen. */
   private under(x: number, y: number): number | null {
     let [best, least]: [number | null, number] = [null, 1];

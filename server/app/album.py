@@ -11,7 +11,7 @@ from pydantic import BaseModel, StringConstraints
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import photos
+from . import creatures, photos
 from .account import Admitted, Database, Known, Member
 from .models import Person, Snapshot
 from .refusals import refuse
@@ -25,6 +25,7 @@ class SnapshotOut(BaseModel):
     name: str
     width: int
     height: int
+    sitter_id: UUID | None  # the creature it is about, while it is known
     created: datetime
 
 
@@ -36,9 +37,11 @@ def _mine(db: Session, person: Person, id: UUID) -> Snapshot:
 
 
 @router.post("", status_code=201)
-def take(file: UploadFile, name: Annotated[Name, Form()], db: Database, person: Member) -> SnapshotOut:
+def take(file: UploadFile, name: Annotated[Name, Form()], db: Database, person: Member, sitter: Annotated[UUID | None, Form()] = None) -> SnapshotOut:
+    if sitter:
+        creatures.mine(db, person, sitter)
     image = photos.received(file)
-    snapshot = Snapshot(person_id=person.id, name=name, width=image.width, height=image.height)
+    snapshot = Snapshot(person_id=person.id, name=name, width=image.width, height=image.height, sitter_id=sitter)
     db.add(snapshot)
     db.flush()
     photos.store(snapshot.id, image)

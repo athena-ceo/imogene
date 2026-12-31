@@ -53,8 +53,9 @@ export class World {
   private ratio = Math.min(devicePixelRatio, 2);
   private clock = { now: 0, time: 0, frames: 0, slow: 0 };
   private frame = 0;
-  /** Whether a card covers part of the screen: what is shown then stands clear of it. */
-  aside = false;
+  /** How many pixels of the screen are covered at its right and its foot: what is shown stands clear of them. */
+  covers = { right: 0, bottom: 0 };
+  private picked: { role: Role; at: THREE.Vector3 } | null = null; // what was touched or shown last, and where
 
   /** Someone's island in an element of the page, wearing these images. It takes a moment, during which the page goes on. */
   static async open(stage: HTMLElement, worn: Readonly<Record<Role, Image>>, isle: Isle, heard: Heard): Promise<World> {
@@ -171,14 +172,25 @@ export class World {
   private pick = (x: number, y: number): void => {
     const hit = this.behind(x, y).intersectObjects(this.island.wearing, false)[0];
     this.untold = 0;
-    this.heard.onPick(hit ? this.island.worn(hit) : 'sky');
+    const role = hit ? this.island.worn(hit) : 'sky';
+    this.picked = hit ? { role, at: hit.point } : null;
+    this.heard.onPick(role);
   };
 
+  /** Where on the screen something wears the image of a place: the one that was touched, or the one that is shown. */
+  whereabouts(role: Role | null): { x: number; y: number } | null {
+    if (!role || role === 'sky') return null;
+    if (this.picked?.role !== role) this.picked = { role, at: this.island.sight(role)[1] };
+    const at = this.picked.at.clone().project(this.camera);
+    return at.z < 1 ? { x: ((at.x + 1) / 2) * innerWidth, y: ((1 - at.y) / 2) * innerHeight } : null;
+  }
+
   private hover(dt: number): void {
-    const { camera, looking, upright, flight } = this;
+    const { camera, looking, flight } = this;
     flight.step(dt, this.hands);
     const still = calm();
-    if (this.aside) camera.setViewOffset(innerWidth, innerHeight, upright ? 0 : 200, upright ? innerHeight * 0.27 : 0, innerWidth, innerHeight);
+    const { right, bottom } = this.covers;
+    if (right || bottom) camera.setViewOffset(innerWidth, innerHeight, right / 2, bottom / 2, innerWidth, innerHeight);
     else camera.clearViewOffset();
     camera.position.lerp(flight.eye, still ? 1 : flight.ease(dt));
     looking.position.copy(camera.position);

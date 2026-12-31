@@ -7,8 +7,8 @@ import type { Isle } from '../src/world/isle';
 import type { Heard, World as Real } from '../src/world/world';
 import { Engine } from './tiles';
 
-export class World implements Pick<Real, 'close' | 'dress' | 'show' | 'land' | 'aside'> {
-  aside = false;
+export class World implements Pick<Real, 'close' | 'dress' | 'show' | 'land' | 'covers' | 'whereabouts'> {
+  covers = { right: 0, bottom: 0 };
   private engine = new Engine();
   private canvas = document.createElement('canvas');
   private worn: Record<Role, Image>;
@@ -38,6 +38,10 @@ export class World implements Pick<Real, 'close' | 'dress' | 'show' | 'land' | '
   }
 
   show(): void {}
+
+  whereabouts(role: Role | null): { x: number; y: number } | null {
+    return role && { x: innerWidth / 2, y: ((ROLES.indexOf(role) + 0.5) / ROLES.length) * innerHeight };
+  }
 
   land(ashore: boolean): void {
     this.heard.onHint(ashore ? 'walk' : 'fly');

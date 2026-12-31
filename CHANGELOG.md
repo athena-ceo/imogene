@@ -6,6 +6,18 @@
 
 ### 2026-12-31
 
+- **One menu for everything** (Harley: « make it possible to do all operations any time you click on a creature / image / object in any context », and
+  « good, build it » to its mock-up). An image, a creature, a symbiont, a photo, a portrait or a reef that is touched, on any page, brings the same
+  menu: Look, Breed, Change, Place, Family, Inside, Share, and Keep or Let go, always in that order (`web/src/menu`).
+  - What a sort of object offers is written once, in `web/src/menu/acts.ts`. A screen that leaves one of them out does not compile, and
+    `web/tests/menu.spec.ts` opens each sort in every place where it can be touched and compares.
+  - What asks for an image or a creature that is kept keeps it first. An animal of the island is bred, changed or portrayed as a copy that joins the
+    menagerie; the animal goes on with its life.
+  - New: a kept image can be let go, from the garden and the island, and brought back to where it was; two images can be crossed from either of
+    them; a photo has a menu; a portrait leads to whoever sat for it (migration 0029, only for portraits taken from now on).
+  - What can't come back (a photo, a portrait, a symbiont) is asked about first. The name is a field, wherever the object is one's own to name.
+  - On a phone the menu lies at the foot of the screen, four by two, and folds to the name. Over a world, the view moves clear of it, and a stem of
+    kelp joins it to the object.
 - **Hairy creatures learn to walk as fast as bare ones** (Harley asked why « a pterosaur with hair » « took forever »). Thin hair is now carried along by the
   part it grows from, with no springs and no weight of its own (`web/src/creatures/growth.ts`, `life.ts`). Before, each tuft was simulated and weighed as
   much as a limb: a hairy pterosaur took 85 seconds to learn, and now takes 31 and walks better. The first creatures have no such hair, and walk as before.

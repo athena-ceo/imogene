@@ -66,3 +66,17 @@ def test_a_portrait_has_a_name(member, picture, name):
 def test_what_is_not_a_picture_is_refused(member):
     r = member.post("/api/album", files={"file": ("x.jpg", b"hello")}, data={"name": "Pip"})
     assert (r.status_code, r.json()["detail"]["code"]) == (415, "photo_unreadable")
+
+
+def test_a_portrait_says_who_sat_while_that_one_is_known(browser, member, picture):
+    pip = member.post("/api/creatures", json={"genes": {}, "name": "Pip", "skin": {"own": "coat"}}).json()["id"]
+    sat = member.post("/api/album", files={"file": picture(120, 150)}, data={"name": "Pip", "sitter": pip}).json()
+    assert (sat["sitter_id"], hang(member, picture).json()["sitter_id"]) == (pip, None)
+    other = browser()
+    account = {"name": "Ada", "email": "ada.sits@example.com", "password": "long enough"}
+    assert other.post("/api/account", json=account).status_code == 201
+    assert other.post("/api/album", files={"file": picture(120, 150)}, data={"name": "Pip", "sitter": pip}).status_code == 404
+    # it is let go, and another after it: only the last can come back
+    for id in (pip, member.post("/api/creatures", json={"genes": {}, "name": "Rosa", "skin": {"own": "coat"}}).json()["id"]):
+        assert member.patch(f"/api/creatures/{id}", json={"kept": False}).status_code == 204
+    assert [s["sitter_id"] for s in member.get("/api/album").json()] == [None, None]

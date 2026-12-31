@@ -2,6 +2,7 @@
 // Where Imogene opens: everything someone has made, on one stem, and the step that comes next.
 import { type CSSProperties, useLayoutEffect, useRef, useState } from 'react';
 import type { Journey } from '../api';
+import { nameOf } from '../creatures/home';
 import { membrane, outline } from '../membrane';
 import { Organism } from '../journey/Organism';
 import { useMine } from '../journey/mine';
@@ -13,7 +14,6 @@ import { photosOf } from './Pool';
 import { type Words, useWords } from '../words';
 
 const BEAD = 58;
-const nameOf = ({ name, founder }: { name: string; founder?: string }, t: Words): string => (founder && t.menagerie.names[founder]) || name;
 
 /** What there is of a part, in a line. */
 function told(stage: Stage, j: Journey, t: Words): string {

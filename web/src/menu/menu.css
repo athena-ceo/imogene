@@ -1,0 +1,53 @@
+/* Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved. */
+/* The one menu that everything has. It stands at the foot of a page, and over a world. */
+.menu{position:relative;width:max-content;max-width:100%;margin:0 auto;background:rgb(10 26 48/.95);border-radius:30px 38px 28px 40px/34px 28px 38px 30px;box-shadow:0 0 0 2px var(--kelp),0 24px 50px -8px rgb(0 0 0/.75);text-align:left;animation:comes .25s}
+@keyframes comes{from{opacity:0;transform:translateY(10px)}}
+:is(.menu,.eight) svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.acts-bar{display:flex;align-items:center;gap:6px 18px;padding:10px 14px 10px 16px}
+.who-is{display:flex;align-items:center;gap:12px;flex:1 1 230px;min-width:0}.who-is>span{flex:none;width:52px;height:52px;overflow:hidden;box-shadow:0 0 0 2px var(--shell);background:var(--resting)}.who-is>span>:is(canvas,img){display:block;width:100%;height:100%;object-fit:cover}
+.who-is>div{flex:1}.menu .name,.who-is strong{display:block;width:100%;height:30px;min-height:0;margin:0;font:400 21px/30px Federo,serif;border-bottom:2px solid transparent;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.menu .name:hover{border-color:var(--kelp)}.menu .name:focus{outline:0;border-color:var(--coral)}
+.who-is small{display:block;font-size:15px;line-height:1.25;color:var(--mist)}
+.acts-of{display:flex;flex:none}.acts-of>span{flex:1 0 auto;min-width:70px}.acts-of :is(button,a){width:100%;height:64px;padding:0 2px;display:grid;justify-items:center;align-content:center;gap:3px;font-size:16px;line-height:1.1;text-align:center;border-radius:18px;color:var(--shell)}
+.acts-of :is(button,a):not([aria-disabled]):hover{background:var(--resting)}.acts-of [aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--coral)}.acts-of [aria-expanded=true],.acts-of [aria-expanded=true]:not([aria-disabled]):hover{background:var(--coral);color:var(--ink)}.menu [aria-disabled]{cursor:default}
+.ends-of{display:flex;flex:none}.ends-of button{flex:none;width:44px;height:44px;display:grid;place-items:center;color:var(--mist)}.ends-of button:hover{color:var(--shell)}.fold-it svg{transition:rotate .2s}.folded .fold-it svg{rotate:180deg}.folded .who-is{flex-basis:auto}
+/* what opens in it: as wide as the menu, and never more than half of the screen */
+.more-of{border-radius:0 0 28px 40px;width:0;min-width:100%;max-height:min(44dvh,520px);overflow:auto;border-top:1px solid var(--resting);padding:10px 20px 14px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 26px;scrollbar-color:var(--resting) transparent}
+.more-of p{margin:0;flex:1 0 100%;font-size:17px;line-height:1.35;color:var(--mist)}.more-of p.said{color:var(--shell)}.more-of p .quiet{margin-left:8px;color:var(--shell)}.more-of p.size,.more-of p.fine{flex:none}.more-of p a:not(.quiet){color:var(--shell);border-bottom:2px solid var(--kelp)}
+.ways-of{display:flex;flex-wrap:wrap;gap:0 26px;flex:1 0 100%}.ways-of :is(button,a){min-height:44px;line-height:1.2;display:inline-flex;align-items:center;border-bottom:2px solid var(--kelp)}.ways-of :is(button,a):hover,.ways-of :is([aria-expanded=true],[aria-pressed=true]){border-color:var(--coral)}
+.row-of{flex:1 0 100%;min-width:0}.picks{position:relative;display:flex;gap:14px;overflow-x:auto;padding:8px 4px 6px;scrollbar-color:var(--resting) transparent}.picks button{flex:0 0 92px;display:grid;gap:7px;align-content:start;text-align:center;font-size:15px;line-height:1.15;overflow-wrap:anywhere}.picks span{display:block;width:92px;height:74px;overflow:hidden;box-shadow:0 0 0 2px rgb(243 217 196/.6)}.picks :is(canvas,img){display:block;width:100%;height:100%;object-fit:cover}
+.picks button:not(:disabled):hover span{box-shadow:0 0 0 3px var(--shell)}.picks [aria-pressed=true] span{box-shadow:0 0 0 2px var(--deeper),0 0 0 5px var(--coral)}
+.more-of .formula{flex:1 0 100%;width:auto;padding:4px 2px;overflow:visible}.more-of .taking{flex:1 0 100%;justify-content:flex-start}.more-of .go{font-size:20px;padding:15px 28px}.more-of .speak{flex:1 0 100%}.more-of .speak h3{font-size:21px}.more-of .become{flex:1 1 auto}.more-of :is(h3,h4){margin:0}
+.more-of h4{flex:1 0 100%;font:inherit;color:var(--mist)}.more-of>div[role=group]:not(.ways-of,.row-of,.homes){flex:1 0 100%}
+.foot.looked{flex-direction:column;justify-content:center;gap:12px;padding-left:20px;padding-right:20px}.foot.looked>.go{margin:0;font-size:20px;padding:15px 28px}
+.whole-view{inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:3vmin;border:0;background:rgb(6 16 32/.94)}.whole-view img{width:100%;height:100%;object-fit:contain}
+.more-of .homes{flex:1 1 auto;margin:0;gap:0 22px}.more-of .homes h4{flex:0 0 100%}
+/* over a world */
+.isle>.menu,.foot-menu{position:fixed;z-index:3;left:0;right:0;bottom:18px;max-width:calc(100% - 28px)}#root:has(.isle) .menu{pointer-events:auto}
+.joins{position:fixed;inset:0;z-index:2;width:100%;height:100%;pointer-events:none}.joins path{fill:none;stroke:var(--deeper);stroke-width:8;stroke-linecap:round}.joins path+path{stroke:var(--kelp);stroke-width:4}
+@media(max-width:1010px){.acts-bar{flex-wrap:wrap;justify-content:center}.who-is{flex:1 1 60%}.acts-of{order:3;flex:1 0 100%;min-width:0}}
+@media(max-width:860px){
+ .menu{width:100%}.acts-bar{padding:8px 8px 8px 14px}.who-is>span{width:46px;height:46px}.acts-of{display:grid;grid-template-columns:repeat(4,1fr)}.acts-of :is(button,a){height:58px}
+ .more-of{padding:8px 16px 12px;max-height:38dvh}.looking .more-of{max-height:30dvh}.folded{width:max-content}
+ .isle>.menu,.foot-menu{bottom:calc(var(--way,0px) + 8px);max-width:calc(100% - 16px)}
+ .foot.looked,.looking .foot.looked{padding:6px 8px 10px}
+}
+@media(max-height:480px){.foot.looked{flex-wrap:nowrap}.acts-of{display:flex}.acts-of :is(button,a){height:48px}.acts-of svg{width:20px;height:20px}}
+@media(prefers-reduced-motion:reduce){.menu{animation:none}}
+/* over a page that scrolls, which has room below for it */
+.foot-menu{display:flex;margin:0 auto;pointer-events:none}.foot-menu>*{pointer-events:auto}:is(.garden,.pond-of):has(.foot-menu){padding-bottom:220px}
+.more-of .putting{flex:1 0 100%;min-width:0}.more-of .mine{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));max-height:none}.more-of .putting>.organism{width:min(100%,280px)}
+.photos figure button{display:block;width:100%}.photos [aria-pressed=true] img{box-shadow:0 0 0 3px var(--deeper),0 0 0 7px var(--coral)}
+.opened>.menu{text-align:left;min-width:min(100%,620px)}
+/* the menu as the guide shows it */
+.eight{display:grid;grid-template-columns:repeat(4,1fr);gap:22px 10px;width:min(100%,380px);padding:24px 14px;border-radius:34px;background:var(--deeper);box-shadow:var(--rim);font-size:15px}.eight span{display:grid;gap:7px;justify-items:center}.eight svg{width:28px;height:28px}.eight path{stroke:inherit;stroke-width:inherit}
+/* what a creature is made of, and the names that suit it */
+.genes-of{flex:1 0 100%;min-width:0}.genes-of p{margin:0 0 6px}.genes-of h4{color:var(--shell);font-weight:700}.genes-of summary{line-height:44px;cursor:pointer;color:var(--shell)}.more-of .body-rule{margin:0 0 18px}
+.another{font-size:15px;line-height:1.25;color:var(--shell);border-bottom:1px solid var(--kelp)}.who-is:has(.another) small{display:none}
+.shore .menu p{padding:0;background:none;border-radius:0;box-shadow:none;max-width:none}.shore .menu{text-align:left}
+@media(max-width:860px){.shore .menu{width:calc(100% - 16px)}.shore:has(.more-of):not(:has(.said)) .names{display:none}}
+.isle .shore .menu .quiet{line-height:inherit;padding:0;background:none;border-radius:0}.shore .menu .speak{width:auto;padding:0;background:none;border-radius:0;box-shadow:none;animation:none}
+.life footer>.menu{margin-bottom:12px}.mesh{width:100%;height:100%;stroke:var(--shell)}
+/* beside a mind, only who it is of */
+.life:has(.mind) footer>.menu{margin-left:0}.life:has(.mind) .menu :is(.acts-of,.more-of,.ends-of){display:none}.life:has(.mind) .acts-bar{padding-right:26px}.life:has(.mind) .who-is{flex:0 1 auto}
+@media(max-width:860px){.life:has(.mind) .menu{display:none}}
+.life:has(.mind) .joins{display:none}.folded .acts-bar{flex-wrap:nowrap}

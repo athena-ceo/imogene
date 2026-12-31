@@ -3,7 +3,7 @@
 import { type Beast, type Dress, type Photo, api } from '../api';
 import { type Tone, propose, tone } from '../naming';
 import { pixels } from '../studio';
-import type { Words } from '../words';
+import { LANGUAGES, type Words } from '../words';
 import { type Each, type Wearable, dress, gather as grown, grownWild } from '../world/garden';
 import type { Seedling } from '../world/terrain';
 import { call, callings } from './calling';
@@ -27,6 +27,14 @@ export type Home = { beasts: Beast[]; founders: Founder[]; wardrobe: Wardrobe; p
 let hands: Nursery | undefined;
 export const nursery = (): Nursery => (hands ??= new Nursery(() => new Hand()));
 export const keyOf = (b: Beast): string => b.founder ?? b.id;
+/** What a creature is called: the first ones have a name in each language, until they are given another. */
+export function nameOf({ name, founder }: { name: string; founder?: string }, t: Words): string {
+  if (!founder) return name;
+  const given = Object.values(LANGUAGES).every((l) => l.menagerie.names[founder] !== name) && name !== founder;
+  return given ? name : (t.menagerie.names[founder] ?? founder);
+}
+/** Nobody but this page knows of it yet. */
+export const isPending = (k: Pick<Kind, 'beast' | 'founder'>): boolean => !k.beast && !k.founder;
 export const dressOf = (c: Cloth): Dress => (SKINS.some((s) => s.id === c.id) ? { own: c.id } : { image: c.id });
 export const wornBy = ({ all }: Wardrobe, skin: Dress): Cloth => all.find((c) => c.id === ('own' in skin ? skin.own : skin.image)) ?? all[0]!;
 export const whole = (k: Pick<Kind, 'genes' | 'skin'>, { all }: Wardrobe): Creature => ({ ...k.genes, skin: all.indexOf(k.skin) });
@@ -47,6 +55,14 @@ export async function gather(): Promise<Home> {
   };
 }
 
+/** The same creatures after some were kept or let go elsewhere, and what they wear. What there was to wear stays where it was. */
+export async function beastsAgain(home: Home): Promise<Home> {
+  const { creatures, images } = await api.creatures();
+  const { all, offered } = home.wardrobe;
+  const more = await Promise.all(Object.entries(images).filter(([id]) => !all.some((c) => c.id === id)).map(([id, image]) => cloth(id, image)));
+  return { ...home, beasts: creatures, wardrobe: { all: [...all, ...more], offered } };
+}
+
 /** Everyone the person has: those that everyone begins with, then those they kept. Those let go only if `also`. */
 export function everyone({ beasts, founders, wardrobe }: Home, t: Words, also = false): Kind[] {
   const known = (beast: Beast): Kind => {
@@ -56,7 +72,7 @@ export function everyone({ beasts, founders, wardrobe }: Home, t: Words, also = 
   const first = founders.map(({ name, creature }): Kind => {
     const beast = beasts.find((b) => b.founder === name);
     const skin = wardrobe.all[creature.skin]!;
-    return { key: name, skin, parents: [], ...(beast && known(beast)), genes: genesOf(creature), name: t.menagerie.names[name] ?? name, founder: name, first: skin };
+    return { key: name, skin, parents: [], ...(beast && known(beast)), genes: genesOf(creature), name: nameOf(beast ?? { name, founder: name }, t), founder: name, first: skin };
   });
   return [...first, ...beasts.filter((b) => !b.founder).map(known)].filter((k) => also || !k.beast || k.beast.kept);
 }

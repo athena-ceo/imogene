@@ -1,14 +1,14 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // Where a creature comes from: its family as a tree, from the first ancestors to the youngest.
-import { type CSSProperties, useEffect, useMemo, useRef } from 'react';
+import { type CSSProperties, Fragment, useEffect, useMemo, useRef } from 'react';
 import { useFaces } from '../creatures/faces';
-import { type Stand, line, sitters, stand } from '../creatures/family';
-import { type Kind, gather, relatives, remember } from '../creatures/home';
+import { type Stand, line, stand } from '../creatures/family';
+import { type Kind, everyone, gather, relatives } from '../creatures/home';
+import { useCreature } from '../menu/creature';
 import { membrane, outline } from '../membrane';
-import { Link, Trouble, Waiting, useMe, useSize, useGathered, useWork } from '../pieces';
-import { descent, go, menagerie, portrait } from '../place';
+import { Trouble, Waiting, useMe, useSize, useGathered, useWork } from '../pieces';
+import { descent, go, menagerie } from '../place';
 import { useWords } from '../words';
-import { anySeed } from '../world/land';
 import { Outside } from './Garden';
 
 const WIDE = 600; // from there the generations go from left to right, and below it from top to bottom
@@ -24,7 +24,7 @@ export function Descent({ creature }: { creature: string }) {
 function Family({ of }: { of: string }) {
   const t = useWords();
   const say = t.menagerie;
-  const { busy, trouble, work } = useWork();
+  const { trouble, work } = useWork();
   const [home, setHome] = useGathered(gather, work);
   const all = useMemo(() => (home ? relatives(of, home, t) : []), [home, of, t]);
   const chosen = all.find((k) => k.key === of);
@@ -32,6 +32,25 @@ function Family({ of }: { of: string }) {
     if (home && !chosen) go(menagerie(), true); // an address that leads nowhere, or no longer
   }, [home, chosen]);
   const { of: faces } = useFaces(all, home);
+  // the one the menu is of, as the menagerie knows it: in the tree, parents are named by their keys
+  const itself = useMemo(() => (home ? (everyone(home, t, true).find((k) => k.key === of) ?? null) : null), [home, of, t]);
+  const { menu } = useCreature(itself, home, setHome, {
+    tree: { on: true },
+    ...(itself?.beast?.kept === false && { about: say.gone }),
+    children: chosen && (
+      <p>
+        {chosen.parents.length ? say.childOf : say.oneOfFirst}
+        {chosen.parents.map((p, i) => (
+          <Fragment key={p}>
+            {i ? ` ${say.and} ` : ' '}
+            <button type="button" className="quiet" onClick={() => go(descent(p), true)}>
+              {all.find((k) => k.key === p)!.name}
+            </button>
+          </Fragment>
+        ))}
+      </p>
+    ),
+  });
 
   if (!home || !chosen)
     return (
@@ -40,49 +59,12 @@ function Family({ of }: { of: string }) {
         <Waiting when={!trouble} />
       </main>
     );
-  const kept = !chosen.beast || chosen.beast.kept;
-  const bringBack = (): void =>
-    void work(async () => {
-      const beast = await remember(chosen, { kept: true });
-      setHome({ ...home, beasts: home.beasts.map((b) => (b.id === beast.id ? beast : b)) });
-    });
-  const breed = (): void =>
-    void work(async () => {
-      if (!chosen.beast) await remember(chosen, {});
-      go(menagerie(null, { of: [chosen.key], seed: anySeed() }));
-    });
   return (
     <main className="descent">
       <h2>{say.originOf(chosen.name)}</h2>
       <Trouble with={trouble} />
       <Tree all={all} chosen={chosen} faces={faces} />
-      <aside aria-live="polite">
-        <span className="face">{faces[chosen.key] && <img src={faces[chosen.key]} alt="" />}</span>
-        <h3>{chosen.name}</h3>
-        <p>
-          {chosen.parents.length ? say.childOf : say.oneOfFirst}
-          {chosen.parents.map((p, i) => (
-            <span key={p}>
-              {i ? ` ${say.and} ` : ' '}
-              <button onClick={() => go(descent(p), true)}>{all.find((k) => k.key === p)!.name}</button>
-            </span>
-          ))}
-        </p>
-        {!kept && <p>{say.gone}</p>}
-        <div className="acts">
-          <button className="go" disabled={busy} onClick={kept ? () => go(menagerie(chosen.key)) : bringBack}>
-            {kept ? say.visit : say.bringBack}
-          </button>
-          <button className="quiet" disabled={busy} onClick={breed}>
-            {say.seeYoung}
-          </button>
-          {sitters(chosen.key, all) && (
-            <Link className="quiet" to={portrait(chosen.key)}>
-              {t.portrait.ofFamily}
-            </Link>
-          )}
-        </div>
-      </aside>
+      <div className="foot looked">{menu}</div>
     </main>
   );
 }

@@ -2,17 +2,21 @@
 // Life on the island: creatures of the menagerie come ashore, and what becomes of their descendants is seen from the air or
 // from among them, at any moment of their history.
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
-import { Refusal } from '../api';
+import { type Beast, Refusal, api } from '../api';
 import { faceOf } from '../creatures/faces';
 import type { Cloth } from '../creatures/garden';
-import { type Kind, type Wardrobe, called, dressOf, nursery, whole } from '../creatures/home';
+import { genesOf, same } from '../creatures/genes';
+import { type Home, type Kind, type Wardrobe, beastsAgain, called, dressOf, everyone, nursery, whole } from '../creatures/home';
 import { type Census, type Lead, reason } from '../ecosystem/census';
 import type { Country } from '../ecosystem/country';
 import type { Landing } from '../ecosystem/ecosystem';
-import type { Coming, Fashion, Heard, Lattice, Living, Look, One, Past, Settler } from '../ecosystem/near/living';
+import type { Coming, Descendant, Fashion, Heard, Living, Look, One, Past, Settler } from '../ecosystem/near/living';
 import { GRAZERS, HUNTERS, REEFS, RUINS, TILE, ribbon, timeline } from '../ecosystem/near/timeline';
 import type { Where } from '../ecosystem/near/view';
 import { membrane, outline } from '../membrane';
+import { type CreatureHere, useCreature } from '../menu/creature';
+import { Stem } from '../menu/Menu';
+import { ReefMenu } from '../menu/reef';
 import { Link, Picture, Trouble, Waiting, useWork } from '../pieces';
 import { type Place, type Settling, cameFrom } from '../place';
 import { paint } from '../studio';
@@ -25,15 +29,17 @@ const NARROW = 860;
 const SKIN = 104; // pixels, on the card of a family
 
 /** What it takes to show a life. `kinds` are the creatures that may come ashore. */
-export type Alive = { seed: number; where: Where; past: Past; settlers: Settler[]; kinds: Kind[]; wardrobe: Wardrobe; keeping?: Keeping };
+export type Alive = { seed: number; where: Where; past: Past; settlers: Settler[]; kinds: Kind[]; home: Home; wardrobe: Wardrobe; keeping?: Keeping };
 /** What it takes to remember it. */
 export type Keeping = Pick<Heard, 'onLived' | 'onSpread' | 'fetch' | 'weaver'> & {
   /** All that was lived is remembered, and the island is there again. */
   again: () => void;
   invite: (keys: string[]) => Promise<void>;
   onLanded: (landings: (Landing & { key: string })[], country: Country) => void;
-  /** Keeps an animal, with the kinds between it and the creature that came ashore, and says where it can be seen. */
-  keep: (from: Settler, line: Awaited<ReturnType<Living['line']>>) => Promise<Place>;
+  /** Keeps an animal, with the kinds between it and the creature that came ashore. */
+  keep: (from: Settler, line: Descendant[]) => Promise<Beast>;
+  /** The creatures that the server knows of are others now. */
+  onBeasts: (beasts: Beast[]) => void;
   /** Keeps what a family wears as an image, and says where that can be seen. */
   bring: (skin: Cloth, lead: Lead) => Promise<Place>;
 };
@@ -67,7 +73,7 @@ export function Life({ alive, first, lands, open, onChosen, onBrought, children 
     setArrived(kind.name);
   }, [living, first]); // eslint-disable-line
   const faces = useFaces(living, alive);
-  const [small, setSmall] = useState(() => innerWidth < NARROW); // on a phone it would hide what one came to see
+  const small = innerWidth < NARROW; // a menu would hide what one came to see
   const [inside, setInside] = useState(false); // its mind is open, and stays so from one animal to the next
   const [sought, setSought] = useState<'reef' | 'ruin' | 'hunt' | 'birth' | null>(null); // what one asked to see last
   useEffect(() => {
@@ -84,7 +90,6 @@ export function Life({ alive, first, lands, open, onChosen, onBrought, children 
   };
   const fashions = living && family !== null ? living.family(family) : [];
   const tile = useTiles();
-  const [kept, setKept] = useState<Record<number, Place>>({}); // kinds that went to the menagerie
   useEffect(() => {
     if (!look || !living || !strip.current) return;
     if (fashions.length) ribbon(strip.current, fashions, living.chronicle, look.tick, say, tile);
@@ -125,12 +130,6 @@ export function Life({ alive, first, lands, open, onChosen, onBrought, children 
     setChoosing(null);
     onChosen?.();
   };
-  const keep = (one: One): void =>
-    void work(async () => {
-      const there = await alive!.keeping!.keep(of(one.line)!, await living!.line(one.kind));
-      setKept((k) => ({ ...k, [one.kind]: there }));
-    });
-
   const census = look?.page?.census;
   const [grazers, hunters] = census ? [census.count.grazers + census.count.both, census.count.hunters] : [0, 0];
   const late = !!look && !hunters && look.hunters; // they are on their way
@@ -140,6 +139,23 @@ export function Life({ alive, first, lands, open, onChosen, onBrought, children 
   const fashion = look && (fashions.findLast((f) => f.tick <= look.tick) ?? fashions[0]);
   // an animal of the first kind, when most of its family wear something else
   const old = !!look?.one && !look.one.branched && !!living && living.family(look.one.line).findLast((f) => f.tick <= look.tick)?.skin.id !== of(look.one.line)?.skin.id;
+  const menuAt = useRef(0); // how much of the screen the menu covers, while no mind does
+  const cover = (bottom: number): void => {
+    menuAt.current = bottom;
+    if (!inside) living?.beside({ right: 0, bottom });
+  };
+  const menus = { folded: small, onShut: () => living?.leave(), onCover: cover };
+  const animal = useAnimal(alive, living, family === null ? (look?.one ?? null) : null, of, {
+    ...menus,
+    about: look?.one && `${old ? say.old : say.one[look.one.diet]}. ${say.doing[look.one.doing]}`,
+    mind: { on: inside, does: () => setInside(!inside) },
+    born: (
+      <button type="button" className="quiet" onClick={() => (living!.leave(), setFamily(look!.one!.line))}>
+        {t.menu.itsFamily}
+      </button>
+    ),
+    children: look?.one && living && <Told one={look.one} living={living} name={nameOf(look.one.line)} old={old} />,
+  });
   return (
     <main className={`isle life${living ? '' : ' rising'}`}>
       <div className="sea" ref={stage} />
@@ -177,12 +193,13 @@ export function Life({ alive, first, lands, open, onChosen, onBrought, children 
                 {say.visit}
               </button>
             </Family>
-          ) : look.one ? <Followed look={look} living={living} small={small} onSmall={setSmall} name={nameOf(look.one.line)} old={old} onFamily={() => (living.leave(), setFamily(look.one!.line))}>
-              <button aria-pressed={inside} onClick={() => setInside(!inside)}>{say.mind.open}</button>
-              {alive?.keeping && look.one.branched && (kept[look.one.kind] ? <Link to={kept[look.one.kind]!}>{say.kept}</Link> : <button disabled={busy} onClick={() => keep(look.one!)}>{say.keep}</button>)}
-            </Followed> : look.reef ? <Reef reef={look.reef} living={living} small={small} onSmall={setSmall} /> : !below && !arrived && <p className="hint">{look.there === 'coming' ? say.coming : say.touch}</p>}
-          {inside && look.one && family === null && <Mind one={look.one} onCover={living.beside} onShut={() => setInside(false)} />}
+          ) : (
+            !look.one && !look.reef && !below && !arrived && <p className="hint">{look.there === 'coming' ? say.coming : say.touch}</p>
+          )}
+          {inside && look.one && family === null && <Mind one={look.one} onCover={(c) => living.beside(c ?? { right: 0, bottom: menuAt.current })} onShut={() => setInside(false)} />}
+          {(look.one || look.reef) && family === null && <Stem at={living.whereabouts} />}
           <footer>
+            {family === null && (look.one ? animal : look.reef && <ReefMenu reef={look.reef} living={living} {...menus} />)}
             <div className="acts">
               <button onClick={living.play}>{look.playing ? say.pause : say.play}</button>
               {huntless && (
@@ -298,64 +315,88 @@ function Arrived({ name, onMore }: { name: string; onMore: () => void }) {
 }
 
 const SHOWS = 0.05; // less than this of a wound is as good as healed
-function Followed({ look: { one }, living, small, onSmall, name, old, onFamily, children }: { look: Look; living: Living; small: boolean; onSmall: (on: boolean) => void; name: string; old: boolean; onFamily: () => void; children: React.ReactNode }) {
+/** What is said of an animal while nothing is open in its menu, and the way to those it has to do with. */
+function Told({ one: { lived, hurt, generation, other, young, parent }, living, name, old }: { one: One; living: Living; name: string; old: boolean }) {
   const say = useWords().life;
-  const { diet, doing, lived, hurt, generation, other, young, parent } = one!;
   return (
-    <section className={`one${small ? ' small' : ''}`}>
-      <button className="fold" aria-expanded={!small} onClick={() => onSmall(!small)}>
-        <h2>{old ? say.old : say.one[diet]}</h2>
-        <i />
-      </button>
-      <p className="doing">{say.doing[doing]}</p>
-      {!small && (
-        <>
-          <p>{say.of(name, generation)}</p>
-          {old && <p>{say.oldWhy}</p>}
-          <p>{say.lived(lived)}</p>
-          {hurt > SHOWS && <p>{say.hurt(hurt > 0.5)}</p>}
-          <div>
-            {other && <button onClick={living.about}>{say[other]}</button>}
-            {young && <button onClick={living.young}>{say.young}</button>}
-            {parent && <button onClick={living.parent}>{say.parent}</button>}
-            <button onClick={onFamily}>{say.back}</button>
-            {children}
-            <button onClick={living.leave}>{say.leave}</button>
-          </div>
-        </>
-      )}
-    </section>
+    <>
+      <p>
+        {say.of(name, generation)}. {say.lived(lived)}. {hurt > SHOWS && <><span>{say.hurt(hurt > 0.5)}</span>. </>}
+        {old && say.oldWhy}
+      </p>
+      <div className="ways-of">
+        {other && (
+          <button type="button" onClick={living.about}>
+            {say[other]}
+          </button>
+        )}
+        {young && (
+          <button type="button" onClick={living.young}>
+            {say.young}
+          </button>
+        )}
+        {parent && (
+          <button type="button" onClick={living.parent}>
+            {say.parent}
+          </button>
+        )}
+      </div>
+    </>
   );
 }
 
-/** A reef, or what is left of one: whom it lets in, what it has lived on, and where it comes from. */
-function Reef({ reef, living, small, onSmall }: { reef: Lattice; living: Living; small: boolean; onSmall: (on: boolean) => void }) {
-  const t = useWords().life;
-  const say = t.reefs;
-  return (
-    <section className={`one reef${small ? ' small' : ''}`}>
-      <button className="fold" aria-expanded={!small} onClick={() => onSmall(!small)}>
-        <h2>{reef.ruin ? say.ruin : say.living}</h2>
-        <i />
-      </button>
-      <p className="doing">{reef.ruin ? say.dead(reef.left) : say.guests(reef.guests)}</p>
-      {!small && (
-        <>
-          <p>{say.lets(reef.lets.grazers, reef.lets.hunters)}</p>
-          <p>{say.fed(reef.dead)}</p>
-          <p>
-            {say.line(reef.generation, reef.young)} {say.age(reef.age)}
-          </p>
-          <div>
-            {reef.parent > 0 && <button onClick={living.origin}>{say.parent}</button>}
-            {reef.others.reefs && <button onClick={living.reef}>{reef.ruin ? say.visit : say.next}</button>}
-            {reef.others.ruins && <button onClick={living.ruin}>{reef.ruin ? say.nextRuin : say.ruins}</button>}
-            <button onClick={living.leave}>{t.leave}</button>
-          </div>
-        </>
-      )}
-    </section>
-  );
+/** The menu of the animal one follows. One that still is as it came ashore is the creature of the menagerie itself; of any other,
+ * a copy joins the menagerie as soon as something is done with it. */
+function useAnimal(alive: Alive | null, living: Living | null, one: One | null, of: (line: number) => Settler | undefined, here: CreatureHere): React.ReactNode {
+  const t = useWords();
+  const [home, setHome] = useState<Home | null>(null);
+  useEffect(() => setHome(alive?.home ?? null), [alive]);
+  useEffect(() => void (home && alive?.keeping?.onBeasts(home.beasts)), [home]); // eslint-disable-line
+  const [found, setFound] = useState<{ kind: number; line: Descendant[] } | null>(null); // the kinds between it and the one that came ashore
+  const [copied, setCopied] = useState<number | null>(null);
+  const kind = one?.branched ? one.kind : null;
+  useEffect(() => {
+    if (kind === null || !living) return;
+    let gone = false;
+    living.line(kind).then((line) => gone || setFound({ kind, line }), (e: unknown) => console.error(e));
+    return () => void (gone = true);
+  }, [kind, living]);
+  const from = one && of(one.line);
+  const line = found && found.kind === kind ? found.line : null;
+  const itself = useMemo((): Kind | null => {
+    if (!home || !one || !from) return null;
+    const all = everyone(home, t, true);
+    if (kind === null) return all.find((k) => k.key === from.key) ?? null;
+    const last = line?.at(-1);
+    if (!last) return null;
+    const genes = genesOf(last.creature);
+    const known = all.find((k) => !k.founder && k.beast?.kept && same(k.genes, genes));
+    return known ?? { key: `animal ${kind}`, name: from.name, genes, skin: last.skin, first: last.skin, parents: [] };
+  }, [home, from, kind, line, t]); // eslint-disable-line
+  const know: CreatureHere['know'] =
+    alive?.keeping &&
+    (async (more) => {
+      const beast = await alive.keeping!.keep(from!, line!);
+      setCopied(kind);
+      setHome(await beastsAgain(home!)); // with those between it and the one that came ashore
+      const { kept = true, ...rest } = more;
+      if (kept && !Object.keys(rest).length) return beast;
+      await api.changeCreature(beast.id, { ...rest, kept });
+      return { ...beast, ...rest, kept };
+    });
+  const { menu } = useCreature(itself, home, setHome, {
+    ...here,
+    look: { on: true },
+    know,
+    waits: true,
+    children: (
+      <>
+        {copied !== null && copied === kind && <p role="status">{t.menu.copy}</p>}
+        {here.children}
+      </>
+    ),
+  });
+  return menu;
 }
 
 function Face({ name, url }: { name: string; url?: string }) {

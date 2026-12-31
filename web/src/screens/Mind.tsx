@@ -17,7 +17,7 @@ import { useWords } from '../words';
 const HUNTS = URGES.indexOf('hunt');
 const SETTLES = 5; // how fast what is shown follows what is felt, in a second
 
-type Props = { one: One; onCover: (covered: Covered) => void; onShut: () => void };
+type Props = { one: One; /** Null once it covers nothing. */ onCover: (covered: Covered | null) => void; onShut: () => void };
 
 export function Mind({ one: { id, mind, now, diet }, onCover, onShut }: Props) {
   const t = useWords();
@@ -40,19 +40,17 @@ export function Mind({ one: { id, mind, now, diet }, onCover, onShut }: Props) {
   // the island goes on in what is left of the screen
   useEffect(() => {
     const said = box.current!.parentElement!;
-    const card = said.querySelector('.one'); // what is said of the animal, at the left; folded, it hides nothing
     const cover = (): void => {
       const { left, top } = box.current!.getBoundingClientRect();
-      const before = card && !card.matches('.small') ? card.getBoundingClientRect().right : 0;
       const above = said.querySelector('.when')?.getBoundingClientRect().bottom ?? 0;
-      onCover(left > innerWidth * 0.2 ? { right: innerWidth - left - before, bottom: 0 } : { right: 0, bottom: innerHeight - top - above });
+      onCover(left > innerWidth * 0.2 ? { right: innerWidth - left, bottom: 0 } : { right: 0, bottom: innerHeight - top - above });
     };
     cover();
     const sizes = new ResizeObserver(cover);
-    for (const e of [card, box.current]) if (e) sizes.observe(e);
+    sizes.observe(box.current!);
     addEventListener('resize', cover);
-    return () => (sizes.disconnect(), removeEventListener('resize', cover), onCover({ right: 0, bottom: 0 }));
-  }, [onCover]);
+    return () => (sizes.disconnect(), removeEventListener('resize', cover), onCover(null));
+  }, []); // eslint-disable-line
 
   // what it feels changes with each step of its life, and what is shown follows smoothly
   const latest = useRef(now);

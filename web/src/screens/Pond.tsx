@@ -5,6 +5,7 @@ import { type Sort, api } from '../api';
 import { useFaces } from '../creatures/faces';
 import { type Kind, everyone, gather } from '../creatures/home';
 import { membrane, outline } from '../membrane';
+import { SymbiontMenu } from '../menu/symbiont';
 import { calm } from '../mover';
 import { Link, Picture, Trouble, Waiting, useGathered, useMe, useSize, useWork } from '../pieces';
 import { go, menagerie, pond } from '../place';
@@ -111,7 +112,7 @@ export function Pond({ symbiont }: { symbiont: string | null }) {
         </div>
         <div className="pond-side" aria-live="polite">
           {open ? (
-            <Open key={open.id} one={open} name={names[open.id]!} home={home} setHome={setHome} kinds={kinds} animals={hosts[open.id]!} onTakeOut={() => takeOut(open.id)} />
+            <Open key={open.id} one={open} name={names[open.id]!} animals={hosts[open.id]!} />
           ) : (
             found && (
               <>
@@ -138,6 +139,7 @@ export function Pond({ symbiont }: { symbiont: string | null }) {
           {t.pond.close}
         </button>
       </dialog>
+      {open && <SymbiontMenu key={open.id} one={open} name={names[open.id]!} home={home} setHome={setHome} kinds={kinds} onTakeOut={() => takeOut(open.id)} onShut={() => go(pond(), true)} />}
       <Waiting when={busy && !found} />
     </main>
   );

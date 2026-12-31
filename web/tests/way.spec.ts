@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // A formula tells what each of its words does, and one button goes back the way one came (Harley, 2026-12-29).
 import type { Locator, Page } from '@playwright/test';
-import { back, expect, keeper, noSideways, test, words } from './watched';
+import { act, acts, back, expect, keeper, noSideways, test, words } from './watched';
 
 const card = (page: Page) => page.getByRole('dialog');
 const word = (page: Page, text: string | RegExp) => page.locator('.formula [data-word]').filter({ hasText: text }).first();
@@ -34,7 +34,7 @@ async function opened(page: Page): Promise<void> {
   const { id, stem } = await (await page.request.post('/api/evolutions', { data: { ...asked, seed, shown: [0], aside: {} } })).json();
   await page.goto(`/evolution/${id}?generation=${stem[0].id}`);
   await words(page, 'Look closer at image 1').click();
-  await words(page, 'Formula').click();
+  await act(page, 'Inside');
   await expect(page.locator('.formula')).toContainText('veins');
 }
 
@@ -95,7 +95,7 @@ test('a card waits for the mouse to rest, lets it come in, and goes when it leav
 
 test('a formula is read with the keyboard too', async ({ page }) => {
   await opened(page);
-  await words(page, 'Hide formula').focus();
+  await acts(page, 'Inside').focus();
   await word(page, /^image$/).evaluate((e: HTMLElement) => e.focus());
   await page.keyboard.press('ArrowRight');
   await expect(word(page, /^form$/)).toBeFocused();
@@ -139,7 +139,7 @@ test('one goes back page by page, and finds each as one left it', async ({ page 
   await words(page, 'Breed these 2').click();
   await expect(page.getByRole('region', { name: 'Generation 2' }).locator('.cell')).toHaveCount(12);
   await words(page, 'Look closer at image 4').click();
-  await words(page, 'Family tree').click();
+  await act(page, 'Family');
   await expect(page).toHaveURL(/tree=/);
   const before = asked;
   await back(page, 'Back to the image').click();

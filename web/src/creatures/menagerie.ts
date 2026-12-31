@@ -21,8 +21,8 @@ export class Menagerie {
   readonly place: Place;
   readonly controls: OrbitControls;
   followed: Animal | null = null;
-  /** Whether a card covers part of the screen: what is followed then stands clear of it. */
-  aside = false;
+  /** How many pixels of the screen are covered at its foot: what is shown stands clear of them. */
+  covered = 0;
   private shift = 0;
   time = 0;
   private ratio = Math.min(devicePixelRatio, 2);
@@ -136,11 +136,16 @@ export class Menagerie {
     });
   }
 
-  /** Follow the creature of a key, if it is there, clear of the card that then opens. */
+  /** Follow the creature of a key, if it is there. */
   look(key: string | null): void {
     const a = (key !== null && this.kinds.get(key)?.animals[0]) || null;
-    this.aside = key !== null;
     if (a !== this.followed || (!a && this.near !== WHOLE)) this.follow(a);
+  }
+
+  /** Where the one that is followed is on the screen, if it is in sight. */
+  whereabouts(): { x: number; y: number } | null {
+    const at = this.followed?.at.clone().project(this.camera);
+    return at && at.z < 1 ? { x: ((at.x + 1) / 2) * innerWidth, y: ((1 - at.y) / 2) * innerHeight } : null;
   }
 
   /** The key of a creature. */
@@ -200,9 +205,8 @@ export class Menagerie {
       if (Math.abs(this.near - long) < 0.05) this.reaching = false;
     }
     controls.update(dt);
-    this.shift += (Number(this.aside) - this.shift) * (1 - Math.exp(-dt * 4));
-    const upright = camera.aspect < 0.8;
-    camera.setViewOffset(innerWidth, innerHeight, upright ? 0 : 165 * this.shift, upright ? innerHeight * 0.24 * this.shift : 0, innerWidth, innerHeight);
+    this.shift += (this.covered / 2 - this.shift) * (1 - Math.exp(-dt * 4));
+    camera.setViewOffset(innerWidth, innerHeight, 0, this.shift, innerWidth, innerHeight);
     camera.position.y = Math.max(camera.position.y, this.place.ground(camera.position.x, camera.position.z) + 0.4, this.place.far > 100 ? 0.5 : -9);
     this.setting.draw(camera);
   }

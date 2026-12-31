@@ -34,6 +34,7 @@ import { CHANCE, Start } from './screens/Start';
 import { YourData } from './screens/YourData';
 import { ground } from './studio';
 import './style.css';
+import './menu/menu.css';
 import './journey/journey.css';
 import { LANGUAGES, type Language, TONGUES, WordsContext, firstLanguage, rememberLanguage } from './words';
 

@@ -2,29 +2,21 @@
 // The creatures someone keeps, on the beach of the island: they are followed, dressed from the garden, and bred.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type Beast, Refusal, api } from '../api';
-import { type Cloth, cloth } from '../creatures/garden';
-import { AFTER } from '../creatures/founders';
-import { genesOf, same, written } from '../creatures/genes';
-import { grows, type Ruling, rulings } from '../growing';
-import { behaviours, hosting, lives, sizes, travels } from '../creatures/guests';
-import { PutInPond } from '../PutInPond';
-import { Told, Worded } from '../Reading';
-import { rule as told } from '../telling';
-import { rounded } from '../thought';
-import { type Known, type Share, called as symbiontNames, guestOf, handedOut, known, shareOf, takers } from '../symbionts';
-import { useLeft } from '../trail';
-import { type Beach, type Home, type Kind, type Wardrobe, callIt, callThem, called, dressOf, everyone, gather, keyOf, nursery, relatives, remember, whole, wornBy } from '../creatures/home';
-import { short } from '../creatures/spoken';
+import { genesOf, same } from '../creatures/genes';
+import type { Cloth } from '../creatures/garden';
+import { hosting, lives } from '../creatures/guests';
+import { type Beach, type Home, type Kind, type Wardrobe, callIt, callThem, called, everyone, gather, nursery, whole, wornBy } from '../creatures/home';
 import type { Menagerie as Stage, Shown } from '../creatures/menagerie';
 import type { Born } from '../creatures/nursery';
-import { SKINS } from '../creatures/wardrobe';
-import { Link, Picture, Trouble, Waiting, useMe, useGathered, useWork } from '../pieces';
-import { type Brood, type Place, descent, go, life, menagerie, portrait } from '../place';
+import { useCreature } from '../menu/creature';
+import { Stem } from '../menu/Menu';
+import { Trouble, Waiting, useMe, useGathered, useWork } from '../pieces';
+import { type Brood, type Place, go, menagerie } from '../place';
+import { type Known, type Share, called as symbiontNames, guestOf, handedOut, known, shareOf, takers } from '../symbionts';
+import { useLeft } from '../trail';
 import { type Words, languageOf, useWords } from '../words';
-import { anySeed } from '../world/land';
 import { Learning, Lessons, Speak, useDescribed } from './Described';
 import { Outside } from './Garden';
-import { Card, FromPhoto, PhotoRow, type Photos, SWATCH } from './IslandCard';
 
 type At = Omit<Place & { screen: 'menagerie' }, 'screen'>;
 const BROOD = 6;
@@ -46,18 +38,13 @@ function Beach({ creature, young, wear }: At) {
   const { me } = useMe();
   const { busy, trouble, work } = useWork();
   const [home, setHome] = useGathered(gather, work);
-  const [crossing, setCrossing] = useState<Kind | null>(null);
-  const [dressing, setDressing] = useState(false);
-  const [renaming, setRenaming] = useState(false);
-  const [speaking, setSpeaking] = useState(false); // to describe one, or a change to the one that is open
-  const [dressed, setDressed] = useState<Record<string, Pick<Kind, 'skin' | 'name'>>>({}); // young that are not kept yet
-  const [firsts, setFirsts] = useState<Record<string, Cloth>>({});
-  const [left, setLeft] = useState<Beast | null>(null); // the last one let go
+  const [speaking, setSpeaking] = useState(false); // to describe one
+  const [dressed, setDressed] = useState<Record<string, { skin?: Cloth; name?: string; /** Its name was given by hand. */ given?: true }>>({}); // young that nobody else knows of yet
 
   const all = useMemo(() => (home ? everyone(home, t) : []), [home, t]);
   const litter = young && 'of' in young ? young : null;
   const mixed = !!litter && new Set(litter.of.flatMap((key) => all.find((k) => k.key === key)?.genes.plan ?? [])).size > 1;
-  const [share, setShare] = useLeft<Share>('young from the pond', 'few');
+  const [, setShare] = useLeft<Share>('young from the pond', 'few');
   const symbionts = useSymbionts(!!litter);
   const [bred, breeding] = useBrood(home, litter, symbionts, t);
   const words = young && 'words' in young ? young.words : null;
@@ -73,7 +60,8 @@ function Beach({ creature, young, wear }: At) {
         : all,
     [young, brood, all, home, dressed],
   );
-  const open = list.find((k) => k.key === creature) ?? null;
+  // one that was let go is still there for whoever comes to it by its address
+  const open = useMemo(() => list.find((k) => k.key === creature) ?? (home && !young ? everyone(home, t, true).find((k) => k.key === creature) : null) ?? null, [list, creature, home, young, t]);
   // the latest are there, and whichever one is open
   const there = useMemo(() => {
     const last = list.slice(-MOST);
@@ -87,110 +75,60 @@ function Beach({ creature, young, wear }: At) {
   );
 
   const look = useCallback((key: string | null) => go(menagerie(key, young), true), [young]);
+  /** What nobody else knows of is held here. Another skin gives it another name, unless Claude or the person named it. */
+  const hold = (k: Kind, { name, skin }: { name?: string; skin?: Cloth }): void =>
+    void work(async () => {
+      const others = list.filter((x) => x.key !== k.key).map((x) => x.name);
+      const [suits] = skin && !words && !dressed[k.key]?.given ? await callIt({ genes: k.genes, skin, seed: 0 }, home!.beasts, t, others) : [];
+      setDressed((d) => ({ ...d, [k.key]: { ...d[k.key], ...(suits && { name: suits }), ...(skin && { skin }), ...(name && { name, given: true }) } }));
+    });
+  const stood = useRef<Stage | null>(null);
+  const { menu, crossing, wear: dress } = useCreature(open, home, setHome, {
+    ...((!young || open?.beast?.kept) && { look: { on: true } }),
+    ...(young && { around: list }),
+    hold,
+    waits: true,
+    onShut: () => pick(null),
+    onCover: (bottom) => void (stood.current && (stood.current.covered = bottom)),
+  });
   const pick = (key: string | null): void => {
     const k = list.find((x) => x.key === key);
-    if (crossing && k && k.key !== crossing.key) return breed([crossing, k]);
-    setCrossing(null);
+    if (crossing && k && k.key !== open?.key) return crossing(k);
     setSpeaking(false);
-    setDressing(false);
-    setRenaming(false);
-    setLeft(null);
     if (wearing && k) dress(k, wearing);
     look(key);
   };
   const [world, stage, unseen] = useStage(home?.beach, shown, !!young, crossing ? null : (open?.key ?? null), pick);
+  stood.current = world;
 
-  const put = (b: Beast): void => setHome((h) => h && { ...h, beasts: h.beasts.some((x) => x.id === b.id) ? h.beasts.map((x) => (x.id === b.id ? b : x)) : [...h.beasts, b] });
-  const save = async (k: Kind, more: Partial<Pick<Beast, 'name' | 'skin' | 'kept'>>): Promise<Beast> => {
-    const beast = await remember(k, more, !young);
-    put(beast);
-    return beast;
-  };
-  const letGo = (k: Kind): void =>
-    void work(async () => {
-      await remember(k, { kept: false });
-      const { creatures } = await api.creatures(); // some let go before are forgotten
-      look(null);
-      setHome((h) => h && { ...h, beasts: creatures });
-      setLeft(creatures.find((b) => keyOf(b) === k.key) ?? null);
-    });
-  const bringBack = (some: Beast[]): void =>
+  const firstBack = (some: Beast[]): void =>
     void work(async () => {
       await Promise.all(some.map((b) => api.changeCreature(b.id, { kept: true })));
-      for (const b of some) put({ ...b, kept: true });
-      setLeft(null);
-      if (some.length === 1) look(keyOf(some[0]!));
-    });
-  const breed = (parents: Kind[]): void =>
-    void work(async () => {
-      setCrossing(null);
-      const of: string[] = [];
-      for (const p of parents) of.push(keyOf(p.beast ?? (await save(p, {})))); // so that what descends from them is never lost
-      const seed = anySeed();
-      go(menagerie(null, { of, seed, takes: handedOut(await api.pond(), share, seed) }));
+      setHome((h) => h && { ...h, beasts: h.beasts.map((b) => (some.some((x) => x.id === b.id) ? { ...b, kept: true } : b)) });
     });
   const shareOut = (s: Share): void => {
     setShare(s);
     go(menagerie(null, { ...litter!, takes: handedOut(symbionts!, s, litter!.seed) }), true);
   };
-  const describe = (said: string, from: Kind | null): void =>
+  const describe = (said: string): void =>
     void work(async () => {
-      const shown = from && { id: (from.beast ?? (await save(from, {}))).id, genes: short(from.genes), skin: from.skin.formula };
-      const { id } = await api.describe(said, shown ?? undefined);
+      const { id } = await api.describe(said);
       setSpeaking(false);
       go(menagerie(null, { words: id }));
     });
-  const wearIt = async (k: Kind, skin: Cloth): Promise<void> => {
-    setFirsts((f) => ({ [k.key]: k.first, ...f }));
-    if (words && !k.beast) setDressed((d) => ({ ...d, [k.key]: { skin, name: k.name } })); // it has the name that Claude gave it
-    else if (young && !k.beast) {
-      const others = list.filter((x) => x.key !== k.key).map((x) => x.name);
-      const [name] = await callIt({ genes: k.genes, skin, seed: 0 }, home!.beasts, t, others);
-      setDressed((d) => ({ ...d, [k.key]: { skin, name: name! } }));
-    } else await save(k, { skin: dressOf(skin) });
-  };
-  const dress = (k: Kind, skin: Cloth): void => void work(() => wearIt(k, skin));
-  const wearPhoto = async (k: Kind, id: string): Promise<void> => {
-    let skin = home!.wardrobe.all.find((c) => c.photo === id);
-    if (!skin) {
-      const kept = await api.keepPhoto(id);
-      const found = (skin = await cloth(kept.id, kept));
-      setHome((h) => h && { ...h, wardrobe: { all: h.wardrobe.all.toSpliced(h.wardrobe.offered, 0, found), offered: h.wardrobe.offered + 1 } });
-    }
-    await wearIt(k, skin);
-  };
-  const photosFor = (k: Kind): Photos => ({
-    photos: home?.photos ?? [],
-    onPhoto: (id) => void work(() => wearPhoto(k, id)),
-    onAdd: (file) =>
-      void work(async () => {
-        const photo = await api.addPhoto(file);
-        setHome((h) => h && { ...h, photos: [photo, ...h.photos] });
-        await wearPhoto(k, photo.id);
-      }),
-  });
 
   const back = useRef(() => undefined as void);
-  back.current = () => (speaking ? setSpeaking(false) : dressing ? setDressing(false) : renaming ? setRenaming(false) : crossing ? setCrossing(null) : open || wear ? look(null) : undefined);
+  back.current = () => (speaking ? setSpeaking(false) : creature || wear ? look(null) : undefined);
   useEffect(() => {
     const key = (e: KeyboardEvent): void => void (e.key === 'Escape' && back.current());
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
   }, []);
 
-  const card = !crossing && open;
-  const sitter = card && all.find((k) => k.key === (card.beast ? keyOf(card.beast) : card.key))?.key; // young have no portrait before they are kept
   const away = young ? [] : (home?.beasts.filter((b) => b.founder && !b.kept) ?? []);
-  const nameOf = (b: Beast): string => (b.founder && say.names[b.founder]) || b.name;
   const named = (keys: string[]): string[] => keys.map((key) => (home ? everyone(home, t, true).find((k) => k.key === key || k.beast?.id === key)?.name ?? '' : ''));
   const learning = six.filter((k) => !k.born);
   const waited = !!words && !unheard && (!answer || answer.writing || learning.length > 0);
-  const fresh = !!words && !!card && !card.beast?.kept; // just described, and not kept yet
-  const keep = (k: Kind) => (
-    <button className={fresh ? 'go' : 'quiet'} onClick={() => void work(() => save(k, { kept: true }))}>
-      {say.keep}
-    </button>
-  );
   return (
     <main className="isle beach">
       <div className="sea" ref={stage} />
@@ -201,37 +139,31 @@ function Beach({ creature, young, wear }: At) {
       )}
       <Trouble with={trouble ?? unseen ?? unheard} />
       <div className="shore">
-        {speaking && !card ? (
-          <Speak title={say.describe} example={say.forInstance} about={say.sixWritten} sayings={say.sayings} busy={busy} onSay={(s) => describe(s, null)} onShut={() => setSpeaking(false)} />
-        ) : left && !card ? (
-          <p role="status">
-            {say.left(nameOf(left))}{' '}
-            <button className="quiet" onClick={() => bringBack([left])}>
-              {say.bringBack}
-            </button>
-          </p>
+        {speaking && !open ? (
+          <Speak title={say.describe} example={say.forInstance} about={say.sixWritten} sayings={say.sayings} busy={busy} onSay={describe} onShut={() => setSpeaking(false)} />
         ) : (
-          world && !card && !unheard && <p role="status">{words && !crossing && !wearing ? <Lessons answer={answer} six={six} never={never} /> : breeding ? say.breeding : crossing ? say.crossing(crossing.name) : wearing ? say.wearing(called(wearing, t)) : young ? `${mixed ? `${say.twoPlans} ` : ''}${say.chooseYoung}` : list.length ? say.choose : say.nobody}</p>
+          world && !open && !unheard && <p role="status">{words && !wearing ? <Lessons answer={answer} six={six} never={never} /> : breeding ? say.breeding : wearing ? say.wearing(called(wearing, t)) : young ? `${mixed ? `${say.twoPlans} ` : ''}${say.chooseYoung}` : list.length ? say.choose : say.nobody}</p>
         )}
+        {menu}
         <div className="names" role="group" aria-label={say.creatures}>
           {learning.map((k) => (
             <Learning key={k.key} name={k.name} />
           ))}
           {list.map((k) => (
-            <button key={k.key} aria-pressed={k === open} onClick={() => pick(k === open && !crossing ? null : k.key)}>
+            <button key={k.key} aria-pressed={k === open} onClick={() => pick(k === open ? null : k.key)}>
               {k.name}
             </button>
           ))}
           {never.map((name, i) => (
             <Learning key={i} name={name} never />
           ))}
-          {away.length > 0 && !left && (
-            <button className="firsts" onClick={() => bringBack(away)}>
+          {away.length > 0 && !open && (
+            <button className="firsts" onClick={() => firstBack(away)}>
               {say.firstBack}
             </button>
           )}
         </div>
-        {litter && !!symbionts?.length && !card && !speaking && (
+        {litter && !!symbionts?.length && !open && !speaking && (
           <div className="characters shares" role="group" aria-label={say.pondShare}>
             <span>{t.pond.share}</span>
             {SHARES.map((s) => (
@@ -241,227 +173,15 @@ function Beach({ creature, young, wear }: At) {
             ))}
           </div>
         )}
-        {me?.words && !speaking && !card && !crossing && !wearing && !waited && !breeding && (
-          <button className={young ? 'quiet' : 'go'} onClick={() => (setLeft(null), setSpeaking(true))}>
+        {me?.words && !speaking && !open && !wearing && !waited && !breeding && (
+          <button className={young ? 'quiet' : 'go'} onClick={() => setSpeaking(true)}>
             {young ? say.describeAnother : say.describe}
           </button>
         )}
       </div>
-      {card && home && (
-        <CreatureCard key={card.key} kind={{ ...card, first: firsts[card.key] ?? card.first }} wardrobe={home.wardrobe} dressing={dressing} onDressing={setDressing} photos={photosFor(card)} onDress={(c) => dress(card, c)} onShut={() => pick(null)}
-          instead={
-            speaking ? (
-              <Speak title={say.whatChanges(card.name)} example={say.forChange} about={say.sixRelatives} busy={busy} onSay={(s) => describe(s, card)} onShut={() => setSpeaking(false)} />
-            ) : renaming && (
-              <Rename
-                name={card.name}
-                propose={() => callIt({ ...card, seed: 0 }, home.beasts, t)}
-                onName={(name) =>
-                  void work(async () => {
-                    if (name !== card.name) await save(card, { name });
-                    setRenaming(false);
-                  })
-                }
-              />
-            )
-          }
-        >
-          {fresh && keep(card)}
-          <button className={fresh ? 'quiet' : 'go'} onClick={() => breed([card])}>
-            {say.seeYoung}
-          </button>
-          {me?.words && (
-            <button className="quiet" onClick={() => setSpeaking(true)}>
-              {say.change}
-            </button>
-          )}
-          <button className="quiet" onClick={() => setDressing(true)}>
-            {say.dress}
-          </button>
-          {young && !fresh && !card.beast?.kept && keep(card)}
-          <button className="quiet" onClick={() => setCrossing(card)}>
-            {say.cross}
-          </button>
-          {!young && (
-            <Link className="quiet" to={life(card.key)}>
-              {say.settle}
-            </Link>
-          )}
-          {sitter && (
-            <Link className="quiet" to={portrait(sitter, sitter)}>
-              {t.portrait.take}
-            </Link>
-          )}
-          {card.beast && relatives(keyOf(card.beast), home, t).length > 1 && (
-            <Link className="quiet" to={descent(keyOf(card.beast))}>
-              {say.origin}
-            </Link>
-          )}
-          {card.beast?.kept && !card.founder && (
-            <button className="quiet" onClick={() => setRenaming(true)}>
-              {say.rename}
-            </button>
-          )}
-          {!young && (
-            <button className="quiet" onClick={() => letGo(card)}>
-              {say.letGo}
-            </button>
-          )}
-        </CreatureCard>
-      )}
+      {world && open && <Stem at={() => world.whereabouts()} />}
       <Waiting when={(!world && !trouble && !unseen) || breeding} />
     </main>
-  );
-}
-
-/** One rule of a body: what it decides, in plain words, and its formula. */
-function BodyRule({ ruling, creature }: { ruling: Ruling; creature: string | null }) {
-  const { seats, growing } = useWords().menagerie;
-  const rule = useMemo(() => rounded(ruling.rule), [ruling]);
-  return (
-    <div className="body-rule">
-      <h4>{growing.title[ruling.what](ruling.whose)}</h4>
-      <p>{grows({ ...ruling, rule }, growing)}</p>
-      <Worded thought={rule} seats={seats} />
-      {sizes(ruling.what) && travels(rule) && <PutInPond rule={rule} urge="" creature={creature} />}
-    </div>
-  );
-}
-
-type Dressing = { kind: Kind; photos: Photos; wardrobe: Wardrobe; /** What takes the place of the acts for now. */ instead: React.ReactNode; dressing: boolean; onDressing: (on: boolean) => void; onDress: (c: Cloth) => void; onShut: () => void; children: React.ReactNode };
-
-/** A creature, what it wears, and what can be done with it. */
-function CreatureCard({ kind, photos, wardrobe, instead, dressing, onDressing, onDress, onShut, children }: Dressing) {
-  const t = useWords();
-  const say = t.menagerie;
-  const { skin, first } = kind;
-  const after = kind.founder && AFTER[kind.founder];
-  const own = !skin.name && !skin.photo && wardrobe.all.indexOf(skin) >= wardrobe.offered; // written for it, or no longer in the garden
-  const about = (
-    <>
-      {kind.line && (
-        <>
-          <i className="line">{kind.line}</i>
-          <br />
-        </>
-      )}
-      {own ? say.ownSkin : say.wears(called(skin, t))}
-      {kind.took && (
-        <>
-          <br />
-          {say.tookIn(kind.took)}
-        </>
-      )}
-      {after && (
-        <>
-          <br />
-          <a href={after.link} target="_blank" rel="noopener">
-            {say.after(after.name)}
-          </a>
-        </>
-      )}
-    </>
-  );
-  const rules = rulings(whole(kind, wardrobe));
-  const minds = behaviours(kind.genes.mind);
-  const genes = (
-    <>
-      <details>
-        <summary>{say.plan}</summary>
-        <h4>{say.plans[kind.genes.plan][0]}</h4>
-        <p>{say.plans[kind.genes.plan][1]}</p>
-        <p>{say.planKept}</p>
-      </details>
-      {rules.length > 0 && (
-        <details>
-          <summary>{say.grows}</summary>
-          {rules.map((r, k) => (
-            <BodyRule key={`${kind.key} ${k}`} ruling={r} creature={kind.beast?.id ?? null} />
-          ))}
-        </details>
-      )}
-      {minds.length > 0 && (
-        <details>
-          <summary>{say.behaves}</summary>
-          {minds.map(({ urge, rule }) => (
-            <div className="body-rule" key={`${kind.key} ${urge}`}>
-              <h4>{t.life.mind.urges[urge]}</h4>
-              {told(urge, rounded(rule), null, t.life.mind.telling).map((s, k) => <p key={k}><Told said={s} /></p>)}
-              <Worded thought={rule} />
-              <PutInPond rule={rounded(rule)} urge={urge} creature={kind.beast?.id ?? null} />
-            </div>
-          ))}
-        </details>
-      )}
-      <details>
-      <summary>{say.genes}</summary>
-      <pre className="formula">{written(whole(kind, wardrobe), own ? skin.formula : `“${called(skin, t)}”`)}</pre>
-      </details>
-    </>
-  );
-  const row = (title: string, some: Cloth[], more?: React.ReactNode) => (
-    <div role="group" aria-label={title}>
-      <h4>{title}</h4>
-      <div className="swatches skins" hidden={!some.length}>
-        {some.map((c) => (
-          <button key={c.id} aria-label={called(c, t)} title={called(c, t)} aria-pressed={c === skin} onClick={() => onDress(c)}>
-            <Picture tree={c.tree} width={SWATCH} height={SWATCH} photos={c.urls} later />
-          </button>
-        ))}
-      </div>
-      {more}
-    </div>
-  );
-  return (
-    <Card picture={skin} photos={skin.urls} name={kind.name} about={about} onShut={onShut} inside={genes}>
-      {dressing ? (
-        <>
-          {row(say.yours, wardrobe.all.slice(SKINS.length, wardrobe.offered).filter((c) => !c.photo), <FromPhoto />)}
-          <PhotoRow {...photos} on={skin.photo} />
-          {row(t.island.imogenes, wardrobe.all.slice(0, SKINS.length))}
-          <div className="acts">
-            <button className="go" onClick={() => onDressing(false)}>
-              {say.done}
-            </button>
-            {first !== skin && (
-              <button className="quiet" onClick={() => onDress(first)}>
-                {say.first}
-              </button>
-            )}
-          </div>
-        </>
-      ) : (
-        instead || <div className="acts">{children}</div>
-      )}
-    </Card>
-  );
-}
-
-/** Another name for a creature: one of those that suit its looks, or any other. */
-function Rename({ name, propose, onName }: { name: string; propose: () => Promise<string[]>; onName: (name: string) => void }) {
-  const t = useWords();
-  const { trouble, work } = useWork();
-  const [typed, setTyped] = useState(name);
-  const [suit, setSuit] = useState<string[]>([]);
-  useEffect(() => void work(async () => setSuit((await propose()).filter((n) => n !== name))), []); // eslint-disable-line
-  const another = (): void => setTyped(suit[(suit.indexOf(typed) + 1) % suit.length]!);
-  return (
-    <form
-      className="acts"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (typed.trim()) onName(typed.trim());
-      }}
-    >
-      <input className="name" aria-label={t.name} maxLength={60} value={typed} onChange={(e) => setTyped(e.target.value)} />
-      <button className="go" disabled={!typed.trim()}>
-        {t.menagerie.done}
-      </button>
-      <button type="button" className="quiet" disabled={!suit.length} onClick={another}>
-        {t.menagerie.anotherName}
-      </button>
-      <Trouble with={trouble} />
-    </form>
   );
 }
 

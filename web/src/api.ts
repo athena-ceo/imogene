@@ -113,7 +113,7 @@ type Latest = Living & { id: string; evolution: string; photos: Pair };
 export type Changed = { line: number; name: string; founder?: string; skin: Dress; wears: string };
 
 /** A portrait in the album. */
-export type Snapshot = { id: string; name: string; width: number; height: number };
+export type Snapshot = { id: string; name: string; width: number; height: number; sitter_id: string | null };
 export const portraitUrl = (id: string): string => `${import.meta.env.BASE_URL}api/album/${id}`;
 
 /** What a place of the island wears: a kept image, or one of Imogene's own, by its name. */
@@ -185,6 +185,9 @@ export const api = {
   garden: () => ask<Glimpse[]>('GET', '/evolutions'),
   kept: () => ask<Kept[]>('GET', '/kept'),
   keep: (image: string, name: string) => ask<Kept>('PUT', '/kept', { image, name }),
+  letGo: (kept: string) => ask<void>('DELETE', `/kept/${kept}`),
+  /** One of Imogene's own images becomes the person's, to do something with it. */
+  makeMine: (formula: string) => ask<{ image: string }>('POST', '/images', { formula }),
   /** What an image evokes, to propose as its name. */
   evoke: (image: string, language: string, picture: string) => ask<{ name: string }>('POST', `/images/${image}/name`, { language, picture }),
   /** The person's island: its land, the image chosen for each place where one was, and the kept images that Imogene may place. */
@@ -226,7 +229,8 @@ export const api = {
   changeCreature: (id: string, c: Partial<Pick<Beast, 'name' | 'skin' | 'kept'>>) => ask<void>('PATCH', `/creatures/${id}`, c),
   addPhoto: (file: File) => ask<Photo>('POST', '/photos', form({ file })),
   album: () => ask<Snapshot[]>('GET', '/album'),
-  hang: (file: Blob, name: string) => ask<Snapshot>('POST', '/album', form({ file, name })),
+  /** `sitter` is the creature it is about. */
+  hang: (file: Blob, name: string, sitter: string) => ask<Snapshot>('POST', '/album', form({ file, name, sitter })),
   takeDown: (id: string) => ask<void>('DELETE', `/album/${id}`),
   photos: () => ask<Photo[]>('GET', '/photos'),
   /** A photo as it is, among what is kept, to be worn. */

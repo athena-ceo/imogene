@@ -94,6 +94,7 @@ class Snapshot(Base):
     name: Mapped[str]
     width: Mapped[int]
     height: Mapped[int]
+    sitter_id: Mapped[UUID | None] = mapped_column(ForeignKey("creature.id", ondelete="SET NULL"), index=True)  # whom it is about; unknown of the oldest
     created: Mapped[datetime] = _now()
 
 

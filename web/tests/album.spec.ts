@@ -2,7 +2,7 @@
 // Portraits of creatures, alone or with their family, and the album they go to.
 import type { Page } from '@playwright/test';
 import founders from '../src/creatures/founders.json' with { type: 'json' };
-import { back, bud, expect, keeper, noSideways, part, test, way, words } from './watched';
+import { act, acts, back, bud, expect, keeper, noSideways, part, test, way, words } from './watched';
 
 const there = (page: Page) => expect(page.locator('.picture.there')).toBeVisible();
 const snapshot = async (page: Page): Promise<void> => {
@@ -26,7 +26,7 @@ async function family(page: Page): Promise<Record<string, string>> {
 test('a creature sits for its portrait, which goes to the album and stays there', async ({ page }) => {
   await keeper(page);
   await page.goto('/garden/menagerie?creature=Slither');
-  await page.getByRole('dialog').getByRole('link', { name: 'Take its portrait' }).click();
+  await act(page, 'Share', 'Take its portrait');
   await there(page);
   await expect(page.getByRole('img', { name: 'Slither', exact: true })).toBeVisible();
   await expect(page.getByRole('group', { name: 'Who sits' })).toHaveCount(0); // it has no family yet
@@ -53,7 +53,7 @@ test('a creature sits for its portrait, which goes to the album and stays there'
 test('a family sits together, and each of them alone', async ({ page }) => {
   const ids = await family(page);
   await page.goto(`/garden/descent?creature=${ids.Cy}`);
-  await page.getByRole('link', { name: 'Family portrait' }).click();
+  await act(page, 'Share', 'Family portrait');
   await there(page);
   await expect(page.getByRole('img', { name: 'Cy and family' })).toBeVisible();
   const strip = page.getByRole('group', { name: 'Who sits' }).getByRole('button');
@@ -94,14 +94,14 @@ test('a portrait is opened from the album, downloaded and removed', async ({ pag
   await expect(open.getByRole('button', { name: 'Close' })).toBeInViewport({ ratio: 1 });
   await noSideways(page);
   const down = page.waitForEvent('download');
-  await open.getByRole('link', { name: 'Download' }).click();
+  await act(page, 'Share'); // there is nothing here to share it with, so it is downloaded
   expect((await down).suggestedFilename()).toBe('Dome.jpg');
   await page.keyboard.press('Escape');
   await expect(open).toHaveCount(0);
   await expect(page).toHaveURL(/album$/);
   await page.getByRole('link', { name: 'Dome', exact: true }).click();
+  await act(page, 'Let go');
   await words(page, 'Remove').click();
-  await words(page, 'Remove it for good?').click();
   await expect(open).toHaveCount(0);
   await expect(hung(page)).toHaveCount(1);
   await page.reload();
@@ -130,7 +130,7 @@ test.describe('in French', () => {
     await words(page, 'Prendre un instantané').click();
     await page.getByRole('link', { name: 'Ouvrir l’album' }).click();
     await page.getByRole('link', { name: 'Cy et les siens' }).click();
-    await expect(words(page, 'Supprimer')).toBeInViewport({ ratio: 1 });
+    await expect(acts(page, 'Laisser')).toBeInViewport({ ratio: 1 });
     await noSideways(page);
   });
 });

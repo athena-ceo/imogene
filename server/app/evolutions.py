@@ -734,6 +734,26 @@ class Naming(BaseModel):
     picture: Jpeg
 
 
+class Grown(BaseModel):
+    formula: str = Field(max_length=20_000)
+
+
+class GrownOut(BaseModel):
+    image: UUID
+
+
+@router.post("/images", status_code=201)
+def make_mine(g: Grown, db: Database, person: Member) -> GrownOut:
+    """An image of the person's own from a formula: one of Imogene's that they want to do something with."""
+    try:
+        source = read(g.formula)
+    except ExpressionError as e:
+        raise refuse(422, "formula", **mistake(e)) from None
+    root = planted(db, person, source, (None, None))
+    db.commit()
+    return GrownOut(image=root.id)
+
+
 class Named(BaseModel):
     name: str  # empty when there is none
 

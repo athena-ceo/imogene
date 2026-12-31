@@ -371,3 +371,12 @@ def test_nobody_crosses_an_image_with_someone_elses(member, browser):
     mine, theirs = (begin(b, origin="chance")[1]["generation"]["images"][0]["id"] for b in (member, browser()))
     r = member.post("/api/first", json={"origin": "kept", "image": mine, "mate": theirs})
     assert r.status_code == 404 and r.json()["detail"]["code"] == "image_missing"
+
+
+def test_an_image_of_imogenes_becomes_ones_own(browser, member):
+    formula = "(image (form (ridge (shell 5 10.5 1))) (light (relief form 0.35 0.75)) (colour (palette form rebeccapurple teal white)))"
+    image = member.post("/api/images", json={"formula": formula}).json()["image"]
+    assert member.get("/api/kept").json() == [] and member.get("/api/evolutions").json() == []  # nothing shows until it is asked for
+    assert member.put("/api/kept", json={"image": image, "name": "Teal"}).json()["name"] == "Teal"
+    assert member.post("/api/images", json={"formula": "(nothing"}).json()["detail"]["code"] == "formula"
+    assert browser().post("/api/images", json={"formula": formula}).status_code == 401

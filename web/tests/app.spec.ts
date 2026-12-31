@@ -2,7 +2,7 @@
 // What a person does, from the first image to the one they take away.
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { back, expect, keeper, noSideways, part, test, words } from './watched';
+import { act, acts, back, expect, keeper, menu, noSideways, part, test, words } from './watched';
 
 const PHOTO = 'public/sample.jpg';
 
@@ -105,7 +105,8 @@ for (const kept of [false, true])
     await page.reload();
     await expect(name).toHaveValue(/./);
     await name.fill('Tabby');
-    await words(page, 'Keep it').click();
+    if (kept) await Promise.all([page.waitForResponse((r) => r.request().method() === 'PUT'), name.press('Enter')]);
+    else await act(page, 'Keep');
     await expect(page.getByText('It is in your garden.')).toBeVisible();
     await page.reload();
     await expect(name).toHaveValue('Tabby');
@@ -150,19 +151,20 @@ test('an image is looked at closely, with its family and its formula', async ({ 
   await expect(page.locator('.heart')).toHaveCount(0);
   await words(page, 'Look closer at image 5').click();
   // the family tree lists what the image came from
-  await words(page, 'Family tree').click();
+  await act(page, 'Family');
   await expect(page.getByText(/^\d ancestors? over 1 generation$/)).toBeVisible();
   await expect.poll(() => page.locator('.pool path').count()).toBeGreaterThan(0);
   await noSideways(page);
   await back(page, 'Back to the image').click();
-  await words(page, 'Formula').click();
+  await act(page, 'Inside');
   await expect(page.locator('.formula')).toHaveText(/^\(image\s+\(form/);
   await noSideways(page);
   // to a parent, which belongs to the first generation, and stands among its own
-  await words(page, 'Go to parent 1').click();
+  await act(page, 'Family');
+  await calm(page);
+  await page.locator('.cell:not(.heart) .look').first().click();
   await expect(page.getByRole('region', { name: 'Generation 1' })).toBeVisible();
   await expect(page.locator('.heart')).toHaveCount(1);
-  await expect(words(page, /^Go to parent/)).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(page.locator('.heart')).toHaveCount(0);
   await expect(page.locator('.pool .cell')).toHaveCount(12);
@@ -174,7 +176,7 @@ test('an ancestor in the family tree leads to where it grew, and what was chosen
   await expect(page.getByRole('region', { name: 'Generation 2' }).locator('.cell')).toHaveCount(12);
   await words(page, 'Choose image 4').click();
   await words(page, 'Look closer at image 5').click();
-  await words(page, 'Family tree').click();
+  await act(page, 'Family');
   await expect(page.locator('.pool .cell')).toHaveCount(2);
   await calm(page);
   await page.locator('.cell:not(.heart) .look').click();
@@ -191,15 +193,17 @@ test('one steps back from a parent at once, and nothing opens it again', async (
   await breed(page, 1);
   await expect(page.getByRole('region', { name: 'Generation 2' }).locator('.cell')).toHaveCount(12);
   await words(page, 'Look closer at image 5').click();
+  await act(page, 'Family');
+  await expect(page.locator('.pool .cell')).toHaveCount(2);
+  await calm(page);
   // what is asked of a family from here on is answered late
   let answered = 0;
-  await expect(words(page, 'Go to parent 1')).toBeVisible();
   await page.route(/\/family$/, async (route) => {
     await new Promise((r) => setTimeout(r, 1200));
     await route.continue();
     answered++;
   });
-  await words(page, 'Go to parent 1').click();
+  await page.locator('.cell:not(.heart) .look').click();
   await expect(page.getByRole('region', { name: 'Generation 1' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect.poll(() => answered).toBeGreaterThan(0);
@@ -270,7 +274,7 @@ test('one reads what Imogene is and how to use it, then begins', async ({ page }
   await noSideways(page);
   await page.getByRole('link', { name: 'How to use it' }).last().click();
   await expect(page.locator('.part')).toHaveCount(3);
-  await expect(page.locator('.step')).toHaveCount(22);
+  await expect(page.locator('.step')).toHaveCount(23);
   expect(await page.evaluate(() => scrollY)).toBe(0);
   await pictured(page, 14);
   await words(page, 'Your island').click();
@@ -455,7 +459,7 @@ test('a photo grows into filters, and one is taken away', async ({ page }) => {
   await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue(/./);
   const name = await page.getByRole('textbox', { name: 'Name' }).inputValue();
   await expect(page.getByRole('group', { name: 'Choose a format' })).toHaveCount(0); // it is as large as the photo
-  await words(page, 'Download').click();
+  await act(page, 'Share');
   await expect(page.getByRole('group', { name: 'Choose a format' })).toHaveCount(0);
   const [file] = await Promise.all([page.waitForEvent('download'), words(page, 'Download').last().click()]);
   expect(file.suggestedFilename()).toBe(`${name}.png`);
@@ -474,8 +478,8 @@ test('an image about to be kept has a name already, which is one’s own to chan
   await onItsPage(page, 2);
   const name = page.getByRole('textbox', { name: 'Name' });
   await expect(name).toHaveValue(/^[A-Z][a-z]+( [a-z]+)+$/);
-  await expect(words(page, 'Keep it')).toBeEnabled();
-  await words(page, 'Download').click();
+  await expect(acts(page, 'Keep')).toBeEnabled();
+  await act(page, 'Share');
   const formats = page.getByRole('group', { name: 'Choose a format' });
   await expect(formats.getByRole('button')).toHaveCount(5);
   await words(formats, 'Phone').click();
@@ -511,7 +515,7 @@ test('an image is kept by opening a garden, and a new evolution grows from it', 
   await begin(page);
   await enlarge(page, 3);
   await page.getByRole('textbox', { name: 'Name' }).fill('Tide');
-  await words(page, 'Keep it').click();
+  await act(page, 'Keep');
   await expect(page.getByRole('heading', { name: 'Keep it in a garden of your own' })).toBeVisible();
   await noSideways(page);
   await openGarden(page);
@@ -595,9 +599,11 @@ test('a photo is removed for good, once one is sure', async ({ page }) => {
   const file = { name: 'cat.jpg', mimeType: 'image/jpeg', buffer: readFileSync(PHOTO) };
   expect((await page.request.post('/api/photos', { multipart: { file } })).status()).toBe(201);
   await page.getByRole('link', { name: 'Kept' }).click();
-  await expect(page.getByRole('img', { name: 'Your photo 1' })).toBeVisible();
+  await expect(words(page, 'Your photo 1')).toBeVisible();
+  await words(page, 'Your photo 1').click();
+  await act(page, 'Let go');
+  await expect(menu(page)).toContainText('This can’t be undone.');
   await words(page, 'Remove').click();
-  await words(page, 'Remove it for good?').click();
   await expect(page.getByRole('heading', { name: 'Your photos' })).toHaveCount(0);
   expect(await (await page.request.get('/api/photos')).json()).toEqual([]);
 });
@@ -843,8 +849,8 @@ const sheet = (page: Page, refusals = 0) =>
   }, refusals);
 const sharedFrom = (page: Page): Promise<string[]> => page.evaluate(() => (window as unknown as { shared: string[] }).shared);
 
-/** What opens the formats before sharing, and then what shares. A phone says that it saves too. */
-const share = (page: Page) => page.getByRole('button', { name: /^(Share|Save or share)$/ });
+/** What shares, below the formats. A phone says that it saves too. */
+const share = (page: Page) => menu(page).locator('.taking').getByRole('button', { name: /^(Share|Save or share)$/ });
 
 test('an image is handed to the device to be shared, in the format one chooses', async ({ page }) => {
   await sheet(page);
@@ -857,11 +863,10 @@ test('an image is handed to the device to be shared, in the format one chooses',
     return width / height;
   };
   expect(await shape()).toBeCloseTo(1.3, 1);
-  await share(page).click();
-  await expect(share(page)).toHaveCount(2);
+  await act(page, 'Share', 'Share');
   await words(page, 'Phone').click();
   await expect.poll(shape).toBeCloseTo(1290 / 2796, 1); // one sees what it will be
-  await share(page).last().click();
+  await share(page).click();
   await expect.poll(() => sharedFrom(page)).toEqual(['Tide pool.jpg image/jpeg true']);
   await noSideways(page);
 });
@@ -870,19 +875,20 @@ test('when the image was not ready in time, one more touch shares it', async ({ 
   await sheet(page, 1);
   await begin(page);
   await enlarge(page, 2);
+  await act(page, 'Share', 'Share');
   await share(page).click();
-  await share(page).last().click();
   await words(page, 'Ready. Share it').click();
   await expect.poll(() => sharedFrom(page)).toHaveLength(1);
-  await expect(share(page)).toHaveCount(2);
+  await expect(share(page)).toBeVisible();
 });
 
 test('a browser that cannot share offers the download alone', async ({ page }) => {
   await page.addInitScript(() => Object.assign(navigator, { canShare: undefined }));
   await begin(page);
   await enlarge(page, 2);
+  await act(page, 'Share');
   await expect(words(page, 'Download')).toBeVisible();
-  await expect(page.getByRole('button', { name: /share$/i })).toHaveCount(0);
+  await expect(share(page)).toHaveCount(0);
 });
 
 test('an image made from a photo says that it shows it before it is shared', async ({ page }) => {
@@ -894,11 +900,11 @@ test('an image made from a photo says that it shows it before it is shared', asy
   await words(page, 'Begin').click();
   await expect(page.getByRole('region', { name: 'Generation 1' }).locator('.cell')).toHaveCount(12);
   await enlarge(page, 1);
-  await share(page).click();
+  await act(page, 'Share', 'Share');
   expect(await sharedFrom(page)).toEqual([]);
   await expect(page.getByText('It shows your photo to whoever you share it with.')).toBeVisible();
   await expect(page.getByRole('switch', { name: 'Add Imogene’s address when shared' })).toHaveCount(0);
-  await share(page).last().click();
+  await share(page).click();
   await expect.poll(() => sharedFrom(page)).toHaveLength(1);
 });
 
@@ -918,20 +924,20 @@ test('a shared image carries our address, unless one turns that off', async ({ p
   await sheet(page);
   await begin(page);
   await onItsPage(page, 2);
-  await share(page).click();
+  await act(page, 'Share', 'Share');
   const signs = page.getByRole('switch', { name: 'Add Imogene’s address when shared' });
   await expect(signs).toBeChecked();
-  await share(page).last().click();
+  await share(page).click();
   await expect.poll(() => sharedFrom(page)).toHaveLength(1);
   const signed = await lastShared(page);
   await signs.click();
-  await share(page).last().click();
+  await share(page).click();
   await expect.poll(() => sharedFrom(page)).toHaveLength(2);
   const plain = await lastShared(page);
   expect(apart(signed.above, plain.above)).toBe(0);
   expect(apart(signed.corner, plain.corner)).toBeGreaterThan(300);
   await page.reload();
-  await share(page).click();
+  await act(page, 'Share', 'Share');
   await expect(signs).not.toBeChecked();
   await noSideways(page);
 });

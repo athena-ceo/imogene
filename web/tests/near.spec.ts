@@ -6,6 +6,7 @@ import type { Creature } from '../src/creatures/genes';
 import type { Living } from '../src/ecosystem/near/living';
 import type { View } from '../src/ecosystem/near/view';
 import type { Visit } from '../src/ecosystem/near/visit';
+import { act, acts, menu } from './watched';
 
 declare const living: Pick<Living, 'chronicle' | 'pace' | 'tick'> & { view: View; visit: Visit | null };
 
@@ -29,23 +30,29 @@ async function meet(page: Page, which: 'first' | 'last'): Promise<void> {
   await page.locator('.families button:not(:disabled)')[which]().click();
   await page.getByRole('button', { name: 'Go and see one' }).click();
 }
-const doing = (page: Page) => page.locator('.doing');
+/** What the one that is followed is, and what it does. */
+const doing = (page: Page) => menu(page).locator('.who-is small');
+/** The whole menu, which may have been left folded. */
+async function unfolded(page: Page): Promise<void> {
+  const fold = page.locator('.fold-it');
+  if ((await fold.getAttribute('aria-expanded')) === 'false') await fold.click();
+}
 
 test('one comes down to a hunt, sees it through, goes back a little, and rises again', async ({ page }) => {
   const troubles = await open(page, 7000);
   await page.getByRole('button', { name: 'See a hunt' }).click({ timeout: 30_000 });
   await there(page);
-  await expect(page.getByRole('heading', { name: 'A hunter' })).toBeVisible();
+  await expect(doing(page)).toHaveText(/^A hunter\. /);
   await page.locator('.tempo input').fill('2.5');
-  await expect(doing(page)).toHaveText('Striking', { timeout: 30_000 });
-  await expect(doing(page)).toHaveText('Eating its prey');
+  await expect(doing(page)).toHaveText(/Striking$/, { timeout: 30_000 });
+  await expect(doing(page)).toHaveText(/Eating its prey$/);
   const [tick, who] = await page.evaluate(() => [living.tick, living.view.followed] as const);
   await page.getByRole('button', { name: 'Pause' }).click();
   await page.getByRole('button', { name: 'A little earlier' }).click();
   await expect.poll(() => page.evaluate(() => living.tick)).toBeLessThan(tick - 10);
   expect(await page.evaluate(() => living.view.followed)).toBe(who);
   await page.getByRole('button', { name: 'Back up' }).click();
-  await expect(page.locator('.one')).toBeHidden();
+  await expect(menu(page)).toBeHidden();
   await expect.poll(() => page.evaluate(() => living.view.far)).toBeGreaterThan(100);
   expect(troubles).toEqual([]);
 });
@@ -54,7 +61,7 @@ test('a touch brings one down there; one follows a birth to the parent and its y
   const troubles = await open(page, 5000);
   await meet(page, 'last');
   await there(page);
-  await expect(page.locator('.one')).toBeVisible();
+  await expect(menu(page)).toBeVisible();
   // each touch on a family goes on to another of them
   await page.getByRole('button', { name: 'Pause' }).click();
   const met = new Set<number | null>();
@@ -76,9 +83,9 @@ test('a touch brings one down there; one follows a birth to the parent and its y
   await page.getByRole('button', { name: 'Its young' }).click();
   expect(await page.evaluate(() => living.view.followed)).toBe(child.id);
   // what it does stays in sight when the rest is folded away
-  await page.locator('.fold').click();
+  await page.locator('.fold-it').click();
   await expect(doing(page)).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Let it go' })).toBeHidden();
+  await expect(acts(page, 'Look')).toBeHidden();
   expect(troubles).toEqual([]);
 });
 
@@ -118,10 +125,11 @@ test('on a phone and in French, everything fits', async ({ browser }) => {
   const troubles = await open(page, 2500, 'fr');
   await page.getByRole('button', { name: 'Voir une naissance' }).click({ timeout: 30_000 });
   await there(page);
-  await page.locator('.fold').click();
-  await expect(page.getByRole('button', { name: 'Le laisser' })).toBeVisible();
-  const [card, foot] = [await page.locator('.one').boundingBox(), await page.locator('footer .time').boundingBox()];
-  expect(card!.y + card!.height).toBeLessThan(foot!.y - 100); // there is room left to see the animals
+  await unfolded(page);
+  await expect(acts(page, 'Dedans')).toBeVisible();
+  const [its, foot] = [(await menu(page).boundingBox())!, (await page.locator('footer .time').boundingBox())!];
+  expect(its.y + its.height).toBeLessThanOrEqual(foot.y);
+  expect(its.y).toBeGreaterThan(844 * 0.4); // there is room left to see the animals
   for (const b of await page.locator('button:visible').all()) {
     const box = (await b.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
@@ -140,9 +148,8 @@ for (const [width, height] of [[390, 844], [360, 640]] as const)
     await page.getByRole('button', { name: 'Aller en voir un' }).click();
     await there(page);
     await page.waitForFunction(() => living.view.followed);
-    const fold = page.locator('.fold');
-    if ((await fold.getAttribute('aria-expanded')) === 'false') await fold.click();
-    await page.getByRole('button', { name: 'Dans sa tête' }).click();
+    await unfolded(page);
+    await act(page, 'Dedans', 'Son esprit');
     const mind = page.locator('.mind');
     await expect(mind.locator('canvas')).toBeVisible();
     const top = (await mind.boundingBox())!.y;

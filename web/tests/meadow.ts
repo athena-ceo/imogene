@@ -12,7 +12,7 @@ import type { Visit } from '../src/ecosystem/near/visit';
 const PLAIN = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9'%3E%3Crect width='9' height='9' fill='teal'/%3E%3C/svg%3E";
 type Spot = { x: number; y: number };
 
-export class View implements Pick<Real, 'country' | 'followed' | 'stride' | 'looks' | 'ready' | 'landing' | 'portrait' | 'sow' | 'middle' | 'fly' | 'above' | 'below' | 'moment' | 'close' | 'far' | 'covered' | 'reefs' | 'reef' | 'reefAt'> {
+export class View implements Pick<Real, 'country' | 'followed' | 'stride' | 'looks' | 'ready' | 'landing' | 'portrait' | 'sow' | 'middle' | 'fly' | 'above' | 'below' | 'moment' | 'close' | 'far' | 'covered' | 'reefs' | 'reef' | 'reefAt' | 'whereabouts'> {
   followed: number | null = null;
   reefs: readonly Reef[] = [];
   reef: number | null = null;
@@ -65,6 +65,7 @@ export class View implements Pick<Real, 'country' | 'followed' | 'stride' | 'loo
     for (const { animal } of visit.seen.values()) this.bodies.wear(animal.kind, visit.kinds); // it asks for them, as the real one does
     this.dots(visit.seen.values());
   }
+  whereabouts = (): Spot | null => (this.followed === null ? null : { x: innerWidth / 2, y: innerHeight * 0.4 });
   moment(): void {}
   close(): void {
     this.canvas.remove();

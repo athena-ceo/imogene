@@ -34,6 +34,21 @@ export const part = (page: Page, name: string) => way(page).getByRole('link', { 
 /** A part as it is shown where Imogene opens. */
 export const bud = (page: Page, name: string) => page.getByRole('main').getByRole('region', { name, exact: true });
 
+/** The one menu, of the object that is open. */
+export const menu = (page: Page) => page.locator('.menu');
+/** One of its acts, or one of the ways there are to do the act that is open. */
+export const acts = (page: Page, name: string) => menu(page).locator('.acts-of').getByText(name, { exact: true });
+export const ways = (page: Page, name: string) => menu(page).locator('.ways-of').getByText(name, { exact: true });
+/** Do something with the object: what is open already stays so. */
+export async function act(page: Page, name: string, way?: string): Promise<void> {
+  for (const it of [acts(page, name), ...(way ? [ways(page, way)] : [])]) if ((await it.getAttribute('aria-expanded')) !== 'true') await it.click();
+}
+/** What it is called, whether or not one can change that. */
+export const called = (page: Page, name: string | RegExp) =>
+  expect
+    .poll(() => menu(page).locator('.who-is :is(input.name, strong)').evaluateAll(([it]) => (it instanceof HTMLInputElement ? it.value : (it?.textContent ?? ''))))
+    .toMatch(typeof name === 'string' ? new RegExp(`^${name}$`) : name);
+
 /** Whoever has just come in is where Imogene opens, and is greeted in their garden. */
 export async function greeted(page: Page, name: string): Promise<void> {
   await bud(page, 'Images').getByRole('link').first().click();

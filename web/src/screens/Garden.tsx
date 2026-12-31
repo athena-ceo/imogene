@@ -2,7 +2,8 @@
 import { type FormEvent, useEffect, useState } from 'react';
 import { type Glimpse, type Kept, type Photo, api, photoUrl } from '../api';
 import { membrane, outline } from '../membrane';
-import { Link, Picture, Trouble, Waiting, useMe, useSize, useWork, SureButton } from '../pieces';
+import { PhotoMenu } from '../menu/photo';
+import { Link, Picture, Trouble, Waiting, useMe, useSize, useWork } from '../pieces';
 import { photoOf } from '../photo';
 import { type Place, go, pond } from '../place';
 import { type Spot, plant } from '../plant';
@@ -141,6 +142,7 @@ function Shelf() {
   const t = useWords();
   const [kept, setKept] = useState<Kept[] | null>(null);
   const [photos, setPhotos] = useState<Photo[]>([]);
+  const [touched, setTouched] = useState<Photo | null>(null); // the photo whose menu is there
   const { busy, trouble, work } = useWork();
   const [ref, { width }] = useSize<HTMLDivElement>();
   useEffect(
@@ -186,10 +188,19 @@ function Shelf() {
           <h3>{t.photos}</h3>
           <div className="keepsakes">
             {photos.map((p, n) => (
-              <OwnPhoto key={p.id} photo={p} label={t.photo(n + 1)} onRemoved={() => setPhotos((all) => all.filter((x) => x.id !== p.id))} />
+              <figure key={p.id}>
+                <button type="button" aria-label={t.photo(n + 1)} aria-pressed={p === touched} onClick={() => setTouched(p === touched ? null : p)}>
+                  <img src={photoUrl(p.id)} alt="" loading="lazy" />
+                </button>
+              </figure>
             ))}
           </div>
         </section>
+      )}
+      {touched && (
+        <div className="foot-menu">
+          <PhotoMenu key={touched.id} id={touched.id} name={t.photo(photos.indexOf(touched) + 1)} onShut={() => setTouched(null)} onLeft={() => (setTouched(null), setPhotos((all) => all.filter((x) => x.id !== touched.id)))} />
+        </div>
       )}
       <Waiting when={busy} />
     </div>
@@ -248,22 +259,5 @@ function Greeting() {
       <Trouble with={trouble} />
       {leaving && <Leave onStay={() => setLeaving(false)} />}
     </div>
-  );
-}
-
-function OwnPhoto({ photo, label, onRemoved }: { photo: Photo; label: string; onRemoved: () => void }) {
-  const t = useWords();
-  const { busy, trouble, work } = useWork();
-  const remove = (): void =>
-    void work(async () => {
-      await api.removePhoto(photo.id);
-      onRemoved();
-    });
-  return (
-    <figure>
-      <img src={photoUrl(photo.id)} alt={label} loading="lazy" />
-      <SureButton label={t.remove} sure={t.removeSure} disabled={busy} onSure={remove} />
-      <Trouble with={trouble} />
-    </figure>
   );
 }

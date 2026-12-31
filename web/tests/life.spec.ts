@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test';
 import type { Living, Look } from '../src/ecosystem/near/living';
 import type { View } from '../src/ecosystem/near/view';
 import type { Visit } from '../src/ecosystem/near/visit';
-import { expect, keeper, noSideways, part, test, words } from './watched';
+import { act, acts, called, expect, keeper, menu, noSideways, part, test, words } from './watched';
 
 declare const living: Pick<Living, 'chronicle' | 'pace' | 'tick' | 'follow' | 'move'> & { view: View; visit: Visit | null };
 
@@ -81,7 +81,7 @@ test('one more is sent from the menagerie, and joins those who are there', async
   await lives(page, 1000);
   await leave(page);
   await page.goto('/garden/menagerie?creature=Reverie');
-  await page.getByRole('link', { name: 'Send it to the island' }).click();
+  await act(page, 'Place', 'On the island');
   await expect(who(page).getByRole('heading', { name: 'Who else will come ashore?' })).toBeVisible();
   await expect(who(page).locator('.choices button[aria-pressed=true]')).toHaveText(['Reverie', 'Grazes']);
   await words(who(page), 'Hunts').click();
@@ -100,8 +100,8 @@ test('an animal is kept in the menagerie, with where it comes from', async ({ pa
   await lives(page, 7000);
   await page.evaluate(() => void (living.pace.above = 1));
   // down among them, until one is of a kind of its own
-  const keep = page.getByRole('button', { name: 'Keep it in the menagerie' });
-  const fold = page.locator('.fold');
+  const keep = acts(page, 'Keep');
+  const fold = page.locator('.fold-it');
   await meet(page);
   await expect(fold).toBeVisible();
   if ((await fold.getAttribute('aria-expanded')) === 'false') await fold.click();
@@ -128,7 +128,9 @@ test('an animal is kept in the menagerie, with where it comes from', async ({ pa
     button.click();
     living.follow(id);
   });
-  await page.getByRole('link', { name: 'In your menagerie' }).click();
+  await expect(menu(page)).toContainText('A copy joins your menagerie.');
+  await expect(acts(page, 'Let go')).toBeVisible();
+  await act(page, 'Family', 'Its family tree');
   await expect(page.getByRole('heading', { level: 2 })).toHaveText(/^Where \p{Lu}\p{Ll}+ [\p{Ll}-]+ comes from$/u);
   const { creatures } = await (await page.request.get('/api/creatures')).json();
   const its = creatures.filter((c: { founder?: string }) => !c.founder);
@@ -145,10 +147,10 @@ test('the mind of an animal opens beside it, and says what each part of it does'
   await lives(page, 600);
   await page.evaluate(() => void (living.pace.above = 1));
   await meet(page);
-  const fold = page.locator('.fold');
+  const fold = page.locator('.fold-it');
   await expect(fold).toBeVisible();
   if ((await fold.getAttribute('aria-expanded')) === 'false') await fold.click();
-  await words(page, 'Its mind').click();
+  await act(page, 'Inside', 'Its mind');
   const mind = page.getByRole('complementary', { name: 'What goes on in its mind' });
   await expect(mind.getByRole('img', { name: /^A brain/ })).toBeVisible();
   // so early, everyone still thinks as the first of its line did, or nearly: some node there is always
@@ -167,8 +169,9 @@ test('the mind of an animal opens beside it, and says what each part of it does'
   const wide = page.viewportSize()!.width;
   if (wide > 860) {
     const middle = (): Promise<number> => page.evaluate(() => (innerWidth - living.view.covered.right) / 2);
-    const [card, panel] = [(await page.locator('.one').boundingBox())!, (await mind.boundingBox())!];
-    await expect.poll(async () => Math.abs((await middle()) - (card.x + card.width + panel.x) / 2)).toBeLessThan(3);
+    const [its, panel] = [(await menu(page).boundingBox())!, (await mind.boundingBox())!];
+    expect(its.x + its.width).toBeLessThanOrEqual(panel.x);
+    await expect.poll(async () => Math.abs((await middle()) - panel.x / 2)).toBeLessThan(3);
   } else {
     // on a phone the animal stands above it, in the middle of what is left of the screen
     const middle = (): Promise<number> => page.evaluate(() => (innerHeight - living.view.covered.bottom) / 2);
@@ -181,7 +184,7 @@ test('the mind of an animal opens beside it, and says what each part of it does'
   await page.locator('.sea').evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press('Escape');
   await expect(mind).toHaveCount(0);
-  await expect(words(page, 'Its mind')).toBeVisible();
+  await expect(acts(page, 'Inside')).toBeVisible();
 });
 
 test('of an animal that is wounded, one reads that it is, until it has healed', async ({ page }) => {
@@ -191,12 +194,12 @@ test('of an animal that is wounded, one reads that it is, until it has healed', 
   await lives(page, 600);
   await page.evaluate(() => void (living.pace.above = 1));
   await meet(page);
-  const fold = page.locator('.fold');
+  const fold = page.locator('.fold-it');
   await expect(fold).toBeVisible();
   await words(page, 'Pause').click(); // it neither heals nor dies meanwhile
   if ((await fold.getAttribute('aria-expanded')) === 'false') await fold.click();
   const wound = (hurt: number): Promise<void> => page.evaluate((h) => void (living.visit!.seen.get(living.view.followed!)!.animal.hurt = h), hurt);
-  const said = page.locator('.one').getByText(/ounded: it is slower until it heals$/);
+  const said = menu(page).getByText(/ounded: it is slower until it heals$/);
   await wound(0);
   await expect(said).toHaveCount(0);
   await wound(0.8);
@@ -264,10 +267,10 @@ test('one visits a reef and a ruin, and reads how each has lived', async ({ page
   await open(page);
   await words(who(page), 'Put them ashore').click();
   await lives(page, 2600); // the first reefs have come, and live on what they brought
-  const fold = page.locator('.fold');
+  const fold = page.locator('.fold-it');
   const footer = page.locator('footer');
-  const card = page.locator('.one.reef');
-  const pressed = footer.locator('button[aria-pressed=true]');
+  const card = menu(page);
+  const pressed = footer.locator('.acts button[aria-pressed=true]');
   /** The others that stand there, as the test needs them: chance decides nothing. */
   const others = (state: 'living' | 'ruins'): Promise<void> =>
     page.evaluate((s) => {
@@ -283,21 +286,19 @@ test('one visits a reef and a ruin, and reads how each has lived', async ({ page
   await expect(pressed).toHaveText('See a reef'); // only what one looks at is highlighted
   await others('living');
   await unfold();
-  await expect(card.getByRole('heading', { name: 'A living reef' })).toBeVisible();
+  await called(page, 'A living reef');
+  await act(page, 'Inside');
   await expect(card).toContainText(/Its mesh lets in .+ grazers?/);
   await expect(card).toContainText('It has lived on the dead for');
-  await expect(words(card, 'See a ruin')).toHaveCount(0);
   await noSideways(page);
   const seen = await page.evaluate(() => living.view.reef);
-  await words(card, 'Another reef').click();
+  await act(page, 'Family', 'Another reef');
   await expect.poll(() => page.evaluate(() => living.view.reef)).not.toBe(seen);
   // the last one that lives leads to no other, but to what is left of them
   await others('ruins');
-  await expect(words(card, 'Another reef')).toHaveCount(0);
-  await words(card, 'See a ruin').click();
-  await expect(card.getByRole('heading', { name: 'A ruin' })).toBeVisible();
+  await act(page, 'Family', 'Another reef');
+  await called(page, 'A ruin');
   await expect(card).toContainText(/\d+% of its skeleton still stands/);
-  await expect(words(card, 'See a reef')).toBeVisible();
   await noSideways(page);
   await fold.click(); // on a phone the card covers the buttons until it is folded
   await expect(pressed).toHaveText('See a ruin');
@@ -365,19 +366,20 @@ test('on a phone, however small, nothing lies over what is said of a family or o
   await words(who(page), 'Put them ashore').click();
   await lives(page, 600);
   await page.evaluate(() => void (living.pace.above = 1));
-  /** Nothing lies over the card; on a phone of the usual size there is `room` left between it and the foot, to see the animals. */
+  /** Nothing lies over what is said; on a phone of the usual size there is `room` left above it, to see the animals. */
   const apart = async (room = 0): Promise<void> => {
     for (const [width, height] of [[390, 844], [375, 667], [360, 640]] as const) {
       await page.setViewportSize({ width, height });
-      const [card, foot] = [(await page.locator('.one').boundingBox())!, await page.locator('footer .acts, footer .time').evaluateAll((all) => Math.min(...all.map((e) => e.getBoundingClientRect()).filter((r) => r.height).map((r) => r.y)))];
-      expect(card.y + card.height, `${width} by ${height}`).toBeLessThanOrEqual(foot - (height > 800 ? room : 0));
+      const [card, foot] = [(await page.locator('.one, .menu').boundingBox())!, await page.locator('footer .acts, footer .time').evaluateAll((all) => Math.min(...all.map((e) => e.getBoundingClientRect()).filter((r) => r.height).map((r) => r.y)))];
+      expect(card.y + card.height, `${width} by ${height}`).toBeLessThanOrEqual(foot);
+      if (height > 800 && room) expect(card.y - (await page.locator('.when').evaluate((e) => e.getBoundingClientRect().bottom))).toBeGreaterThan(room);
     }
   };
   await families(page).and(page.locator(':enabled')).first().click();
   await expect(words(page, 'Go and see one')).toBeVisible();
   await apart();
   await words(page, 'Go and see one').click();
-  const fold = page.locator('.fold');
+  const fold = page.locator('.fold-it');
   await expect(fold).toBeVisible();
   if ((await fold.getAttribute('aria-expanded')) === 'false') await fold.click();
   await apart();

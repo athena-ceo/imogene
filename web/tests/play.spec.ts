@@ -2,7 +2,7 @@
 // The gene library, and the playground where an image, its formula and its tree change together.
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { expect, noSideways, test, words } from './watched';
+import { act, acts, expect, noSideways, test, words } from './watched';
 
 const GENES = Object.keys(JSON.parse(readFileSync('../genome/imogene_genome/genes.json', 'utf8')).genes);
 
@@ -137,9 +137,9 @@ test('one breeds from what was written, and goes on from an image of the brood',
   const brood = page.getByRole('region', { name: 'Generation 2' });
   await expect(brood.locator('.cell')).toHaveCount(12);
   await words(page, 'Look closer at image 3').click();
-  await words(page, 'Formula').click();
+  await act(page, 'Inside');
   const seen = (await page.locator('.formula').innerText()).replace(/\s+/g, ' ');
-  await words(page, 'Open in the playground').click();
+  await act(page, 'Change', 'Edit its formula');
   await expect(page).toHaveURL(/playground$/);
   await expect.poll(() => written(page)).toBe(seen);
 });
@@ -149,7 +149,7 @@ test('one keeps what was written', async ({ page }) => {
   await words(page, 'Keep').click();
   await expect(page).toHaveURL(/keep/);
   await expect(page.getByRole('textbox', { name: 'Name', exact: true })).toBeVisible();
-  await expect(words(page, 'Keep it')).toBeVisible();
+  await expect(acts(page, 'Keep')).toBeVisible();
   // until something is bred from it, it is not an evolution of the garden
   expect(await page.evaluate(async () => (await fetch('/api/evolutions')).json())).toEqual([]);
   await noSideways(page);

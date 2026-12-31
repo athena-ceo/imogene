@@ -2,21 +2,30 @@
 // The menagerie in someone's garden: creatures are dressed, bred and kept, and are still there on return.
 import type { Page } from '@playwright/test';
 import founders from '../src/creatures/founders.json' with { type: 'json' };
-import { back, expect, keeper, noSideways, part, test, words } from './watched';
+import { act, acts, back, called, expect, keeper, menu, noSideways, part, test, words } from './watched';
 
 const FIRST = 19; // creatures that everyone begins with
 
-const card = (page: Page) => page.getByRole('dialog');
 const creatures = (page: Page) => page.getByRole('group', { name: 'Creatures' }).getByRole('button');
 const open = async (page: Page, path = '/garden/menagerie'): Promise<void> => {
   await page.goto(path);
   await expect(page.locator('.sea canvas')).toBeVisible();
 };
-/** Another creature: on a phone, the card that is open stands in front of their names. */
+/** Another creature: on a phone, the menu that is open stands in front of their names. */
 const choose = async (page: Page, name: string): Promise<void> => {
-  if (await card(page).isVisible()) await words(card(page), 'Close').click();
+  if (await menu(page).isVisible()) await words(menu(page), 'Close').click();
   await creatures(page).getByText(name, { exact: true }).click();
-  await expect(card(page).getByRole('heading', { level: 2 })).toHaveText(name);
+  await called(page, name);
+};
+/** All the genes of the one that is open, as they are written. */
+const genesOf = async (page: Page): Promise<string> => {
+  await act(page, 'Inside', 'Its genes');
+  return (await menu(page).locator('pre').last().textContent())!;
+};
+/** What is said of its skin. */
+const wears = async (page: Page, what: string): Promise<void> => {
+  await act(page, 'Change', 'Its skin');
+  await expect(menu(page).getByText(what)).toBeVisible();
 };
 
 test('the menagerie is on the way, and has creatures from the start', async ({ page }) => {
@@ -27,42 +36,44 @@ test('the menagerie is on the way, and has creatures from the start', async ({ p
   await expect(creatures(page)).toHaveCount(FIRST);
   await noSideways(page);
   await choose(page, 'Quintet');
-  await expect(card(page).getByRole('link', { name: 'After Opabinia' })).toBeVisible();
+  await act(page, 'Inside', 'Its genes');
+  await expect(menu(page).getByRole('link', { name: 'After Opabinia' })).toBeVisible();
   await noSideways(page);
+  await page.keyboard.press('Escape'); // what is open in the menu, then the menu
+  await expect(menu(page).locator('pre')).toHaveCount(0);
   await page.keyboard.press('Escape');
-  await expect(card(page)).toHaveCount(0);
+  await expect(menu(page)).toHaveCount(0);
 });
 
 test('a creature wears an image of the garden, still does on return, and has its first skin back', async ({ page }) => {
   const [image] = await keeper(page, 'Low tide', 'Old moss');
   await open(page);
   await choose(page, 'Hundred');
-  await words(card(page), 'Change its skin').click();
-  await expect(card(page).getByRole('group')).toHaveCount(3);
-  await expect(card(page).getByRole('group').first()).toHaveAccessibleName('From your garden');
+  await act(page, 'Change', 'Its skin');
+  await expect(menu(page).locator('.row-of')).toHaveCount(2);
+  await expect(menu(page).locator('.row-of').first()).toHaveAccessibleName('Yours');
   await noSideways(page);
-  await words(card(page), 'Low tide').click();
-  await expect(words(card(page), 'Low tide')).toHaveAttribute('aria-pressed', 'true');
-  await words(card(page), 'Done').click();
-  await expect(card(page).getByText('Wears “Low tide”')).toBeVisible();
+  await words(menu(page), 'Low tide').click();
+  await expect(words(menu(page), 'Low tide')).toHaveAttribute('aria-pressed', 'true');
+  await expect(menu(page).getByText('Wears “Low tide”')).toBeVisible();
   await page.reload();
-  await expect(card(page).getByText('Wears “Low tide”')).toBeVisible();
+  await wears(page, 'Wears “Low tide”');
   // what it wears stays its own when it leaves the garden, and is no longer offered
   const kept = (await (await page.request.get('/api/kept')).json()).find((k: { id: string }) => k.id === image).kept;
   await page.request.delete(`/api/kept/${kept}`);
   await page.reload();
-  await expect(card(page).getByText('In a skin of its own')).toBeVisible();
-  await words(card(page), 'Change its skin').click();
-  await expect(card(page).getByRole('group', { name: 'From your garden' }).getByRole('button')).toHaveCount(1);
-  await words(card(page), 'Put its first skin back').click();
-  await expect(words(card(page), 'Overlapping scales')).toHaveAttribute('aria-pressed', 'true');
+  await wears(page, 'In a skin of its own');
+  await act(page, 'Change', 'Its skin');
+  await expect(menu(page).getByRole('group', { name: 'Yours' }).getByRole('button')).toHaveCount(1);
+  await words(menu(page), 'Put its first skin back').click();
+  await expect(words(menu(page), 'Overlapping scales')).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('an image that is kept, made from a photo, is given to a creature', async ({ page }) => {
   await keeper(page);
   await open(page, '/garden/menagerie?creature=Sail');
-  await words(card(page), 'Change its skin').click();
-  await card(page).getByRole('link', { name: 'Make one from a photo' }).click();
+  await act(page, 'Change', 'Its skin');
+  await menu(page).getByRole('link', { name: 'Make one from a photo' }).click();
   await expect(page).toHaveURL(/\?from=photo$/);
   await expect(page.locator('[data-origin=photo]')).toHaveAttribute('aria-pressed', 'true');
   await page.locator('input[type=file]').first().setInputFiles('public/sample.jpg');
@@ -73,43 +84,45 @@ test('an image that is kept, made from a photo, is given to a creature', async (
   const { id } = generation.images.find((i: { formula: string }) => /\bphoto\b/.test(i.formula));
   await page.goto(`/keep/${id}`);
   await page.getByRole('textbox', { name: 'Name' }).fill('Tabby');
-  await words(page, 'Keep the filter').click();
-  await page.getByRole('link', { name: 'Dress a creature in it' }).click();
+  await act(page, 'Keep');
+  await act(page, 'Place', 'On a creature');
   await expect(page.getByText('Choose a creature to wear “Tabby”.')).toBeVisible();
   await noSideways(page);
   await choose(page, 'Hundred');
-  await expect(card(page).getByText('Wears “Tabby”')).toBeVisible();
+  await wears(page, 'Wears “Tabby”');
   await page.reload();
-  await expect(card(page).getByText('Wears “Tabby”')).toBeVisible();
+  await wears(page, 'Wears “Tabby”');
   // nobody else is dressed in it
   await choose(page, 'Sail');
-  await expect(card(page).getByText('Wears “Coral cells”')).toBeVisible();
+  await wears(page, 'Wears “Coral cells”');
 });
 
 test('a photo is worn as it is, by a creature then on the island, and stays out of what is kept', async ({ page }) => {
   await keeper(page);
   await open(page, '/garden/menagerie?creature=Sail');
-  await words(card(page), 'Change its skin').click();
-  const photos = card(page).getByRole('group', { name: 'Your photos' });
-  await photos.locator('input[type=file]').setInputFiles('public/sample.jpg');
-  await expect(card(page).getByText('Wears “Your photo”')).toBeVisible();
+  await act(page, 'Change', 'Its skin');
+  const photos = menu(page).getByRole('group', { name: 'Your photos' });
+  await menu(page).locator('input[type=file]').setInputFiles('public/sample.jpg');
+  await expect(menu(page).getByText('Wears “Your photo”')).toBeVisible();
   await expect(words(photos, 'Your photo 1')).toHaveAttribute('aria-pressed', 'true');
   await noSideways(page);
-  await words(card(page), 'Put its first skin back').click();
-  await expect(card(page).getByText('Wears “Coral cells”')).toBeVisible();
+  await words(menu(page), 'Put its first skin back').click();
+  await expect(menu(page).getByText('Wears “Coral cells”')).toBeVisible();
   await words(photos, 'Your photo 1').click();
-  await expect(card(page).getByText('Wears “Your photo”')).toBeVisible();
+  await expect(menu(page).getByText('Wears “Your photo”')).toBeVisible();
   await page.reload();
-  await expect(card(page).getByText('Wears “Your photo”')).toBeVisible();
+  await wears(page, 'Wears “Your photo”');
   await open(page, '/garden/island?place=moss');
-  await expect(card(page).getByRole('heading', { level: 2 })).toHaveText('Grown with the island'); // not without being asked
+  await called(page, 'Grown with the island'); // not without being asked
+  await act(page, 'Change', 'Wear another image here');
   await words(photos, 'Your photo 1').click();
-  await expect(card(page).getByRole('heading', { level: 2 })).toHaveText('Your photo');
+  await called(page, 'Your photo');
   await noSideways(page);
   await page.reload();
+  await act(page, 'Change'); // which is all there is to change about a photo there
   await expect(words(photos, 'Your photo 1')).toHaveAttribute('aria-pressed', 'true');
   await page.goto('/garden/kept');
-  await expect(page.getByRole('img', { name: 'Your photo 1' })).toBeVisible();
+  await expect(words(page, 'Your photo 1')).toBeVisible();
   await expect(page.getByText('You haven’t kept an image yet.')).toBeVisible();
 });
 
@@ -117,7 +130,7 @@ test('young are bred, are the same when the page is loaded again, and one is kep
   await keeper(page);
   await open(page);
   await choose(page, 'Pip');
-  await words(card(page), 'See its young').click();
+  await act(page, 'Breed', 'See its young');
   await expect(page.getByRole('heading', { name: 'Young of Pip' })).toBeVisible();
   await expect(creatures(page)).toHaveCount(6);
   await noSideways(page);
@@ -126,17 +139,17 @@ test('young are bred, are the same when the page is loaded again, and one is kep
   for (const name of names) expect(name).toMatch(/^\p{Lu}\p{Ll}+ [\p{Ll}-]+$/u); // two words, and no number
   const third = names[2]!;
   await choose(page, third);
-  const genes = await card(page).locator('pre').last().textContent();
+  const genes = await genesOf(page);
   await page.reload();
-  await expect(card(page).locator('pre').last()).toHaveText(genes!);
-  expect(await page.locator('.names button').allTextContents()).toEqual(names); // on a phone, the card hides them
-  await words(card(page), 'Keep it in the menagerie').click();
-  await expect(words(card(page), 'Keep it in the menagerie')).toHaveCount(0);
+  expect(await genesOf(page)).toBe(genes);
+  expect(await page.locator('.names button').allTextContents()).toEqual(names); // on a phone, the menu hides them
+  await act(page, 'Keep');
+  await expect(acts(page, 'Let go')).toBeVisible();
   await back(page, 'Back to the menagerie').click();
-  await words(card(page), 'Close').click(); // the card that it was opened from is found again
+  await words(menu(page), 'Close').click(); // the menu that it was opened from is found again
   await expect(creatures(page)).toHaveCount(FIRST + 1);
   await choose(page, third);
-  await expect(card(page).locator('pre').last()).toHaveText(genes!);
+  expect(await genesOf(page)).toBe(genes);
   const { creatures: all } = await (await page.request.get('/api/creatures')).json();
   const [pip, child] = ['Pip', third].map((name) => all.find((c: { name: string }) => c.name === name));
   expect(child.parents).toEqual([pip.id]);
@@ -147,7 +160,7 @@ test('some young take in what waits in the pond: none, a few or many', async ({ 
   for (const [urge, formula] of [['', '(add 0.4 (mul 1.2 (wave (mul along 3))))'], ['rest', '(if (> danger 0.1) hurt tired)'], ['eat', '(max hunger age)']]) await page.request.post('/api/pond/living', { data: { urge, formula } });
   await open(page);
   await choose(page, 'Pip');
-  await words(card(page), 'See its young').click();
+  await act(page, 'Breed', 'See its young');
   await expect(creatures(page)).toHaveCount(6);
   const share = page.getByRole('group', { name: 'Young that take something in from the pond' });
   await expect(words(share, 'A few')).toHaveAttribute('aria-pressed', 'true');
@@ -156,8 +169,8 @@ test('some young take in what waits in the pond: none, a few or many', async ({ 
     let n = 0;
     for (const name of await creatures(page).allTextContents()) {
       await choose(page, name);
-      n += await card(page).getByText(/^.*It took in “.+”, from the pond/).count();
-      await words(card(page), 'Close').click();
+      n += await menu(page).getByText(/^.*It took in “.+”, from the pond/).count();
+      await words(menu(page), 'Close').click();
     }
     return n;
   };
@@ -170,40 +183,37 @@ test('some young take in what waits in the pond: none, a few or many', async ({ 
   expect(await taken()).toBe(0);
 });
 
-test('a creature is renamed, after its looks or in one’s own words, and one of the first is not', async ({ page }) => {
+test('a creature is renamed, after its looks or in one’s own words', async ({ page }) => {
   await keeper(page);
   const { skin: _, ...genes } = founders.find((f) => f.name === 'Longneck')!.creature;
   await page.request.post('/api/creatures', { data: { genes: { ...genes, pace: 0.8 }, name: 'Longneck 3.2.5', skin: { own: 'Coral cells' }, parents: [], kept: true } });
   await open(page);
   await choose(page, 'Longneck 3.2.5');
-  await words(card(page), 'Rename it').click();
-  const field = card(page).getByRole('textbox', { name: 'Name' });
+  const field = menu(page).getByRole('textbox', { name: 'Name' });
   await expect(field).toHaveValue('Longneck 3.2.5');
-  await words(card(page), 'Another name').click();
+  await field.focus();
+  await words(menu(page), 'Another name').click();
   await expect(field).toHaveValue(/ (long|swan)-neck$/);
   const proposed = await field.inputValue();
-  await words(card(page), 'Another name').click();
+  await words(menu(page), 'Another name').click();
   await expect(field).not.toHaveValue(proposed);
   await noSideways(page);
-  await words(card(page), 'Done').click();
-  await expect(card(page).getByRole('heading', { level: 2 })).toHaveText(/ (long|swan)-neck$/);
-  await words(card(page), 'Rename it').click();
+  await field.press('Enter');
+  await called(page, / (long|swan)-neck$/);
   await field.fill('  Nessie ');
   await field.press('Enter');
-  await expect(card(page).getByRole('heading', { level: 2 })).toHaveText('Nessie');
+  await called(page, 'Nessie');
   await page.reload();
-  await expect(card(page).getByRole('heading', { level: 2 })).toHaveText('Nessie');
-  await choose(page, 'Longneck');
-  await expect(words(card(page), 'Rename it')).toHaveCount(0);
+  await called(page, 'Nessie');
 });
 
 test('two are crossed', async ({ page }) => {
   await keeper(page);
   await open(page);
   await choose(page, 'Reverie');
-  await words(card(page), 'Cross it with another').click();
-  await expect(page.getByText('Choose another creature to cross with Reverie.')).toBeVisible();
-  await creatures(page).getByText('Pip', { exact: true }).click();
+  await act(page, 'Breed', 'Cross with another…');
+  await expect(page.getByText('Choose the other creature.')).toBeVisible();
+  await words(menu(page), 'Pip').click();
   await expect(page.getByRole('heading', { name: 'Young of Reverie and Pip' })).toBeVisible();
   await expect(page.getByText('Their body plans differ.')).toHaveCount(0); // both are jointed
   await expect(creatures(page)).toHaveCount(6);
@@ -213,10 +223,10 @@ test('two with different body plans are crossed, and one is told what comes of i
   await keeper(page);
   await open(page);
   await choose(page, 'Hundred');
-  await card(page).getByText('Its body plan').click();
-  await expect(card(page)).toContainText('Many segments, one after the other, with a pair of legs on each.');
-  await words(card(page), 'Cross it with another').click();
-  await creatures(page).getByText('Prowler', { exact: true }).click();
+  await act(page, 'Inside', 'Its genes');
+  await expect(menu(page)).toContainText('Many segments, one after the other, with a pair of legs on each.');
+  await act(page, 'Breed', 'Cross with another…');
+  await words(menu(page), 'Prowler').click();
   await expect(page.getByText('Their body plans differ.')).toBeVisible();
   await expect(creatures(page)).toHaveCount(6);
 });
@@ -240,20 +250,20 @@ test('the descent of a creature: its family, those let go among them, and the wa
   await born('Pip 2.1', { parents: [middle], genes: { ...genes, pace: genes.pace * 0.9 } });
   await open(page);
   await choose(page, 'Pip 2.1');
-  await card(page).getByRole('link', { name: 'Where it comes from' }).click();
+  await act(page, 'Family', 'Its family tree');
   await expect(page.getByRole('heading', { name: 'Where Pip 2.1 comes from' })).toBeVisible();
   await expect(relatives(page)).toHaveCount(3);
-  await expect(page.getByRole('button', { name: 'See its young' })).toBeInViewport({ ratio: 1 }); // the tree scrolls, not the page
+  await expect(acts(page, 'Breed')).toBeInViewport({ ratio: 1 }); // the tree scrolls, not the page
   await expect(page.locator('.lineal img')).toHaveCount(3);
   await noSideways(page);
   await relatives(page).getByText('Pip 2', { exact: true }).click();
   await expect(page.getByText('No longer in the menagerie')).toBeVisible();
   await page.reload();
-  await page.getByRole('button', { name: 'Bring it back' }).click();
+  await act(page, 'Keep');
   await expect(page.getByText('No longer in the menagerie')).toHaveCount(0);
   await page.getByRole('button', { name: 'Pip', exact: true }).last().click();
   await expect(page.getByText('One of the first creatures')).toBeVisible();
-  await page.getByRole('button', { name: 'See its young' }).click();
+  await act(page, 'Breed', 'See its young');
   await expect(page.getByRole('heading', { name: 'Young of Pip' })).toBeVisible();
   await page.goto('/garden/descent?creature=nobody');
   await expect(page).toHaveURL(/garden\/menagerie$/);
@@ -263,16 +273,16 @@ test('one is let go and brought back, and so are the first ones', async ({ page 
   await keeper(page);
   await open(page);
   await choose(page, 'Sail');
-  await words(card(page), 'Let it go').click();
-  await expect(page.getByText('Sail is no longer in the menagerie.')).toBeVisible();
+  await act(page, 'Let go');
+  await expect(page.getByText('Sail is no longer in your menagerie.')).toBeVisible();
   await expect(creatures(page)).toHaveCount(FIRST - 1);
   await page.getByRole('button', { name: 'Bring it back' }).click();
-  await expect(card(page).getByRole('heading', { level: 2 })).toHaveText('Sail');
-  await words(card(page), 'Let it go').click();
-  await expect(card(page)).toHaveCount(0);
+  await called(page, 'Sail');
+  await act(page, 'Let go');
+  await expect(acts(page, 'Keep')).toBeVisible();
+  await words(menu(page), 'Close').click();
   await page.reload();
   await page.getByRole('button', { name: 'Bring the first ones back' }).click();
-  await words(card(page), 'Close').click();
   await expect(creatures(page)).toHaveCount(FIRST);
 });
 
@@ -295,33 +305,34 @@ test('creatures come of words: they learn to walk, one is kept in its own skin, 
   await expect(learning(page)).toHaveCount(0);
   await noSideways(page);
   await choose(page, 'Hush');
-  await expect(card(page).getByText('In a skin of its own')).toBeVisible();
+  await wears(page, 'In a skin of its own');
   await noSideways(page);
-  await words(card(page), 'Keep it in the menagerie').click();
-  await expect(words(card(page), 'Keep it in the menagerie')).toHaveCount(0);
-  const genes = await card(page).locator('pre').last().textContent();
+  await act(page, 'Keep');
+  await expect(acts(page, 'Let go')).toBeVisible();
+  const genes = await genesOf(page);
   let lessons = 0;
   page.on('request', (r) => void (r.method() === 'PUT' && r.url().endsWith('/lesson') && lessons++));
   await page.reload(); // nobody is asked again, nor learns again, and it is known
-  await expect(card(page).locator('pre').last()).toHaveText(genes!, { timeout: 90_000 });
-  await expect(words(card(page), 'Keep it in the menagerie')).toHaveCount(0);
-  await words(card(page), 'Close').click();
+  await expect(menu(page)).toBeVisible({ timeout: 90_000 });
+  expect(await genesOf(page)).toBe(genes);
+  await expect(acts(page, 'Let go')).toBeVisible();
+  await words(menu(page), 'Close').click();
   await expect(creatures(page)).toHaveCount(2);
   expect(lessons).toBe(0);
   await back(page, 'Back to the menagerie').click();
   await expect(creatures(page)).toHaveCount(FIRST + 1);
   await choose(page, 'Hush');
-  await expect(card(page).locator('pre').last()).toHaveText(genes!);
+  expect(await genesOf(page)).toBe(genes);
   // its relatives descend from it, and wear its skin unless they were told otherwise
-  await words(card(page), 'Change it in words').click();
-  await card(page).getByRole('textbox', { name: 'What should change in Hush?' }).fill('a quick tortoise, all ears');
+  await act(page, 'Change', 'Say what should change');
+  await menu(page).getByRole('textbox', { name: 'What should change in Hush?' }).fill('a quick tortoise, all ears');
   await noSideways(page);
-  await words(card(page), 'Imagine it').click();
+  await words(menu(page), 'Imagine it').click();
   await expect(page.getByRole('heading', { name: 'Hush: “a quick tortoise, all ears”' })).toBeVisible();
   await expect(creatures(page)).toHaveCount(2, { timeout: 90_000 });
   await choose(page, 'Hush');
-  await words(card(page), 'Keep it in the menagerie').click();
-  await card(page).getByRole('link', { name: 'Where it comes from' }).click();
+  await act(page, 'Keep');
+  await act(page, 'Family', 'Its family tree');
   await expect(page.locator('.lineal').getByRole('button')).toHaveCount(2);
 });
 
@@ -368,12 +379,13 @@ test('a creature says how its body grows, word by word', async ({ page }) => {
   expect((await page.request.post('/api/creatures', { data: { genes, name: 'Mantle', skin: { own: 'Blue cells' }, parents: [], kept: true } })).ok()).toBe(true);
   await open(page);
   await choose(page, 'Hundred');
-  await expect(card(page).getByText('How its body grows')).toHaveCount(0); // it has no rule
+  await expect(menu(page).getByText('How its body grows')).toHaveCount(0); // it has no rule
   await choose(page, 'Mantle');
-  await card(page).getByText('How its body grows').click();
-  await expect(card(page).getByRole('heading', { name: 'How high each leg grows' })).toBeVisible();
-  await expect(card(page).getByText('If a leg is more than 30% of the way back, it grows as high as usual; otherwise, it grows 57° higher than usual.')).toBeVisible();
-  await card(page).locator('.body-rule [data-word]').getByText('along', { exact: true }).click();
-  await expect(card(page).locator('.body-rule').getByRole('status')).toHaveText('along Where it sits, from 0 in front to 1 at the back.');
+  await act(page, 'Inside', 'Its genes');
+  await menu(page).getByText('How its body grows').click();
+  await expect(menu(page).getByRole('heading', { name: 'How high each leg grows' })).toBeVisible();
+  await expect(menu(page).getByText('If a leg is more than 30% of the way back, it grows as high as usual; otherwise, it grows 57° higher than usual.')).toBeVisible();
+  await menu(page).locator('.body-rule [data-word]').getByText('along', { exact: true }).click();
+  await expect(menu(page).locator('.body-rule').getByRole('status')).toHaveText('along Where it sits, from 0 in front to 1 at the back.');
   await noSideways(page);
 });

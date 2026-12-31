@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // The warm pond: what drops in, what is put in, and an image that takes it in.
 import type { Page } from '@playwright/test';
-import { back, expect, keeper, noSideways, test, words } from './watched';
+import { act, back, expect, keeper, menu, noSideways, test, words } from './watched';
 
 const SILK = '(at (cells 3 4) (warp here (noise 1.2 3) (noise 1.2 5)))';
 const image = (form: string): string => `(image (form ${form}) (light 0.9) (colour (palette form maroon coral antiquewhite)))`;
@@ -50,29 +50,29 @@ test('a part that comes back in several evolutions drops in, and an image takes 
   await expect(side(page)).toContainText('you chose 3 images that have it, in 3 evolutions. It now lives in 3 images.');
   // and nobody has to look for it, on a phone either
   await expect(side(page).getByRole('heading').first()).toBeInViewport({ ratio: 1 });
-  await expect(side(page).locator('.formula')).toContainText('warp');
   await expect(page.locator('.host')).toHaveCount(3);
   await noSideways(page);
   // its words have their cards, as everywhere
-  await side(page).locator('.formula').getByRole('button', { name: 'cells' }).focus();
+  await act(page, 'Inside');
+  await expect(menu(page).locator('.formula')).toContainText('warp');
+  await menu(page).locator('.formula').getByRole('button', { name: 'cells' }).focus();
   await page.keyboard.press('ArrowRight');
   await expect(page.locator('.meaning')).toBeVisible();
   await page.keyboard.press('Escape');
   // the page is found again by its address
   await page.reload();
-  await expect(words(side(page), 'Put it in an image')).toBeVisible();
-  await words(side(page), 'Put it in an image').click();
-  await expect(side(page)).toContainText('Which image shall take it in?');
-  await words(side(page), 'Teal shell').click();
-  await expect(side(page)).toContainText('“Teal shell” itself is not changed.');
+  await act(page, 'Place', 'In an image');
+  await expect(menu(page)).toContainText('Which image shall take it in?');
+  await words(menu(page), 'Teal shell').click();
+  await expect(menu(page)).toContainText('“Teal shell” itself is not changed.');
   await noSideways(page);
-  await words(side(page), 'Keep this one').click();
+  await words(menu(page), 'Keep this one').click();
   await expect(page).toHaveURL(/\/keep\//);
   const made = page.url().split('/').at(-1)!;
   const family = await (await page.request.get(`/api/images/${made}/family`)).json();
   expect(family.images[0].parents).toEqual([host]);
   expect(family.images[0].formula).toContain('(warp here');
-  await words(page, 'Keep it').click();
+  await act(page, 'Keep');
   await expect(page.getByText('It is in your garden.')).toBeVisible();
   await back(page, 'Back to the pond').click();
   await expect(side(page)).toContainText('It now lives in 4 images');
@@ -83,15 +83,16 @@ test('a part is put in from the playground, opened there again, and taken out', 
   await words(page, 'Put it in the pond').click();
   await page.getByRole('link', { name: 'It is in the pond. See it there' }).click();
   await expect(side(page)).toContainText('You put it in. It lives in none of your images or animals yet.');
-  await words(side(page), 'Put it in an image').click();
-  await expect(side(page)).toContainText('Keep an image first');
-  await words(side(page), 'Not now').click();
-  await words(side(page), 'Open in the playground').click();
+  await act(page, 'Place', 'In an image');
+  await expect(menu(page)).toContainText('Keep an image first');
+  await words(menu(page), 'Not now').click();
+  await act(page, 'Change');
   await expect(page.locator('.twig').first()).toBeVisible();
   await page.getByRole('link', { name: 'Pond', exact: true }).click();
   await symbionts(page).click();
-  await words(side(page), 'Take it out of the pond').click();
-  await words(side(page), 'Take it out? Images and animals keep theirs').click();
+  await act(page, 'Let go');
+  await expect(menu(page)).toContainText('Images and animals keep theirs.');
+  await words(page, 'Remove').click();
   await expect(page.getByRole('heading', { name: 'Still water' })).toBeVisible();
   // what needs the image around it is not offered
   await page.goto('/playground');
@@ -121,7 +122,6 @@ const putIn = async (page: Page, formula: string, urge = '') => {
   const answer = await page.request.post('/api/pond/living', { data: { urge, formula } });
   expect(answer.ok()).toBe(true);
 };
-const card = (page: Page) => page.locator('.card');
 
 test('a body shape is put in an animal, which has a child with it', async ({ page }) => {
   await keeper(page);
@@ -132,17 +132,19 @@ test('a body shape is put in an animal, which has a child with it', async ({ pag
   await expect(side(page)).toContainText('You put it in. It lives in none of your images or animals yet.');
   await expect(side(page)).toContainText('From head to tail, it swells three times.');
   await expect(side(page)).toContainText('In an image: every rise of the image becomes three waves.');
-  await side(page).locator('.formula').getByRole('button', { name: 'along' }).click();
-  await expect(side(page).getByRole('status')).toContainText('Where it sits, from 0 in front to 1 at the back.');
-  await words(side(page), 'Put it in an animal').click();
-  await expect(side(page)).toContainText('Which animal shall take it in?');
-  await words(side(page), 'Pip').click();
-  await expect(side(page)).toContainText('“Pip” itself is not changed.');
-  await expect(side(page).getByRole('img', { name: '“Pip” with Three humps' })).toBeVisible();
+  await act(page, 'Inside');
+  await menu(page).locator('.formula').getByRole('button', { name: 'along' }).click();
+  await expect(menu(page).getByRole('status')).toContainText('Where it sits, from 0 in front to 1 at the back.');
+  await act(page, 'Place', 'In an animal');
+  await expect(menu(page)).toContainText('Which animal shall take it in?');
+  await words(menu(page), 'Pip').click();
+  await expect(menu(page)).toContainText('“Pip” itself is not changed.');
+  await expect(menu(page).getByRole('img', { name: '“Pip” with Three humps' })).toBeVisible();
   await noSideways(page);
-  await words(side(page), 'Keep this one').click();
+  await words(menu(page), 'Keep this one').click();
   await expect(page).toHaveURL(/\/garden\/menagerie\?creature=/);
-  await expect(card(page).getByText('How its body grows')).toBeVisible();
+  await act(page, 'Inside', 'Its genes');
+  await expect(menu(page).getByText('How its body grows')).toBeVisible();
   const { creatures } = await (await page.request.get('/api/creatures')).json();
   const [pip, child] = ['Pip', undefined].map((founder) => creatures.find((c: { founder?: string }) => c.founder === founder));
   expect(child.parents).toEqual([pip.id]);
@@ -152,9 +154,9 @@ test('a body shape is put in an animal, which has a child with it', async ({ pag
   await expect(page.getByRole('link', { name: /, an animal it lives in$/ })).toHaveCount(1);
   // and the image that takes it in is another one
   await kept(page, '(shell 2.6 24 3)', 'Teal shell');
-  await words(side(page), 'Put it in an image').click();
-  await words(side(page), 'Teal shell').click();
-  await words(side(page), 'Keep this one').click();
+  await act(page, 'Place', 'In an image');
+  await words(menu(page), 'Teal shell').click();
+  await words(menu(page), 'Keep this one').click();
   await expect(page).toHaveURL(/\/keep\//);
 });
 
@@ -165,14 +167,15 @@ test('a behaviour is put in an animal, is read on its card, and goes back into t
   await words(page, 'Rests when hurt, behaviour').click();
   await expect(side(page)).toContainText('If the danger is more than 0.1, its pain sets its urge to rest; otherwise, its tiredness sets its urge to rest.');
   await expect(side(page)).toContainText('In an image: where one of its patterns is strong, a second one shows. Elsewhere, a third.');
-  await words(side(page), 'Put it in an animal').click();
-  await words(side(page), 'Prowler').click();
-  await expect(side(page)).toContainText('It looks the same: a behaviour only shows in what it does, once it is on the island.');
-  await words(side(page), 'Keep this one').click();
-  await card(page).getByText('How it behaves').click();
-  await expect(card(page)).toContainText('its pain sets its urge to rest');
-  await words(card(page), 'Put it in the pond').click();
-  await card(page).getByRole('link', { name: 'It is in the pond. See it there' }).click();
+  await act(page, 'Place', 'In an animal');
+  await words(menu(page), 'Prowler').click();
+  await expect(menu(page)).toContainText('It looks the same: a behaviour only shows in what it does, once it is on the island.');
+  await words(menu(page), 'Keep this one').click();
+  await act(page, 'Inside', 'Its mind');
+  await expect(menu(page)).toContainText('its pain sets its urge to rest');
+  await act(page, 'Place', 'A part of it, in the pond');
+  await words(menu(page), 'Put it in the pond').click();
+  await menu(page).getByRole('link', { name: 'It is in the pond. See it there' }).click();
   await expect(symbionts(page)).toHaveCount(1); // the same one
   await expect(side(page)).toContainText('It now lives in 1 animal.');
 });

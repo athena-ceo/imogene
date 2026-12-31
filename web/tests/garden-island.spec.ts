@@ -1,10 +1,9 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // The island in someone's garden: what they keep grows on it, where Imogene proposes or where they choose.
 import type { Browser, Page } from '@playwright/test';
-import { back, expect, keeper, noSideways, part, test, words } from './watched';
+import { act, back, called, expect, keeper, menu, noSideways, part, test, words } from './watched';
 
 const ashore = (page: Page) => page.getByRole('link', { name: 'Go ashore' });
-const card = (page: Page) => page.getByRole('dialog');
 const open = async (page: Page, path = '/garden/island'): Promise<void> => {
   await page.goto(path);
   await expect(page.locator('.sea canvas')).toBeVisible();
@@ -30,15 +29,15 @@ test('the island is on the way, and wild until an image is kept', async ({ page 
 test('a kept image is put on the island, and is still there on return', async ({ page }) => {
   const [image] = await keeper(page, 'Low tide', 'Old moss');
   await page.goto(`/keep/${image}`);
-  await page.getByRole('link', { name: 'Put it on the island' }).click();
-  await expect(card(page).getByRole('heading', { level: 2 })).toHaveText('Low tide');
-  await expect(card(page).getByText(/^On the island: /)).toBeVisible(); // proposed without being asked
-  const free = card(page).locator('.homes [aria-pressed=false]').last();
+  await act(page, 'Place', 'On the island');
+  await called(page, 'Low tide');
+  await expect(menu(page).getByText(/^On the island: /)).toBeVisible(); // proposed without being asked
+  const free = menu(page).locator('.homes [aria-pressed=false]').last();
   const place = (await free.textContent())!;
-  const home = words(card(page), place);
+  const home = words(menu(page), place);
   await free.click();
   await expect(home).toHaveAttribute('aria-pressed', 'true');
-  await expect(card(page).getByText(/^On the island: /)).toContainText(place);
+  await expect(menu(page).getByText(/^On the island: /)).toContainText(place);
   await noSideways(page);
   await page.reload();
   await expect(home).toHaveAttribute('aria-pressed', 'true');
@@ -54,30 +53,30 @@ test('what is chosen is not undone by an answer that comes late', async ({ page 
     await route.fulfill({ response });
   });
   await page.goto(`/garden/island?image=${image}`);
-  const free = card(page).locator('.homes [aria-pressed=false]').last();
+  const free = menu(page).locator('.homes [aria-pressed=false]').last();
   const place = (await free.textContent())!;
   await free.click();
-  await expect(words(card(page), place)).toHaveAttribute('aria-pressed', 'true');
+  await expect(words(menu(page), place)).toHaveAttribute('aria-pressed', 'true');
   await page.waitForTimeout(5000);
-  await expect(words(card(page), place)).toHaveAttribute('aria-pressed', 'true');
+  await expect(words(menu(page), place)).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('before anything is kept, a thing that is touched wears another of Imogene’s own', async ({ page }) => {
   await keeper(page);
   await open(page, '/garden/island?place=sky');
-  const title = card(page).getByRole('heading', { level: 2 });
-  await expect(title).toHaveText('Grown with the island');
-  await expect(card(page).locator('.wardrobe button')).toHaveCount(17);
-  await card(page).getByRole('button', { name: 'Violet marble' }).click();
-  await expect(title).toHaveText('Violet marble');
+  await called(page, 'Grown with the island');
+  await act(page, 'Change', 'Wear another image here');
+  await expect(menu(page).locator('.picks button')).toHaveCount(17);
+  await menu(page).getByRole('button', { name: 'Violet marble' }).click();
+  await called(page, 'Violet marble');
   await noSideways(page);
   await page.reload();
-  await expect(title).toHaveText('Violet marble');
-  await expect(card(page).getByRole('button', { name: 'Violet marble' })).toHaveAttribute('aria-pressed', 'true');
+  await called(page, 'Violet marble');
+  await act(page, 'Change', 'Wear another image here');
+  await expect(menu(page).getByRole('button', { name: 'Violet marble' })).toHaveAttribute('aria-pressed', 'true');
   await words(page, 'As Imogene proposed').click();
-  await expect(title).toHaveText('Grown with the island');
-  await expect(card(page).getByRole('link', { name: 'Make one from a photo' })).toBeVisible();
-  await card(page).getByRole('link', { name: 'New evolution' }).click();
+  await called(page, 'Grown with the island');
+  await menu(page).getByRole('link', { name: 'Make one from a photo' }).click();
   await expect(page.getByRole('heading', { name: 'What will it grow from?' })).toBeVisible();
 });
 
@@ -86,34 +85,35 @@ test('a thing that is touched wears another image, and goes back to what was pro
   await open(page);
   const { width, height } = page.viewportSize()!;
   await page.mouse.click(width / 2, height * 0.45);
-  const title = card(page).getByRole('heading', { level: 2 });
-  await expect(title).toBeInViewport();
+  await expect(menu(page)).toBeInViewport({ ratio: 1 });
   await expect(words(page, 'Close')).toBeInViewport();
   await expect(page).toHaveURL(/place=[a-z]+$/);
-  const before = (await title.textContent())!;
-  const other = card(page).locator('.wardrobe [aria-pressed=false]').first();
+  await act(page, 'Change', 'Wear another image here');
+  const before = await menu(page).locator('input.name').inputValue();
+  const other = menu(page).locator('.picks [aria-pressed=false]').first();
   const name = (await other.textContent())!;
   await other.click();
-  await expect(title).toHaveText(name);
+  await called(page, name);
   await words(page, 'As Imogene proposed').click();
-  await expect(title).toHaveText(before);
+  await called(page, before);
   await expect(words(page, 'As Imogene proposed')).toHaveCount(0);
-  await card(page).getByText('Formula').click();
-  await expect(card(page).locator('.formula')).toContainText('(');
-  await words(page, 'Close').click();
-  await expect(card(page)).toHaveCount(0);
+  await act(page, 'Inside');
+  await expect(menu(page).locator('.formula')).toContainText('(');
+  await words(menu(page), 'Close').click();
+  await expect(menu(page)).toHaveCount(0);
   await expect(ashore(page)).toBeVisible();
 });
 
 test('a card closes with Escape, and the person stays ashore', async ({ page }) => {
   await keeper(page, 'Low tide');
   await open(page, '/garden/island/ashore?place=sky');
-  await expect(card(page).getByText('The sky', { exact: true })).toBeVisible();
+  await expect(menu(page).getByText('Worn here: The sky', { exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(card(page)).toHaveCount(0);
+  await expect(menu(page)).toHaveCount(0);
   await expect(page).toHaveURL(/garden\/island\/ashore$/);
 });
 
+const card = (page: Page) => page.getByRole('dialog');
 const reshape = (page: Page) => page.getByRole('link', { name: 'Reshape my island', exact: true });
 const by = (page: Page, name: string) => card(page).getByRole('group', { name });
 const maps = (page: Page) => by(page, 'By chance').locator('.map');
@@ -135,7 +135,7 @@ test('on another land only what the person placed is left', async ({ page }) => 
   await expect(card(page)).toHaveCount(0);
   for (const k of await (await page.request.get('/api/kept')).json()) {
     await page.goto(`/garden/island?image=${k.id}`);
-    await expect(card(page).getByText(k.kept === free[0] ? 'On the island: The sky' : 'Not on the island yet', { exact: true })).toBeVisible();
+    await expect(menu(page).getByText(k.kept === free[0] ? 'On the island: The sky' : 'Not on the island yet', { exact: true })).toBeVisible();
   }
 });
 
