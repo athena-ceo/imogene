@@ -11,6 +11,9 @@
   much as a limb: a hairy pterosaur took 85 seconds to learn, and now takes 31 and walks better. The first creatures have no such hair, and walk as before.
 - What creatures described in words have learned is remembered (migration 0028), and so is which of them never will walk: opening the page again no longer
   begins their lessons again.
+- While they learn, the page tells how far they have come (Harley: « good », to the mock-up): how many walk, how many are still learning, and by name the
+  slow one and those that never found their feet, which used to vanish without a word.
+- The test that counts the articles of the guide knows of those about body plans.
 - **Every creature has a body plan** (Harley: « we also need to implement the notion of body plans », and « your body plan plan is good »). It is the
   layout that a family shares: backbone, jointed, tentacled, bell, star or worm, and what each limb is (`web/src/creatures/plan.ts`).
   - At most births it does not change. Now and then a body gains or loses a segment, and horns, spines or feelers come or go. Rarely, the front legs of an

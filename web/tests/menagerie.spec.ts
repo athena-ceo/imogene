@@ -325,6 +325,27 @@ test('creatures come of words: they learn to walk, one is kept in its own skin, 
   await expect(page.locator('.lineal').getByRole('button')).toHaveCount(2);
 });
 
+test('one hears how far they have come, and who never learns to walk', async ({ page }) => {
+  test.slow(); // each one learns to walk
+  await keeper(page);
+  await open(page);
+  await words(page, 'Describe a creature').click();
+  await page.getByRole('textbox').fill('two quick tortoises and a statue');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status')).toHaveText('Each one is learning to walk, and comes ashore when it can.');
+  const all = '2 of 3 are walking. Statue never found its feet. Choose one to keep it, or to breed from it.';
+  await expect(page.getByRole('status')).toHaveText(all, { timeout: 90_000 });
+  const statue = page.getByRole('img', { name: 'Statue never found its feet.' });
+  await expect(statue).toBeVisible();
+  await expect(learning(page)).toHaveCount(0);
+  await noSideways(page);
+  await page.reload();
+  await expect(page.getByRole('status')).toHaveText(all);
+  await expect(statue).toBeVisible();
+  await words(page, 'Français').click();
+  await expect(page.getByRole('status')).toContainText('2 sur 3 marchent. Statue n’a jamais trouvé son équilibre.');
+});
+
 test('words nobody comes of are said to be so, and others can be tried', async ({ page, refusals }) => {
   refusals.push('/api/creatures/words/'); // the address at the end leads nowhere
   await keeper(page);

@@ -17,7 +17,8 @@ const EVERY = 1200; // milliseconds between two looks at what has been written
 
 /** What it is called, before it can walk and after. */
 export type Coming = Kind & { born: Born | null; corner: number };
-export type Six = { answer: Answer | null; six: Coming[]; trouble: Refusal | null };
+/** `never` are the names of those that nothing taught to walk. */
+export type Six = { answer: Answer | null; six: Coming[]; never: string[]; trouble: Refusal | null };
 
 /** Learning is the same each time, and long: once is enough for as long as the page is there. */
 const lessons = new Map<string, Promise<Born>>();
@@ -72,22 +73,27 @@ export function useDescribed(home: Home | null, id: string | null, setHome: Reac
     return () => void (gone = true);
   }, [id, written]); // eslint-disable-line
 
+  const lost = (i: number): boolean => {
+    const [one, lesson] = [born[`${id}.${i + 1}`], answer?.creatures[i]?.lesson];
+    return one ? !one.able : !!lesson && !lesson.genes;
+  };
   const six = useMemo(
     () =>
       !home || !answer
         ? []
-        : answer.creatures.flatMap(({ name, line, genes, skin: worn, lesson }, i): Coming[] => {
+        : answer.creatures.flatMap(({ name, line, genes, skin: worn }, i): Coming[] => {
+            if (lost(i)) return [];
             const key = `${id}.${i + 1}`;
             const one = born[key] ?? null;
-            if (one ? !one.able : lesson && !lesson.genes) return []; // one that never learns is left out, as a formula is that cannot be read
             const skin = worn ? wornBy(home.wardrobe, worn) : home.wardrobe.all[(i * 7) % SKINS.length]!;
             return [{ key, name, line, genes: genesOf(one?.creature ?? read(genes, 0)), skin, first: skin, parents: answer.creature ? [answer.creature] : [], born: one, corner: i }];
           }),
-    [home, answer, born, id],
+    [home, answer, born, id], // eslint-disable-line
   );
+  const never = answer?.creatures.flatMap(({ name }, i) => (lost(i) ? [name] : [])) ?? [];
   const nobody = !!answer && !answer.writing && !six.length;
   const trouble = (heard?.id === id && heard?.trouble) || (nobody ? new Refusal(answer.trouble ?? 'described_empty') : null);
-  return { answer: answer ?? null, six, trouble };
+  return { answer: answer ?? null, six, never, trouble };
 }
 
 /** The field where a creature is described, or a change to one. */
@@ -130,13 +136,31 @@ export function Speak({ title, example, about, sayings = [], busy, onSay, onShut
   );
 }
 
-/** The name of one that is still learning, with its first footprints. */
-export function Learning({ name }: { name: string }) {
+/** How far they have come: who walks, who is still learning, and who never will. */
+export function Lessons({ answer, six, never }: Pick<Six, 'answer' | 'six' | 'never'>) {
+  const say = useWords().menagerie;
+  const learners = six.filter((k) => !k.born).map((k) => k.name);
+  const walking = six.length - learners.length;
+  if (!six.length) return say.writing;
+  if (!never.length && !learners.length && !answer?.writing) return say.chooseYoung;
   return (
-    <div className="soon" role="img" aria-label={useWords().menagerie.learns(name)}>
+    <>
+      {walking && !answer?.writing ? say.walking(walking, six.length + never.length) : say.learning}{' '}
+      {walking > 0 && !answer?.writing && learners.length > 0 && `${say.learners(learners)} `}
+      {never.length > 0 && <span className="lost">{say.never(never)} </span>}
+      {!learners.length && !answer?.writing && say.chooseYoung}
+    </>
+  );
+}
+
+/** The name of one that is still learning, with its first footprints, or of one that never will, whose footprints stop. */
+export function Learning({ name, never = false }: { name: string; never?: boolean }) {
+  const say = useWords().menagerie;
+  return (
+    <div className={never ? 'soon never' : 'soon'} role="img" aria-label={never ? say.never([name]) : say.learns(name)}>
       {name}
       <span className="feet">
-        {[0, 1, 2, 3].map((i) => (
+        {(never ? [0, 1, 2] : [0, 1, 2, 3]).map((i) => (
           <i key={i} style={{ animationDelay: `${i * 0.3}s` }} />
         ))}
       </span>

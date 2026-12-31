@@ -22,7 +22,7 @@ import { Link, Picture, Trouble, Waiting, useMe, useGathered, useWork } from '..
 import { type Brood, type Place, descent, go, life, menagerie, portrait } from '../place';
 import { type Words, languageOf, useWords } from '../words';
 import { anySeed } from '../world/land';
-import { Learning, Speak, useDescribed } from './Described';
+import { Learning, Lessons, Speak, useDescribed } from './Described';
 import { Outside } from './Garden';
 import { Card, FromPhoto, PhotoRow, type Photos, SWATCH } from './IslandCard';
 
@@ -61,7 +61,7 @@ function Beach({ creature, young, wear }: At) {
   const symbionts = useSymbionts(!!litter);
   const [bred, breeding] = useBrood(home, litter, symbionts, t);
   const words = young && 'words' in young ? young.words : null;
-  const { answer, six, trouble: unheard } = useDescribed(home, words, setHome);
+  const { answer, six, never, trouble: unheard } = useDescribed(home, words, setHome);
   const brood = useMemo(() => (words ? six.filter((k): k is typeof k & { born: Born } => !!k.born) : bred), [words, six, bred]);
   const list = useMemo(
     () =>
@@ -211,7 +211,7 @@ function Beach({ creature, young, wear }: At) {
             </button>
           </p>
         ) : (
-          world && !card && !unheard && <p role="status">{waited ? (six.length ? say.learning : say.writing) : breeding ? say.breeding : crossing ? say.crossing(crossing.name) : wearing ? say.wearing(called(wearing, t)) : young ? `${mixed ? `${say.twoPlans} ` : ''}${say.chooseYoung}` : list.length ? say.choose : say.nobody}</p>
+          world && !card && !unheard && <p role="status">{words && !crossing && !wearing ? <Lessons answer={answer} six={six} never={never} /> : breeding ? say.breeding : crossing ? say.crossing(crossing.name) : wearing ? say.wearing(called(wearing, t)) : young ? `${mixed ? `${say.twoPlans} ` : ''}${say.chooseYoung}` : list.length ? say.choose : say.nobody}</p>
         )}
         <div className="names" role="group" aria-label={say.creatures}>
           {learning.map((k) => (
@@ -221,6 +221,9 @@ function Beach({ creature, young, wear }: At) {
             <button key={k.key} aria-pressed={k === open} onClick={() => pick(k === open && !crossing ? null : k.key)}>
               {k.name}
             </button>
+          ))}
+          {never.map((name, i) => (
+            <Learning key={i} name={name} never />
           ))}
           {away.length > 0 && !left && (
             <button className="firsts" onClick={() => bringBack(away)}>

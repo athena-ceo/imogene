@@ -54,6 +54,8 @@ def _creatures(said: str) -> list[str]:
     six = DESCRIBED[next((name for name in DESCRIBED if name in said), "tortoise")]
     if "quick" in said:  # Mosswick and Hush, the first to know how to walk
         six = six[:2]
+    if "statue" in said:  # and one that has nothing to walk on
+        six = [*six[:2], '{"name": "Statue", "trunk": {}}']
     if "<change>" in said:
         skin = json.loads(said.split("<creature>\n")[1].split("\n")[0])["skin"]
         six = [json.dumps({**json.loads(line), "grain": 2.6, **({"skin": skin} if i else {})}) for i, line in enumerate(six)]
