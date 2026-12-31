@@ -243,7 +243,9 @@ test('hunters who are on their way are announced, and their family is not taken 
   await keeper(page);
   await open(page);
   await words(who(page), 'Put them ashore').click();
-  await lives(page, 300);
+  // the hunters land at step 2,500: however slow the computer is, time nearly stands still until all is read
+  await page.evaluate(() => void (living.pace.above = 500));
+  await page.waitForFunction(() => living.chronicle.now > 300 && (living.pace.above = 1));
   const status = page.locator('.when');
   await expect(status).toHaveText(/^Generation \d+ · \d+ grazers\. The hunters come ashore a little later\.$/);
   const awaited = page.getByRole('button', { name: /has not come ashore yet$/ });
