@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { type Answer, Refusal, api } from '../api';
 import { cloth } from '../creatures/garden';
-import { genesOf } from '../creatures/genes';
+import { type Creature, genesOf } from '../creatures/genes';
 import { type Home, type Kind, nursery, wornBy } from '../creatures/home';
 import type { Born } from '../creatures/nursery';
 import { read } from '../creatures/spoken';
@@ -22,6 +22,12 @@ export type Six = { answer: Answer | null; six: Coming[]; trouble: Refusal | nul
 /** Learning is the same each time, and long: once is enough for as long as the page is there. */
 const lessons = new Map<string, Promise<Born>>();
 const taught = (key: string, ask: () => Promise<Born>): Promise<Born> => lessons.get(key) ?? lessons.set(key, ask()).get(key)!;
+/** What it learns is remembered, for when the page is opened again. */
+async function teach(id: string, number: number, creature: Creature, learnt?: Creature): Promise<Born> {
+  const born = await nursery().ask({ kind: 'lesson', creature, seed: number + 1, learnt });
+  if (born.tried) void api.learned(id, number, born.able ? genesOf(born.creature) : null).catch(() => {}); // or it will learn again
+  return born;
+}
 
 export function useDescribed(home: Home | null, id: string | null, setHome: React.Dispatch<React.SetStateAction<Home | null>>): Six {
   const [heard, setHeard] = useState<{ id: string; answer?: Answer; trouble?: Refusal } | null>(null);
@@ -58,9 +64,10 @@ export function useDescribed(home: Home | null, id: string | null, setHome: Reac
   const written = answer?.creatures.length ?? 0;
   useEffect(() => {
     let gone = false;
-    answer?.creatures.forEach(({ genes }, i) => {
+    answer?.creatures.forEach(({ genes, lesson }, i) => {
       const key = `${id}.${i + 1}`;
-      void taught(key, () => nursery().ask({ kind: 'lesson', creature: read(genes, 0), seed: i + 1 })).then((b) => gone || setBorn((all) => (all[key] ? all : { ...all, [key]: b })));
+      if (lesson && !lesson.genes) return;
+      void taught(key, () => teach(id!, i, read(genes, 0), lesson?.genes && { ...lesson.genes, skin: 0 })).then((b) => gone || setBorn((all) => (all[key] ? all : { ...all, [key]: b })));
     });
     return () => void (gone = true);
   }, [id, written]); // eslint-disable-line
@@ -69,10 +76,10 @@ export function useDescribed(home: Home | null, id: string | null, setHome: Reac
     () =>
       !home || !answer
         ? []
-        : answer.creatures.flatMap(({ name, line, genes, skin: worn }, i): Coming[] => {
+        : answer.creatures.flatMap(({ name, line, genes, skin: worn, lesson }, i): Coming[] => {
             const key = `${id}.${i + 1}`;
             const one = born[key] ?? null;
-            if (one && !one.able) return []; // one that never learns is left out, as a formula is that cannot be read
+            if (one ? !one.able : lesson && !lesson.genes) return []; // one that never learns is left out, as a formula is that cannot be read
             const skin = worn ? wornBy(home.wardrobe, worn) : home.wardrobe.all[(i * 7) % SKINS.length]!;
             return [{ key, name, line, genes: genesOf(one?.creature ?? read(genes, 0)), skin, first: skin, parents: answer.creature ? [answer.creature] : [], born: one, corner: i }];
           }),

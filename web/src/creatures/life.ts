@@ -25,6 +25,37 @@ const TOUCHES = 0.035; // metres from the ground at which a foot is on it
 const BESIDE = 0.3; // metres over which a slope is felt
 
 export type Level = [x: number, z: number];
+type Place = readonly [number, number, number];
+
+/** A ring: its middle, and which way its right, its top and its front are, square to each other. */
+function seen(at: Float64Array, ring: number): [middle: Place, right: Place, top: Place, front: Place] {
+  const c = ring * 12;
+  const p = (i: number, d: number): number => at[c + i * 3 + d]!;
+  const unit = ([x, y, z]: Place): Place => {
+    const n = Math.sqrt(x * x + y * y + z * z) + 1e-12;
+    return [x / n, y / n, z / n];
+  };
+  const over = (i: number, j: number): Place => [p(i, 0) - p(j, 0), p(i, 1) - p(j, 1), p(i, 2) - p(j, 2)];
+  const mean = (d: number): number => (p(0, d) + p(1, d) + p(2, d) + p(3, d)) / 4;
+  const r = unit(over(0, 2));
+  const [x, y, z] = over(1, 3);
+  const slant = x * r[0] + y * r[1] + z * r[2];
+  const u = unit([x - r[0] * slant, y - r[1] * slant, z - r[2] * slant]);
+  return [[mean(0), mean(1), mean(2)], r, u, [r[1] * u[2] - r[2] * u[1], r[2] * u[0] - r[0] * u[2], r[0] * u[1] - r[1] * u[0]]];
+}
+
+/** Where a ring of hair is, as the ring that its hair grows from sees it. */
+function rooted({ rings, points }: Body, ring: number): { on: number; from: Float64Array } {
+  let first = ring;
+  while (rings[first]!.before >= 0) first = rings[first]!.before;
+  const { on } = rings[first]!;
+  const [m, ...ways] = seen(points, on);
+  const from = Float64Array.from({ length: 12 }, (_, i) => {
+    const [way, p] = [ways[i % 3]!, ring * 12 + i - (i % 3)];
+    return way.reduce((sum, v, d) => sum + v * (points[p + d]! - m[d]!), 0);
+  });
+  return { on, from };
+}
 
 /** How far the point [0, 0] is from the smallest shape without a dent that holds all of these. */
 export function outside(points: readonly Level[]): number {
@@ -66,6 +97,9 @@ export class Life {
   private beat = 0;
   private up: [number, number, number];
   private parts: number;
+  private alive: number; // how many numbers say where its living points are
+  /** For each ring of hair: the ring it grows from, and where its points are as that one sees them. */
+  private hair: { on: number; from: Float64Array }[];
   /** Which direction of its middle ring is up when it is born: right, up or along; and whether that way or the other. */
   private stands: { axis: number; way: number };
 
@@ -80,6 +114,8 @@ export class Life {
   constructor(readonly body: Body, place: readonly [number, number, number] = [0, 0, 0], facing = 0, private ground: Ground = LEVEL) {
     const { points, rings, afloat } = body;
     this.parts = afloat ? PARTS.water : PARTS.land;
+    this.alive = body.living * 12;
+    this.hair = rings.slice(body.living).map((_, i) => rooted(body, body.living + i));
     this.at = new Float64Array(points.length);
     const [c, s] = [cos(facing), sin(facing)];
     let low = Infinity;
@@ -103,9 +139,9 @@ export class Life {
     const [mx, , mz] = this.centre();
     this.stood = { from: this.at.map((v, i) => v - (i % 3 === 0 ? mx! : i % 3 === 2 ? mz! : ground(this.at[i - 1]!, this.at[i + 1]!))), facing: this.facing() };
     this.speed = new Float64Array(points.length);
-    const heavy = rings.map((r) => r.w * r.h * Math.sqrt(r.w * r.h));
+    const heavy = rings.slice(0, body.living).map((r) => r.w * r.h * Math.sqrt(r.w * r.h));
     const most = Math.max(...heavy);
-    this.light = Float64Array.from({ length: rings.length * 4 }, (_, i) => 1 / Math.max(heavy[i >> 2]! / most, body.afloat ? 0.06 : 0.25));
+    this.light = Float64Array.from({ length: heavy.length * 4 }, (_, i) => 1 / Math.max(heavy[i >> 2]! / most, body.afloat ? 0.06 : 0.25));
   }
 
   step(): void {
@@ -117,6 +153,19 @@ export class Life {
     for (let i = 0; i < this.parts; i++) this.part(STEP / this.parts);
     this.calm();
     if (this.body.balance > 0) this.right();
+    this.carry();
+  }
+
+  /** Hair goes with the ring it grows from. */
+  private carry(): void {
+    this.hair.forEach(({ on, from }, k) => {
+      const [m, r, u, f] = seen(this.at, on);
+      const c = this.alive + k * 12;
+      for (let i = 0; i < 12; i++) {
+        const [d, p] = [i % 3, i - (i % 3)];
+        this.at[c + i] = m[d]! + r[d]! * from[p]! + u[d]! * from[p + 1]! + f[d]! * from[p + 2]!;
+      }
+    });
   }
 
   /** One with a sense of balance keeps its back up. It is turned about the middle of its weight, and by what it takes to
@@ -130,7 +179,7 @@ export class Life {
     const [firm, still] = [FIRM * body.balance, STILL * body.balance];
     const [ax, ay, az] = [(-z * firm - (y * fz - z * fy) * still) * STEP, -(z * fx - x * fz) * still * STEP, (x * firm - (x * fy - y * fx) * still) * STEP];
     const [mx, my, mz] = this.weight();
-    for (let i = 0; i < at.length; i += 3) {
+    for (let i = 0; i < this.alive; i += 3) {
       const [px, py, pz] = [at[i]! - mx, at[i + 1]! - my, at[i + 2]! - mz];
       speed[i] = speed[i]! + ay * pz - az * py;
       speed[i + 1] = speed[i + 1]! + az * px - ax * pz;
@@ -154,7 +203,7 @@ export class Life {
   /** The ground is looked at once a step, which is often enough for something so slow. */
   private feel(): void {
     const { at, under, ground } = this;
-    for (let i = 0; i < at.length; i += 3) {
+    for (let i = 0; i < this.alive; i += 3) {
       const [x, z] = [at[i]!, at[i + 2]!];
       const h = ground(x, z);
       const [gx, gz] = [(ground(x + BESIDE, z) - h) / BESIDE, (ground(x, z + BESIDE) - h) / BESIDE];
@@ -191,7 +240,7 @@ export class Life {
     const stiff = 1 / (h * h);
     const { at, was, speed, light, body } = this;
     const { springs, afloat, pace } = body;
-    const n = at.length;
+    const n = this.alive;
     this.time += h;
     if (!afloat) for (let i = 1; i < n; i += 3) speed[i]! -= WEIGHT * h;
     this.water(afloat ? 1 : AIR, h);
@@ -233,7 +282,7 @@ export class Life {
   /** The ground holds what presses on it, and lets slide what is pushed harder than it presses. */
   private hold(): void {
     const { at, was, under, body, borne, light, middling } = this;
-    for (let i = 0; i < at.length; i += 3) {
+    for (let i = 0; i < this.alive; i += 3) {
       const [gx, gz] = [under[i + 1]!, under[i + 2]!];
       const up = 1 / Math.sqrt(1 + gx * gx + gz * gz);
       const sole = 0.012 + 0.25 * Math.min(body.rings[(i / 12) | 0]!.h, 0.05);
@@ -281,7 +330,7 @@ export class Life {
   private water(thick: number, span: number): void {
     const { at, speed, body } = this;
     const { rings } = body;
-    for (let r = 0; r < rings.length; r++) {
+    for (let r = 0; r < body.living; r++) {
       const { w, h, before } = rings[r]!;
       const c = r * 12;
       const other = (before >= 0 ? before : r + 1) * 12;
@@ -325,7 +374,7 @@ export class Life {
   private weight(): [number, number, number] {
     const { at, light } = this;
     let [x, y, z, whole] = [0, 0, 0, 0];
-    for (let i = 0; i < at.length; i += 3) {
+    for (let i = 0; i < this.alive; i += 3) {
       const m = 1 / light[i / 3]!;
       [x, y, z, whole] = [x + at[i]! * m, y + at[i + 1]! * m, z + at[i + 2]! * m, whole + m];
     }

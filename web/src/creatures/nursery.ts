@@ -12,7 +12,9 @@ import { trial } from './trial';
 
 /** `guest` is what the child takes in from the warm pond. */
 type Childlike = { parents: Creature[]; much: number; skins: number; guest?: Guest };
-export type Wish = { kind: 'flesh'; creature: Creature } | { kind: 'lesson'; creature: Creature; seed: number } | ({ kind: 'child'; seed: number } & Childlike);
+/** `learnt` is what came of the same lesson before, if it was remembered. */
+type Lesson = { kind: 'lesson'; creature: Creature; seed: number; learnt?: Creature };
+export type Wish = { kind: 'flesh'; creature: Creature } | Lesson | ({ kind: 'child'; seed: number } & Childlike);
 /** `able` is 0 for one that cannot move. */
 export type Born = { creature: Creature; flesh: Flesh; way: Level; able: number; tried: number };
 const TRIES = 40;
@@ -53,6 +55,8 @@ export function raise(parents: readonly Creature[], children: Iterable<Creature 
 export function serve(wish: Wish): Born {
   if (wish.kind === 'flesh') return embody(wish.creature, 0);
   if (wish.kind === 'lesson') {
+    const known = wish.learnt && trial(wish.learnt);
+    if (known?.able) return embody(wish.learnt!, 0, known);
     const [creature, tried] = learn(wish.creature, chance(wish.seed));
     return embody(creature, tried, trial(creature)); // for as long as it was judged while it learned
   }

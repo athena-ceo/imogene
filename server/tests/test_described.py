@@ -119,6 +119,20 @@ def test_it_is_for_members_and_for_ones_own_creatures(member, browser, visitor):
     assert refused(other.post("/api/creatures/words", json={"text": "a dragon", "creature": shown})) == (404, "creature_missing")
 
 
+def test_what_one_learned_is_remembered_and_the_first_to_say_so_is_right(member, browser):
+    id = describe(member)
+    told = lambda who, number, genes: who.put(f"/api/creatures/words/{id}/{number}/lesson", json={"genes": genes})  # noqa: E731
+    assert not any("lesson" in c for c in answer(member, id)["creatures"])
+    learnt = {**answer(member, id)["creatures"][1]["genes"], "pace": 1.25}
+    assert [told(member, 1, learnt).status_code, told(member, 2, None).status_code, told(member, 1, None).status_code] == [204] * 3
+    assert [c.get("lesson") for c in answer(member, id)["creatures"]] == [None, {"genes": learnt}, {}, None, None, None]
+    assert told(member, 0, {"trunk": "x" * 12_000}).status_code == 422
+    assert [refused(told(member, n, None)) for n in (-1, 6)] == [(404, "words_missing")] * 2
+    other = browser()
+    other.post("/api/account", json={"name": "Other", "email": "other-lesson@example.com", "password": "correct horse"})
+    assert refused(told(other, 0, None)) == (404, "words_missing")
+
+
 def test_what_was_asked_of_a_creature_outlives_it(member):
     pip = born(member)
     id = describe(member, "a dragon", pip)

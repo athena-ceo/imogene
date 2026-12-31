@@ -23,6 +23,7 @@ export type Body = {
   /** Whether it has the belly of a snake: long, and without legs. */
   scales: boolean;
   trunk: number; // how many rings the trunk has
+  living: number; // how many rings have springs: those after them are hair, which is carried
   size: number;
   pace: number;
   balance: number;
@@ -34,6 +35,8 @@ const mix = (a: V, x: number, b: V, y: number): V => [a[0] * x + b[0] * y, a[1] 
 const unit = (a: V): V => mix(a, 1 / Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]), a, 0);
 const pitch = ({ r, u, f }: Frame, a: number): Frame => ({ r, u: mix(u, cos(a), f, -sin(a)), f: mix(f, cos(a), u, sin(a)) });
 const yaw = ({ r, u, f }: Frame, a: number): Frame => ({ u, r: mix(r, cos(a), f, -sin(a)), f: mix(f, cos(a), r, sin(a)) });
+
+const downy = (p: Part, scale: number): boolean => !p.eye && !p.limbs.length && p.radius * scale < HAIR.thick && p.length * scale < HAIR.long;
 
 /** Between two points of a list of them. */
 const apart = (p: Float64Array, i: number, j: number): number => Math.sqrt((p[i * 3]! - p[j * 3]!) ** 2 + (p[i * 3 + 1]! - p[j * 3 + 1]!) ** 2 + (p[i * 3 + 2]! - p[j * 3 + 2]!) ** 2);
@@ -52,6 +55,7 @@ const JOINTS = [[], [0.5], [0.42, 0.76], [0.32, 0.62, 0.84]] as const;
 const REACHES = 0.35; // a leg comes down at least this near to the ground, of the way from its root
 const KNOB = 1.22; // a knee and a foot, against the leg
 const SHIN = 0.84; // and what is between them
+const HAIR = { thick: 0.045, long: 0.6 }; // what is under both, in metres, and is no leg, is carried and has no weight
 const PAST = 0.15; // how far a knee may go past straight, in radians
 const HARDEST = 0.42; // no muscle shortens or stretches more than this
 
@@ -64,9 +68,11 @@ const thick = (p: Part, s: number, trunk: boolean, outline: Thought | undefined)
   return Math.max(TIP, p.radius * body * ribs * round * own);
 };
 
-/** A body, whose legs are known by where they reach: on land, what comes down to the ground has bones in it. */
+/** A body, whose legs are known by where they reach: on land, what comes down to the ground has bones in it, and hair that
+ * does not goes where the ring it grows from goes. A thread is given the weight of a limb, or it would quiver, so a coat
+ * would be too heavy to walk in. */
 export function grow(k: Creature): Body {
-  const soft = build(k, new Set());
+  const soft = build(k);
   if (k.afloat) return soft;
   const { rings, points } = soft;
   const low = (ring: number): number => Math.min(...[1, 4, 7, 10].map((i) => points[ring * 12 + i]!));
@@ -77,10 +83,11 @@ export function grow(k: Creature): Body {
     const root = rings.findIndex((o) => o.limb === limb);
     if (low(tip) - floor < REACHES * (low(root) - floor)) legs.add(limb);
   });
-  return legs.size ? build(k, legs) : soft;
+  return build(k, legs);
 }
 
-function build(k: Creature, legs: ReadonlySet<number>): Body {
+function build(k: Creature, known?: ReadonlySet<number>): Body {
+  const legs = known ?? new Set<number>();
   const SKIN = FLESH * (1 - BONES * k.balance);
   const at: V[] = [];
   const rings: Body['rings'] = [];
@@ -89,8 +96,11 @@ function build(k: Creature, legs: ReadonlySet<number>): Body {
   const soft: number[] = [];
   const beat: number[] = []; // four to a spring: the rhythm and its double
   const eyes: Eye[] = [];
+  const hair: (() => void)[] = [];
   let made = 0;
+  let carried = false;
   const join = (i: number, j: number, give: number, wave: { much: number; when: number }[] = []): void => {
+    if (carried) return;
     a.push(i);
     b.push(j);
     soft.push(give);
@@ -106,9 +116,9 @@ function build(k: Creature, legs: ReadonlySet<number>): Body {
     beat.push(c1, s1, c2, s2);
   };
 
-  const raise = (p: Part, start: V, frame: Frame, scale: number, late: number, hold: number[], side: number, trunk: boolean): void => {
+  const raise = (p: Part, start: V, frame: Frame, scale: number, late: number, hold: number[], side: number, limb: number): void => {
+    const trunk = limb === 0;
     const long = p.length * scale;
-    const limb = made++;
     const leg = legs.has(limb) && !p.hard;
     const give = leg ? BONE : SKIN;
     const wound = Math.min(1, Math.abs(p.curl) / 9); // what winds needs more rings to stay round
@@ -192,11 +202,17 @@ function build(k: Creature, legs: ReadonlySet<number>): Body {
           const left = pair && i === 1;
           const f2: Frame = pair ? { f: way, u: left ? mix(over, -1, over, 0) : over, r: left ? back : mix(back, -1, back, 0) } : { f: way, r: over, u: back };
           const root = add(middle, away, 0.55 * Math.min(w / Math.max(Math.abs(cos(angle)), 0.001), h / Math.max(Math.abs(sin(angle)), 0.001)));
-          raise(part, root, f2, grown, late + row * l.follow + (left ? l.against : 0), [here, beside], pair && left ? -1 : 1, false);
+          const number = made++;
+          const sprout = (): void => raise(part, root, f2, grown, late + row * l.follow + (left ? l.against : 0), [here, beside], left ? -1 : 1, number);
+          if (known && !known.has(number) && downy(part, grown)) hair.push(sprout);
+          else sprout();
         }
       }
   };
-  raise(k.trunk, [0, 0, 0], pitch({ r: [1, 0, 0], u: [0, 1, 0], f: [0, 0, -1] }, -k.poise), 1, 0, [], 1, true);
+  raise(k.trunk, [0, 0, 0], pitch({ r: [1, 0, 0], u: [0, 1, 0], f: [0, 0, -1] }, -k.poise), 1, 0, [], 1, made++);
+  const living = rings.length;
+  carried = true;
+  for (const sprout of hair) sprout();
 
   const points = new Float64Array(at.flat());
   const rest = Float64Array.from(a, (i, s) => apart(points, i, b[s]!));
@@ -206,7 +222,7 @@ function build(k: Creature, legs: ReadonlySet<number>): Body {
   for (let i = 0; i < points.length; i += 3) size = Math.max(size, 2 * Math.sqrt((points[i]! - middle[0]!) ** 2 + (points[i + 1]! - middle[1]!) ** 2 + (points[i + 2]! - middle[2]!) ** 2));
   return {
     points, rings, eyes, size, scales: !k.afloat && !legs.size && slender(k.trunk), feet: rings.flatMap(({ limb }, i) => (legs.has(limb) && rings[i + 1]?.limb !== limb ? [i] : [])), pace: k.pace, balance: k.balance, afloat: k.afloat,
-    trunk: rings.filter((r) => r.limb === 0).length,
+    trunk: rings.filter((r) => r.limb === 0).length, living,
     springs: { a: Int32Array.from(a), b: Int32Array.from(b), rest, soft: Float64Array.from(soft), beat: Float64Array.from(beat) },
   };
 }

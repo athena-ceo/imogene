@@ -114,6 +114,7 @@ class Asking(Base):
     creature_id: Mapped[UUID | None] = mapped_column(ForeignKey("creature.id", ondelete="SET NULL", name="asking_creature_id_fkey"))  # the one to change
     ended: Mapped[datetime | None]
     trouble: Mapped[str | None]  # why nobody came
+    lessons: Mapped[dict] = mapped_column(server_default="{}", default=dict)  # what those that have learned to walk, or never will, became: by their number
 
 
 class Spent(Base):

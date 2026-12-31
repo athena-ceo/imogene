@@ -6,6 +6,11 @@
 
 ### 2026-12-31
 
+- **Hairy creatures learn to walk as fast as bare ones** (Harley asked why « a pterosaur with hair » « took forever »). Thin hair is now carried along by the
+  part it grows from, with no springs and no weight of its own (`web/src/creatures/growth.ts`, `life.ts`). Before, each tuft was simulated and weighed as
+  much as a limb: a hairy pterosaur took 85 seconds to learn, and now takes 31 and walks better. The first creatures have no such hair, and walk as before.
+- What creatures described in words have learned is remembered (migration 0028), and so is which of them never will walk: opening the page again no longer
+  begins their lessons again.
 - **Every creature has a body plan** (Harley: « we also need to implement the notion of body plans », and « your body plan plan is good »). It is the
   layout that a family shares: backbone, jointed, tentacled, bell, star or worm, and what each limb is (`web/src/creatures/plan.ts`).
   - At most births it does not change. Now and then a body gains or loses a segment, and horns, spines or feelers come or go. Rarely, the front legs of an

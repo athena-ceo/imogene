@@ -8,6 +8,7 @@ import { count, type Creature, mate, mutate, random, unlike, written, type Genes
 import { type Body, grow } from '../src/creatures/growth';
 import { Life, outside } from '../src/creatures/life';
 import { conceive, serve } from '../src/creatures/nursery';
+import { read } from '../src/creatures/spoken';
 import { type Mover, steer, tempo } from '../src/creatures/steer';
 import { ahead, gaze, trial } from '../src/creatures/trial';
 
@@ -54,6 +55,24 @@ describe('genes', () => {
 });
 
 describe('life', () => {
+  test('hair goes where its body goes, and weighs nothing', () => {
+    const bare = founders.find((f) => f.name === 'Pip')!.creature;
+    const tufts = read({ trunk: { limbs: [{ from: 0.2, to: 0.8, rows: 4, around: 1, out: 1.5, kind: 'spine', part: { length: 0.3, radius: 0.03 } }] } }, 0).trunk.limbs[0]!;
+    const hairy = { ...bare, trunk: { ...bare.trunk, limbs: [...bare.trunk.limbs, tufts] } };
+    const [a, b] = [new Life(grow(bare)), new Life(grow(hairy))];
+    const { living, rings } = b.body;
+    expect([living, a.body.living]).toEqual([a.body.rings.length, a.body.rings.length]);
+    expect(rings.length).toBeGreaterThan(living);
+    const roots = rings.flatMap((r, i) => (i >= living && r.on >= 0 ? [[i, r.on] as const] : []));
+    const gaps = (at: Float64Array): number[] => roots.map(([i, on]) => Math.hypot(...[0, 1, 2].map((d) => [0, 3, 6, 9].reduce((s, c) => s + at[i * 12 + c + d]! - at[on * 12 + c + d]!, 0) / 4)));
+    const [was, first] = [gaps(b.at), b.at.slice()];
+    for (let i = 0; i < 200; i++) (a.step(), b.step());
+    expect([...b.at.slice(0, living * 12)]).toEqual([...a.at]);
+    expect(b.at.at(-1)).not.toBeCloseTo(first.at(-1)!, 1);
+    expect(roots).toHaveLength(4);
+    gaps(b.at).forEach((g, i) => expect(g).toBeCloseTo(was[i]!, 6));
+  });
+
   test('the same creature lives the same life', () => {
     const live = (): number[] => {
       const l = new Life(grow(founders[4]!.creature));

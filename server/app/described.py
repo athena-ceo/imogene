@@ -74,11 +74,18 @@ class Written(BaseModel):
     trunk: dict
 
 
+class Lesson(BaseModel):
+    """What a creature is once it has learned to walk. The browser teaches it, and says so once."""
+
+    genes: Genes | None = None  # none for one that never will
+
+
 class DescribedOut(BaseModel):
     name: str
     line: str
     genes: dict
     skin: Skin | None  # none when it can't be read: the browser finds one
+    lesson: Lesson | None = None  # none while it is still learning
 
 
 class AnswerOut(BaseModel):
@@ -175,14 +182,29 @@ def describe(d: Description, after: BackgroundTasks, db: Database, person: Membe
     return Asked(id=asking.id)
 
 
+def _asked(db: Session, person: Person, id: UUID, change: bool = False) -> Asking:
+    a = db.get(Asking, id, with_for_update=change)
+    if a is None or a.person_id != person.id or a.kind != "creatures":
+        raise refuse(404, "words_missing")
+    return a
+
+
+@router.put("/{id}/{number}/lesson", status_code=204)
+def learned(id: UUID, number: int, lesson: Lesson, db: Database, person: Member) -> None:
+    """Remembers what one of them learned, so that it need not learn again. The first to say so is right."""
+    a = _asked(db, person, id, change=True)
+    if not 0 <= number < len(a.formulas):
+        raise refuse(404, "words_missing")
+    a.lessons = {str(number): lesson.model_dump(mode="json"), **a.lessons}
+    db.commit()
+
+
 @router.get("/{id}", response_model_exclude_none=True)
 def described(id: UUID, db: Database, person: Member) -> AnswerOut:
     """Those that have come so far."""
-    a = db.get(Asking, id)
-    if a is None or a.person_id != person.id or a.kind != "creatures":
-        raise refuse(404, "words_missing")
+    a = _asked(db, person, id)
     lost = a.ended is None and a.created < datetime.now(timezone.utc) - PATIENCE
-    creatures = [DescribedOut.model_validate(c) for c in a.formulas]
+    creatures = [DescribedOut.model_validate({**c, "lesson": a.lessons.get(str(i))}) for i, c in enumerate(a.formulas)]
     return AnswerOut(
         said=a.said, creature=a.creature_id, creatures=creatures, writing=a.ended is None and not lost,
         images=images(db, person, {c.skin.image for c in creatures if c.skin and c.skin.image}),

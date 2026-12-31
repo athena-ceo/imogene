@@ -300,10 +300,14 @@ test('creatures come of words: they learn to walk, one is kept in its own skin, 
   await words(card(page), 'Keep it in the menagerie').click();
   await expect(words(card(page), 'Keep it in the menagerie')).toHaveCount(0);
   const genes = await card(page).locator('pre').last().textContent();
-  await page.reload(); // nobody is asked again: it learns the same, and is known
+  let lessons = 0;
+  page.on('request', (r) => void (r.method() === 'PUT' && r.url().endsWith('/lesson') && lessons++));
+  await page.reload(); // nobody is asked again, nor learns again, and it is known
   await expect(card(page).locator('pre').last()).toHaveText(genes!, { timeout: 90_000 });
   await expect(words(card(page), 'Keep it in the menagerie')).toHaveCount(0);
   await words(card(page), 'Close').click();
+  await expect(creatures(page)).toHaveCount(2);
+  expect(lessons).toBe(0);
   await back(page, 'Back to the menagerie').click();
   await expect(creatures(page)).toHaveCount(FIRST + 1);
   await choose(page, 'Hush');

@@ -44,5 +44,13 @@ describe('learning to walk', () => {
     expect(body(once.creature)).toBe(body(hush));
   }, 60_000);
 
+  test('one that has learned need not learn again, unless what it knew no longer carries it', () => {
+    const hush = read(written.find((w) => w.name === 'Hush')!, 2);
+    const once = lesson(hush);
+    const again = (learnt: Creature) => serve({ kind: 'lesson', creature: hush, seed: 1, learnt });
+    expect(again(once.creature)).toEqual({ ...once, tried: 0 });
+    expect(again(read({ trunk: {} }, 0))).toEqual(once);
+  }, 60_000);
+
   test('one with nothing to walk on never does', () => expect(lesson(read({ trunk: {} }, 0)).able).toBe(0));
 });
