@@ -171,6 +171,7 @@ class Individual(Base):
     formula: Mapped[str]
     version: Mapped[int]  # of the gene library
     changes: Mapped[list]
+    taken: Mapped[list] = mapped_column(default=list)  # the body shapes and behaviours that it or its ancestors took from the pond, by name
     shown: Mapped[int | None]  # its place in the pool, or null when set aside
     fault: Mapped[str | None]
     generation: Mapped[Generation] = relationship(back_populates="individuals", lazy="selectin")
@@ -212,18 +213,21 @@ class Kept(Base):
 
 
 class Symbiont(Base):
-    """A part of someone's images that waits in their pond for another life. One that is gone stays as a row: it does not
-    come back by itself, and an evolution that is about to begin may have met it."""
+    """A part of someone's images, bodies or minds that waits in their pond for another life. One that is gone stays as a row:
+    it does not come back by itself, and an evolution that is about to begin may have met it."""
 
     __tablename__ = "symbiont"
     id: Mapped[UUID] = _id()
     person_id: Mapped[UUID] = mapped_column(ForeignKey("person.id", ondelete="CASCADE"), index=True)
     formula: Mapped[str]
+    sort: Mapped[str] = mapped_column(default="pattern")  # or shape, of a body, or behaviour, of a mind
+    urge: Mapped[str] = mapped_column(default="")  # what a behaviour decides
     look: Mapped[str]  # an image of it alone
     image_id: Mapped[UUID | None] = mapped_column(ForeignKey("individual.id", ondelete="SET NULL"), index=True)  # where it was found
-    why: Mapped[str]  # popular, interesting, hand: put in by the person
-    images: Mapped[int]  # that had it then
-    evolutions: Mapped[int]
+    creature_id: Mapped[UUID | None] = mapped_column(ForeignKey("creature.id", ondelete="SET NULL"), index=True)  # or in whom
+    why: Mapped[str]  # popular, interesting, island: many who live there have it, hand: put in by the person
+    images: Mapped[int]  # that had it then, or animals
+    evolutions: Mapped[int]  # that these came from, or families
     created: Mapped[datetime] = _now()
     gone: Mapped[datetime | None]
 
@@ -292,6 +296,7 @@ class Landing(Base):
     y: Mapped[float]
     many: Mapped[int]
     genes: Mapped[list]
+    mind: Mapped[dict | None]  # the formulas of the urges for which it has its own
     skin_id: Mapped[UUID | None] = mapped_column(ForeignKey("individual.id", deferrable=True, initially="DEFERRED"))  # what it wore then
     own: Mapped[str | None]
     skin: Mapped[Individual | None] = relationship()

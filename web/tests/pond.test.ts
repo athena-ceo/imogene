@@ -1,8 +1,9 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 import { describe, expect, test } from 'vitest';
 import type { Look } from '../src/drawing/checks';
-import { above, pond, read, write } from '../src/place';
-import { FLAT, best, float } from '../src/pond';
+import { above, menagerie, pond, read, write } from '../src/place';
+import { FLAT, best, float, grouped } from '../src/pond';
+import { SORTS } from '../src/symbionts';
 
 /** A look whose print is one value everywhere, so that two of them are as far apart as their values. */
 const look = (print: number, more: Partial<Look> = {}): Look => ({ light: 0.5, contrast: 0.2, busy: 0.05, detail: 0.05, colours: 0, symmetry: 0, print: new Float32Array(192).fill(print), ...more });
@@ -44,8 +45,21 @@ describe.each([[970, 640], [350, 430], [350, 500], [700, 500]])('a pond of %s by
   });
 });
 
+describe.each([[970, 640], [350, 430]])('a full pond of %s by %s', (width, height) => {
+  test('keeps each sort together, apart from the others, and all of them in it', () => {
+    const sorts = Array.from({ length: 54 }, (_, i) => SORTS[i % 3]!);
+    const { spots, names } = grouped(sorts, width, height);
+    spots.forEach((a, i) => {
+      expect(Math.hypot((a.x - width / 2) / (width / 2), (a.y - height / 2) / (height / 2))).toBeLessThan(1);
+      for (const [j, b] of spots.entries()) if (sorts[i] !== sorts[j]) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(a.d * 0.9);
+    });
+    for (const s of SORTS) expect(names[s]!.y).toBeGreaterThan(Math.max(...spots.filter((_, i) => sorts[i] === s).map((p) => p.y)));
+    expect(Object.keys(grouped(['shape'], width, height).names)).toEqual(['shape']);
+  });
+});
+
 test('the pond and what is open in it have addresses', () => {
-  for (const p of [pond(), pond('a1')]) {
+  for (const p of [pond(), pond('a1'), menagerie(null, { of: ['Pip'], seed: 4, takes: ['a1', 'b2'] }), menagerie(null, { of: ['Pip'], seed: 4 })]) {
     const [path, search] = write(p).split('?');
     expect(read(path!, search)).toEqual(p);
   }

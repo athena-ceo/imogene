@@ -15,7 +15,7 @@ import { Nursery } from './nursery';
 import { SKINS } from './wardrobe';
 
 /** A creature on the screen. Its key is its name in the address. `beast` is what the server knows of it, if it does. */
-export type Kind = { key: string; name: string; /** What makes it different from the others that were written with it. */ line?: string; genes: Genes; skin: Cloth; first: Cloth; beast?: Beast; founder?: string; parents: string[] };
+export type Kind = { key: string; name: string; /** What makes it different from the others that were written with it. */ line?: string; /** What it took in from the warm pond. */ took?: string; genes: Genes; skin: Cloth; first: Cloth; beast?: Beast; founder?: string; parents: string[] };
 export type Founder = { name: string; creature: Creature };
 /** Everything to wear: Imogene's own, the garden's, then what creatures still wear though it left the garden. */
 export type Wardrobe = { all: Cloth[]; offered: number };

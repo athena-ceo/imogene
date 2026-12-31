@@ -28,6 +28,8 @@ export type Growing = Speech & {
   beyond: (whose: Whose, share: string, ring: boolean, there: string, before: string) => string;
   slope: (whose: Whose, ring: boolean, from: string, to: string) => string;
   wavy: (times: number, ring: boolean, low: string, high: string) => string;
+  /** It follows the line of a pattern. */
+  drawn: (ring: boolean, dark: string, light: string) => string;
   trip: (ring: boolean, first: string, middle: string, last: string) => string;
   sets: (x: string, what: Ruled) => string;
   take: (x: string, what: Ruled) => string;
@@ -58,6 +60,7 @@ export function grows({ whose, what, rule: t }: Ruling, say: Growing): string {
   const heard = new Set(listens(t));
   const ring = heard.has('around');
   if (heard.size === 1 && heard.has('odd')) return `${opened(say.second(whose, at(0, 1), at(0, 0)))}.`;
+  if (isCall(t) && t[0] === 'add' && isNumber(t[1]) && isCall(t[2]!) && t[2][0] === 'mul' && isNumber(t[2][1]) && isCall(t[2][2]!) && t[2][2][0] === 'line') return `${opened(say.drawn(ring, like(t[1]), like(t[1] + t[2][1])))}.`;
   if (heard.size === 1 && isCall(t)) {
     const [word, a, b, c] = t;
     if (word === 'if' && isCall(a!) && a[0] === '>' && typeof a[1] === 'string' && isNumber(a[2]) && isNumber(b) && isNumber(c)) return `${opened(say.beyond(whose, say.percent(Math.round(a[2] * 100)), ring, like(b), like(c)))}.`;
@@ -103,6 +106,7 @@ export const inEnglish: Growing = {
   beyond: (w, share, ring, there, before) => `if ${A(w)} is more than ${share} of the way ${ring ? 'around' : 'back'}, ${there}; otherwise, ${before}`,
   slope: (w, ring, from, to) => `if ${A(w)} is ${ring ? 'the first of the ring' : 'right in front'}, ${from}; from there it changes little by little, and ${ring ? 'for the last' : 'at the back'}, ${to}`,
   wavy: (times, ring, low, high) => `${ring ? 'around the ring' : 'from front to back'}, this comes round ${nth(times)}: ${low}, then ${high}, and back again`,
+  drawn: (ring, dark, light) => `${ring ? 'around the ring' : 'from front to back'}, this follows a line across a pattern: where the pattern is dark, ${dark}; where it is light, ${light}`,
   trip: (ring, first, middle, last) => (ring ? `at the start of the ring, ${first}; halfway around, ${middle}; at the end, ${last}` : `in front, ${first}; in the middle, ${middle}; at the back, ${last}`),
   sets: (x, what) => `${x} sets its ${QUANTITY[what]}`,
   take: (x, what) => `take ${x}: that sets its ${QUANTITY[what]}`,
@@ -139,6 +143,7 @@ export const inFrench: Growing = {
   beyond: (w, share, ring, there, before) => `si ${UNE[w]} se trouve à plus de ${share} ${ring ? 'du tour' : 'du chemin vers l’arrière'}, ${there} ; sinon, ${before}`,
   slope: (w, ring, from, to) => `si ${UNE[w]} est ${ring ? 'au début de l’anneau' : 'tout à l’avant'}, ${from} ; elle change ensuite peu à peu, et ${ring ? 'à la fin' : 'tout à l’arrière'}, ${to}`,
   wavy: (times, ring, low, high) => `${ring ? 'autour de l’anneau' : 'd’avant en arrière'}, ceci revient ${times === 1 ? 'une fois' : `${nombre(times)} fois`} : ${low}, puis ${high}, et ainsi de suite`,
+  drawn: (ring, dark, light) => `${ring ? 'autour de l’anneau' : 'd’avant en arrière'}, ceci suit une ligne à travers un motif : là où le motif est sombre, ${dark} ; là où il est clair, ${light}`,
   trip: (ring, first, middle, last) => (ring ? `au début de l’anneau, ${first} ; à mi-tour, ${middle} ; à la fin, ${last}` : `à l’avant, ${first} ; au milieu, ${middle} ; à l’arrière, ${last}`),
   sets: (x, what) => `${x} règle ${SA[what]}`,
   take: (x, what) => `prenons ${x} : cela règle ${SA[what]}`,

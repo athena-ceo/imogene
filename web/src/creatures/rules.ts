@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // How one row of legs or spines, or one trunk, is not the same all along: a formula says what each limb is like, from where it
 // sits. The parts of real bodies are told apart in the same way (Lewis Wolpert, 1969).
-import { any, language, long, type Thought, WORDS, type Vocabulary } from '../thought';
+import { any, language, sound, type Thought, WORDS, type Vocabulary } from '../thought';
 import { type Chance, cos } from './exact';
 import type { Limb, Part } from './genes';
 
@@ -15,9 +15,19 @@ export type Rules = Partial<Record<Decides, Thought>>;
 const OUTLINE = [0.35, 1.9] as const; // how thick a trunk may be somewhere, against its other genes
 export type Ruled = Decides | 'trunk';
 
-/** The words of all formulas, and one more: it rises and falls once for each whole number. */
-export const SPOKEN: Vocabulary = { ...WORDS, wave: { takes: ['amount'], gives: 'amount', is: (a) => 0.5 - 0.5 * cos(a! * 6.283185307179586) } };
+/** The words that chance makes rules of: those of all formulas, and one more, which rises and falls once for each whole number. */
+export const GROWN: Vocabulary = { ...WORDS, wave: { takes: ['amount'], gives: 'amount', is: (a) => 0.5 - 0.5 * cos(a! * 6.283185307179586) } };
+/** How many heights a line is drawn through, one after the other from front to back. */
+export const HEIGHTS = 13;
+/** And one that only comes from the pond: a line read across a pattern. */
+const line = (x: number, ...heights: number[]): number => {
+  const at = Math.min(1, Math.max(0, x)) * (HEIGHTS - 1);
+  const k = Math.min(HEIGHTS - 2, Math.floor(at));
+  return heights[k]! + (at - k) * (heights[k + 1]! - heights[k]!);
+};
+export const SPOKEN: Vocabulary = { ...GROWN, line: { takes: Array.from({ length: HEIGHTS + 1 }, () => 'amount' as const), gives: 'amount', is: line as (...v: number[]) => number } };
 const [LONGEST, TOP] = [15, 4];
+const SPEAKS = { words: SPOKEN, hears: SEATS, longest: LONGEST, top: TOP };
 
 const worth = (t: Thought, seat: Seat): number => (typeof t === 'number' ? t : typeof t === 'string' ? seat[t as keyof Seat] : SPOKEN[t[0]]!.is(...(t.slice(1) as Thought[]).map((a) => worth(a, seat))));
 /** What a rule comes to at a seat. */
@@ -56,16 +66,6 @@ export function spread(what: Ruled, t: Thought, site: Site): number {
   return Math.max(...all) - Math.min(...all);
 }
 
-/** What is given as a formula, if it is one, with its numbers in bounds: it may come from Claude, or from a browser. */
-function sound(t: unknown, gives: 'amount' | 'truth' = 'amount', deep = 0): Thought | null {
-  if (typeof t === 'number') return gives === 'amount' && Number.isFinite(t) ? Math.round(Math.min(TOP, Math.max(0, t)) * 100) / 100 : null;
-  if (typeof t === 'string') return gives === 'amount' && (SEATS as readonly string[]).includes(t) ? t : null;
-  if (!Array.isArray(t) || deep > LONGEST || typeof t[0] !== 'string' || !Object.hasOwn(SPOKEN, t[0])) return null;
-  const { takes, gives: own } = SPOKEN[t[0]]!;
-  if (own !== gives || t.length !== takes.length + 1) return null;
-  const parts = takes.map((k, i) => sound(t[i + 1], k, deep + 1));
-  return parts.includes(null) ? null : [t[0], ...(parts as Thought[])];
-}
 /** How unlike two rules make the limbs of a site, on average: none leaves them as usual. */
 export function between(what: Ruled, a: Thought | undefined, b: Thought | undefined, site: Site): number {
   const all = seats(site);
@@ -74,8 +74,8 @@ export function between(what: Ruled, a: Thought | undefined, b: Thought | undefi
 const FELT = 0.05; // less, and nobody would see it
 /** A rule that says something there, or nothing. */
 export function settled(what: Ruled, given: unknown, site: Site): Thought | undefined {
-  const t = sound(given);
-  return t !== null && long(t) <= LONGEST && spread(what, t, site) > FELT ? t : undefined;
+  const t = sound(given, SPEAKS);
+  return t !== null && spread(what, t, site) > FELT ? t : undefined;
 }
 export function settledRules(given: unknown, site: Site): Rules | undefined {
   if (!given || typeof given !== 'object') return undefined;
@@ -88,7 +88,7 @@ export function settledRules(given: unknown, site: Site): Rules | undefined {
 
 // ---- how rules begin, and change from parent to child
 
-const listening = (leaf: (share: number) => string) => language({ words: SPOKEN, longest: LONGEST, top: TOP, leaf: (_, share) => leaf(share) });
+const listening = (leaf: (share: number) => string) => language({ words: GROWN, longest: LONGEST, top: TOP, leaf: (_, share) => leaf(share) });
 const TO = { row: listening((s) => (s < 0.75 ? 'along' : 'odd')), ring: listening((s) => (s < 0.7 ? 'around' : 'odd')), trunk: listening(() => 'along') };
 const kind = (site: Site): keyof typeof TO => (!site ? 'trunk' : site.rows > 1 ? 'row' : 'ring');
 

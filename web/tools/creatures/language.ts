@@ -5,7 +5,7 @@ import { PLANS } from '../../src/creatures/founders';
 import { type Creature, NUMBERS, PLACES, type Place, type Trait } from '../../src/creatures/genes';
 import { USUAL, short } from '../../src/creatures/spoken';
 import { SKINS } from '../../src/creatures/wardrobe';
-import { DECIDES, type Decides, SEATS, SPOKEN } from '../../src/creatures/rules';
+import { DECIDES, type Decides, GROWN, SEATS } from '../../src/creatures/rules';
 import { COLOUR_NAMES, GENES, isSetting } from '../../src/drawing/catalogue';
 
 /** Every gene of a part and of its place has its line here, or this doesn't compile. */
@@ -48,7 +48,7 @@ ${table(PLACES)}
 - part: the part itself
 - rules, only where there are several rows or a ring, and only when they are not all alike. Each says what one of them is like, against its other genes, where 1 is no change:
 ${(Object.keys(DECIDES) as Decides[]).map((d) => `  - ${d}, ${DECIDES[d][0]} to ${DECIDES[d][1]}: ${DECIDED[d]}`).join('\n')}
-  A rule is a formula in JSON lists, the name of the function first: ${Object.entries(SPOKEN).map(([n, { takes, gives }]) => `${n} takes ${takes.join(', ')} and gives ${gives === 'truth' ? 'a truth' : 'an amount'}`).join('; ')}. wave goes from 0 to 1 and back for every whole number. It listens to ${SEATS.map((s) => `"${s}", ${SITS[s]}`).join('; ')}.
+  A rule is a formula in JSON lists, the name of the function first: ${Object.entries(GROWN).map(([n, { takes, gives }]) => `${n} takes ${takes.join(', ')} and gives ${gives === 'truth' ? 'a truth' : 'an amount'}`).join('; ')}. wave goes from 0 to 1 and back for every whole number. It listens to ${SEATS.map((s) => `"${s}", ${SITS[s]}`).join('; ')}.
   Front legs raised like the arms of a mantis: "rules": {"raise": ["if", [">", "along", 0.2], 1, 2.2]}. Spines longest in the middle, as a sail: "rules": {"length": ["add", 0.7, ["mul", 0.9, ["wave", "along"]]]}.
 
 And the whole creature has:

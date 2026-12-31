@@ -4,13 +4,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { type Brain, SIGNS, beside, brain, draw } from '../brain';
 import { clamp } from '../ecosystem/genes';
-import { BORN_WITH, HEARD, SENSES, type Sense, type Thinking, URGES, type Urge, strength } from '../ecosystem/mind';
+import { BORN_WITH, HEARD, SENSES, type Sense, type Thinking, URGES, type Urge, natural, strength } from '../ecosystem/mind';
 import type { One } from '../ecosystem/near/living';
 import type { Covered } from '../ecosystem/near/view';
 import { useSize } from '../pieces';
-import { type Said, gauge, rule } from '../telling';
+import { gauge, rule } from '../telling';
 import { type Thought, type Way, isCall, long, partAt, rounded, said } from '../thought';
-import { Reading } from '../Reading';
+import { PutInPond } from '../PutInPond';
+import { Reading, Told } from '../Reading';
 import { useWords } from '../words';
 
 const HUNTS = URGES.indexOf('hunt');
@@ -144,6 +145,7 @@ export function Mind({ one: { id, mind, now, diet }, onCover, onShut }: Props) {
             )}
             <Level urge={urge} thought={thought} way={way} />
           </div>
+          {isCall(thought) && !natural(URGES[urge]!, thought) && <PutInPond key={said(thought)} rule={thought} urge={URGES[urge]!} creature={null} />}
         </div>
       </div>
     </aside>
@@ -186,7 +188,6 @@ function fill(box: HTMLElement, urges: readonly Thought[], now: Thinking): void 
 }
 
 type Part = { urge: number; thought: Thought; way: Way | null };
-const Told = ({ said }: { said: Said }) => said.map(({ text, tone }, k) => (tone ? <em key={k} className={`of-${tone}`}>{text}</em> : text));
 function Rule({ urge, thought, way }: Part) {
   const { telling } = useWords().life.mind;
   return rule(URGES[urge]!, thought, way, telling).map((s, k) => <p key={k}><Told said={s} /></p>);

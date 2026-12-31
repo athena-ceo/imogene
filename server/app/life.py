@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from imogene_genome import Rules, breed, still, write
 from imogene_genome.language import photos as used
+from imogene_genome.living import URGES
 
 from .account import Admitted, Database, Member
 from .creatures import Skin, mine, skin_of
@@ -65,6 +66,15 @@ class Land(BaseModel):
     country: Base64Bytes = Field(max_length=200_000)
 
 
+def _mind(urges: dict) -> dict:
+    if not urges.keys() <= set(URGES) or len(json.dumps(urges)) > 5_000:
+        raise ValueError("no mind of an animal")
+    return urges
+
+
+Mind = Annotated[dict, AfterValidator(_mind)]
+
+
 class Ashore(BaseModel):
     """A creature that came ashore: when, where, and with which genes for the life it began."""
 
@@ -75,6 +85,7 @@ class Ashore(BaseModel):
     y: float = Field(ge=0, lt=WIDE)
     many: int = Field(ge=1, le=100)
     genes: list[Annotated[float, Field(ge=0, le=1)]] = Field(min_length=GENES, max_length=GENES)
+    mind: Mind | None = None  # the formulas of the urges for which it has its own
 
 
 class AshoreOut(Ashore):
@@ -174,7 +185,7 @@ def life(db: Database, person: Member) -> LifeOut:
     last = db.scalar(select(Moment).where(Moment.person_id == person.id).order_by(Moment.tick.desc()).limit(1))
     return LifeOut(
         land=Land.model_construct(seed=its.seed, country=its.country),
-        landings=[AshoreOut(creature=l.creature_id, line=l.line, at=l.at, x=l.x, y=l.y, many=l.many, genes=l.genes, skin=skin_of(l)) for l in _landings(db, person)],
+        landings=[AshoreOut(creature=l.creature_id, line=l.line, at=l.at, x=l.x, y=l.y, many=l.many, genes=l.genes, mind=l.mind, skin=skin_of(l)) for l in _landings(db, person)],
         chapters=[Page.model_construct(tick=c.tick, page=c.page) for c in db.scalars(select(Chapter).where(Chapter.person_id == person.id).order_by(Chapter.tick))],
         moments=list(db.scalars(select(Moment.tick).where(Moment.person_id == person.id).order_by(Moment.tick))),
         last=last and Whole.model_construct(tick=last.tick, state=last.state),

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // What the server offers. Every refusal carries a code, which the screens turn into a sentence.
 import type { Genes } from './creatures/genes';
+import type { Bent, Urge } from './ecosystem/mind';
 import type { Motion } from './drawing/motion';
 import type { Tree } from './drawing/plan';
 import type { Criterion, Marks } from './drawing/wishes';
@@ -49,8 +50,13 @@ export type Writing = { text: string; photos?: Pair; image?: string | null; step
 export type Beginning = { origin: 'chance' | 'words' | 'photo' | 'kept' | 'formula'; character?: string; photos?: string[]; asking?: string; image?: string; mate?: string; formula?: string; moving?: boolean; pond?: Share; symbionts?: string[] };
 /** How many images of an evolution take something in from the pond. */
 export type Share = 'none' | 'few' | 'many';
-/** A part of someone's images, alone, and the latest images that have it. `why` says how it got into the pond. */
-export type Symbiont = { id: string; formula: string; image: Living; why: 'popular' | 'interesting' | 'hand'; images: number; evolutions: number; origin: string | null; name: string; fresh: boolean; living: number; hosts: (Living & { id: string; name: string; photos: Pair })[] };
+/** What lives in the pond: a pattern of images, a shape of bodies or a behaviour of minds. */
+export type Sort = 'pattern' | 'shape' | 'behaviour';
+/** One of them, what it draws in an image, and the latest images that have it. `why` says how it got into the pond, `urge` what a
+ * behaviour decides, and `images` and `evolutions` how many had it then: animals and families, if it came from the island. */
+export type Symbiont = { id: string; sort: Sort; urge: Urge | ''; formula: string; image: Living; why: 'popular' | 'interesting' | 'island' | 'hand'; images: number; evolutions: number; origin: string | null; creature: string | null; name: string; fresh: boolean; living: number; hosts: (Living & { id: string; name: string; photos: Pair })[] };
+/** How many animals each symbiont lives in. The least used sink when the pond is full, and only the browser knows this. */
+export type Hosted = Record<string, number>;
 /** What could drop into the pond, and how many may. */
 export type Stirring = { room: number; proposed: { formula: string; image: Living; popular: boolean }[] };
 export type Shown = { shown: number[]; aside: Record<number, string> };
@@ -114,7 +120,7 @@ export const portraitUrl = (id: string): string => `${import.meta.env.BASE_URL}a
 export type Wearing = { kept: string } | { own: string };
 
 /** A creature that came ashore: `line` is the family it began. */
-export type Ashore = { creature: string; line: number; at: number; x: number; y: number; many: number; genes: number[] };
+export type Ashore = { creature: string; line: number; at: number; x: number; y: number; many: number; genes: number[]; mind?: Bent | null };
 /** What became of an image on the island before it came home. */
 export type Stay = { generations: number; hunts: boolean };
 /** What is remembered of the life on the person's island. `skin` is what a creature wore when it came ashore. */
@@ -163,9 +169,13 @@ export const api = {
   pond: () => ask<Symbiont[]>('GET', '/pond'),
   stirring: () => ask<Stirring>('GET', '/pond/stirring'),
   /** Some of what was proposed drops in, or none. */
-  drop: (formulas: string[]) => ask<Symbiont[]>('POST', '/pond/stirring', { formulas }),
+  drop: (formulas: string[], animals: Hosted) => ask<Symbiont[]>('POST', '/pond/stirring', { formulas, animals }),
   /** Puts a part of what is written into the pond. `image` is where it came from. */
   putIn: (text: string, path: string, image: string | null) => ask<{ symbiont: string }>('POST', '/pond', { text, path, image }),
+  /** Puts the rule of a body or, with an urge, that of a mind into the pond. `creature` is the one that has it. */
+  putInLiving: (formula: string, urge: Urge | '', creature: string | null) => ask<{ symbiont: string }>('POST', '/pond/living', { formula, urge, creature }),
+  /** What many of the living carry on the island. What the pond had once does not get in again. */
+  spread: (found: { formula: string; urge: Urge | ''; animals: number; families: number }[], animals: Hosted) => ask<void>('POST', '/pond/island', { found, animals }),
   /** What a symbiont was, the oldest first, then as it is. */
   line: (symbiont: string) => ask<Living[]>('GET', `/pond/${symbiont}/line`),
   takeOut: (symbiont: string) => ask<void>('DELETE', `/pond/${symbiont}`),

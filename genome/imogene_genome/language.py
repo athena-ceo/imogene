@@ -129,6 +129,26 @@ def read(text: str) -> Node:
 
 def parse(text: str) -> Reading:
     """Parse and check an expression, keeping where its parts are. A mistake says where it is too."""
+    places: dict[Path, Span] = {}
+    node = _whole(text, places)
+    try:
+        check(node)
+    except ExpressionError as e:
+        start, end = places[e.path]
+        name = get(node, e.path).name
+        # what is wrong with a function is shown on its name, rather than on all it holds
+        named = text.find(name, start, end) if name and e.code in _ABOUT_A_NAME else -1
+        e.at = (start, end) if named < 0 else (named, named + len(name))
+        raise
+    return Reading(node, places)
+
+
+def lisp(text: str) -> Node:
+    """What is written, whatever its words mean. Nobody has checked it."""
+    return _whole(text, {})
+
+
+def _whole(text: str, places: dict[Path, Span]) -> Node:
     if len(text) > _MAX_TEXT:
         raise ExpressionError("too_long")
     tokens, at = [], 0
@@ -141,20 +161,10 @@ def parse(text: str) -> Reading:
         at = m.end() if m.end() > at else at + 1
     if not tokens:
         raise ExpressionError("empty")
-    places: dict[Path, Span] = {}
     node, rest = _read(tokens, 0, (), places)
     if rest != len(tokens):
         raise ExpressionError("after_end", at=(tokens[rest].at[0], len(text)), text=tokens[rest].text)
-    try:
-        check(node)
-    except ExpressionError as e:
-        start, end = places[e.path]
-        name = get(node, e.path).name
-        # what is wrong with a function is shown on its name, rather than on all it holds
-        named = text.find(name, start, end) if name and e.code in _ABOUT_A_NAME else -1
-        e.at = (start, end) if named < 0 else (named, named + len(name))
-        raise
-    return Reading(node, places)
+    return node
 
 
 _ABOUT_A_NAME = ("no_function", "arguments", "not_inside", "wrong_part", "not_repeated", "not_named", "bad_start", "three_parts", "free_one", "one_rhythm")

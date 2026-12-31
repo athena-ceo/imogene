@@ -2,8 +2,9 @@
 // The address says where the person is, and nothing else remembers it.
 import { useSyncExternalStore } from 'react';
 
-/** Young are born again the same from their parents and their seed, so an address is enough to find them. */
-export type Brood = { of: string[]; seed: number };
+/** Young are born again the same from their parents, their seed and what they take from the pond, so an address is enough to find
+ * them. `takes` are symbionts, each for one of them. */
+export type Brood = { of: string[]; seed: number; takes?: string[] };
 /** Those that Claude wrote for a description, by what the server calls the request. */
 export type Described = { words: string };
 /** What a land is tried from: chance, by its seed, an image, or nothing yet. */
@@ -69,9 +70,9 @@ export function read(path: string, search = ''): Place {
   if (kind === 'garden' && id === 'portrait' && query.get('creature')) return { screen: 'portrait', creature: query.get('creature')!, alone: query.get('alone') };
   if (kind === 'garden' && id === 'album') return { screen: 'album', portrait: query.get('portrait') };
   if (kind === 'garden' && id === 'menagerie') {
-    const [of, seed] = [query.get('young'), Number(query.get('seed'))];
+    const [of, seed, takes] = [query.get('young'), Number(query.get('seed')), query.get('takes')?.split(',').slice(0, 6)];
     const [wear, words] = [query.get('wear'), query.get('words')];
-    return { screen: 'menagerie', ...(wear && { wear }), creature: query.get('creature'), young: words ? { words } : of && Number.isSafeInteger(seed) ? { of: of.split(',').slice(0, 2), seed } : null };
+    return { screen: 'menagerie', ...(wear && { wear }), creature: query.get('creature'), young: words ? { words } : of && Number.isSafeInteger(seed) ? { of: of.split(',').slice(0, 2), seed, ...(takes && { takes }) } : null };
   }
   if (kind === 'garden') return { screen: 'garden', kept: id === 'kept' };
   if (kind === 'genes') return { screen: 'genes', gene: id ? decodeURIComponent(id) : null };
@@ -113,7 +114,7 @@ export function write(p: Place): string {
   if (p.screen === 'album') return `${BASE}garden/album${p.portrait ? `?${new URLSearchParams({ portrait: p.portrait })}` : ''}`;
   if (p.screen === 'menagerie') {
     if (p.young && 'words' in p.young) query.set('words', p.young.words);
-    else if (p.young) query.set('young', p.young.of.join()), query.set('seed', String(p.young.seed));
+    else if (p.young) query.set('young', p.young.of.join()), query.set('seed', String(p.young.seed)), p.young.takes?.length && query.set('takes', p.young.takes.join());
     if (p.creature) query.set('creature', p.creature);
     if (p.wear) query.set('wear', p.wear);
     return `${BASE}garden/menagerie${query.size ? `?${query}` : ''}`;

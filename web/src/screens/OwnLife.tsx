@@ -9,6 +9,7 @@ import { OwnWeaver } from '../ecosystem/near/weaver';
 import { useMine } from '../journey/mine';
 import { Trouble, useMe, useWork } from '../pieces';
 import { type Settling, descent, go, homecoming, life } from '../place';
+import { dropping, hosted } from '../symbionts';
 import { type Words, useWords } from '../words';
 import { each } from '../world/garden';
 import { Outside } from './Garden';
@@ -88,6 +89,7 @@ function living(home: Home, kept: Kept, isle: Alive['where']['isle'], keeper: Ke
       fetch: fetched,
       weaver,
       onLived: (l) => keeper.lived(l),
+      onSpread: dropping(async (found) => api.spread(found, await hosted(await api.pond()))),
       // the server has to know of those who come
       invite: async (keys) => {
         for (const key of keys) if (!beastOf(key)) put(await remember(kinds.find((k) => k.key === key)!, {}));

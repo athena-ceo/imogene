@@ -82,7 +82,7 @@ test('a part is put in from the playground, opened there again, and taken out', 
   await page.goto('/playground');
   await words(page, 'Put it in the pond').click();
   await page.getByRole('link', { name: 'It is in the pond. See it there' }).click();
-  await expect(side(page)).toContainText('You put it in. It lives in none of your images yet.');
+  await expect(side(page)).toContainText('You put it in. It lives in none of your images or animals yet.');
   await words(side(page), 'Put it in an image').click();
   await expect(side(page)).toContainText('Keep an image first');
   await words(side(page), 'Not now').click();
@@ -91,7 +91,7 @@ test('a part is put in from the playground, opened there again, and taken out', 
   await page.getByRole('link', { name: 'Pond', exact: true }).click();
   await symbionts(page).click();
   await words(side(page), 'Take it out of the pond').click();
-  await words(side(page), 'Take it out? The images keep theirs').click();
+  await words(side(page), 'Take it out? Images and animals keep theirs').click();
   await expect(page.getByRole('heading', { name: 'Still water' })).toBeVisible();
   // what needs the image around it is not offered
   await page.goto('/playground');
@@ -113,4 +113,89 @@ test('a new evolution takes in as many as one says, and begins with what was sho
   const formulas = (images: { formula: string }[]) => images.map((i) => i.formula);
   expect(formulas((await begun.json()).generation.images)).toEqual(formulas(first.images));
   expect(formulas(first.images).filter((f) => f.includes('(warp here (noise 1.2 3) (noise 1.2 5))')).length).toBeGreaterThan(3);
+});
+
+const HUMPS = '(add 0.4 (mul 1.2 (wave (mul along 3))))';
+const CALM = '(if (> danger 0.1) hurt tired)';
+const putIn = async (page: Page, formula: string, urge = '') => {
+  const answer = await page.request.post('/api/pond/living', { data: { urge, formula } });
+  expect(answer.ok()).toBe(true);
+};
+const card = (page: Page) => page.locator('.card');
+
+test('a body shape is put in an animal, which has a child with it', async ({ page }) => {
+  await keeper(page);
+  await putIn(page, HUMPS);
+  await page.goto('/pond');
+  await expect(symbionts(page)).toHaveText('body shape'); // each says what it is
+  await words(page, 'Three humps, body shape').click();
+  await expect(side(page)).toContainText('You put it in. It lives in none of your images or animals yet.');
+  await expect(side(page)).toContainText('From head to tail, it swells three times.');
+  await expect(side(page)).toContainText('In an image: every rise of the image becomes three waves.');
+  await side(page).locator('.formula').getByRole('button', { name: 'along' }).click();
+  await expect(side(page).getByRole('status')).toContainText('Where it sits, from 0 in front to 1 at the back.');
+  await words(side(page), 'Put it in an animal').click();
+  await expect(side(page)).toContainText('Which animal shall take it in?');
+  await words(side(page), 'Pip').click();
+  await expect(side(page)).toContainText('“Pip” itself is not changed.');
+  await expect(side(page).getByRole('img', { name: '“Pip” with Three humps' })).toBeVisible();
+  await noSideways(page);
+  await words(side(page), 'Keep this one').click();
+  await expect(page).toHaveURL(/\/garden\/menagerie\?creature=/);
+  await expect(card(page).getByText('How its body grows')).toBeVisible();
+  const { creatures } = await (await page.request.get('/api/creatures')).json();
+  const [pip, child] = ['Pip', undefined].map((founder) => creatures.find((c: { founder?: string }) => c.founder === founder));
+  expect(child.parents).toEqual([pip.id]);
+  expect(child.genes.outline).toEqual(['add', 0.4, ['mul', 1.2, ['wave', ['mul', 'along', 3]]]]);
+  await back(page, 'Back to the pond').click();
+  await expect(side(page)).toContainText('It now lives in 1 animal.');
+  await expect(page.getByRole('link', { name: /, an animal it lives in$/ })).toHaveCount(1);
+  // and the image that takes it in is another one
+  await kept(page, '(shell 2.6 24 3)', 'Teal shell');
+  await words(side(page), 'Put it in an image').click();
+  await words(side(page), 'Teal shell').click();
+  await words(side(page), 'Keep this one').click();
+  await expect(page).toHaveURL(/\/keep\//);
+});
+
+test('a behaviour is put in an animal, is read on its card, and goes back into the pond from there', async ({ page }) => {
+  await keeper(page);
+  await putIn(page, CALM, 'rest');
+  await page.goto('/pond');
+  await words(page, 'Rests when hurt, behaviour').click();
+  await expect(side(page)).toContainText('If the danger is more than 0.1, its pain sets its urge to rest; otherwise, its tiredness sets its urge to rest.');
+  await expect(side(page)).toContainText('In an image: where one of its patterns is strong, a second one shows. Elsewhere, a third.');
+  await words(side(page), 'Put it in an animal').click();
+  await words(side(page), 'Prowler').click();
+  await expect(side(page)).toContainText('It looks the same: a behaviour only shows in what it does, once it is on the island.');
+  await words(side(page), 'Keep this one').click();
+  await card(page).getByText('How it behaves').click();
+  await expect(card(page)).toContainText('its pain sets its urge to rest');
+  await words(card(page), 'Put it in the pond').click();
+  await card(page).getByRole('link', { name: 'It is in the pond. See it there' }).click();
+  await expect(symbionts(page)).toHaveCount(1); // the same one
+  await expect(side(page)).toContainText('It now lives in 1 animal.');
+});
+
+test('a full pond keeps each sort together, and one comes closer to a group', async ({ page }) => {
+  await keeper(page);
+  for (let k = 0; k < 11; k++) await putIn(page, `(add 0.4 (mul ${(0.6 + k / 10).toFixed(1)} (wave (mul along ${(k % 4) + 1}))))`);
+  for (let k = 0; k < 8; k++) await putIn(page, `(add ${['hunger', 'age', 'tired', 'food'][k % 4]} (mul ${k > 3 ? 'prey' : 'company'} 0.5))`, 'eat');
+  await page.goto('/pond');
+  await expect(page.getByRole('heading', { name: '19 symbionts' })).toBeVisible();
+  await expect(symbionts(page)).toHaveCount(19);
+  await noSideways(page);
+  await words(page, '8 behaviours').click();
+  await expect(symbionts(page)).toHaveCount(8);
+  await expect(page.getByRole('heading', { name: '8 behaviours' })).toBeVisible();
+  const names = await symbionts(page).evaluateAll((all) => all.map((e) => e.getAttribute('title')));
+  expect(new Set(names).size).toBe(8);
+  await symbionts(page).nth(2).click();
+  await expect(side(page).getByRole('heading').first()).toHaveText(names[2]!);
+  const which = page.getByRole('group', { name: 'Which sort' });
+  await expect(words(which, 'Behaviours')).toHaveAttribute('aria-pressed', 'true');
+  await words(which, 'Body shapes').click();
+  await expect(symbionts(page)).toHaveCount(11);
+  await words(which, 'All').click();
+  await expect(symbionts(page)).toHaveCount(19);
 });

@@ -3,7 +3,7 @@
 // together: minds that chose one thing at a time lost every hunter on 45 islands out of 45 (2026-12-29).
 // Only exact arithmetic here, as in all that lives on the island.
 import type { Chance } from '../creatures/exact';
-import { any, language, type Thought, WORDS } from '../thought';
+import { any, kindOf, language, sound, type Thought, WORDS } from '../thought';
 import { clamp, nudge } from './genes';
 
 /** What it feels, each from 0 to 1. */
@@ -22,6 +22,21 @@ const [TOP, KEEN, FORGETS] = [2, 4, 0.07];
 
 /** What everyone comes ashore with: they do as animals do by nature, and get their breath back when nothing is near. */
 export const BORN_WITH: Mind = { urges: ['hunger', 1, 1, 1, ['if', ['>', 'danger', 0.1], 0, 'tired']], used: SENSES.map(() => 0) };
+
+/** The formulas of the urges for which an animal has its own, before it ever comes ashore. */
+export type Bent = Partial<Record<Urge, Thought>>;
+export const natural = (urge: Urge, t: Thought): boolean => kindOf(t) === kindOf(BORN_WITH.urges[URGES.indexOf(urge)]!);
+/** What is given as such, if anything of it is. */
+export function bent(given: unknown): Bent | undefined {
+  if (!given || typeof given !== 'object') return undefined;
+  const own = URGES.flatMap((u) => {
+    const t = (given as Bent)[u] === undefined ? null : sound((given as Bent)[u], { words: WORDS, hears: HEARD, senses: SENSES, longest: LONGEST, top: TOP });
+    return t === null ? [] : [[u, t] as const];
+  });
+  return own.length ? Object.fromEntries(own) : undefined;
+}
+/** The mind that one comes ashore with. */
+export const arriving = (own?: Bent | null): Mind => (own ? { ...BORN_WITH, urges: URGES.map((u, k) => own[u] ?? BORN_WITH.urges[k]!) } : BORN_WITH);
 
 /** All that a thought can listen to: what is felt, and how strong each urge was the moment before. */
 export const HEARD: readonly (Sense | Urge)[] = [...SENSES, ...URGES];

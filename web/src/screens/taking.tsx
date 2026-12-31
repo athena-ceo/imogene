@@ -9,6 +9,7 @@ import { island, menagerie } from '../place';
 import { stir } from '../pond';
 import { ShareButton, canShare, downloads, rememberSigns, sharing, signs } from '../sharing';
 import { file, load, picture, pixels } from '../studio';
+import { hosted } from '../symbionts';
 import { type Language, languageOf, useWords } from '../words';
 import { SignIn } from './SignIn';
 
@@ -104,7 +105,7 @@ export function useTaking(subject: Subject | null): { bar: ReactNode; signIn: Re
         return set({ asked: true });
       }
       set({ asked: false, kept: true });
-      void stir().catch(() => undefined); // it may have brought something that is worth keeping by itself
+      void stir(hosted).catch(() => undefined); // it may have brought something that is worth keeping by itself
     });
 
   const another = (f: File): void =>

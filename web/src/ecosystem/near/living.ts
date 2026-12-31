@@ -12,6 +12,7 @@ import { Ecosystem, type Landing, type Moment, type Mood } from '../ecosystem';
 import type { Asked, Told } from '../life.worker';
 import LifeWorker from '../life.worker?worker';
 import type { Mind, Thinking } from '../mind';
+import { type Spread, spreading } from '../spreading';
 import { Bodies, traits } from './bodies';
 import { breadth, drifted, opening, type Reef } from '../reefs';
 import type { Weaver } from './coats';
@@ -46,7 +47,7 @@ export type Lattice = { id: number; ruin: boolean; left: number; generation: num
 export type Look = { tick: number; now: number; page?: Page; there: 'above' | 'coming' | 'below'; playing: boolean; hunt: boolean; birth: boolean; one: One | null; reef: Lattice | null; reefs: boolean; ruins: boolean; ashore: number[]; hunters: boolean };
 /** All that is kept of a life. `pages` and `moments` only go as far as `last`, from which it goes on. */
 export type Past = { landings: Landing[]; pages: Page[]; moments: number[]; last: Moment | null };
-export type Heard = { onLook: (l: Look) => void; onLost: () => void; onLived?: (l: Lived) => void; fetch?: (tick: number) => Promise<Moment>; weaver?: Weaver };
+export type Heard = { onLook: (l: Look) => void; onLost: () => void; onLived?: (l: Lived) => void; /** What many of them carry now. */ onSpread?: (s: Spread[]) => void; fetch?: (tick: number) => Promise<Moment>; weaver?: Weaver };
 /** Where no image can be bred, a family keeps the one it came ashore with. */
 const NONE: Weaver = { worn: () => undefined, young: async () => [], chosen: () => undefined };
 
@@ -113,6 +114,7 @@ export class Living {
         const kinds = new Map(data.lived.kinds.map((k) => [k.id, k]));
         for (const kind of kinds.keys()) void this.bodies.skin(kind, kinds);
         this.heard.onLived?.(data.lived);
+        if (this.heard.onSpread && data.lived.moment) this.heard.onSpread(spreading(data.lived.moment.animals, (kind) => this.bodies.made(kind)?.creature));
       } else if ('landed' in data) {
         this.landings.push(...data.landed);
         this.landed?.(data.landed);
@@ -140,7 +142,7 @@ export class Living {
     const landings = coming.map(({ hunts, ...s }) => {
       this.settlers.set(s.line, s);
       const genes = traits(grow(s.creature), this.view.looks([s.skin], s.creature.grain)[0]!, hunts);
-      return { line: s.line, genes, ...ashore(this.country, genes, this.view.landing), many: MANY };
+      return { line: s.line, genes, ...(s.creature.mind && { mind: s.creature.mind }), ...ashore(this.country, genes, this.view.landing), many: MANY };
     });
     const done = new Promise<Landing[]>((yes) => (this.landed = yes));
     this.tell({ do: 'land', landings, after: coming.map(({ hunts }) => (first && hunts ? LATER : 1)) });

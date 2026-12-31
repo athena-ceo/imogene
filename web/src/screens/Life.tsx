@@ -27,7 +27,7 @@ const SKIN = 104; // pixels, on the card of a family
 /** What it takes to show a life. `kinds` are the creatures that may come ashore. */
 export type Alive = { seed: number; where: Where; past: Past; settlers: Settler[]; kinds: Kind[]; wardrobe: Wardrobe; keeping?: Keeping };
 /** What it takes to remember it. */
-export type Keeping = Pick<Heard, 'onLived' | 'fetch' | 'weaver'> & {
+export type Keeping = Pick<Heard, 'onLived' | 'onSpread' | 'fetch' | 'weaver'> & {
   /** All that was lived is remembered, and the island is there again. */
   again: () => void;
   invite: (keys: string[]) => Promise<void>;
@@ -483,7 +483,7 @@ function useLiving(alive: Alive | null): [Living | null, React.RefObject<HTMLDiv
     void (async () => {
       const { Living } = await import('../ecosystem/near/living');
       if (gone) return;
-      const made = await Living.open(stage.current!, alive.seed, alive.where, alive.settlers, alive.past, { onLook: setLook, onLost: () => (keeping ? keeping.again() : setTimes((n) => n + 1)), onLived: keeping?.onLived, fetch: keeping?.fetch, weaver: keeping?.weaver });
+      const made = await Living.open(stage.current!, alive.seed, alive.where, alive.settlers, alive.past, { onLook: setLook, onLost: () => (keeping ? keeping.again() : setTimes((n) => n + 1)), onLived: keeping?.onLived, onSpread: keeping?.onSpread, fetch: keeping?.fetch, weaver: keeping?.weaver });
       opened = made;
       if (gone) return made.close();
       setLiving(made);

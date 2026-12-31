@@ -36,9 +36,10 @@ export class Hands<Wish, Made> {
     }
   }
 
-  ask(wish: Wish): Promise<Made> {
+  /** What someone waits for goes `first`. */
+  ask(wish: Wish, first = false): Promise<Made> {
     return new Promise((done) => {
-      this.waiting.push({ wish, done });
+      this.waiting[first ? 'unshift' : 'push']({ wish, done });
       if (this.alone) void this.byItself();
       else this.next();
     });

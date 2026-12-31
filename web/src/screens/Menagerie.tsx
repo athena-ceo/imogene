@@ -6,8 +6,13 @@ import { type Cloth, cloth } from '../creatures/garden';
 import { AFTER } from '../creatures/founders';
 import { genesOf, same, written } from '../creatures/genes';
 import { grows, type Ruling, rulings } from '../growing';
-import { Reading } from '../Reading';
-import { isCall, partAt, rounded, type Way } from '../thought';
+import { behaviours, hosting, lives, sizes, travels } from '../creatures/guests';
+import { PutInPond } from '../PutInPond';
+import { Told, Worded } from '../Reading';
+import { rule as told } from '../telling';
+import { rounded } from '../thought';
+import { type Known, type Share, called as symbiontNames, guestOf, handedOut, known, shareOf, takers } from '../symbionts';
+import { useLeft } from '../trail';
 import { type Beach, type Home, type Kind, type Wardrobe, callIt, callThem, called, dressOf, everyone, gather, keyOf, nursery, relatives, remember, whole, wornBy } from '../creatures/home';
 import { short } from '../creatures/spoken';
 import type { Menagerie as Stage, Shown } from '../creatures/menagerie';
@@ -24,6 +29,7 @@ import { Card, FromPhoto, PhotoRow, type Photos, SWATCH } from './IslandCard';
 type At = Omit<Place & { screen: 'menagerie' }, 'screen'>;
 const BROOD = 6;
 const MOST = 12; // kinds there at once: more would slow the island down
+const SHARES: Share[] = ['none', 'few', 'many'];
 const HERD = 6;
 const HERDS = ['Pip']; // those that go about together
 
@@ -49,7 +55,10 @@ function Beach({ creature, young, wear }: At) {
   const [left, setLeft] = useState<Beast | null>(null); // the last one let go
 
   const all = useMemo(() => (home ? everyone(home, t) : []), [home, t]);
-  const [bred, breeding] = useBrood(home, young && 'of' in young ? young : null, t);
+  const litter = young && 'of' in young ? young : null;
+  const [share, setShare] = useLeft<Share>('young from the pond', 'few');
+  const symbionts = useSymbionts(!!litter);
+  const [bred, breeding] = useBrood(home, litter, symbionts, t);
   const words = young && 'words' in young ? young.words : null;
   const { answer, six, trouble: unheard } = useDescribed(home, words, setHome);
   const brood = useMemo(() => (words ? six.filter((k): k is typeof k & { born: Born } => !!k.born) : bred), [words, six, bred]);
@@ -116,8 +125,13 @@ function Beach({ creature, young, wear }: At) {
       setCrossing(null);
       const of: string[] = [];
       for (const p of parents) of.push(keyOf(p.beast ?? (await save(p, {})))); // so that what descends from them is never lost
-      go(menagerie(null, { of, seed: anySeed() }));
+      const seed = anySeed();
+      go(menagerie(null, { of, seed, takes: handedOut(await api.pond(), share, seed) }));
     });
+  const shareOut = (s: Share): void => {
+    setShare(s);
+    go(menagerie(null, { ...litter!, takes: handedOut(symbionts!, s, litter!.seed) }), true);
+  };
   const describe = (said: string, from: Kind | null): void =>
     void work(async () => {
       const shown = from && { id: (from.beast ?? (await save(from, {}))).id, genes: short(from.genes), skin: from.skin.formula };
@@ -213,6 +227,16 @@ function Beach({ creature, young, wear }: At) {
             </button>
           )}
         </div>
+        {litter && !!symbionts?.length && !card && !speaking && (
+          <div className="characters shares" role="group" aria-label={say.pondShare}>
+            <span>{t.pond.share}</span>
+            {SHARES.map((s) => (
+              <button key={s} aria-pressed={s === shareOf(litter.takes)} disabled={breeding} onClick={() => shareOut(s)}>
+                {t.pond.shares[s]}
+              </button>
+            ))}
+          </div>
+        )}
         {me?.words && !speaking && !card && !crossing && !wearing && !waited && !breeding && (
           <button className={young ? 'quiet' : 'go'} onClick={() => (setLeft(null), setSpeaking(true))}>
             {young ? say.describeAnother : say.describe}
@@ -287,19 +311,15 @@ function Beach({ creature, young, wear }: At) {
 }
 
 /** One rule of a body: what it decides, in plain words, and its formula. */
-function BodyRule({ ruling }: { ruling: Ruling }) {
-  const t = useWords();
-  const { seats, restOn, growing } = t.menagerie;
-  const [way, setWay] = useState<Way | null>(null);
+function BodyRule({ ruling, creature }: { ruling: Ruling; creature: string | null }) {
+  const { seats, growing } = useWords().menagerie;
   const rule = useMemo(() => rounded(ruling.rule), [ruling]);
-  const part = way && partAt(rule, way);
-  const word = isCall(part ?? 0) ? (part as readonly [string])[0] : typeof part === 'string' ? part : 'number';
   return (
     <div className="body-rule">
       <h4>{growing.title[ruling.what](ruling.whose)}</h4>
       <p>{grows({ ...ruling, rule }, growing)}</p>
-      <Reading thought={rule} way={way} onWord={setWay} />
-      <small role="status">{part === null ? restOn : <><b>{word === 'number' ? growing.number(part as number) : word}</b> {seats[word] ?? t.life.mind.about[word]}</>}</small>
+      <Worded thought={rule} seats={seats} />
+      {sizes(ruling.what) && travels(rule) && <PutInPond rule={rule} urge="" creature={creature} />}
     </div>
   );
 }
@@ -322,6 +342,12 @@ function CreatureCard({ kind, photos, wardrobe, instead, dressing, onDressing, o
         </>
       )}
       {own ? say.ownSkin : say.wears(called(skin, t))}
+      {kind.took && (
+        <>
+          <br />
+          {say.tookIn(kind.took)}
+        </>
+      )}
       {after && (
         <>
           <br />
@@ -333,13 +359,27 @@ function CreatureCard({ kind, photos, wardrobe, instead, dressing, onDressing, o
     </>
   );
   const rules = rulings(whole(kind, wardrobe));
+  const minds = behaviours(kind.genes.mind);
   const genes = (
     <>
       {rules.length > 0 && (
         <details>
           <summary>{say.grows}</summary>
           {rules.map((r, k) => (
-            <BodyRule key={`${kind.key} ${k}`} ruling={r} />
+            <BodyRule key={`${kind.key} ${k}`} ruling={r} creature={kind.beast?.id ?? null} />
+          ))}
+        </details>
+      )}
+      {minds.length > 0 && (
+        <details>
+          <summary>{say.behaves}</summary>
+          {minds.map(({ urge, rule }) => (
+            <div className="body-rule" key={`${kind.key} ${urge}`}>
+              <h4>{t.life.mind.urges[urge]}</h4>
+              {told(urge, rounded(rule), null, t.life.mind.telling).map((s, k) => <p key={k}><Told said={s} /></p>)}
+              <Worded thought={rule} />
+              <PutInPond rule={rounded(rule)} urge={urge} creature={kind.beast?.id ?? null} />
+            </div>
           ))}
         </details>
       )}
@@ -416,27 +456,33 @@ function Rename({ name, propose, onName }: { name: string; propose: () => Promis
 }
 
 /** Six young of what the address says, bred here: the first stay close to their parents, the last surprise. */
-function useBrood(home: Home | null, young: Brood | null, t: Words): [(Kind & { born: Born })[] | null, boolean] {
+function useBrood(home: Home | null, young: Brood | null, there: Known[] | null, t: Words): [(Kind & { born: Born })[] | null, boolean] {
   const [bred, setBred] = useState<{ of: string; young: (Kind & { born: Born })[] } | null>(null);
-  const of = young && `${young.of.join()} ${young.seed} ${languageOf(t)}`;
-  const ready = !!home;
+  const of = young && `${young.of.join()} ${young.seed} ${young.takes?.join() ?? ''} ${languageOf(t)}`;
+  const ready = !!home && (!young?.takes || !!there);
   useEffect(() => {
-    if (!home || !young || !of) return;
+    if (!home || !young || !of || !ready) return;
     let gone = false;
     const known = everyone(home, t, true);
     const parents = young.of.map((key) => known.find((k) => k.key === key));
     if (!parents.every((p) => p?.beast)) return go(menagerie(), true); // an address that leads nowhere, or no longer
     const { all, offered } = home.wardrobe;
     const creatures = parents.map((p) => whole(p!, home.wardrobe));
-    void Promise.all(Array.from({ length: BROOD }, (_, i) => nursery().ask({ kind: 'child', parents: creatures, seed: young.seed + i, much: 0.25 + (0.7 * i) / (BROOD - 1), skins: offered }))).then(async (born) => {
+    const names = there && symbiontNames(there, t);
+    const guests = takers(young.takes ?? [], BROOD, young.seed).map((id) => {
+      const one = there?.find((s) => s.id === id); // it may have left the pond since
+      const guest = one && guestOf(one);
+      return guest && creatures.every((c) => hosting(c, guest)) ? { guest, name: names![one.id]! } : null;
+    });
+    void Promise.all(Array.from({ length: BROOD }, (_, i) => nursery().ask({ kind: 'child', parents: creatures, seed: young.seed + i, much: 0.25 + (0.7 * i) / (BROOD - 1), skins: offered, ...(guests[i] && { guest: guests[i].guest }) }))).then(async (born) => {
       const dressed = born.map((b, i) => ({ genes: genesOf(b.creature), skin: all[b.creature.skin]!, seed: young.seed + i }));
-      const names = await callThem(dressed, home.beasts, t);
+      const called = await callThem(dressed, home.beasts, t);
       if (gone) return;
       setBred({
         of,
         young: born.map((b, i) => {
           const { genes, skin } = dressed[i]!;
-          return { key: `${young.seed}.${i + 1}`, name: names[i]!, genes, skin, first: skin, parents: parents.map((p) => p!.beast!.id), born: b };
+          return { key: `${young.seed}.${i + 1}`, name: called[i]!, genes, skin, first: skin, ...(guests[i] && lives(genes, guests[i].guest) && { took: guests[i].name }), parents: parents.map((p) => p!.beast!.id), born: b };
         }),
       });
     });
@@ -444,6 +490,15 @@ function useBrood(home: Home | null, young: Brood | null, t: Words): [(Kind & { 
   }, [ready, of]); // eslint-disable-line
   const mine = bred && bred.of === of ? bred.young : null;
   return [mine, !!young && !mine];
+}
+
+/** What waits in the pond, once it is asked for. */
+function useSymbionts(wanted: boolean): Known[] | null {
+  const [there, setThere] = useState<Known[] | null>(null);
+  useEffect(() => {
+    if (wanted && !there) void api.pond().then(known).then(setThere, () => setThere([])); // young can do without
+  }, [wanted]); // eslint-disable-line
+  return there;
 }
 
 /** The flesh of creatures, given once to each. */

@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // What a creature inherits: a body, a movement and a skin. Nothing here draws or simulates.
+import { type Bent, bent, URGES } from '../ecosystem/mind';
 import { said, type Thought } from '../thought';
 import type { Chance } from './exact';
 import { altered, anyRule, begun, between as apart, DECIDES, type Decides, type Rules, settled, settledRules } from './rules';
@@ -51,8 +52,9 @@ export type Limb = Record<Place, number> & { part: Part; rules?: Rules };
 const MOUTH = { wide: [0, 1, 0.2], round: [0, 1, 0.15], bite: [0, 1, 0.2] } as const;
 export type Mouth = Record<keyof typeof MOUTH, number>;
 /** `pace` is in beats a second, `poise` how far it stands up from lying flat, in radians, `snap` how sudden each beat is, `balance` how firmly it keeps itself upright, as those with a spine do, `afloat` whether it lives in open water,
- * `pupil` which of its kinds an eye has (`drawn.ts`), and `outline` the rule of how thick its trunk is along it, if it has one. */
-export type Creature = { trunk: Part; mouth: Mouth; poise: number; pace: number; snap: number; balance: number; afloat: boolean; skin: number; grain: number; pupil: number; outline?: Thought };
+ * `pupil` which of its kinds an eye has (`drawn.ts`), `outline` the rule of how thick its trunk is along it, if it has one, and `mind` the behaviours it has of its own: it
+ * does as all animals do in the rest. */
+export type Creature = { trunk: Part; mouth: Mouth; poise: number; pace: number; snap: number; balance: number; afloat: boolean; skin: number; grain: number; pupil: number; outline?: Thought; mind?: Bent };
 
 /** What is inherited but the skin, which is an image and is kept as one. */
 export type Genes = Omit<Creature, 'skin'>;
@@ -149,6 +151,9 @@ function settle(k: Creature): Creature {
   const outline = settled('trunk', k.outline, null);
   if (outline === undefined) delete k.outline;
   else k.outline = outline;
+  const mind = bent(k.mind);
+  if (mind) k.mind = mind;
+  else delete k.mind;
   return k;
 }
 
@@ -213,6 +218,7 @@ export function mate(a: Creature, b: Creature, c: Chance): Creature {
   if (c() < 0.35) k.outline = b.outline;
   for (const n of ['pace', 'snap', 'balance', 'grain', 'skin', 'pupil'] as const) if (c() < 0.5) k[n] = b[n];
   for (const n of Object.keys(MOUTH) as (keyof Mouth)[]) if (c() < 0.5) k.mouth[n] = b.mouth[n];
+  if (a.mind || b.mind) k.mind = Object.fromEntries(URGES.map((u) => [u, (c() < 0.5 ? a : b).mind?.[u]]).filter(([, t]) => t !== undefined));
   return settle(k);
 }
 
@@ -246,5 +252,5 @@ export function written(k: Creature, skin = 'skin'): string {
       ...p.limbs.map((l) => `(${l.around === 2 ? 'pairs' : 'ring'} ${l.around === 2 ? l.rows : l.around}${l.around !== 2 && l.rows > 1 ? ` ${l.rows}` : ''}\n${pad}  ${ruling(l.rules, `${pad}  `)}${one(l.part, `${pad}  `)})`),
     ].join(`\n${pad}`);
   };
-  return `(creature\n  (body\n    ${one(k.trunk, '    ')})\n  (movement (${k.snap > 0.5 ? 'beat' : 'breathe'} ${k.pace} ${k.snap}) ${k.afloat ? '(swims)' : '(crawls)'})\n  (skin ${skin}))`;
+  return `(creature\n  (body\n    ${one(k.trunk, '    ')})\n  (movement (${k.snap > 0.5 ? 'beat' : 'breathe'} ${k.pace} ${k.snap}) ${k.afloat ? '(swims)' : '(crawls)'})\n${k.mind ? `  (mind ${Object.entries(k.mind).map(([u, t]) => `(${u} ${said(t)})`).join('\n        ')})\n` : ''}  (skin ${skin}))`;
 }

@@ -5,11 +5,13 @@ import { type Flesh, flesh } from './flesh';
 import { Hands } from './hands';
 import { type Creature, mate, mutate, unlike } from './genes';
 import { grow } from './growth';
+import { type Guest, hosting } from './guests';
 import { learn } from './learn';
 import type { Level } from './life';
 import { trial } from './trial';
 
-type Childlike = { parents: Creature[]; much: number; skins: number };
+/** `guest` is what the child takes in from the warm pond. */
+type Childlike = { parents: Creature[]; much: number; skins: number; guest?: Guest };
 export type Wish = { kind: 'flesh'; creature: Creature } | { kind: 'lesson'; creature: Creature; seed: number } | ({ kind: 'child'; seed: number } & Childlike);
 /** `able` is 0 for one that cannot move. */
 export type Born = { creature: Creature; flesh: Flesh; way: Level; able: number; tried: number };
@@ -18,11 +20,13 @@ const SECONDS = 6;
 const ENOUGH = 0.45; // of what its parent can do
 
 /** A child as chance has it, or none when it looks too much like one of its parents. */
-export function conceive({ parents, much, skins }: Childlike, c: Chance): Creature | null {
+export function conceive({ parents, much, skins, guest }: Childlike, c: Chance): Creature | null {
   const [a, b] = parents as [Creature, Creature?];
   const child = b ? mutate(mate(...((c() < 0.5 ? [a, b] : [b, a]) as [Creature, Creature]), c), c, skins, much * 0.5) : mutate(a, c, skins, much);
+  const own = guest ? hosting(child, guest) : child;
+  if (!own) return null;
   // another skin does not make it another creature: counted here, it would be inherited less often than not
-  return parents.some((p) => unlike(p, { ...child, skin: p.skin }) < 0.3 + much * 0.6) ? null : child;
+  return parents.some((p) => unlike(p, { ...own, skin: p.skin }) < 0.3 + much * 0.6) ? null : own;
 }
 
 function embody(creature: Creature, tried: number, { able, way } = trial(creature, SECONDS)): Born {

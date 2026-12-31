@@ -142,6 +142,34 @@ test('young are bred, are the same when the page is loaded again, and one is kep
   expect(child.parents).toEqual([pip.id]);
 });
 
+test('some young take in what waits in the pond: none, a few or many', async ({ page }) => {
+  await keeper(page);
+  for (const [urge, formula] of [['', '(add 0.4 (mul 1.2 (wave (mul along 3))))'], ['rest', '(if (> danger 0.1) hurt tired)'], ['eat', '(max hunger age)']]) await page.request.post('/api/pond/living', { data: { urge, formula } });
+  await open(page);
+  await choose(page, 'Pip');
+  await words(card(page), 'See its young').click();
+  await expect(creatures(page)).toHaveCount(6);
+  const share = page.getByRole('group', { name: 'Young that take something in from the pond' });
+  await expect(words(share, 'A few')).toHaveAttribute('aria-pressed', 'true');
+  await noSideways(page);
+  const taken = async (): Promise<number> => {
+    let n = 0;
+    for (const name of await creatures(page).allTextContents()) {
+      await choose(page, name);
+      n += await card(page).getByText(/^.*It took in “.+”, from the pond/).count();
+      await words(card(page), 'Close').click();
+    }
+    return n;
+  };
+  await words(share, 'Many').click();
+  await expect(words(share, 'Many')).toHaveAttribute('aria-pressed', 'true');
+  await expect(words(share, 'None')).toBeEnabled();
+  expect(await taken()).toBeGreaterThanOrEqual(2); // one of the three may not come through
+  await words(share, 'None').click();
+  await expect(words(share, 'Many')).toBeEnabled();
+  expect(await taken()).toBe(0);
+});
+
 test('a creature is renamed, after its looks or in one’s own words, and one of the first is not', async ({ page }) => {
   await keeper(page);
   const { skin: _, ...genes } = founders.find((f) => f.name === 'Longneck')!.creature;

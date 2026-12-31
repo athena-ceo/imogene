@@ -210,3 +210,105 @@ def test_what_a_visitor_put_in_comes_with_them(browser, member):
     assert put_in(guest, SILK).status_code == 201
     guest.post("/api/account/sign-in", json={"email": member.email, "password": "correct horse"})
     assert [s["formula"] for s in pond(member)] == [SILK]
+
+
+# ---- body shapes and behaviours
+
+HUMPS = "(add 0.4 (mul 1.2 (wave (mul along 3))))"
+SAFE = "(if (> danger 0.1) hurt tired)"
+
+
+def put_living(b, formula, urge="", **more):
+    return b.post("/api/pond/living", json={"formula": formula, "urge": urge, **more})
+
+
+def spread(b, *found, **more):
+    return b.post("/api/pond/island", json={"found": [{"urge": u, "formula": f, "animals": n, "families": 2} for f, u, n in found], **more})
+
+
+def test_a_body_shape_and_a_behaviour_are_put_in_by_hand(member):
+    pip = member.post("/api/creatures", json={"genes": {"pace": 1}, "name": "Pip", "skin": {"own": "coral"}}).json()["id"]
+    assert put_living(member, HUMPS, creature=pip).status_code == 201
+    behaviour = put_living(member, SAFE, "rest").json()
+    shape, tired = pond(member)
+    assert (shape["sort"], shape["urge"], shape["formula"], shape["creature"], shape["name"]) == ("shape", "", HUMPS, pip, "Pip")
+    assert (tired["sort"], tired["urge"], tired["why"], tired["fresh"], tired["creature"], tired["living"]) == ("behaviour", "rest", "hand", False, None, 0)
+    assert "(bands" in shape["image"]["formula"] and tired["image"]["formula"].count("(if") == 1
+    assert put_living(member, SAFE, "rest").json() == behaviour and len(pond(member)) == 2
+    # the same words for another urge are another behaviour
+    assert put_living(member, SAFE, "eat").json() != behaviour
+    assert len(member.get(f"/api/pond/{shape['id']}/line").json()) == 1
+
+
+@pytest.mark.parametrize(("formula", "urge", "code"), [("(add along", "", "formula"), ("tired", "", "formula"), ("along", "rest", "formula"), (SILK, "", "formula")])
+def test_what_no_body_or_mind_could_carry_stays_out(member, formula, urge, code):
+    r = put_living(member, formula, urge)
+    assert (r.status_code, r.json()["detail"]["code"]) == (422, code)
+
+
+def test_nobody_puts_one_in_from_the_creature_of_someone_else(member, browser):
+    pip = member.post("/api/creatures", json={"genes": {}, "name": "Pip", "skin": {"own": "coral"}}).json()["id"]
+    assert put_living(browser(), HUMPS, creature=pip).status_code == 404
+
+
+def test_what_spreads_on_the_island_gets_in_once(member):
+    assert spread(member, (SAFE, "rest", 110), ("(max hunger age)", "eat", 45), (HUMPS, "", 64)).status_code == 204
+    found = pond(member)
+    assert {(s["sort"], s["why"], s["images"], s["evolutions"], s["fresh"]) for s in found} == {("behaviour", "island", 110, 2, True), ("shape", "island", 64, 2, True)}  # no more than two together
+    member.delete(f"/api/pond/{found[0]['id']}")
+    spread(member, (SAFE.replace("0.1", "0.3"), "rest", 200), (HUMPS.replace("3", "2"), "", 80))
+    assert len(pond(member)) == 1  # of the kinds that were there before
+    spread(member, ("(max hunger age)", "eat", 45))
+    assert [s["formula"] for s in pond(member)][-1] == "(max hunger age)"
+    assert spread(member, ("tired", "", 9)).status_code == 422
+
+
+def test_each_sort_has_room_of_its_own(member, monkeypatch):
+    from app import pond as p
+
+    monkeypatch.setattr(p, "ROOM", 1)
+    put_in(member, SILK)
+    spread(member, (SAFE, "rest", 9), (HUMPS, "", 9))
+    first = pond(member)
+    assert sorted(s["sort"] for s in first) == ["behaviour", "pattern", "shape"]
+    spread(member, ("(max hunger age)", "eat", 9))
+    assert [s["formula"] for s in pond(member)] == [SILK, HUMPS, "(max hunger age)"]
+    # one that lives in animals stays longer than one that lives nowhere
+    monkeypatch.setattr(p, "ROOM", 2)
+    spread(member, (SAFE.replace("hurt", "age"), "rest", 9))
+    eats = pond(member)[2]["id"]
+    spread(member, ("(min company 1)", "herd", 9), animals={eats: 3})
+    assert [s["urge"] for s in pond(member)] == ["", "", "eat", "herd"]
+
+
+@pytest.mark.parametrize(("formula", "urge", "word"), [(HUMPS, "", "(bands"), (SAFE, "rest", "(if")])
+def test_an_image_takes_in_a_shape_or_a_behaviour_and_hands_it_on(member, formula, urge, word):
+    id = put_living(member, formula, urge).json()["symbiont"]
+    host = grow(member, "(max (cells 3 4) (noise 1.2 5))")
+    tried = member.post(f"/api/pond/{id}/settle", json={"image": host["id"]}).json()
+    assert word in tried["formula"] and word not in host["formula"]
+    new = member.post(f"/api/pond/{id}/settled", json={"image": host["id"], "seed": tried["seed"]}).json()["image"]
+    member.put("/api/kept", json={"image": new})
+    assert pond(member)[0]["living"] == 1
+    # what is bred from it has it too, for as long as it can be seen there
+    e = member.post("/api/evolutions", json={"origin": "kept", "image": new, "pond": "none", "seed": 5, "shown": [0]}).json()
+    young = e["generation"]["images"][0]
+    member.put("/api/kept", json={"image": young["id"]})
+    assert pond(member)[0]["living"] == 1 + (word in young["formula"])
+
+
+def test_an_image_that_only_looks_like_it_is_no_host(member):
+    put_living(member, "(max hunger age)", "eat")
+    grow(member, "(max (cells 3 4) (noise 1.2 5))")
+    assert pond(member)[0]["living"] == 0
+
+
+def test_new_evolutions_meet_them_too(member):
+    put_living(member, HUMPS)
+    put_living(member, SAFE, "rest")
+    first = member.post("/api/first", json={"origin": "chance", "seed": 1, "pond": "many"}).json()
+    e = member.post("/api/evolutions", json={"origin": "chance", "seed": 1, "pond": "many", "symbionts": first["symbionts"], "shown": list(range(12))}).json()
+    assert [i["formula"] for i in e["generation"]["images"]] == [i["formula"] for i in first["images"]]
+    for i in e["generation"]["images"]:
+        member.put("/api/kept", json={"image": i["id"]})
+    assert sum(s["living"] for s in pond(member)) > 0

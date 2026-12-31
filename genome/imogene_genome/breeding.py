@@ -39,6 +39,7 @@ from .language import (
     within,
     write,
 )
+from .living import Rule
 
 # Genes so recognisable that they take over a pool when there are several in one image.
 STRONG = frozenset({"petals", "tile", "spiral", "shell", "seeds", "chevrons", "tents", "julia"})
@@ -63,6 +64,9 @@ class Birth:
     changes: tuple[Change, ...] = field(default=())
 
 
+Guest = Node | Rule  # a pattern of images, or what a body or a mind does
+
+
 @dataclass(frozen=True)
 class Rules:
     """What a brood may contain."""
@@ -71,7 +75,7 @@ class Rules:
     keep: frozenset[str] = frozenset()  # parts that stay as they are: form, light, colour
     genes: frozenset[str] | None = None  # the genes allowed; None for all
     boldness: float = 0.4  # from 0, stay close, to 1, surprise me
-    pond: tuple[tuple[Node, float], ...] = ()  # parts that a child may take in, and how often each is met: see pond.py
+    pond: tuple[tuple["Guest", float], ...] = ()  # what a child may take in, and how often each is met: see pond.py
     share: float = 0.0  # of the children, how many take one in
 
 
@@ -429,7 +433,7 @@ def _until(make: Callable[[], Birth], rules: Rules, seen: Collection[str] = (), 
 
 def _whole(root: Node, rules: Rules) -> dict[Path, Node]:
     """Where the parts stand that came from the pond, or could have."""
-    kinds = {outline(n) for n, _ in rules.pond}
+    kinds = {outline(n) for n, _ in rules.pond if isinstance(n, Node)}
     return {p: n for p, n in walk(root) if outline(n) in kinds} if kinds else {}
 
 
@@ -604,8 +608,9 @@ def mate(a: Node, b: Node, rng: Random, rules: Rules = Rules()) -> Birth | None:
 BESIDE = ("max", "add", "blend")  # how a part from the pond may live beside what was there
 
 
-def settle(root: Node, guest: Node, rng: Random, rules: Rules = Rules()) -> Birth | None:
-    """An image that has taken in a part from the pond: in the place of one of its own, or beside it."""
+def settle(root: Node, guest: Guest, rng: Random, rules: Rules = Rules()) -> Birth | None:
+    """An image that has taken in something from the pond: a pattern in the place of one of its own, or beside it; a body
+    shape, which reshapes one of its own; or a behaviour, which chooses among them."""
     kept = _whole(root, rules)
     places = [(p, n) for p, s, n in _places(root, rules) if s == NUMBER and n.value is None and _around(p, kept) is None and n != guest]
     if not places:
@@ -614,9 +619,14 @@ def settle(root: Node, guest: Node, rng: Random, rules: Rules = Rules()) -> Birt
     weights = [(3 if p[0] == 0 else 1) / len(p) ** 2 for p, _ in places]
 
     ways = [w for w in BESIDE if rules.genes is None or w in rules.genes and (w != "blend" or {"gate", "radius"} <= rules.genes)]
+    if isinstance(guest, Rule):
+        # what only makes sense in the light and the colours can't be seen in the form
+        others = [n for p, n in places if p[0] == 0 and textured(n)]
 
     def attempt() -> Birth:
         path, old = rng.choices(places, weights)[0]
+        if isinstance(guest, Rule):
+            return Birth(put(root, path, guest.into(old, others, rng)), (0,), (Change("settled", write(old), write(guest.node)),))
         how = rng.choice(ways) if ways and rng.random() < 0.55 else None
         if how == "blend":
             new = Node("blend", (old, guest, Node("gate", (Node("radius"), number(round(rng.uniform(0.35, 0.7), 3))))))
@@ -631,7 +641,7 @@ def _meet(b: Birth, rng: Random, rules: Rules) -> Birth:
     """A child on its way past the pond, where now and then it takes something in."""
     if not rules.pond or not rules.share or rng.random() >= rules.share:
         return b
-    fit = [(n, w) for n, w in rules.pond if rules.genes is None or all(m.name in rules.genes or m.name in ("", "here") for _, m in walk(n))]
+    fit = [(n, w) for n, w in rules.pond if rules.genes is None or _words(n) <= rules.genes]
     if not fit:
         return b
     guest = rng.choices([n for n, _ in fit], [w for _, w in fit])[0]
@@ -639,9 +649,15 @@ def _meet(b: Birth, rng: Random, rules: Rules) -> Birth:
     return Birth(met.expression, b.parents, b.changes + met.changes) if met else b
 
 
-def hosts(root: Node, part: Node) -> bool:
+def _words(guest: Guest) -> frozenset[str]:
+    return guest.words if isinstance(guest, Rule) else frozenset(m.name for _, m in walk(guest)) - {"", "here"}
+
+
+def hosts(root: Node, guest: Guest) -> bool:
     """Whether an image has a part of this kind already."""
-    kind = outline(part)
+    if isinstance(guest, Rule):
+        return guest.lives_in(root)
+    kind = outline(guest)
     return any(outline(n) == kind for _, n in walk(root))
 
 

@@ -4,6 +4,23 @@
 
 ## [Unreleased]
 
+### 2026-12-31
+
+- **One warm pond for images, bodies and minds** (Harley: « design it and then we will build it for the whole shebang », and « yes » to its mock-up on
+  31 December). Three sorts of symbionts float in it: patterns, body shapes and behaviours, and each says which it is.
+  - A pattern is put in an animal by reading it along one line: its lights and darks become the heights of a crest or the thickness of a back. A body
+    shape reshapes what is in an image. A behaviour decides which pattern of an image shows where. Only behaviours go into minds
+    (`genome/imogene_genome/living.py`, `web/src/creatures/guests.ts`).
+  - « Put it in an animal » shows the animal as it is and with it, and says how well it still walks. Kept, it learns to walk again and is a child of
+    the one it was, which is not changed. An animal takes its own behaviours ashore.
+  - What at least thirty of the living carry, in two families or more, drops in from the island by itself, once (`web/src/ecosystem/spreading.ts`). It
+    brings variety, not better animals: on other islands such behaviours did no better than those that all are born with.
+  - « Put it in the pond » is also on a creature's card, for the rules of its body and its behaviours, and beside the mind of an animal one follows.
+  - Among the young of a creature, none, a few or many take something in, as among the first images of an evolution.
+  - There is room for eighteen of each sort. Above eighteen in all, or nine on a phone, each sort keeps together, and one touches a group to come closer.
+  - The database gains a few columns (migration 0026). Life on the islands goes on.
+- « How it behaves », on a creature's card, says in plain words what is its own in its mind.
+
 ### 2026-12-30
 
 - In this project, tested work may be committed without asking, and a push waits for Harley's go (`CLAUDE.md`).

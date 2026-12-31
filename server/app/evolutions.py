@@ -26,6 +26,7 @@ from imogene_genome import (
     ExpressionError,
     Motion,
     Node,
+    Rule,
     Rules,
     animate,
     at_rest,
@@ -39,6 +40,7 @@ from imogene_genome import (
 from imogene_genome.breeding import Change
 from imogene_genome.language import PARTS, motion, moving
 from imogene_genome.language import photos as used
+from imogene_genome.living import rule
 from imogene_genome.pond import part
 
 from . import criteria, naming, photos, words
@@ -324,9 +326,14 @@ def _pond(db: Session, person: UUID | None, ids: Collection[UUID] | None = None)
     return list(db.scalars(mine.order_by(Symbiont.created, Symbiont.id)))
 
 
+def guest(s: Symbiont) -> Node | Rule:
+    """A symbiont as an image can take it in."""
+    return part(s.formula) if s.sort == "pattern" else rule(s.formula, s.urge)
+
+
 def _meeting(pond: Sequence[Symbiont], how: str) -> dict:
     """The rules by which a brood takes something in."""
-    return {"pond": tuple((part(s.formula), 1.0) for s in pond), "share": SHARES[how]}
+    return {"pond": tuple((guest(s), 1.0) for s in pond), "share": SHARES[how]}
 
 
 def _first(db: Session, person: Person | None, b: Beginning, seed: int, pond: Sequence[Symbiont]) -> tuple[list[Node], list[Birth]]:
@@ -452,14 +459,27 @@ def now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def _taken(db: Session, person: UUID, brood: Sequence[Birth], parents: Sequence[Individual]) -> list[list[str]]:
+    """The body shapes and behaviours that each has from the pond, taken in at its birth or by an ancestor. A pattern is known
+    again by itself, but these are made of the image that they live in."""
+    met = [{c.after for c in b.changes if c.what == "settled"} for b in brood]
+    known: dict[str, str] = {}
+    if any(met):
+        mine = select(Symbiont).where(Symbiont.person_id == person, Symbiont.sort != "pattern", Symbiont.formula.in_(set().union(*met)))
+        known = {s.formula: str(s.id) for s in db.scalars(mine.order_by(Symbiont.created))}
+    return [sorted({*(t for p in b.parents for t in parents[p].taken), *(known[f] for f in new if f in known)}) for b, new in zip(brood, met)]
+
+
 def _add(db: Session, g: Generation, brood: Sequence[Birth], parents: Sequence[Individual]) -> list[Individual]:
     start = len(g.individuals)
+    taken = _taken(db, db.get_one(Evolution, g.evolution_id).person_id, brood, parents)
     new = [
         Individual(
             place=start + k,
             formula=write(b.expression),
             version=VERSION,
             changes=[vars(c) for c in b.changes],
+            taken=taken[k],
             parents=[Parentage(place=n, parent_id=parents[p].id) for n, p in enumerate(b.parents)],
         )
         for k, b in enumerate(brood)

@@ -9,7 +9,7 @@ import type { Country } from './country';
 import { EVERY, Ground, type Season, WIDE } from './ground';
 import { LAWS, type Laws } from './laws';
 import { type Coral, type Reef, Reefs } from './reefs';
-import { BORN_WITH, lately, type Mind, moved, taught, type Thinking } from './mind';
+import { arriving, bent, type Bent, lately, type Mind, moved, taught, type Thinking } from './mind';
 
 /** What a child inherits. */
 export type Heir = { genes: Genome; mind: Mind };
@@ -37,8 +37,8 @@ export type Event =
 /** Animals that look alike, because they have not grown far from the first of them. A new kind descends from another, or
  * from nobody: then its first animals came from the menagerie, and began a line. */
 export type Kind = { id: number; of: number; line: number; first: Genome; from: number };
-/** Some come ashore: the only thing a person does here. All of them descend from one creature. */
-export type Landing = { at: number; line: number; genes: readonly number[]; x: number; y: number; many: number };
+/** Some come ashore: the only thing a person does here. All of them descend from one creature, and have its behaviours. */
+export type Landing = { at: number; line: number; genes: readonly number[]; mind?: Bent | null; x: number; y: number; many: number };
 /** A whole moment, from which everything after can be lived again. */
 export type Moment = { tick: number; animals: Animal[]; season: Season; reefs: { all: Reef[]; next: number }; kinds: Kind[]; kills: number; births: number; next: number; nextKind: number };
 
@@ -125,15 +125,16 @@ export class Ecosystem {
   }
 
   /** Those who come bring what they are made of. */
-  private land({ line, genes, x, y, many }: Landing, c: Chance): void {
+  private land({ line, genes, mind, x, y, many }: Landing, c: Chance): void {
     const first = Float64Array.from(genes);
     const kind = this.found(0, line, first);
+    const thinks = arriving(bent(mind));
     for (let k = 0; k < many; k++) {
       const own = first.map((v) => Math.fround(clamp(v + (c() - 0.5) * UNLIKE)));
       const [dx, dy] = away(c);
       const far = c() * SPREAD;
       const [ax, ay] = this.ground.dry(x + dx * far, y + dy * far) ? [x + dx * far, y + dy * far] : [x, y];
-      this.animals.push(this.birth({ genes: own, mind: BORN_WITH }, ax, ay, mass(own), null, kind, c));
+      this.animals.push(this.birth({ genes: own, mind: thinks }, ax, ay, mass(own), null, kind, c));
     }
   }
 

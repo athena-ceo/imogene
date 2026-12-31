@@ -68,7 +68,7 @@ export class Keeper {
       while (this.coming.length || this.coats.length || this.chapters.length) {
         const [next] = this.coming;
         if (next) {
-          const landings = next.landings.map(({ creature, line, at, x, y, many, genes }): Ashore => ({ creature, line, at, x, y, many, genes: [...genes] }));
+          const landings = next.landings.map(({ creature, line, at, x, y, many, genes, mind }): Ashore => ({ creature, line, at, x, y, many, genes: [...genes], ...(mind && { mind }) }));
           await this.server.landed({ known: this.known, landings, ...(!this.known && { land: { seed: this.seed, country: await mapped(next.country) } }) });
           this.known += landings.length;
           this.coming.shift();
