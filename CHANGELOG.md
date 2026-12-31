@@ -22,6 +22,8 @@
     74% of them can walk, against 42% before. Young of one plan walk as often as before.
   - The first creatures grow exactly as they did. A creature's card tells its plan, creatures made from words come with one, and the guide has a section.
   - Life on every island begins again (migration 0027), as animals branch off in another way; the land and the menagerie stay.
+- A behaviour that had become a mere amount, such as (min 0.95 0.64), no longer counts as one. When it spread on an island, the server refused it, along
+  with whatever was told of beside it.
 - **On land, weight sits over the feet** (Harley: « this guy cannot balance, he would fall over on his face »). A sense of balance could hold up a body
   that would fall. The trial of each young one now follows what every foot carries, and refuses those whose middle of weight is outside their feet
   (`Life.toppling`). Two legs are enough when the body balances over them. All the first creatures pass. The guide says so.

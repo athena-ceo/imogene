@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // What a creature takes from the warm pond: a pattern, read along one line, or a body shape, for its crest or its back, and
 // a behaviour for its mind. Each has a copy of its own, and nothing here draws.
-import { natural, type Bent, type Urge, URGES } from '../ecosystem/mind';
+import { HEARD, natural, type Bent, type Urge, URGES } from '../ecosystem/mind';
 import { isCall, kindOf, type Thought } from '../thought';
 import { type Creature, type Genes, type Limb, make } from './genes';
 import { between, type Decides, HEIGHTS, type Ruled } from './rules';
@@ -44,8 +44,10 @@ export const travels = (t: Thought): boolean => {
   const all = words(t);
   return all.includes('along') && !all.some((w) => ['odd', 'around', 'line'].includes(w));
 };
+/** Whether what it says depends on anything that the animal feels. By chance some become a mere amount, which is no tendency. */
+const listens = (t: Thought): boolean => words(t).some((w) => (HEARD as readonly string[]).includes(w));
 /** The behaviours that are its own. */
-export const behaviours = (mind: Bent | undefined): { urge: Urge; rule: Thought }[] => URGES.flatMap((urge) => (mind?.[urge] === undefined || !isCall(mind[urge]) || natural(urge, mind[urge]) ? [] : [{ urge, rule: mind[urge] }]));
+export const behaviours = (mind: Bent | undefined): { urge: Urge; rule: Thought }[] => URGES.flatMap((urge) => (mind?.[urge] === undefined || !isCall(mind[urge]) || !listens(mind[urge]) || natural(urge, mind[urge]) ? [] : [{ urge, rule: mind[urge] }]));
 
 const LIKE = { shape: 0.2, line: 0.08 }; // how far apart two are at most, on average, that count as one
 export const alikeShapes = (a: Thought, b: Thought): boolean => kindOf(a) === kindOf(b) && between('trunk', a, b, null) < LIKE.shape;

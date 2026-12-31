@@ -122,6 +122,11 @@ describe('what spreads on the island', () => {
     expect(spreading([...herd(36, 1), ...herd(3, 2)], () => undefined)).toEqual([]); // hardly another
     expect(spreading([...herd(12, 1), ...herd(12, 2)], () => undefined)).toEqual([]); // too few
   });
+  test('is never a mere amount, which listens to nothing', () => {
+    const deaf: Thought = ['min', 0.95, 0.64];
+    expect(behaviours({ rest: deaf, hunt: ['mul', 0.5, ['rising', 'prey']] })).toMatchObject([{ urge: 'hunt' }]);
+    expect(spreading([1, 2].flatMap((line) => Array.from({ length: 20 }, () => animal(line, deaf))), () => undefined)).toEqual([]);
+  });
   test('may be a body shape, and never what all are born with', () => {
     const all = [1, 2].flatMap((line) => Array.from({ length: 20 }, () => animal(line, BORN_WITH.urges[4]!)));
     const bodies = [1, 2].map((k) => ({ ...called('Pip'), outline: ['add', 0.4, ['mul', 1.2 + k / 50, ['wave', ['mul', 'along', 3]]]] as Thought }));
