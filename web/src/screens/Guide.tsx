@@ -334,6 +334,11 @@ const POND: Book[] = [
   ['John R. Koza', 'Genetic Programming II: Automatic Discovery of Reusable Programs', 1994, 'https://mitpress.mit.edu/9780262111898/genetic-programming-ii/'],
 ];
 const BODIES: Book[] = [['Lewis Wolpert', 'Positional Information and the Spatial Pattern of Cellular Differentiation', 1969, 'https://embryo.asu.edu/pages/french-flag-model']];
+const PLANS: Book[] = [
+  ['Richard Owen', 'On the Nature of Limbs', 1849, 'https://archive.org/details/Owen1849br46D'],
+  ['Edward Lewis', 'A Gene Complex Controlling Segmentation in Drosophila', 1978, 'https://doi.org/10.1038/276565a0'],
+  ['Christiane Nüsslein-Volhard, Eric Wieschaus', 'Mutations Affecting Segment Number and Polarity in Drosophila', 1980, 'https://doi.org/10.1038/287795a0'],
+];
 const REEFS: Book[] = [
   ['Pierre Feillet', 'Growing a Silica Skeleton in Code: Local Rules, No Master Plan', 2026, 'https://medium.com/@pierrefeillet/growing-a-silica-skeleton-in-code-local-rules-no-master-plan-c35ea963a01b'],
   ['Ernst Haeckel', 'Kunstformen der Natur', 1904, 'https://archive.org/details/KunstformenderN00Haec'],
@@ -496,6 +501,13 @@ export function Ideas() {
           <img src={rules} alt={ideas.ruled} loading="lazy" style={{ borderRadius: outline(membrane('rules')) }} />
         </figure>
         <Reading books={BODIES} />
+      </section>
+      <section className="nature">
+        <div>
+          <h2>{ideas.plans[0]}</h2>
+          <Said text={ideas.plans.slice(1)} />
+        </div>
+        <Reading books={PLANS} />
       </section>
       <section className="nature">
         <div>

@@ -205,6 +205,19 @@ test('two are crossed', async ({ page }) => {
   await expect(page.getByText('Choose another creature to cross with Reverie.')).toBeVisible();
   await creatures(page).getByText('Pip', { exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Young of Reverie and Pip' })).toBeVisible();
+  await expect(page.getByText('Their body plans differ.')).toHaveCount(0); // both are jointed
+  await expect(creatures(page)).toHaveCount(6);
+});
+
+test('two with different body plans are crossed, and one is told what comes of it', async ({ page }) => {
+  await keeper(page);
+  await open(page);
+  await choose(page, 'Hundred');
+  await card(page).getByText('Its body plan').click();
+  await expect(card(page)).toContainText('Many segments, one after the other, with a pair of legs on each.');
+  await words(card(page), 'Cross it with another').click();
+  await creatures(page).getByText('Prowler', { exact: true }).click();
+  await expect(page.getByText('Their body plans differ.')).toBeVisible();
   await expect(creatures(page)).toHaveCount(6);
 });
 

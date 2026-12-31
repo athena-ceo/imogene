@@ -6,6 +6,15 @@
 
 ### 2026-12-31
 
+- **Every creature has a body plan** (Harley: « we also need to implement the notion of body plans », and « your body plan plan is good »). It is the
+  layout that a family shares: backbone, jointed, tentacled, bell, star or worm, and what each limb is (`web/src/creatures/plan.ts`).
+  - At most births it does not change. Now and then a body gains or loses a segment, and horns, spines or feelers come or go. Rarely, the front legs of an
+    animal with a backbone become arms, fins or wings. Before, a line had lost its founder's set of limbs after 3 births; now it takes 13.
+  - Two with the same plan are crossed region by region. Of two plans, each young one has one, whole, with the skin, colours and tempo of the other:
+    74% of them can walk, against 42% before. Young of one plan walk as often as before.
+  - The first creatures grow exactly as they did. A creature's card tells its plan, creatures made from words come with one, and the guide has a section.
+  - Life on every island begins again (migration 0027), as animals branch off in another way; the land and the menagerie stay.
+- A creature with more single limbs than one can carry no longer makes the page wait for ever: the last ones are left out.
 - **One warm pond for images, bodies and minds** (Harley: « design it and then we will build it for the whole shebang », and « yes » to its mock-up on
   31 December). Three sorts of symbionts float in it: patterns, body shapes and behaviours, and each says which it is.
   - A pattern is put in an animal by reading it along one line: its lights and darks become the heights of a crest or the thickness of a back. A body

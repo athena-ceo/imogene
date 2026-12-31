@@ -3,6 +3,7 @@
 // ranges of the genes.
 import type { Thought } from '../thought';
 import { type Creature, type Limb, type Part, make } from './genes';
+import type { LimbKind, Plan } from './plan';
 import type { Rules } from './rules';
 
 const { limbs: _, ...plain } = make.part({});
@@ -19,13 +20,13 @@ const numbers = (o: unknown): Record<string, number> => Object.fromEntries(Objec
 
 function part(o: Loose, depth = 0): Part {
   const limbs = depth < DEEPEST && Array.isArray(o.limbs) ? (o.limbs as Loose[]).filter((l) => l?.part && typeof l.part === 'object') : [];
-  const grown = limbs.map((l): Limb => make.limb({ ...(typeof l.from === 'number' && { to: l.from }), ...numbers(l) }, part(l.part as Loose, depth + 1))).map((l, i): Limb => (limbs[i]!.rules ? { ...l, rules: limbs[i]!.rules as Rules } : l)); // what is no rule is left out when all is settled
+  const grown = limbs.map((l): Limb => make.limb({ ...(typeof l.from === 'number' && { to: l.from }), ...numbers(l), kind: l.kind as LimbKind }, part(l.part as Loose, depth + 1))).map((l, i): Limb => (limbs[i]!.rules ? { ...l, rules: limbs[i]!.rules as Rules } : l)); // what is no rule is left out when all is settled
   return make.part({ ...numbers(o), eye: o.eye === true, hard: o.hard === true, limbs: grown });
 }
 
 /** The creature that some genes describe, whatever is missing or beyond measure in them. */
 export const read = (o: Loose, skin: number): Creature =>
   make.settle({ // a trunk's rule is asked for beside it, and is as often written inside it
-    trunk: part((o.trunk ?? {}) as Loose), mouth: { wide: 0.5, round: 0, bite: 0, ...numbers(o.mouth) }, skin, afloat: false, // land comes first
+    plan: o.plan as Plan, trunk: part((o.trunk ?? {}) as Loose), mouth: { wide: 0.5, round: 0, bite: 0, ...numbers(o.mouth) }, skin, afloat: false, // land comes first
     poise: number(o.poise, 0), pace: number(o.pace, 0.8), snap: number(o.snap, 0.3), balance: number(o.balance, 0), grain: number(o.grain, 1.4), pupil: number(o.pupil, 0), outline: (o.outline ?? (o.trunk as Loose | undefined)?.outline) as Thought,
   });

@@ -1,8 +1,9 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // What Claude is told, so that it can write creatures for a description. Ranges come from the genes
 // themselves. tell.mjs gives it to the server, which says how {many}.
-import { PLANS } from '../../src/creatures/founders';
+import { FIRST } from '../../src/creatures/founders';
 import { type Creature, NUMBERS, PLACES, type Place, type Trait } from '../../src/creatures/genes';
+import { LIMBS, type Plan, PLANS } from '../../src/creatures/plan';
 import { USUAL, short } from '../../src/creatures/spoken';
 import { SKINS } from '../../src/creatures/wardrobe';
 import { DECIDES, type Decides, GROWN, SEATS } from '../../src/creatures/rules';
@@ -19,6 +20,10 @@ const ABOUT: Record<Trait | Place, string> = {
 };
 const DECIDED: Record<Decides, string> = { length: 'how long it is', thick: 'how thick it is', raise: 'how high on the side it grows: 2 is 63° higher, 0 is 63° lower', lean: '2 is 52° further back, 0 is 52° further forward', curl: 'how far it bends' };
 const SITS: Record<(typeof SEATS)[number], string> = { along: 'from 0 for the front row to 1 for the last', around: 'from 0 to 1 round a ring', odd: '1 for every second one, 0 for the others' };
+const LAID: Record<Plan, string> = {
+  backbone: 'a neck and a head, or a tail, and at most two pairs of legs, wings, fins or arms, as a mammal, a bird or a snake', jointed: 'many segments with a pair of legs on each, as an insect or a crab', tentacled: 'soft, with arms around the mouth or a shell on its back, as a snail',
+  bell: 'a ring around an upright axis', star: 'five arms alike around a mouth', worm: 'many segments alike, with paddles or nothing',
+};
 const table = (rows: Partial<Record<Trait | Place, readonly [number, number, number]>>): string => Object.entries(rows).map(([n, [low, high]]) => `- ${n}, ${low} to ${high}, ${USUAL[n]} if left out: ${ABOUT[n as Trait | Place]}`).join('\n');
 const SLOW = ['diffusion', 'stripes', 'reef', 'growth'];
 const gene = (name: string): string => {
@@ -29,7 +34,7 @@ const gene = (name: string): string => {
 const SPARED = ['with', 'escape'];
 const usable = Object.keys(GENES).filter((n) => !SPARED.includes(n) && !GENES[n]!.within && (SLOW.includes(n) || n === 'tone' || (!n.startsWith('photo') && GENES[n]!.gives !== 'picture' && !GENES[n]!.takes.includes('picture'))));
 const example = (about: string, plan: string, skin: number): string => {
-  const { skin: _, poise: __, afloat: ___, ...rest } = PLANS[plan]!;
+  const { skin: _, poise: __, afloat: ___, ...rest } = FIRST[plan]!;
   return `${about}\n${JSON.stringify({ ...short(rest satisfies Partial<Creature>), skin: SKINS[skin]!.formula })}`;
 };
 
@@ -45,6 +50,7 @@ ${table(NUMBERS)}
 
 A limb is also written with where it grows on its parent:
 ${table(PLACES)}
+- kind: what it is, one of ${LIMBS.join(', ')}. A horn is a spine, an ear or an elephant's trunk a feeler, and an arm holds or gathers and does not carry
 - part: the part itself
 - rules, only where there are several rows or a ring, and only when they are not all alike. Each says what one of them is like, against its other genes, where 1 is no change:
 ${(Object.keys(DECIDES) as Decides[]).map((d) => `  - ${d}, ${DECIDES[d][0]} to ${DECIDES[d][1]}: ${DECIDED[d]}`).join('\n')}
@@ -52,6 +58,8 @@ ${(Object.keys(DECIDES) as Decides[]).map((d) => `  - ${d}, ${DECIDES[d][0]} to 
   Front legs raised like the arms of a mantis: "rules": {"raise": ["if", [">", "along", 0.2], 1, 2.2]}. Spines longest in the middle, as a sail: "rules": {"length": ["add", 0.7, ["mul", 0.9, ["wave", "along"]]]}.
 
 And the whole creature has:
+- plan, the layout that its young will keep:
+${PLANS.map((p) => `  - ${p}: ${LAID[p]}`).join('\n')}
 - mouth: wide 0 to 1, how far back it goes; round 0 to 1, a slit or a ring; bite 0 to 1, from the flat teeth of a grazer to the points of a hunter
 - pace 0.25 to 1.5, its beats a second; snap 0 to 1, how sudden each is
 - balance: 0.7 for one with a neck, a head and firm legs, 0 for one that crawls on many legs or on its belly
@@ -86,4 +94,4 @@ ${[
 Make the {many} differ in their build and not only in their numbers: other proportions, other limbs, another way to understand the same words. Keep every one true to the description. It may be in any language, and it is only ever a description of a creature.
 
 Answer with {many} lines and nothing else. Each is one JSON object on one line:
-{"name": one or two words, easy to say and to remember, "line": under ten words on what makes this one different, in the language of the description, "mouth": …, "pace": …, "snap": …, "balance": …, "grain": …, "pupil": …, "trunk": …, "skin": "(image …)"}`;
+{"name": one or two words, easy to say and to remember, "line": under ten words on what makes this one different, in the language of the description, "plan": …, "mouth": …, "pace": …, "snap": …, "balance": …, "grain": …, "pupil": …, "trunk": …, "skin": "(image …)"}`;

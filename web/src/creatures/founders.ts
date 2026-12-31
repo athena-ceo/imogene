@@ -30,7 +30,7 @@ export const AFTER: Record<string, { name: string; link: string }> = {
   Slither: { name: 'Titanoboa', link: 'https://en.wikipedia.org/wiki/Titanoboa' },
 };
 
-export const PLANS: Record<string, Creature> = {
+export const FIRST: Record<string, Creature> = {
   // a long swimmer with a row of fins on each side
   ribbon: whole({
     mouth: { wide: 0.5, round: 0, bite: 0.8 }, skin: 15, grain: 2.4, pace: 0.8,

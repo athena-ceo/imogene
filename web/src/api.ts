@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // What the server offers. Every refusal carries a code, which the screens turn into a sentence.
-import type { Genes } from './creatures/genes';
+import { type Genes, planned } from './creatures/genes';
 import type { Bent, Urge } from './ecosystem/mind';
 import type { Motion } from './drawing/motion';
 import type { Tree } from './drawing/plan';
@@ -213,7 +213,10 @@ export const api = {
   /** Who took the ancestor of an image to the island, and what that was. */
   homecoming: (image: string) => ask<Stay & { creature: string; skin: Dress }>('GET', `/life/home/${image}`),
   moment: async (tick: number): Promise<Bytes> => bytes((await ask<Sent<Whole>>('GET', `/life/moments/${tick}`)).state),
-  creatures: () => ask<Beasts>('GET', '/creatures'),
+  creatures: async (): Promise<Beasts> => {
+    const all = await ask<Beasts>('GET', '/creatures');
+    return { ...all, creatures: all.creatures.map((b) => ({ ...b, genes: planned(b.genes) })) }; // some are older than body plans
+  },
   bear: (n: Newborn) => ask<Beast>('POST', '/creatures', n),
   /** Has creatures written for some words, or for a change to one of the person's, which Claude is shown. */
   describe: (text: string, creature?: { id: string; genes: Genes; skin: string }) => ask<{ id: string }>('POST', '/creatures/words', { text, creature }),

@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // Every word on the screens, in each language. A new language is one more entry here.
+import type { Plan } from './creatures/plan';
 import { createContext, useContext } from 'react';
 import type { Belongings, Refusal } from './api';
 import { GENES } from './drawing/catalogue';
@@ -301,6 +302,17 @@ const en = {
     first: 'Put its first skin back',
     yours: 'From your garden',
     genes: 'Its genes',
+    plan: 'Its body plan',
+    plans: {
+      backbone: ['Backbone', 'A head, a trunk held by a spine, at most two pairs of limbs, and often a tail.'],
+      jointed: ['Jointed', 'Many segments, one after the other, with a pair of legs on each.'],
+      tentacled: ['Tentacled', 'A soft body, with arms around the mouth or a shell on its back.'],
+      bell: ['Bell', 'A ring around an upright axis.'],
+      star: ['Star', 'Five arms alike around a mouth.'],
+      worm: ['Worm', 'Many segments alike, with paddles or nothing.'],
+    } as Record<Plan, [name: string, about: string]>,
+    planKept: 'Its young have the same plan. Sizes, skins and movements change at every birth; the plan hardly ever does.',
+    twoPlans: 'Their body plans differ. Each young one has the whole plan of one parent, with the skin, colours and tempo of the other.',
     grows: 'How its body grows',
     behaves: 'How it behaves',
     pondShare: 'Young that take something in from the pond',
@@ -766,6 +778,12 @@ const en = {
         'The bodies here can grow in the same way. A row of legs or spines may have a rule, a small formula that knows where each one sits: how far back, and whether it is every second one. It decides how long that one is, how thick, how high it grows, how far it leans or how much it curls. One _if_ is enough to raise the first legs as the arms of a mantis. One wave makes a sail of a row of spines, and another gives a trunk two humps.',
         'Rules begin, change and disappear from parent to child, like any gene. In our trials on some six hundred young, those with a rule could walk nearly as often as the others: a formula changes many legs at once, but together.',
       ],
+      plans: [
+        'Body plans',
+        'A whale’s fin, a bat’s wing and a human hand have the same bones, in the same order. *Richard Owen* described this in 1849, and Charles Darwin explained it ten years later: they are the limb of one ancestor, put to different uses. Such a layout, shared by a whole branch of life, is a body plan. It says what goes where: a spine or many segments, two pairs of limbs or twenty, two sides alike or a ring.',
+        'Every creature here has one. At most births it does not change, while sizes, skins and movements do. Now and then a body gains or loses a segment, or horns and feelers come and go. Very rarely, the front legs of an animal with a backbone become arms, fins or wings. *Christiane Nüsslein-Volhard* and *Eric Wieschaus* found genes that set the segments of a fly, and *Edward Lewis* found those that say what each segment carries: changing them gave him a fly with four wings.',
+        'Two creatures with the same plan are crossed part by part, neck for neck and front legs for front legs. When their plans differ, each young one has the whole plan of one parent, with the skin, colours and tempo of the other. In our trials 74% of such young could walk. When limbs were exchanged whatever they were, 42% could.',
+      ],
       ruled: 'Four creatures shaped by rules: raised arms, a sail, heavy hindquarters, and spines long and short in turn',
       reefs: [
         'Living reefs',
@@ -1117,6 +1135,17 @@ const fr: typeof en = {
     first: 'Remettre sa première peau',
     yours: 'De votre jardin',
     genes: 'Ses gènes',
+    plan: 'Son plan d’organisation',
+    plans: {
+      backbone: ['À colonne vertébrale', 'Une tête, un tronc tenu par une colonne, deux paires de membres au plus, et souvent une queue.'],
+      jointed: ['Articulé', 'Beaucoup de segments à la suite, avec une paire de pattes sur chacun.'],
+      tentacled: ['À tentacules', 'Un corps mou, avec des bras autour de la bouche ou une coquille sur le dos.'],
+      bell: ['Cloche', 'Un anneau autour d’un axe dressé.'],
+      star: ['Étoile', 'Cinq bras semblables autour d’une bouche.'],
+      worm: ['Ver', 'Beaucoup de segments semblables, avec des palettes ou rien.'],
+    },
+    planKept: 'Ses petits ont le même plan. Les tailles, les peaux et les mouvements changent à chaque naissance ; le plan, presque jamais.',
+    twoPlans: 'Leurs plans d’organisation diffèrent. Chaque petit a le plan entier d’un parent, avec la peau, les couleurs et le rythme de l’autre.',
     grows: 'Comment pousse son corps',
     behaves: 'Comment elle se comporte',
     pondShare: 'Petits qui accueillent quelque chose de la mare',
@@ -1674,6 +1703,12 @@ const fr: typeof en = {
         'Comment un doigt sait-il qu’il n’est pas un pouce ? En 1969, *Lewis Wolpert* a proposé que les cellules savent où elles se trouvent dans le corps, et que les mêmes gènes construisent alors des choses différentes à des endroits différents. Son exemple était le drapeau français : une seule règle, trois couleurs.',
         'Les corps d’ici peuvent pousser de la même façon. Une rangée de pattes ou d’épines peut avoir une règle, une petite formule qui sait où se trouve chacune : à quelle distance de l’avant, et si elle est de rang pair. Elle décide de sa longueur, de son épaisseur, de la hauteur où elle pousse, de son inclinaison ou de sa courbure. Un seul _if_ suffit pour lever les premières pattes comme les bras d’une mante. Une vague fait une voile d’une rangée d’épines, et une autre donne deux bosses à un tronc.',
         'Les règles apparaissent, changent et disparaissent d’une génération à l’autre, comme tout gène. Dans nos essais, sur quelque six cents petits, ceux qui avaient une règle savaient marcher presque aussi souvent que les autres : une formule change beaucoup de pattes à la fois, mais ensemble.',
+      ],
+      plans: [
+        'Les plans d’organisation',
+        'La nageoire d’une baleine, l’aile d’une chauve-souris et la main humaine ont les mêmes os, dans le même ordre. *Richard Owen* l’a décrit en 1849, et Charles Darwin l’a expliqué dix ans plus tard : c’est le membre d’un même ancêtre, qui sert à autre chose. Une telle disposition, commune à toute une branche du vivant, est un plan d’organisation. Il dit ce qui va où : une colonne ou beaucoup de segments, deux paires de membres ou vingt, deux côtés semblables ou un anneau.',
+        'Chaque créature a ici le sien. À la plupart des naissances il ne change pas, alors que les tailles, les peaux et les mouvements changent. De temps en temps, un corps gagne ou perd un segment, ou des cornes et des antennes apparaissent et disparaissent. Très rarement, les pattes avant d’un animal à colonne deviennent des bras, des nageoires ou des ailes. *Christiane Nüsslein-Volhard* et *Eric Wieschaus* ont trouvé des gènes qui règlent les segments d’une mouche, et *Edward Lewis* ceux qui disent ce que porte chaque segment : en les changeant, il a obtenu une mouche à quatre ailes.',
+        'Deux créatures de même plan se croisent partie par partie, cou pour cou et pattes avant pour pattes avant. Quand leurs plans diffèrent, chaque petit a le plan entier d’un parent, avec la peau, les couleurs et le rythme de l’autre. Dans nos essais, 74 % de ces petits savaient marcher. Quand les membres s’échangeaient quels qu’ils soient, 42 % y arrivaient.',
       ],
       ruled: 'Quatre créatures façonnées par des règles : des bras levés, une voile, un arrière-train puissant, et des épines tour à tour longues et courtes',
       reefs: [

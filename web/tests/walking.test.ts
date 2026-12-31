@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest';
 import { ShaderLib } from 'three';
 import { PUPILS, drawn } from '../src/creatures/drawn';
 import { chance } from '../src/creatures/exact';
-import { PLANS } from '../src/creatures/founders';
+import { FIRST } from '../src/creatures/founders';
 import born from '../src/creatures/founders.json';
 import { type Creature, mate, mutate } from '../src/creatures/genes';
 import { type Body, grow } from '../src/creatures/growth';
@@ -121,7 +121,7 @@ describe('heads and mouths', () => {
   });
 
   test('are inherited, and change within what a mouth can be', () => {
-    const [a, b] = [PLANS.antler!, PLANS.stalker!];
+    const [a, b] = [FIRST.antler!, FIRST.stalker!];
     const c = chance(5);
     let changed = 0;
     for (let i = 0; i < 60; i++) {

@@ -56,6 +56,7 @@ function Beach({ creature, young, wear }: At) {
 
   const all = useMemo(() => (home ? everyone(home, t) : []), [home, t]);
   const litter = young && 'of' in young ? young : null;
+  const mixed = !!litter && new Set(litter.of.flatMap((key) => all.find((k) => k.key === key)?.genes.plan ?? [])).size > 1;
   const [share, setShare] = useLeft<Share>('young from the pond', 'few');
   const symbionts = useSymbionts(!!litter);
   const [bred, breeding] = useBrood(home, litter, symbionts, t);
@@ -210,7 +211,7 @@ function Beach({ creature, young, wear }: At) {
             </button>
           </p>
         ) : (
-          world && !card && !unheard && <p role="status">{waited ? (six.length ? say.learning : say.writing) : breeding ? say.breeding : crossing ? say.crossing(crossing.name) : wearing ? say.wearing(called(wearing, t)) : young ? say.chooseYoung : list.length ? say.choose : say.nobody}</p>
+          world && !card && !unheard && <p role="status">{waited ? (six.length ? say.learning : say.writing) : breeding ? say.breeding : crossing ? say.crossing(crossing.name) : wearing ? say.wearing(called(wearing, t)) : young ? `${mixed ? `${say.twoPlans} ` : ''}${say.chooseYoung}` : list.length ? say.choose : say.nobody}</p>
         )}
         <div className="names" role="group" aria-label={say.creatures}>
           {learning.map((k) => (
@@ -362,6 +363,12 @@ function CreatureCard({ kind, photos, wardrobe, instead, dressing, onDressing, o
   const minds = behaviours(kind.genes.mind);
   const genes = (
     <>
+      <details>
+        <summary>{say.plan}</summary>
+        <h4>{say.plans[kind.genes.plan][0]}</h4>
+        <p>{say.plans[kind.genes.plan][1]}</p>
+        <p>{say.planKept}</p>
+      </details>
       {rules.length > 0 && (
         <details>
           <summary>{say.grows}</summary>
