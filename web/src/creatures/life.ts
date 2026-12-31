@@ -14,6 +14,7 @@ const GLIDE = 0.08; // the same along the belly of a snake, whose scales catch o
 const CALM = 0.4;
 const FIRM = 90; // how hard one with a sense of balance is turned back up, a second and a second, for each radian
 const STILL = 14; // and how hard its falling is stopped, a second
+const BEARS = 0.03; // of its weight, carried by what counts as a foot
 const KNOCKED = 40; // metres above any ground
 const WAKING = 1.2; // seconds in which the muscles come to their full strength
 
@@ -24,6 +25,32 @@ const TOUCHES = 0.035; // metres from the ground at which a foot is on it
 const BESIDE = 0.3; // metres over which a slope is felt
 
 export type Level = [x: number, z: number];
+
+/** How far the point [0, 0] is from the smallest shape without a dent that holds all of these. */
+export function outside(points: readonly Level[]): number {
+  let least = Infinity;
+  let [left, right] = [false, false];
+  let around = points.length > 2;
+  for (const [i, p] of points.entries()) {
+    least = Math.min(least, Math.sqrt(p[0] * p[0] + p[1] * p[1]));
+    for (const q of points.slice(i + 1)) {
+      const [x, z] = [q[0] - p[0], q[1] - p[1]];
+      const t = Math.min(1, Math.max(0, -(p[0] * x + p[1] * z) / (x * x + z * z + 1e-12)));
+      least = Math.min(least, Math.sqrt((p[0] + x * t) ** 2 + (p[1] + z * t) ** 2));
+    }
+  }
+  // it is outside if all of them are on one side of a line through it and one of them
+  for (const p of points) {
+    [left, right] = [false, false];
+    for (const q of points) {
+      const side = p[0] * q[1] - p[1] * q[0];
+      if (side > 1e-9) left = true;
+      if (side < -1e-9) right = true;
+    }
+    if (!left || !right) around = false;
+  }
+  return around ? 0 : least;
+}
 
 export class Life {
   readonly at: Float64Array;
@@ -41,6 +68,11 @@ export class Life {
   private parts: number;
   /** Which direction of its middle ring is up when it is born: right, up or along; and whether that way or the other. */
   private stands: { axis: number; way: number };
+
+  /** What each ring has carried since `weigh` was called: how much, and where that was from the middle of its weight, along
+   * the way it faces and across it. */
+  private borne: Float64Array | null = null;
+  private middling = { x: 0, z: 0, facing: [1, 0] as Level };
 
   /** How it stood when it was set down: each point from the middle, its height over the ground, and which way it faced. */
   private stood: { from: Float64Array; facing: Level };
@@ -78,6 +110,10 @@ export class Life {
 
   step(): void {
     if (!this.body.afloat && this.ground !== LEVEL) this.feel();
+    if (this.borne) {
+      const [x, , z] = this.weight();
+      this.middling = { x, z, facing: this.facing() };
+    }
     for (let i = 0; i < this.parts; i++) this.part(STEP / this.parts);
     this.calm();
     if (this.body.balance > 0) this.right();
@@ -86,19 +122,14 @@ export class Life {
   /** One with a sense of balance keeps its back up. It is turned about the middle of its weight, and by what it takes to
    * stop falling and no more: any other way, its feet would push it along without a muscle. */
   private right(): void {
-    const { at, speed, light, up, body } = this;
+    const { at, speed, up, body } = this;
     const now = this.upward();
     const [x, y, z] = now;
     const [fx, fy, fz] = [0, 1, 2].map((k) => (now[k]! - up[k]!) / STEP) as [number, number, number];
     this.up = now;
     const [firm, still] = [FIRM * body.balance, STILL * body.balance];
     const [ax, ay, az] = [(-z * firm - (y * fz - z * fy) * still) * STEP, -(z * fx - x * fz) * still * STEP, (x * firm - (x * fy - y * fx) * still) * STEP];
-    let [mx, my, mz, whole] = [0, 0, 0, 0];
-    for (let i = 0; i < at.length; i += 3) {
-      const m = 1 / light[i / 3]!;
-      [mx, my, mz, whole] = [mx + at[i]! * m, my + at[i + 1]! * m, mz + at[i + 2]! * m, whole + m];
-    }
-    [mx, my, mz] = [mx / whole, my / whole, mz / whole];
+    const [mx, my, mz] = this.weight();
     for (let i = 0; i < at.length; i += 3) {
       const [px, py, pz] = [at[i]! - mx, at[i + 1]! - my, at[i + 2]! - mz];
       speed[i] = speed[i]! + ay * pz - az * py;
@@ -201,13 +232,22 @@ export class Life {
 
   /** The ground holds what presses on it, and lets slide what is pushed harder than it presses. */
   private hold(): void {
-    const { at, was, under, body } = this;
+    const { at, was, under, body, borne, light, middling } = this;
     for (let i = 0; i < at.length; i += 3) {
       const [gx, gz] = [under[i + 1]!, under[i + 2]!];
       const up = 1 / Math.sqrt(1 + gx * gx + gz * gz);
       const sole = 0.012 + 0.25 * Math.min(body.rings[(i / 12) | 0]!.h, 0.05);
       const deep = (under[i]! + gx * at[i]! + gz * at[i + 2]! - at[i + 1]!) * up + sole;
       if (deep <= 0) continue;
+      if (borne) {
+        const much = deep / light[i / 3]!;
+        const [dx, dz] = [at[i]! - middling.x, at[i + 2]! - middling.z];
+        const [fx, fz] = middling.facing;
+        const ring = Math.floor(i / 12) * 3;
+        borne[ring]! += much;
+        borne[ring + 1]! += much * (dx * fx + dz * fz);
+        borne[ring + 2]! += much * (dz * fx - dx * fz);
+      }
       const [nx, nz] = [-gx * up, -gz * up];
       at[i]! += nx * deep;
       at[i + 1]! += up * deep;
@@ -279,6 +319,35 @@ export class Life {
         speed[c + i + 2]! += z;
       }
     }
+  }
+
+  /** The middle of its weight. */
+  private weight(): [number, number, number] {
+    const { at, light } = this;
+    let [x, y, z, whole] = [0, 0, 0, 0];
+    for (let i = 0; i < at.length; i += 3) {
+      const m = 1 / light[i / 3]!;
+      [x, y, z, whole] = [x + at[i]! * m, y + at[i + 1]! * m, z + at[i + 2]! * m, whole + m];
+    }
+    return [x / whole, y / whole, z / whole];
+  }
+
+  /** Watch from now on what its feet carry. */
+  weigh(): void {
+    this.borne = new Float64Array(this.body.rings.length * 3);
+  }
+
+  /** How far outside its feet the middle of its weight has been, in metres: 0 for one that stands by itself, on however
+   * many. A sense of balance would hold up any other as well, by magic. Each foot counts where it was on average, so that a
+   * stride is judged as a whole: to walk is to fall and to catch oneself. */
+  toppling(): number {
+    const { borne } = this;
+    if (!borne) return 0;
+    let whole = 0;
+    for (let i = 0; i < borne.length; i += 3) whole += borne[i]!;
+    const feet: Level[] = [];
+    for (let i = 0; i < borne.length; i += 3) if (borne[i]! > BEARS * whole) feet.push([borne[i + 1]! / borne[i]!, borne[i + 2]! / borne[i]!]);
+    return outside(feet);
   }
 
   /** Whether a ring is on the ground. */

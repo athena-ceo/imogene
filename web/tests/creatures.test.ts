@@ -6,7 +6,7 @@ import { flesh, Pose } from '../src/creatures/flesh';
 import born from '../src/creatures/founders.json';
 import { count, type Creature, mate, mutate, random, unlike, written, type Genes, genesOf, same } from '../src/creatures/genes';
 import { type Body, grow } from '../src/creatures/growth';
-import { Life } from '../src/creatures/life';
+import { Life, outside } from '../src/creatures/life';
 import { conceive, serve } from '../src/creatures/nursery';
 import { type Mover, steer, tempo } from '../src/creatures/steer';
 import { ahead, gaze, trial } from '../src/creatures/trial';
@@ -122,6 +122,28 @@ test('a child asked for can move, and is not its parent again', () => {
   const { creature } = serve({ kind: 'child', parents: [parent], seed: 12, much: 0.5, skins: 20 });
   expect(unlike(parent, creature)).toBeGreaterThan(0.5);
   expect(trial(creature).able).toBeGreaterThan(0);
+});
+
+describe('weight over feet', () => {
+  test('a middle is inside its feet, or so far outside', () => {
+    expect(outside([[1, 1], [1, -1], [-1, 1], [-1, -1]])).toBe(0);
+    expect(outside([[1, 1], [1, -1], [3, 0]])).toBeCloseTo(1, 9);
+    expect(outside([[0, 1], [0, -1]])).toBeCloseTo(0, 9); // two feet, side by side under it
+    expect(outside([[0.4, 1], [0.4, -1]])).toBeCloseTo(0.4, 9);
+    expect(outside([[3, 4]])).toBeCloseTo(5, 9);
+    expect(outside([])).toBe(Infinity);
+  });
+  test.each(land)('$name stands by itself', ({ creature }) => expect(trial(creature).able).toBeGreaterThan(0));
+  test.each(['Antler', 'Prowler', 'Tusker'])('%s without its front legs falls on its face, however good its sense of balance', (name) => {
+    const k = structuredClone(founders.find((f) => f.name === name)!.creature);
+    k.balance = 1;
+    k.trunk.limbs.splice(k.trunk.limbs.findIndex((l) => l.kind === 'leg'), 1);
+    const life = new Life(grow(k));
+    life.weigh();
+    for (let i = 0; i < 300; i++) life.step();
+    expect(life.toppling()).toBeGreaterThan(0.06 * life.body.size);
+    expect(trial(k).able).toBe(0);
+  });
 });
 
 describe('on the ground', () => {

@@ -14,6 +14,9 @@
     74% of them can walk, against 42% before. Young of one plan walk as often as before.
   - The first creatures grow exactly as they did. A creature's card tells its plan, creatures made from words come with one, and the guide has a section.
   - Life on every island begins again (migration 0027), as animals branch off in another way; the land and the menagerie stay.
+- **On land, weight sits over the feet** (Harley: « this guy cannot balance, he would fall over on his face »). A sense of balance could hold up a body
+  that would fall. The trial of each young one now follows what every foot carries, and refuses those whose middle of weight is outside their feet
+  (`Life.toppling`). Two legs are enough when the body balances over them. All the first creatures pass. The guide says so.
 - A creature with more single limbs than one can carry no longer makes the page wait for ever: the last ones are left out.
 - **One warm pond for images, bodies and minds** (Harley: « design it and then we will build it for the whole shebang », and « yes » to its mock-up on
   31 December). Three sorts of symbionts float in it: patterns, body shapes and behaviours, and each says which it is.

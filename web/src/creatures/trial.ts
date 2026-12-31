@@ -7,11 +7,12 @@ import { type Level, Life, STEP } from './life';
 
 /** `way` is where it goes in a second, seen from its own body: forwards, backwards, or like a crab. */
 /** `grace` is 1 for one who sets its feet down where they stay, with its back level and its head still, and less for one who scrambles. */
-export type Ability = { able: number; grace: number; far: number; way: Level; fault?: 'slow' | 'large' | 'restless' | 'broken' | 'torn' | 'shaking' | 'rolling' | 'blind' | 'still' };
+export type Ability = { able: number; grace: number; far: number; way: Level; fault?: 'slow' | 'large' | 'restless' | 'broken' | 'torn' | 'shaking' | 'rolling' | 'toppling' | 'blind' | 'still' };
 const NONE: Ability = { able: 0, grace: 0, far: 0, way: [1, 0] };
 const POINTS = 720;
 const OPEN = 40; // metres above the ground, where a swimmer cannot push on it
 const STEADY = 0.75; // how upright one who walks has to stay, from 1: what tumbles along goes fast, and nowhere it wants
+const TOPPLES = 0.06; // of its size, outside its feet, at which the middle of its weight would pull it over
 const AHEAD = 0.5; // how nearly one who walks has to go where its eyes are, from 1: straight at it
 const CREEPS = 0.05; // what only sinks or settles goes nowhere
 const BRISK = 3; // times its own size in ten seconds: going faster than this is hardly better
@@ -56,6 +57,7 @@ export function trial(k: Creature, seconds = 9, least = 0): Ability {
   const manner = body.afloat ? null : new Manner(life);
   for (let i = 0; i <= all; i++) {
     life.step();
+    if (i === settled && !body.afloat) life.weigh();
     if (i >= settled) manner?.watch();
     if (i < settled || (i - settled) % mark) continue;
     const c = [...life.centre()];
@@ -78,6 +80,7 @@ export function trial(k: Creature, seconds = 9, least = 0): Ability {
   }
   const far = Math.sqrt((last[0]! - from[0]!) ** 2 + (last[1]! - from[1]!) ** 2 + (last[2]! - from[2]!) ** 2);
   const straight = far / (path + 1e-6);
+  if (life.toppling() > TOPPLES * body.size) return { ...NONE, fault: 'toppling' };
   if (path / body.size > 16) return { ...NONE, fault: 'shaking' };
   const span = (all - settled) * STEP;
   const seen = look ? ahead(way, look) : 1;
