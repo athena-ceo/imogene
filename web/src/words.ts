@@ -8,6 +8,7 @@ import type { Reason } from './ecosystem/census';
 import type { Doing } from './ecosystem/near/living';
 import type { Stage, Step } from './journey/stages';
 import type { Act, WayNames } from './menu/acts';
+import { ALL_FIRST, FIRST_ONES } from './creatures/tally';
 import type { Calling } from './creatures/calling';
 import type { Kind as Rooted } from './rooted/first';
 import type { Habit } from './rooted/genome';
@@ -151,7 +152,7 @@ const en = {
     /** What there will be, while someone has nothing of their own there. */
     waiting: {
       images: 'Grow one from chance or a photo',
-      creatures: 'Nineteen are waiting for a skin',
+      creatures: `${ALL_FIRST} are waiting for a skin`,
       island: 'It can take the shape of an image',
       life: 'Your creatures can live and evolve there',
       album: 'Portraits of your creatures will hang here',
@@ -744,7 +745,7 @@ const en = {
         back: ['Come back to your garden', 'Your garden holds every lineage you have guided. Touch any of its generations to go on from there.'],
       },
       creatures: {
-        meet: ['Meet them', '*Creatures*, in the menu, starts with thirty-two of them: nineteen on the beach of your island, and thirteen under the sea. *Under the sea* takes you there, *On the seabed* to the seaweeds and corals, and *On the beach* brings you back. On land, some have a spine and four legs or two, some have many legs, and one slithers. Eleven are inspired by real prehistoric animals. Thirteen at most are out at once: choose any other by its name and it comes.'],
+        meet: ['Meet them', `*Creatures*, in the menu, starts with ${ALL_FIRST} of them: ${FIRST_ONES.land} on the beach of your island, and ${FIRST_ONES.sea} under the sea. *Under the sea* takes you there, *On the seabed* to the seaweeds and corals, and *On the beach* brings you back. On land, some have a spine and four legs or two, some have many legs, and one slithers. Eleven are inspired by real prehistoric animals. Thirteen at most are out at once: choose any other by its name and it comes.`],
         young: ['Breed them', 'Touch a creature, then *Breed*. *See its young* shows six, each a little different. *Cross with another…* mixes two creatures. Keep the young you like, and breed from them in turn. On the seabed it goes faster: touch a young one and it takes its parent’s place. Some are born with a rule for their body: *How its body grows*, under *Inside*, says in plain words what it does to their legs, their spines or their trunk.'],
         words: ['Describe them', '', '*Describe a creature*, and Claude writes the genes, the skin and the name of six that suggest it. Each one learns to walk, then comes ashore; if one never manages, you are told. What they learned is remembered. *Say what should change*, under *Change* on any creature, gives six of its relatives, changed as you say.'],
         dress: ['Change their skin', '*Its skin*, under *Change*, offers every image you have kept, your photos as they are, and some of Imogene’s own. To grow a skin out of a photo, *Make one from a photo*, keep the image you like, then *Place* it on a creature.'],
@@ -1052,7 +1053,7 @@ const fr: typeof en = {
     stages: { images: 'Images', creatures: 'Créatures', island: 'Île', life: 'Vie', album: 'Album' },
     waiting: {
       images: 'Faites-en pousser une, du hasard ou d’une photo',
-      creatures: 'Dix-neuf d’entre elles attendent une peau',
+      creatures: `${ALL_FIRST} créatures attendent une peau`,
       island: 'Elle peut prendre la forme d’une image',
       life: 'Vos créatures peuvent y vivre et y évoluer',
       album: 'Les portraits de vos créatures y prendront place',
@@ -1731,7 +1732,7 @@ const fr: typeof en = {
         back: ['Retrouver votre jardin', 'Votre jardin réunit toutes les lignées que vous avez guidées. Touchez l’une de leurs générations pour repartir de là.'],
       },
       creatures: {
-        meet: ['Faites leur connaissance', '*Créatures*, dans le menu, en compte trente-deux au départ : dix-neuf sur la plage de votre île, et treize sous la mer. *Sous la mer* vous y emmène, *Au fond de la mer* vous montre les algues et les coraux, et *Sur la plage* vous ramène. À terre, certaines ont une colonne vertébrale et quatre pattes ou deux, d’autres des pattes par dizaines, et l’une d’elles rampe. Onze s’inspirent de vrais animaux préhistoriques. Treize au plus sortent à la fois : choisissez une autre par son nom et elle arrive.'],
+        meet: ['Faites leur connaissance', `*Créatures*, dans le menu, en compte ${ALL_FIRST} au départ : ${FIRST_ONES.land} sur la plage de votre île, et ${FIRST_ONES.sea} sous la mer. *Sous la mer* vous y emmène, *Au fond de la mer* vous montre les algues et les coraux, et *Sur la plage* vous ramène. À terre, certaines ont une colonne vertébrale et quatre pattes ou deux, d’autres des pattes par dizaines, et l’une d’elles rampe. Onze s’inspirent de vrais animaux préhistoriques. Treize au plus sortent à la fois : choisissez une autre par son nom et elle arrive.`],
         young: ['Faites-les se reproduire', 'Touchez une créature, puis *Croiser*. *Voir ses petits* en montre six, chacun un peu différent. *Croiser avec une autre…* mêle deux créatures. Gardez les petits qui vous plaisent, et repartez d’eux. Au fond de la mer, cela va plus vite : touchez un petit et il prend la place de son parent. Certains naissent avec une règle pour leur corps : *Comment pousse son corps*, sous *Dedans*, dit avec des mots simples ce qu’elle fait de leurs pattes, de leurs épines ou de leur tronc.'],
         words: ['Décrivez-les', '', '*Décrire une créature* : Claude écrit les gènes, la peau et le nom de six créatures qui l’évoquent. Chacune apprend à marcher, puis arrive sur la plage ; si l’une n’y arrive jamais, on vous le dit. Ce qu’elles ont appris est retenu. *Dire ce qui doit changer*, sous *Changer* pour n’importe quelle créature, donne six de ses parentes, changées comme vous le dites.'],
         dress: ['Changez leur peau', '*Sa peau*, sous *Changer*, propose toutes les images que vous avez gardées, vos photos telles quelles, et quelques-unes d’Imogene. Pour faire pousser une peau à partir d’une photo, choisissez *En faire une à partir d’une photo*, gardez l’image qui vous plaît, puis *Placer* la met sur une créature.'],

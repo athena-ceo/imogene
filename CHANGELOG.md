@@ -38,6 +38,8 @@
     their tentacles together », « and they propel with their heads »). The jet and these habits are built in; evolution sets rhythm and strength.
   - Which way a creature goes is now measured from where it faces at each moment, and no longer from where it faced at first. Land animals move as before.
   - The guide has a section on life in the sea, with its sources.
+- The home page says how many creatures wait for a skin: 32, and not the nineteen there were before those of the sea. The number is now in one place
+  (`web/src/creatures/tally.ts`), for the guide as well, and a test counts them.
 - « Go and see one » always leads to one of the family. When much had been lived in a moment, nobody knew yet where they were, and the button did nothing.
 
 ### 2026-12-31

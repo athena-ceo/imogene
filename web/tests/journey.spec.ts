@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // The way from a first image to an island of one's own: where Imogene opens, its menu, and what a kept image could become.
+import { ALL_FIRST } from '../src/creatures/tally';
 import type { Page } from '@playwright/test';
 import { act, acts, back, bud, called, expect, keeper, menu, noSideways, part, test, way, words } from './watched';
 
@@ -85,7 +86,7 @@ test('the way grows with what one makes, one step after the other', async ({ pag
   await keeper(page, 'Low tide');
   await page.goto('/');
   await expect(bud(page, 'Images')).toContainText('1 image kept');
-  await expect(bud(page, 'Creatures')).toContainText('Nineteen are waiting for a skin');
+  await expect(bud(page, 'Creatures')).toContainText(`${ALL_FIRST} are waiting for a skin`);
 
   await step(page, 'Dress a creature in an image').click();
   await expect(offers(page).getByRole('button')).toHaveCount(2);

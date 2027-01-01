@@ -11,6 +11,7 @@ import { conceive, serve } from '../src/creatures/nursery';
 import { read } from '../src/creatures/spoken';
 import type { Obstacle } from '../src/world/land';
 import { type Mover, steer, tempo } from '../src/creatures/steer';
+import { ALL_FIRST, FIRST_ONES } from '../src/creatures/tally';
 import { ahead, gaze, trial } from '../src/creatures/trial';
 
 const founders = born as unknown as { name: string; creature: Creature }[];
@@ -21,6 +22,11 @@ const many = (n: number, seed = 3): Creature[] => {
 };
 const land = founders.filter(({ creature }) => !atSea(creature));
 const asleep = (b: Body): Body => ({ ...b, springs: { ...b.springs, beat: new Float64Array(b.springs.beat.length) } });
+
+test('the home page and the guide say how many there are at first', () => {
+  expect(FIRST_ONES.land).toBe(land.length);
+  expect(ALL_FIRST).toBe(founders.length);
+});
 
 test('its own sine is right', () => {
   for (let x = -20; x < 20; x += 0.013) expect(sin(x)).toBeCloseTo(Math.sin(x), 8);
