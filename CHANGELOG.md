@@ -6,6 +6,8 @@
 
 ### 2027-01-01
 
+- In the flower, the keyboard stays on the petal where it is when the page changes size. It went back to the heart, so that *Enter* could choose
+  the heart instead of bringing the petal there (`web/src/screens/Flower.tsx`). The test of a reef and a ruin pauses life before it looks at one.
 - **Creatures of the air** (Harley: « yes, just the bumblebee needed fixing for now », to the samples). Eight first creatures fly: after a gull, a
   *Pteranodon*, a bat, *Microraptor*, *Meganeura*, a butterfly, a bumblebee, and a jellyfish that no sea ever had (`web/src/creatures/flyers.ts`).
   - Only the air on their wings lifts them: each ring of a wing is pushed by the air it meets (`Life.air`). Evolution found how each one beats, with two

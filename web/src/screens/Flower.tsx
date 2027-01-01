@@ -112,11 +112,15 @@ export function Flower({ name, images, photos, shape, heart, way, family, as, ch
     joined.current = way === 'tree' ? [...spots.keys()].flatMap((c) => kin.parents(c).map((p): [string, string] => [c, p])) : [];
     drift.aim(spots, { x: size.width / 2, y: size.height / 2 }, way === 'tree' ? null : heart);
   };
+  const led = useRef('');
   useLayoutEffect(() => {
     if (aim !== NOWHERE) send(aim);
-    // the keyboard follows the heart, unless it is somewhere else in the page
+    // the keyboard follows the heart when there is another, unless it is somewhere else in the page; a new size alone leaves it on its petal
     const held = document.activeElement;
-    if (heart && (!held || held === document.body || ref.current!.contains(held))) ref.current!.querySelector<HTMLElement>('.heart .look')?.focus({ preventScroll: true });
+    const to = `${heart} ${way}`;
+    const comes = led.current !== to;
+    led.current = to;
+    if (heart && (!held || held === document.body || (comes && ref.current!.contains(held)))) ref.current!.querySelector<HTMLElement>('.heart .look')?.focus({ preventScroll: true });
   }, [aim]); // eslint-disable-line
 
   useEffect(() => {

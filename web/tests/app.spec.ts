@@ -337,6 +337,24 @@ test('the flower turns under a drag, which chooses nothing and closes nothing', 
   await expect(page.locator('.heart')).toHaveCount(0);
 });
 
+test('the keyboard stays on a petal when the flower takes another size', async ({ page }) => {
+  await begin(page);
+  await words(page, 'Look closer at image 5').click();
+  await expect(heart(page, 5)).toBeFocused();
+  await calm(page);
+  const petal = words(page, 'Look closer at image 6');
+  await petal.focus();
+  const { width, height } = page.viewportSize()!;
+  const where = (): Promise<string | null> => page.locator('.heart').getAttribute('style');
+  const before = await where();
+  await page.setViewportSize({ width, height: height - 60 });
+  await expect.poll(where).not.toBe(before);
+  await calm(page);
+  await expect(petal).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(heart(page, 6)).toBeFocused();
+});
+
 test('touching the heart chooses it, and touching it again takes that back', async ({ page }) => {
   await begin(page);
   await words(page, 'Look closer at image 5').dblclick(); // the second click must not choose what the first one opened

@@ -293,9 +293,9 @@ test('one visits a reef and a ruin, and reads how each has lived', async ({ page
     await expect(fold).toBeVisible();
     if ((await fold.getAttribute('aria-expanded')) === 'false') await fold.click();
   };
+  await words(footer, 'Pause').click(); // or the one that is seen could die at that very moment
   await words(footer, 'See a reef').click();
   await expect(fold).toBeVisible();
-  await words(footer, 'Pause').click();
   await expect(pressed).toHaveText('See a reef'); // only what one looks at is highlighted
   await others('living');
   await unfold();
