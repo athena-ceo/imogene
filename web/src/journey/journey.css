@@ -93,4 +93,3 @@ a:is(:hover,:focus-visible) .organ,button:is(:hover,:focus-visible) .organ{trans
  }
 @media(prefers-reduced-motion:reduce){.bead{animation:none;offset-distance:50%}.home .way,.become .organ,.homed .organ,.litter button{animation:none!important}}
 @media(max-width:1300px) and (min-width:861px){.become h3{position:absolute;clip-path:inset(50%)}}
-.free{display:block;margin-top:8px;text-align:center;font:400 16px/1.2 'Alegreya Sans',sans-serif;color:var(--mist)}.onward:has(.free){text-align:center}.onward .free{margin-top:2px;color:inherit}

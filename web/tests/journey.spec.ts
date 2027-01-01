@@ -5,7 +5,7 @@ import type { Page } from '@playwright/test';
 import { act, acts, back, bud, called, expect, keeper, menu, noSideways, part, test, way, words } from './watched';
 
 const onPhone = (): boolean => test.info().project.name === 'phone';
-const step = (page: Page, name: string | RegExp) => page.getByRole('main').getByRole('link', { name, exact: true });
+const step = (page: Page, name: string) => page.getByRole('main').getByRole('link', { name, exact: true });
 const offers = (page: Page) => page.getByRole('region', { name: 'What could it become?' });
 
 /** Nothing of the menu, nor what leads onward, hides what is at the end of a page. */
@@ -19,18 +19,18 @@ async function endSeen(page: Page, last: ReturnType<Page['locator']>): Promise<v
 
 test('a newcomer sees the whole way, and every part of it opens', async ({ page }) => {
   await page.goto('/');
-  await expect(step(page, /^Grow your first image/)).toBeInViewport({ ratio: 1 });
+  await expect(step(page, 'Grow your first image')).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole('main').getByRole('region')).toHaveCount(5);
   for (const name of ['Images', 'Creatures', 'Island', 'Life', 'Album']) await expect(bud(page, name).getByRole('link').first()).toBeVisible();
   await expect(way(page)).toHaveCount(0); // the page is the way itself
   await noSideways(page);
-  await step(page, /^Grow your first image/).click();
+  await step(page, 'Grow your first image').click();
   await expect(page).toHaveURL(/new$/);
   await expect(way(page).getByRole('link')).toHaveText(['Images', 'Creatures', 'Island', 'Life', 'Album']);
   await expect(part(page, 'Images')).toHaveAttribute('aria-current', 'page');
   await noSideways(page);
   await page.getByRole('link', { name: 'Imogene', exact: true }).click();
-  await expect(step(page, /^Grow your first image/)).toBeVisible();
+  await expect(step(page, 'Grow your first image')).toBeVisible();
 });
 
 test('whoever has just arrived is told what Imogene is, until an image is theirs', async ({ page }) => {

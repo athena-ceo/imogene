@@ -48,15 +48,10 @@ export function Home() {
   const to = opens(journey, account);
   const { at, tall, narrow } = spots(width, height, STAGES.indexOf(step.on));
   const back = home && lows.length ? strand(at, lows, tall, narrow) : null;
-  const free = !account && step.say === 'images' && <small className="free">{say.free}</small>;
   const onward = (
-    <>
-      <Link className={narrow ? 'go onward' : 'go'} to={step.to}>
-        {say.next[step.say]}
-        {narrow && free}
-      </Link>
-      {!narrow && free}
-    </>
+    <Link className={narrow ? 'go onward' : 'go'} to={step.to}>
+      {say.next[step.say]}
+    </Link>
   );
   return (
     <main className={narrow ? 'home narrowed' : 'home'} ref={ref}>

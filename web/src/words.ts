@@ -157,7 +157,6 @@ const en = {
     forGood: 'This can’t be undone.',
   },
   journey: {
-    free: 'No account needed',
     path: 'From an image to a living island',
     stages: { images: 'Images', creatures: 'Creatures', island: 'Island', life: 'Life', album: 'Album' } as Record<Stage, string>,
     /** What there will be, while someone has nothing of their own there. */
@@ -1171,7 +1170,6 @@ const fr: typeof en = {
     forGood: 'C’est définitif.',
   },
   journey: {
-    free: 'Sans créer de compte',
     path: 'D’une image à une île vivante',
     stages: { images: 'Images', creatures: 'Créatures', island: 'Île', life: 'Vie', album: 'Album' },
     waiting: {

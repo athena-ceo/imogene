@@ -27,7 +27,7 @@ const number = (page: Page, chart: string, row: string) => page.getByRole('regio
 
 test('one plays, comes to what needs a garden, and opens one with everything in it', async ({ page, refusals }) => {
   await page.goto('/');
-  await everySize(page, () => expect(page.getByText('No account needed')).toBeVisible());
+  await everySize(page, () => expect(page.getByRole('link', { name: 'Grow your first image', exact: true })).toBeVisible());
   await page.getByRole('link', { name: 'Grow your first image' }).click();
   await expect(cells(page)).toHaveCount(12);
 

@@ -6,6 +6,7 @@
 
 ### 2027-01-01
 
+- The opening page no longer says « No account needed » (Harley).
 - In the flower, the keyboard stays on the petal where it is when the page changes size. It went back to the heart, so that *Enter* could choose
   the heart instead of bringing the petal there (`web/src/screens/Flower.tsx`). The test of a reef and a ruin pauses life before it looks at one.
 - **Creatures of the air** (Harley: « yes, just the bumblebee needed fixing for now », to the samples). Eight first creatures fly: after a gull, a
