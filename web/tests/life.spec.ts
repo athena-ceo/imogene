@@ -309,6 +309,7 @@ test('one visits a reef and a ruin, and reads how each has lived', async ({ page
   await expect.poll(() => page.evaluate(() => living.view.reef)).not.toBe(seen);
   // the last one that lives leads to no other, but to what is left of them
   await others('ruins');
+  await expect(footer.locator('.acts button', { hasText: 'See a ruin' })).toBeAttached(); // the page knows, though on a phone the card covers it
   await act(page, 'Family', 'Another reef');
   await called(page, 'A ruin');
   await expect(card).toContainText(/\d+% of its skeleton still stands/);
