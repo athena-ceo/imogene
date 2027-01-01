@@ -259,7 +259,7 @@ async function pictured(page: Page, many: number): Promise<void> {
 
 test('one reads what Imogene is and how to use it, then begins', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('link', { name: 'Guide' }).click();
+  await page.getByRole('link', { name: 'What is Imogene?' }).click();
   await expect(page).toHaveURL(/about$/);
   await expect(page.locator('main h2')).toHaveText(['Images are bred, not drawn', 'An image becomes a skin', 'Creatures have young', 'The island takes shape', 'Then the island comes alive', 'Change a gene, change the image']);
   await pictured(page, 5);

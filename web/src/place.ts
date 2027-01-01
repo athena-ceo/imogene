@@ -32,8 +32,8 @@ export type Place =
   | { screen: 'playground' }
   | { screen: 'people' }
   | { screen: 'about' }
-  | { screen: 'guide' }
-  | { screen: 'ideas' }
+  | { screen: 'guide'; at?: string } // the part it opens at
+  | { screen: 'ideas'; at?: string }
   | { screen: 'data' }
   | { screen: 'password'; code: string };
 
@@ -90,7 +90,8 @@ export function write(p: Place): string {
   if (p.screen === 'data') return `${BASE}your-data`;
   if (p.screen === 'genes') return `${BASE}genes${p.gene ? `/${encodeURIComponent(p.gene)}` : ''}`;
   if (p.screen === 'pond') return `${BASE}pond${p.symbiont ? `?${new URLSearchParams({ symbiont: p.symbiont })}` : ''}`;
-  if (p.screen === 'playground' || p.screen === 'people' || p.screen === 'about' || p.screen === 'guide' || p.screen === 'ideas') return `${BASE}${p.screen}`;
+  if (p.screen === 'guide' || p.screen === 'ideas') return `${BASE}${p.screen}${p.at ? `#${p.at}` : ''}`;
+  if (p.screen === 'playground' || p.screen === 'people' || p.screen === 'about') return `${BASE}${p.screen}`;
   if (p.screen === 'keep') return `${BASE}keep/${p.image}`;
   if (p.screen === 'garden') return `${BASE}garden${p.kept ? '/kept' : ''}`;
   const query = new URLSearchParams();

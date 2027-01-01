@@ -21,7 +21,7 @@ const stack = (door: 'open' | 'closed' | 'beta', server: number, web: number) =>
 
 export default defineConfig({
   ...base,
-  testMatch: ['menu.spec.ts', 'app.spec.ts', 'journey.spec.ts', 'people.spec.ts', 'play.spec.ts', 'moving.spec.ts', 'beta.spec.ts', 'garden-island.spec.ts', 'menagerie.spec.ts', 'album.spec.ts', 'life.spec.ts', 'return.spec.ts', 'way.spec.ts', 'pond.spec.ts'],
+  testMatch: ['menu.spec.ts', 'app.spec.ts', 'journey.spec.ts', 'people.spec.ts', 'play.spec.ts', 'moving.spec.ts', 'beta.spec.ts', 'garden-island.spec.ts', 'menagerie.spec.ts', 'album.spec.ts', 'life.spec.ts', 'return.spec.ts', 'way.spec.ts', 'pond.spec.ts', 'help.spec.ts'],
   timeout: 120_000,
   retries: tiles ? 0 : 1, // life there goes its own way each time: one that fails by chance is tried again, and told as « flaky »
   expect: { timeout: PATIENCE },

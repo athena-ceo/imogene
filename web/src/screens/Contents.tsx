@@ -1,7 +1,6 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // What a long page holds: beside it where there is room, and elsewhere a bar that stays at the top and opens.
 import { type RefObject, useEffect, useRef, useState } from 'react';
-import { useReturning } from '../trail';
 import { useWords } from '../words';
 
 type Part = { id: string; title: string };
@@ -14,7 +13,6 @@ export function Contents({ page }: { page: RefObject<HTMLElement | null> }) {
   const [parts, setParts] = useState<Part[]>([]);
   const [at, setAt] = useState(0);
   const [open, setOpen] = useState(false);
-  const returning = useReturning();
   const headings = (): HTMLElement[] => [...page.current!.querySelectorAll<HTMLElement>('h2[id]')];
 
   // not before the page is there, which comes after its contents
@@ -31,9 +29,6 @@ export function Contents({ page }: { page: RefObject<HTMLElement | null> }) {
     addEventListener('resize', look, { signal: stop.signal });
     return () => stop.abort();
   }, []);
-  useEffect(() => {
-    if (location.hash && !returning) document.getElementById(location.hash.slice(1))?.scrollIntoView();
-  }, []); // eslint-disable-line
   useEffect(() => {
     if (!open) return;
     const stop = new AbortController();

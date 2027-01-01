@@ -6,6 +6,10 @@
 
 ### 2027-01-01
 
+- **A « ? » at the top of every page** (Harley: « button icons on all the pages that go to the appropriate section of the Guide /
+  Ideas (or pops up the section for a quick read) »), in place of the word « Guide ». It pops up what the guide says of that page,
+  in the guide's own words, with links to the ideas behind it and to the whole guide, which open at the right part
+  (`web/src/Help.tsx`).
 - **« Ideas behind it » has a table of contents** (Harley: « very good but long »), which says which part one is reading: beside
   the text where there is room, and elsewhere in a bar that stays at the top and opens. Each part has an address of its own that
   can be shared, and a page of the guide that one comes back to is found as it was left (`web/src/screens/Contents.tsx`).

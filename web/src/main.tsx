@@ -8,6 +8,7 @@ import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { type Me, Refusal, api } from './api';
 import { Link, MeContext } from './pieces';
+import { Help } from './Help';
 import { Path } from './journey/Path';
 import { MineProvider } from './journey/mine';
 import { go, invitation, usePlace } from './place';
@@ -89,7 +90,7 @@ function App() {
         {me?.admitted && place.screen !== 'home' && <Path place={place} />}
         <div className="ends">
           {me?.admin && place.screen !== 'people' && <Link to={{ screen: 'people' }}>{t.people}</Link>}
-          {me?.admitted && !['about', 'guide', 'ideas'].includes(place.screen) && <Link to={{ screen: 'about' }}>{t.guide.link}</Link>}
+          {me?.admitted && <Help key={place.screen} screen={place.screen} />}
           {me?.admitted && !me.email && !['garden', 'island', 'life', 'menagerie', 'descent', 'portrait', 'album', 'return'].includes(place.screen) && <Link to={{ screen: 'garden', kept: false }}>{t.signIn}</Link>}
           <div className="tongues" role="group" aria-label={t.language}>
             {(Object.keys(TONGUES) as Language[]).map((l) => (

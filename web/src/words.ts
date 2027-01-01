@@ -711,7 +711,8 @@ const en = {
     starts: 'Branches start',
   } as Record<string, string>,
   guide: {
-    link: 'Guide',
+    ask: 'Guide to this page',
+    whole: 'Open the whole guide',
     whatIs: 'What is Imogene?',
     pages: { about: 'What it is', guide: 'How to use it', ideas: 'Ideas behind it' },
     title: 'Everything here evolves, and you steer it',
@@ -1697,7 +1698,8 @@ const fr: typeof en = {
     starts: 'Départs',
   },
   guide: {
-    link: 'Guide',
+    ask: 'Guide de cette page',
+    whole: 'Ouvrir tout le guide',
     whatIs: 'Qu’est-ce qu’Imogene ?',
     pages: { about: 'Ce que c’est', guide: 'Comment s’en servir', ideas: 'Les idées derrière' },
     title: 'Ici, tout évolue, et c’est vous qui guidez',

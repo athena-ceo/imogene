@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // What Imogene is, for everyone, and how to use it. Every image is really evolved: `child` was bred from `flower` and `maze`.
 // The pictures of `story` were taken in Imogene, where a creature wears that child and an island has its form.
-import { type CSSProperties, Fragment, type ReactNode, useRef, useState } from 'react';
+import { type CSSProperties, Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
 import { flower } from '../arrange';
 import type { Tree } from '../drawing/plan';
 import { type Branch, branches } from '../formula';
@@ -9,8 +9,10 @@ import { membrane, outline } from '../membrane';
 import { Icon } from '../menu/Menu';
 import { ACTS } from '../menu/acts';
 import { Formula } from '../Explained';
+import { type Idea, type Part, type Step, Told, stepsOf } from '../Help';
+import { useReturning } from '../trail';
 import { Link, Picture, SAMPLE, useMe, useSize } from '../pieces';
-import { type Words, useWords } from '../words';
+import { useWords } from '../words';
 import { Contents } from './Contents';
 import { Example } from './Mind';
 import { Letter } from './Pond';
@@ -65,6 +67,10 @@ function Page({ at, opening, long, children }: { at: (typeof PAGES)[number]; ope
   const page = useRef<HTMLElement>(null);
   const t = useWords();
   const { me } = useMe();
+  const returning = useReturning();
+  useEffect(() => {
+    if (location.hash && !returning) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+  }, []); // eslint-disable-line
   const main = (
     <main className="about" ref={page}>
       {children}
@@ -168,10 +174,6 @@ export function About() {
   );
 }
 
-type Steps = Words['guide']['steps'];
-type Part = keyof Steps;
-type Step = { [P in Part]: keyof Steps[P] }[Part];
-
 export function Guide() {
   const t = useWords();
   const { me } = useMe();
@@ -269,12 +271,11 @@ export function Guide() {
       {parts.map((part) => (
         <section className="part" id={part} key={part}>
           <h2>{t.guide.parts[part]}</h2>
-          {(Object.entries(t.guide.steps[part]) as [Step, string[]][]).filter(([, [, text]]) => text || me?.words).map(([key, [title, text, withWords]]) => (
+          {stepsOf(part, t, me).map(({ key, title, text }) => (
             <section className="step" key={key}>
               <div>
                 <h3>{title}</h3>
-                {/* between asterisks: what is written on a button */}
-                <p>{((me?.words && withWords) || text!).split('*').map((part, i) => (i % 2 ? <b key={i}>{part}</b> : part))}</p>
+                <Told text={text} />
               </div>
               <figure aria-hidden="true">{figures[key]}</figure>
             </section>
@@ -425,15 +426,13 @@ function Reading({ books }: { books: Book[] }) {
 }
 
 /** What a part of the page is called, which is also where its contents lead. */
-function Title({ of }: { of: Parted }) {
+function Title({ of }: { of: Idea }) {
   return (
     <h2 id={of} tabIndex={-1}>
       {useWords().guide.ideas[of][0]}
     </h2>
   );
 }
-type Parted = { [K in keyof Words['guide']['ideas']]: Words['guide']['ideas'][K] extends string[] ? K : never }[keyof Words['guide']['ideas']];
-
 export function Ideas() {
   const { ideas } = useWords().guide;
   return (

@@ -73,6 +73,7 @@ a:is(:hover,:focus-visible) .organ,button:is(:hover,:focus-visible) .organ{trans
 .card{top:92px;max-height:calc(100dvh - 118px)}#root:has(.ashore) .card{top:26px;max-height:calc(100dvh - 52px)}
 
 @media(max-width:1000px) and (min-width:861px){header{padding:12px 24px 4px;gap:14px}.ends{gap:14px}.path a{font-size:17px;gap:8px}.leg+.leg::before{width:12px;margin:0 5px}}
+@media(min-width:861px){header{min-height:68px}} /* as high with the way through Imogene as without, so that nothing at its end moves */
 @media(max-width:1200px){.way b{font-size:25px}.way span:not(.organ){font-size:16px}}
 @media(max-width:860px){
  .two{grid-template-columns:minmax(0,1fr);padding:14px 20px 30px;gap:24px}.homed{width:min(72vw,40vh)}.litter{width:min(100%,46vh)}
