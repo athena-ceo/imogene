@@ -27,9 +27,13 @@ async function offers(page: Page): Promise<Offer[]> {
   const folded = words(menu(page), 'Unfold the menu');
   if (await folded.isVisible()) await folded.click();
   const found: Offer[] = [];
-  for (const name of await menu(page).locator('.acts-of > span').allTextContents()) {
-    const opens = (await acts(page, name).getAttribute('aria-expanded')) !== null;
-    if (opens) await act(page, name);
+  // by their place, as « Keep » becomes « Let go » as soon as the page knows that it is kept
+  const all = menu(page).locator('.acts-of > span > *');
+  for (let k = 0; k < (await all.count()); k++) {
+    const name = (await all.nth(k).textContent())!;
+    const open = await all.nth(k).getAttribute('aria-expanded');
+    const opens = open !== null;
+    if (open === 'false') await all.nth(k).click();
     const ways = opens ? await menu(page).locator('.ways-of > *').allTextContents() : [];
     found.push([name === 'Let go' ? 'Keep' : name, ...ways.filter((w) => w !== HERE)]);
   }

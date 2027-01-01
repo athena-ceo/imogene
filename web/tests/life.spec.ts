@@ -140,6 +140,22 @@ test('an animal is kept in the menagerie, with where it comes from', async ({ pa
   expect(its.every((c: { skin: { image?: string } }) => c.skin.image)).toBe(true);
 });
 
+test('one goes to see a family even where it is not known yet where they are', async ({ page }) => {
+  await keeper(page);
+  await open(page);
+  await words(who(page), 'Put them ashore').click();
+  await lives(page, 600);
+  await page.evaluate(() => void (living.pace.above = 0));
+  await families(page).and(page.locator(':enabled')).first().click();
+  const see = words(page, 'Go and see one');
+  await expect(see).toBeVisible();
+  await see.evaluate((button: HTMLButtonElement) => {
+    (living.chronicle as unknown as { sights: Map<number, unknown> }).sights.clear(); // as when much was lived in a moment
+    button.click();
+  });
+  await expect(menu(page)).toBeVisible();
+});
+
 test('the mind of an animal opens beside it, and says what each part of it does', async ({ page }) => {
   await keeper(page);
   await open(page);

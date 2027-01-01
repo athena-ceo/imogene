@@ -55,7 +55,7 @@ export class Living {
   readonly chronicle: Chronicle;
   private settlers = new Map<number, Settler>();
   private visit: Visit | null = null;
-  private coming: { visit: Visit | null; who: number | null; spot: { x: number; y: number } | null } | null = null;
+  private coming: { visit: Visit | null; who: number | null; spot: { x: number; y: number } | null; line: number | null } | null = null;
   private asked = 0; // times one has asked to be somewhere: only the last counts
   private at: number;
   private worker = new LifeWorker();
@@ -163,11 +163,11 @@ export class Living {
     });
   }
 
-  /** Be there at a step: beside someone, or at a place. */
-  async come(tick: number, who: number | null, spot: { x: number; y: number } | null, far = 16): Promise<void> {
+  /** Be there at a step: beside someone, at a place, or beside one of a family. */
+  async come(tick: number, who: number | null, spot: { x: number; y: number } | null, far = 16, line: number | null = null): Promise<void> {
     const wanted = Math.max(1, Math.min(this.chronicle.now - 3, Math.floor(tick)));
     const asked = ++this.asked;
-    const coming = (this.coming = { visit: null as Visit | null, who, spot });
+    const coming = (this.coming = { visit: null as Visit | null, who, spot, line });
     if (!this.visit) this.at = wanted;
     if (spot) {
       this.view.followed = this.view.reef = null;
@@ -185,11 +185,11 @@ export class Living {
 
   private arrive(): void {
     if (!this.coming?.visit?.arrive(() => performance.now(), 9)) return;
-    const { who, spot, visit } = this.coming;
+    const { who, spot, line, visit } = this.coming;
     this.visit = visit;
     this.coming = null;
     const near = spot && [...visit.seen.values()].map((s) => ({ s, d: Math.hypot(s.x - spot.x, s.y - spot.y) })).filter(({ d }) => d < 7).sort((a, b) => a.d - b.d)[0]?.s;
-    const found = (who !== null && visit.seen.get(who)) || near;
+    const found = (who !== null && visit.seen.get(who)) || (line !== null && [...visit.seen.values()].find((s) => s.animal.line === line && s.fallen < 0)) || near;
     this.playing = true;
     if (found && this.view.reef === null) this.follow(found.animal.id);
     this.look();
@@ -261,7 +261,8 @@ export class Living {
       const next = ids.find((id) => id > (this.view.followed ?? 0)) ?? ids[0];
       return void (next && this.follow(next));
     }
-    for (let k = 0; all && k < all.all.length; k += 5) if (all.all[k + 4] === line) return void this.come(all.tick, all.all[k]!, { x: all.all[k + 1]!, y: all.all[k + 2]! });
+    for (let k = 0; all && k < all.all.length; k += 5) if (all.all[k + 4] === line) return void this.come(all.tick, all.all[k]!, { x: all.all[k + 1]!, y: all.all[k + 2]! }, undefined, line);
+    void this.come(this.at, null, null, undefined, line); // where they are isn't known yet: it will be once one is there
   };
   play = (): void => {
     this.playing = !this.playing;
