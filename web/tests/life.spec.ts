@@ -4,17 +4,11 @@ import type { Page } from '@playwright/test';
 import type { Living, Look } from '../src/ecosystem/near/living';
 import type { View } from '../src/ecosystem/near/view';
 import type { Visit } from '../src/ecosystem/near/visit';
-import { act, acts, called, expect, keeper, menu, noSideways, part, test, words } from './watched';
+import { act, acts, called, expect, families, keeper, meet, menu, noSideways, part, test, words } from './watched';
 
 declare const living: Pick<Living, 'chronicle' | 'pace' | 'tick' | 'follow' | 'move'> & { view: View; visit: Visit | null };
 
 const who = (page: Page) => page.getByRole('dialog');
-const families = (page: Page) => page.getByRole('group', { name: 'Families' }).getByRole('button');
-/** Down to one of the first family there still is. */
-const meet = async (page: Page): Promise<void> => {
-  await families(page).and(page.locator(':enabled')).first().click();
-  await words(page, 'Go and see one').click();
-};
 const open = async (page: Page, path = '/garden/island/life'): Promise<void> => {
   await page.goto(path);
   await expect(page.locator('.sea canvas')).toBeVisible();

@@ -51,6 +51,15 @@ export const called = (page: Page, name: string | RegExp) =>
     .poll(() => menu(page).locator('.who-is :is(input.name, strong)').evaluateAll(([it]) => (it instanceof HTMLInputElement ? it.value : (it?.textContent ?? ''))))
     .toMatch(typeof name === 'string' ? new RegExp(`^${name}$`) : name);
 
+/** The families that live on an island. */
+export const families = (page: Page) => page.getByRole('group', { name: 'Families' }).getByRole('button');
+/** Down to one of the largest family, as the last of a small one may die at that very moment. */
+export async function meet(page: Page): Promise<void> {
+  const many = await families(page).evaluateAll((all) => all.map((b) => Number(/\d+$/.exec(b.textContent ?? '')?.[0] ?? 0)));
+  await families(page).nth(many.indexOf(Math.max(...many))).click();
+  await words(page, 'Go and see one').click();
+}
+
 /** Whoever has just come in is where Imogene opens, and is greeted in their garden. */
 export async function greeted(page: Page, name: string): Promise<void> {
   await bud(page, 'Images').getByRole('link').first().click();

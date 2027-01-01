@@ -5,7 +5,7 @@ import type { Living } from '../src/ecosystem/near/living';
 import type { Visit } from '../src/ecosystem/near/visit';
 import { ACTS, OFFERS, type Act, type Sort } from '../src/menu/acts';
 import type { Words } from '../src/words';
-import { act, acts, called, expect, keeper, menu, noSideways, test, words } from './watched';
+import { act, acts, called, expect, keeper, meet, menu, noSideways, test, words } from './watched';
 
 declare const living: Pick<Living, 'chronicle' | 'pace'> & { visit: Visit | null };
 
@@ -107,8 +107,7 @@ test('a creature offers the same everywhere, on the island too', async ({ page }
       await page.evaluate(() => void (living.pace.above = 4000));
       await page.waitForFunction(() => living.chronicle.now > 600);
       await page.evaluate(() => void (living.pace.above = 1));
-      await page.getByRole('group', { name: 'Families' }).getByRole('button').and(page.locator(':enabled')).first().click();
-      await words(page, 'Go and see one').click();
+      await meet(page);
     },
   });
 });
