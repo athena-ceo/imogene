@@ -26,7 +26,7 @@ export function head(body: Body): Head {
   if (limb) {
     mine.reverse();
     for (let r = rings[mine.at(-1)!]!.on; rings[r]!.limb; r = rings[r]!.before < 0 ? rings[r]!.on : rings[r]!.before) neck.push(r);
-  } else mine = mine.slice(0, Math.max(2, Math.ceil(mine.length * 0.3)));
+  } else mine = (body.under ? mine.reverse() : mine).slice(0, Math.max(2, Math.ceil(mine.length * 0.3)));
   const [first, second] = [middle(body, mine[0]!), middle(body, mine[1]!)];
   const { w, h } = rings[mine[0]!]!;
   const way = first.clone().sub(second).normalize();

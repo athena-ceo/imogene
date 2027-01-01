@@ -34,6 +34,7 @@ export function haunt(land: Land): Spot {
 export class Shore implements Place {
   readonly island: Island;
   readonly far = 900;
+  readonly room = 1;
   readonly facing: number;
   readonly home: THREE.Vector3;
 

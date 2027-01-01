@@ -5,7 +5,7 @@ import { Refusal, api } from '../api';
 import { pictureOf, pictured } from '../creatures/faces';
 import { type Rows, sitters } from '../creatures/family';
 import { frameOf } from '../creatures/frame';
-import { type Home, type Kind, gather, nursery, relatives, remember, whole } from '../creatures/home';
+import { type Home, type Kind, elementOf, gather, nursery, relatives, remember, whole } from '../creatures/home';
 import type { Sitter } from '../creatures/portraits';
 import type { Sitting } from '../creatures/sitting';
 import { useMine } from '../journey/mine';
@@ -146,14 +146,15 @@ function useSitting(home: Home | null, those: Kind[]): { sitting: Sitting | null
     let gone = false;
     let opened: Sitting | undefined;
     void (async () => {
-      const [{ Sitting }, { shore }, ...bodies] = await Promise.all([
+      const [{ Sitting }, { shore }, { waters }, ...bodies] = await Promise.all([
         import('../creatures/sitting'),
         import('../creatures/shore'),
+        import('../creatures/waters'),
         ...those.map((k) => nursery().ask({ kind: 'flesh', creature: whole(k, home.wardrobe) })),
       ]);
       const born = new Map(those.map((k, i) => [k.key, { key: k.key, born: bodies[i]!, skin: k.skin }]));
       if (gone) return;
-      const made = (opened = await Sitting.open(stage.current!, shore(home.beach), [...new Set(those.map((k) => k.skin))], () => gone || setTimes((n) => n + 1)));
+      const made = (opened = await Sitting.open(stage.current!, elementOf(those[0]!) === 'sea' ? waters : shore(home.beach), [...new Set(those.map((k) => k.skin))], () => gone || setTimes((n) => n + 1)));
       for (const k of those) {
         if (gone) break;
         const url = pictureOf(k) ?? (await made.face(born.get(k.key)!));

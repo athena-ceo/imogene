@@ -16,6 +16,8 @@ export type Place = {
   /** Which way someone looks who comes from the sea, in radians: 0 is north. */
   facing: number;
   far: number;
+  /** How much more room its creatures take than on the beach. */
+  room: number;
   obstacles: readonly Obstacle[];
   ground: Ground;
   dry: (x: number, z: number) => boolean;

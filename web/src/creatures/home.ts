@@ -7,7 +7,7 @@ import { LANGUAGES, type Words } from '../words';
 import { type Each, type Wearable, dress, gather as grown, grownWild } from '../world/garden';
 import type { Seedling } from '../world/terrain';
 import { call, callings } from './calling';
-import { type Creature, type Genes, genesOf, same } from './genes';
+import { type Creature, type Genes, atSea, genesOf, same } from './genes';
 import { type Cloth, cloth } from './garden';
 import Hand from './hand.worker?worker';
 import { family, line } from './family';
@@ -16,6 +16,9 @@ import { SKINS } from './wardrobe';
 
 /** A creature on the screen. Its key is its name in the address. `beast` is what the server knows of it, if it does. */
 export type Kind = { key: string; name: string; /** What makes it different from the others that were written with it. */ line?: string; /** What it took in from the warm pond. */ took?: string; genes: Genes; skin: Cloth; first: Cloth; beast?: Beast; founder?: string; parents: string[] };
+/** Where creatures live. Those of one cannot come to the other, nor have young with them. */
+export type Element = 'land' | 'sea';
+export const elementOf = (k: Pick<Kind, 'genes'>): Element => (atSea(k.genes) ? 'sea' : 'land');
 export type Founder = { name: string; creature: Creature };
 /** Everything to wear: Imogene's own, the garden's, then what creatures still wear though it left the garden. */
 export type Wardrobe = { all: Cloth[]; offered: number };
@@ -50,7 +53,7 @@ export async function gather(): Promise<Home> {
     beasts: creatures,
     photos: island.photos,
     beach: { land: island.land, worn: dress(island, island.land, grownWild(island, island.land)) },
-    founders: (founders.default as unknown as Founder[]).filter((f) => !f.creature.afloat), // land comes first
+    founders: founders.default as unknown as Founder[],
     wardrobe: { all: [...own, ...garden, ...others], offered: own.length + garden.length },
   };
 }

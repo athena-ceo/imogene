@@ -7,7 +7,7 @@ What every part has:
 - radius, 0.035 to 0.6, 0.15 if left out: its half thickness at the start
 - taper, 0.05 to 1.1, 0.4 if left out: how thick its end is, against its start
 - bulge, -0.4 to 1.1, 0.2 if left out: how much thicker, or thinner, its middle is
-- flat, 0.22 to 1.8, 1 if left out: its height against its width: a fin, an ear or a petal is 0.25, a sail 1.8
+- flat, 0.22 to 4.5, 1 if left out: its height against its width: a fin, an ear or a petal is 0.25, a sail 1.8
 - ribs, 0 to 14, 0 if left out: how many rings go round it
 - ribbing, 0 to 0.3, 0 if left out: how deep these are
 - curl, -14 to 14, 0 if left out: how far it bends up from start to end, in radians; negative bends down; 11 winds a shell

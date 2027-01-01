@@ -6,13 +6,13 @@ import { PUPILS, drawn } from '../src/creatures/drawn';
 import { chance } from '../src/creatures/exact';
 import { FIRST } from '../src/creatures/founders';
 import born from '../src/creatures/founders.json';
-import { type Creature, mate, mutate } from '../src/creatures/genes';
+import { type Creature, atSea, mate, mutate } from '../src/creatures/genes';
 import { type Body, grow } from '../src/creatures/growth';
 import { Life } from '../src/creatures/life';
 import { head } from '../src/creatures/mouth';
 import { trial } from '../src/creatures/trial';
 
-const land = (born as unknown as { name: string; creature: Creature }[]).filter(({ creature }) => !creature.afloat);
+const land = (born as unknown as { name: string; creature: Creature }[]).filter(({ creature }) => !atSea(creature));
 const walkers = land.map((f) => ({ ...f, body: grow(f.creature) })).filter(({ body }) => body.feet.length);
 const spined = land.filter(({ creature }) => creature.balance > 0);
 const slither = land.find((f) => f.name === 'Slither')!.creature;

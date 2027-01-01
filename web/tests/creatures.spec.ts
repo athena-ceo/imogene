@@ -93,7 +93,7 @@ test('no skin covers the eyes of any of the first creatures', async ({ page }) =
   const hidden = await page.evaluate(async () => {
     const from = (name: string) => import(/* @vite-ignore */ `/src/${name}`);
     const [{ serve }, founders] = await Promise.all(['creatures/nursery.ts', 'creatures/founders.json'].map(from));
-    const land = founders.default.filter((f: { creature: { afloat: boolean } }) => !f.creature.afloat);
+    const land = founders.default.filter((f: { creature: { afloat: boolean; bed?: boolean } }) => !f.creature.afloat && !f.creature.bed);
     const found: string[] = [];
     for (const skin of ['Blue cells', 'Overlapping scales', 'flower', 'photo']) {
       await window.world.show(land.map((f: { name: string; creature: object }) => ({ key: f.name, born: serve({ kind: 'flesh', creature: f.creature }), skin: window.skins[skin], many: 1 })), false);

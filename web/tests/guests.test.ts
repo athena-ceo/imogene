@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest';
 import type { Symbiont } from '../src/api';
 import { chance } from '../src/creatures/exact';
 import born from '../src/creatures/founders.json';
-import { type Creature, genesOf, make, mate } from '../src/creatures/genes';
+import { type Creature, atSea, genesOf, make, mate } from '../src/creatures/genes';
 import { behaviours, crested, type Guest, hosting, lineOf, lives, travels } from '../src/creatures/guests';
 import { grow } from '../src/creatures/growth';
 import { conceive } from '../src/creatures/nursery';
@@ -20,7 +20,7 @@ import { country, three } from './somewhere';
 
 const founders = born as unknown as { name: string; creature: Creature }[];
 const called = (name: string): Creature => founders.find((f) => f.name === name)!.creature;
-const land = founders.map((f) => f.creature).filter((c) => !c.afloat);
+const land = founders.map((f) => f.creature).filter((c) => !atSea(c as Pick<Creature, 'afloat' | 'bed'>));
 const HUMPS: Thought = ['add', 0.4, ['mul', 1.2, ['wave', ['mul', 'along', 3]]]];
 const ENDS: Thought = ['max', ['less', 1.6, ['mul', 'along', 1.6]], ['mul', 'along', 1.7]];
 const CALM: Thought = ['if', ['>', 'danger', 0.1], 'hurt', 'tired'];

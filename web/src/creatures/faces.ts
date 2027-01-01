@@ -2,7 +2,7 @@
 // Small pictures of what someone has, taken where it lives: creatures in their skins, and their island from the air. Each is
 // taken once for as long as the page is open.
 import { useEffect, useMemo, useState } from 'react';
-import { type Beach, type Home, type Kind, nursery, whole } from './home';
+import { type Beach, type Element, type Home, type Kind, elementOf, nursery, whole } from './home';
 
 const taken = new Map<string, string>(); // by who it is and what it wears, which is all that ever changes
 export const faceOf = (k: { key: string; skin: { id: string } }): string => `${k.key} ${k.skin.id}`;
@@ -26,11 +26,14 @@ function take(home: Home, kinds: Kind[], land: boolean, there: () => void, gone:
     .then(async () => {
       if (gone.aborted) return;
       // named in full, as vite.config.ts looks for it where there is no graphics card
-      const [{ portraits, LAND }, { shore }] = await Promise.all([import('../creatures/portraits'), import('./shore')]);
+      const [{ portraits, LAND }, { shore }, { waters }] = await Promise.all([import('../creatures/portraits'), import('./shore'), import('./waters')]);
       // another screen may have had some taken meanwhile
-      const sitters = await Promise.all(missing().map(async (k) => ({ key: faceOf(k), born: await nursery().ask({ kind: 'flesh', creature: whole(k, home.wardrobe) }), skin: k.skin })));
+      const sitters = await Promise.all(missing().map(async (k) => ({ key: faceOf(k), lives: elementOf(k), born: await nursery().ask({ kind: 'flesh', creature: whole(k, home.wardrobe) }), skin: k.skin })));
       if (gone.aborted || (!sitters.length && !unseen())) return;
-      await portraits(shore(home.beach), sitters, (key, url) => (taken.set(key === LAND ? landOf(home.beach) : key, url), there()), gone, unseen());
+      const found = (key: string, url: string): void => (taken.set(key === LAND ? landOf(home.beach) : key, url), there());
+      const of = (e: Element): typeof sitters => sitters.filter((s) => s.lives === e);
+      if (of('land').length || unseen()) await portraits(shore(home.beach), of('land'), found, gone, unseen());
+      if (of('sea').length) await portraits(waters, of('sea'), found, gone);
     })
     .catch((e: unknown) => console.error(e)); // every screen can be read without them
 }

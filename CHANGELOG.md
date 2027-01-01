@@ -4,6 +4,21 @@
 
 ## [Unreleased]
 
+### 2027-01-01
+
+- **Creatures of the sea** (Harley: « good enough, add it », to the third version of the samples). Thirteen first creatures live under the sea, on all six
+  body plans: fish in a shoal, a shark, a ray, a long-necked reptile, a crab, a squid, an octopus, a nautilus, two jellyfish, a feather star, a starfish
+  and a worm. They take the place of four older swimmers that no page showed.
+  - The menagerie has two places, « On the beach » and « Under the sea » (`web/src/creatures/waters.ts`), and their portraits are taken under water.
+    They are bred, dressed and crossed with each other. They can't go to live on the island, have no young with land animals, and Claude doesn't write
+    them yet: the menu says so.
+  - In water a body keeps its back up and doesn't spin, a jellyfish sinks when it rests, and the seabed is solid (`Life.float`). A body whose joints fold
+    over is refused, and one that sways, spins or swings its head counts for less: the first version was judged by distance only, and evolution cheated.
+  - Squids, octopuses and nautiluses go by jet, mantle first and arms together, and use each arm by itself when they stop (Harley: « real ones swim with
+    their tentacles together », « and they propel with their heads »). The jet and these habits are built in; evolution sets rhythm and strength.
+  - Which way a creature goes is now measured from where it faces at each moment, and no longer from where it faced at first. Land animals move as before.
+  - The guide has a section on life in the sea, with its sources.
+
 ### 2026-12-31
 
 - **One menu for everything** (Harley: « make it possible to do all operations any time you click on a creature / image / object in any context », and

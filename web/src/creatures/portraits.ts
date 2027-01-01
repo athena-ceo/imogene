@@ -24,6 +24,7 @@ export function portrait(setting: Setting, { born, skin }: Sitter): Promise<stri
   const camera = setting.eye(ANGLE);
   const a = new Animal(born.creature, born.flesh, born.way, skins, skin.id, place, [], [], place.home.toArray(), 0, 1);
   place.scene.add(a.group);
+  a.life.drive = 0; // one with many arms opens them for it
   for (let t = 0; t < SETTLING; t += 0.05) a.moment(0.05);
   const from = a.going.clone().setY(0).normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), BESIDE);
   const { center, radius } = new THREE.Box3().setFromArray([...a.life.at]).getBoundingSphere(new THREE.Sphere());

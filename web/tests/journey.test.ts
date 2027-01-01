@@ -3,6 +3,7 @@
 import { describe, expect, test } from 'vitest';
 import type { Journey } from '../src/api';
 import founders from '../src/creatures/founders.json';
+import { type Creature, atSea } from '../src/creatures/genes';
 import { BEST } from '../src/journey/Offers';
 import { STAGES, has, next, opens, stageOf } from '../src/journey/stages';
 import { spots, stem, strand } from '../src/journey/stem';
@@ -80,5 +81,5 @@ describe.each([[1440, 830], [1920, 1010], [1100, 610], [768, 950], [390, 780], [
 });
 
 test('each of the first creatures has its turn at wearing an image that is kept', () => {
-  expect([...BEST].sort()).toEqual(founders.filter((f) => !f.creature.afloat).map((f) => f.name).sort());
+  expect([...BEST].sort()).toEqual(founders.filter((f) => !atSea(f.creature as Pick<Creature, 'afloat' | 'bed'>)).map((f) => f.name).sort());
 });

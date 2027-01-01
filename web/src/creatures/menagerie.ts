@@ -84,8 +84,7 @@ export class Menagerie {
     const { place } = this;
     this.setting.know(skin);
     const [x, z] = [place.home.x + spot.x, place.home.z + spot.z];
-    const height = place.ground(x, z) + (creature.afloat ? 1.8 + (seed % 3) : 0);
-    const a = new Animal(creature, flesh, way, this.setting.skins, skin.id, place, this.animals, herd, [x, height, z], seed * 2.4, seed);
+    const a = new Animal(creature, flesh, way, this.setting.skins, skin.id, place, this.animals, herd, [x, place.ground(x, z), z], seed * 2.4, seed);
     Object.assign(a.range, range);
     a.home.set(home.x, 0, home.z).add(place.home);
     herd.push(a);
@@ -127,19 +126,26 @@ export class Menagerie {
         return;
       }
       const a = (shown.corner === undefined ? i / list.length : shown.corner / 6) * Math.PI * 2 + 0.5;
-      const far = young ? 4.6 : 3 + (i % 2) * 3.6;
+      const { room } = this.place;
+      const far = (young ? 4.6 : 3 + (i % 2) * 3.6) * room;
       const spot = { x: Math.cos(a) * far, z: Math.sin(a) * far };
       const animals: Animal[] = [];
-      for (let n = 0; n < shown.many; n++)
-        this.add(shown.born, shown.skin, { x: spot.x + (n % 3) * 1.1, z: spot.z + Math.floor(n / 3) * 1.1 }, i + 1 + n * 20, young ? { far: 1.4, low: 1.6, high: 3 } : { far: 6.5 }, young ? spot : undefined, animals);
+      for (let n = 0; n < shown.many; n++) {
+        const gap = Math.max(1.1, (animals[0]?.body.size ?? 0) * 0.9);
+        this.add(shown.born, shown.skin, { x: spot.x + (n % 3) * gap, z: spot.z + Math.floor(n / 3) * gap }, i + 1 + n * 20, young ? { far: 1.4 } : { far: 6.5 * room }, young ? spot : undefined, animals);
+      }
       this.kinds.set(shown.key, { shown, animals });
     });
+  }
+
+  private get whole(): number {
+    return WHOLE * Math.sqrt(this.place.room);
   }
 
   /** Follow the creature of a key, if it is there. */
   look(key: string | null): void {
     const a = (key !== null && this.kinds.get(key)?.animals[0]) || null;
-    if (a !== this.followed || (!a && this.near !== WHOLE)) this.follow(a);
+    if (a !== this.followed || (!a && this.near !== this.whole)) this.follow(a);
   }
 
   /** Where the one that is followed is on the screen, if it is in sight. */
@@ -175,7 +181,7 @@ export class Menagerie {
 
   follow(a: Animal | null): void {
     this.followed = a;
-    this.near = a ? Math.max(3.2, a.body.size * 1.75) : WHOLE;
+    this.near = a ? Math.max(3.2, a.body.size * 1.75) : this.whole;
     this.reaching = true;
   }
 

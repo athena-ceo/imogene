@@ -8,6 +8,7 @@ export const STEP = 1 / 60;
 /** A step is lived in parts: more of them on land, where legs need to be stiff enough to stand on. */
 const PARTS = { water: 4, land: 12 };
 const WEIGHT = 9.8;
+const SUNK = 4; // under water, most of a weight is carried
 const AIR = 0.004; // how thick it is, against water
 const GRIP = 0.9;
 const GLIDE = 0.08; // the same along the belly of a snake, whose scales catch only what they cross
@@ -15,6 +16,12 @@ const CALM = 0.4;
 const FIRM = 90; // how hard one with a sense of balance is turned back up, a second and a second, for each radian
 const STILL = 14; // and how hard its falling is stopped, a second
 const BEARS = 0.03; // of its weight, carried by what counts as a foot
+const FLOATS = 16; // the same for one that lives in water, turned up by the air it carries above its weight
+const STEADY = 7; // how hard its turning is stopped, a second: fins hold it, and nothing spins that has any
+const SINKS = 0.5; // what a bell weighs under water, against its beat
+const JET = 12; // how hard the water that leaves a body pushes it, in metres for all that it holds
+const MOST = 0.22; // of its length that flesh is asked to give, or an arm would turn inside out
+const REACH = 0.42; // radians that each length of an arm may bend, as it feels about
 const KNOCKED = 40; // metres above any ground
 const WAKING = 1.2; // seconds in which the muscles come to their full strength
 
@@ -87,6 +94,7 @@ export class Life {
   readonly at: Float64Array;
   private was: Float64Array;
   private speed: Float64Array;
+  private bent: Float64Array; // what its arms are doing, as a share of the length of each spring
   private light: Float64Array; // one over the mass
   private middle = new Float64Array(3);
   /** The ground under each point, as a plane: how high it is where the point was, and how it rises along x and z. */
@@ -106,6 +114,11 @@ export class Life {
   /** What each ring has carried since `weigh` was called: how much, and where that was from the middle of its weight, along
    * the way it faces and across it. */
   private borne: Float64Array | null = null;
+  /** How much of its strength is in its swimming, from 0 to 1. The arms of one that has many are free for other things in the rest. */
+  drive = 1;
+  private held = 0; // how much water its body holds
+  /** What its back is turned towards: straight up, unless it leans. */
+  upright: readonly [number, number, number] = [0, 1, 0];
   private middling = { x: 0, z: 0, facing: [1, 0] as Level };
 
   /** How it stood when it was set down: each point from the middle, its height over the ground, and which way it faced. */
@@ -139,20 +152,24 @@ export class Life {
     const [mx, , mz] = this.centre();
     this.stood = { from: this.at.map((v, i) => v - (i % 3 === 0 ? mx! : i % 3 === 2 ? mz! : ground(this.at[i - 1]!, this.at[i + 1]!))), facing: this.facing() };
     this.speed = new Float64Array(points.length);
+    this.bent = new Float64Array(body.springs.a.length);
     const heavy = rings.slice(0, body.living).map((r) => r.w * r.h * Math.sqrt(r.w * r.h));
     const most = Math.max(...heavy);
     this.light = Float64Array.from({ length: heavy.length * 4 }, (_, i) => 1 / Math.max(heavy[i >> 2]! / most, body.afloat ? 0.06 : 0.25));
   }
 
   step(): void {
-    if (!this.body.afloat && this.ground !== LEVEL) this.feel();
+    if (this.ground !== LEVEL) this.feel();
+    this.handle();
     if (this.borne) {
       const [x, , z] = this.weight();
       this.middling = { x, z, facing: this.facing() };
     }
     for (let i = 0; i < this.parts; i++) this.part(STEP / this.parts);
     this.calm();
-    if (this.body.balance > 0) this.right();
+    if (this.body.jets) this.jet();
+    if (this.body.afloat) this.float();
+    else if (this.body.balance > 0) this.right();
     this.carry();
   }
 
@@ -171,19 +188,85 @@ export class Life {
   /** One with a sense of balance keeps its back up. It is turned about the middle of its weight, and by what it takes to
    * stop falling and no more: any other way, its feet would push it along without a muscle. */
   private right(): void {
-    const { at, speed, up, body } = this;
+    const { up, body } = this;
     const now = this.upward();
     const [x, y, z] = now;
     const [fx, fy, fz] = [0, 1, 2].map((k) => (now[k]! - up[k]!) / STEP) as [number, number, number];
     this.up = now;
     const [firm, still] = [FIRM * body.balance, STILL * body.balance];
-    const [ax, ay, az] = [(-z * firm - (y * fz - z * fy) * still) * STEP, -(z * fx - x * fz) * still * STEP, (x * firm - (x * fy - y * fx) * still) * STEP];
+    this.turned([(-z * firm - (y * fz - z * fy) * still) * STEP, -(z * fx - x * fz) * still * STEP, (x * firm - (x * fy - y * fx) * still) * STEP]);
+  }
+
+  /** In water, too, its back stays up, and it doesn't spin: its fins stop what turning there is in the whole of it, and
+   * the air it carries brings it to where it leans. */
+  private float(): void {
+    const { at, speed, light, upright: [ux, uy, uz] } = this;
+    const [mx, my, mz] = this.weight();
+    // how fast it turns as a whole, from how each part goes round the middle and how much that weighs
+    let [l, m, n] = [0, 0, 0];
+    let [a, b, c, d, e, f] = [0, 0, 0, 0, 0, 0];
+    for (let i = 0; i < this.alive; i += 3) {
+      const w = 1 / light[i / 3]!;
+      const [x, y, z] = [at[i]! - mx, at[i + 1]! - my, at[i + 2]! - mz];
+      const [vx, vy, vz] = [speed[i]!, speed[i + 1]!, speed[i + 2]!];
+      [l, m, n] = [l + w * (y * vz - z * vy), m + w * (z * vx - x * vz), n + w * (x * vy - y * vx)];
+      [a, b, c] = [a + w * (y * y + z * z), b + w * (x * x + z * z), c + w * (x * x + y * y)];
+      [d, e, f] = [d - w * x * y, e - w * x * z, f - w * y * z];
+    }
+    const [p, q, r] = [b * c - f * f, e * f - d * c, d * f - b * e];
+    const whole = a * p + d * q + e * r + 1e-12;
+    const [ox, oy, oz] = [(p * l + q * m + r * n) / whole, (q * l + (a * c - e * e) * m + (d * e - a * f) * n) / whole, (r * l + (d * e - a * f) * m + (a * b - d * d) * n) / whole];
+    const [x, y, z] = this.upward();
+    const [still, back] = [STEADY * STEP, FLOATS * STEP];
+    this.turned([(y * uz - z * uy) * back - ox * still, (z * ux - x * uz) * back - oy * still, (x * uy - y * ux) * back - oz * still]);
+  }
+
+  /** Turned about the middle of its weight, by so many radians a second more. */
+  private turned([ax, ay, az]: readonly [number, number, number]): void {
+    const { at, speed } = this;
     const [mx, my, mz] = this.weight();
     for (let i = 0; i < this.alive; i += 3) {
       const [px, py, pz] = [at[i]! - mx, at[i + 1]! - my, at[i + 2]! - mz];
       speed[i] = speed[i]! + ay * pz - az * py;
       speed[i + 1] = speed[i + 1]! + az * px - ax * pz;
       speed[i + 2] = speed[i + 2]! + ax * py - ay * px;
+    }
+  }
+
+  /** Squids, octopuses and nautiluses fill their body with water, and squeeze it out past their arms: they shoot off the other way.
+   * The faster it leaves, the harder it pushes, so that filling up again slowly costs little of what was won. */
+  private jet(): void {
+    const { at, speed, body } = this;
+    const last = (body.trunk - 1) * 12;
+    const middle = (c: number, k: number): number => (at[c + k]! + at[c + 3 + k]! + at[c + 6 + k]! + at[c + 9 + k]!) / 4;
+    const [x, y, z] = [0, 1, 2].map((k) => middle(last, k) - middle(0, k)) as [number, number, number];
+    const across = (c: number): number => Math.sqrt((at[c]! - at[c + 6]!) ** 2 + (at[c + 1]! - at[c + 7]!) ** 2 + (at[c + 2]! - at[c + 8]!) ** 2);
+    let holds = 0;
+    for (let c = 0; c <= last; c += 12) holds += across(c) * across(c + 3);
+    const gone = this.held > 0 ? (this.held - holds) / this.held / STEP : 0;
+    this.held = holds;
+    if (gone <= 0) return;
+    const push = (JET * gone * gone * STEP) / Math.sqrt(x * x + y * y + z * z + 1e-12);
+    for (let i = 0; i < body.trunk * 12; i += 3) {
+      speed[i]! += x * push;
+      speed[i + 1]! += y * push;
+      speed[i + 2]! += z * push;
+    }
+  }
+
+  /** Its arms trail behind it, side by side, as long as it swims. When it rests, they open, and each feels about by itself:
+   * for a while one moves and another is still. */
+  private handle(): void {
+    const { bent, body, drive, time } = this;
+    const awake = Math.min(1, time / WAKING);
+    const free = awake * (1 - drive);
+    const swims = awake * drive;
+    for (const { spring, arm, along, out, side, trail } of body.arms) {
+      const own = arm * 2.399; // no two alike
+      const busy = Math.max(0, sin(time * (0.5 + 0.07 * (arm % 5)) + own)) * free * REACH;
+      const wave = time * (1.5 + 0.23 * (arm % 3)) + own * 1.7 - along * 2.4;
+      const feels = busy * (out * (sin(wave) - 0.35) + side * sin(wave * 0.77 + own));
+      bent[spring] = trail * swims + Math.max(-MOST, Math.min(MOST, feels));
     }
   }
 
@@ -239,22 +322,24 @@ export class Life {
   private part(h: number): void {
     const stiff = 1 / (h * h);
     const { at, was, speed, light, body } = this;
-    const { springs, afloat, pace } = body;
+    const { springs, afloat, pace, bed } = body;
     const n = this.alive;
     this.time += h;
-    if (!afloat) for (let i = 1; i < n; i += 3) speed[i]! -= WEIGHT * h;
-    this.water(afloat ? 1 : AIR, h);
+    const heavy = !afloat ? (bed ? SUNK : WEIGHT) : body.rises ? SINKS : 0;
+    if (heavy) for (let i = 1; i < n; i += 3) speed[i]! -= heavy * h;
+    this.water(afloat || bed ? 1 : AIR, h);
     for (let i = 0; i < n; i++) {
       was[i] = at[i]!;
       at[i]! += speed[i]! * h;
     }
     // the muscles
-    const awake = Math.min(1, this.time / WAKING);
+    const awake = Math.min(1, this.time / WAKING) * this.drive;
     this.beat += h * this.tempo;
     const angle = this.beat * pace * 6.283185307179586;
     const [c1, s1] = [cos(angle) * awake, sin(angle) * awake];
     const [c2, s2] = [cos(2 * angle) * awake, sin(2 * angle) * awake];
     const { a, b, rest, soft, beat } = springs;
+    const { bent } = this;
     const many = a.length;
     for (let k = 0; k < many; k++) {
       const m = k * 4;
@@ -266,7 +351,7 @@ export class Life {
       const y = at[j + 1]! - at[i + 1]!;
       const z = at[j + 2]! - at[i + 2]!;
       const long = Math.sqrt(x * x + y * y + z * z) + 1e-9;
-      const wanted = rest[k]! * (1 + beat[m]! * c1 + beat[m + 1]! * s1 + beat[m + 2]! * c2 + beat[m + 3]! * s2);
+      const wanted = rest[k]! * (1 + beat[m]! * c1 + beat[m + 1]! * s1 + beat[m + 2]! * c2 + beat[m + 3]! * s2 + bent[k]!);
       const pull = (long - wanted) / ((p + q + soft[k]! * stiff) * long);
       at[i] = at[i]! + x * pull * p;
       at[i + 1] = at[i + 1]! + y * pull * p;
@@ -275,7 +360,7 @@ export class Life {
       at[j + 1] = at[j + 1]! - y * pull * q;
       at[j + 2] = at[j + 2]! - z * pull * q;
     }
-    if (!afloat) this.hold();
+    if (!afloat || this.ground !== LEVEL) this.hold();
     for (let i = 0; i < n; i++) speed[i] = (at[i]! - was[i]!) / h;
   }
 
@@ -399,6 +484,34 @@ export class Life {
     return outside(feet);
   }
 
+  /** How nearly the end of its trunk away from its mouth goes first on this way, from 1: straight, to -1: the mouth does. */
+  leads(way: number[]): number {
+    const { at, body: { trunk } } = this;
+    const last = (trunk - 1) * 12;
+    const line = [0, 1, 2].map((k) => at[last + k]! + at[last + 6 + k]! - at[k]! - at[6 + k]!);
+    const long = (v: number[]): number => Math.sqrt(v.reduce((s, x) => s + x * x, 1e-12));
+    return line.reduce((s, v, k) => s + v * way[k]!, 0) / long(line) / long(way);
+  }
+
+  /** How far the ends of its arms are from the line of its body, against how long the body is. */
+  spread(): number {
+    const { at, body: { rings, trunk, arms } } = this;
+    const own = new Set(arms.map((a) => a.arm));
+    const middle = (r: number): number[] => [0, 1, 2].map((k) => (at[r * 12 + k]! + at[r * 12 + 6 + k]!) / 2);
+    const [front, back] = [middle(0), middle(trunk - 1)];
+    const way = front.map((v, k) => v - back[k]!);
+    const long = Math.sqrt(way[0]! ** 2 + way[1]! ** 2 + way[2]! ** 2) + 1e-9;
+    let [sum, many] = [0, 0];
+    for (const [r, { limb }] of rings.entries()) {
+      if (!own.has(limb) || rings[r + 1]?.limb === limb) continue;
+      const d = middle(r).map((v, k) => v - front[k]!);
+      const on = d.reduce((s, v, k) => s + v * way[k]!, 0) / long;
+      sum += Math.sqrt(Math.max(0, d[0]! ** 2 + d[1]! ** 2 + d[2]! ** 2 - on * on));
+      many++;
+    }
+    return many ? sum / many / long : 0;
+  }
+
   /** Whether a ring is on the ground. */
   down(ring: number): boolean {
     for (let i = ring * 12; i < ring * 12 + 12; i += 3) if (this.at[i + 1]! - this.ground(this.at[i]!, this.at[i + 2]!) < TOUCHES) return true;
@@ -417,8 +530,10 @@ export class Life {
   /** One direction of the middle ring of the trunk: right, up or along. */
   private across(axis: number): [number, number, number] {
     const mid = this.body.trunk >> 1;
-    const [a, b] = axis === 2 ? [mid * 12, (mid - 1) * 12] : [mid * 12 + axis * 3, mid * 12 + axis * 3 + 6];
-    const [x, y, z] = [0, 1, 2].map((k) => this.at[a + k]! - this.at[b + k]!) as [number, number, number];
+    const [a, b] = [mid * 12 + axis * 3, mid * 12 + axis * 3 + 6];
+    // from the middle of a ring to that of the next: one is wider than the other, so that no edge shows it
+    const along = (k: number): number => [0, 3, 6, 9].reduce((sum, c) => sum + this.at[mid * 12 + c + k]! - this.at[(mid - 1) * 12 + c + k]!, 0);
+    const [x, y, z] = [0, 1, 2].map((k) => (axis === 2 ? along(k) : this.at[a + k]! - this.at[b + k]!)) as [number, number, number];
     const n = Math.sqrt(x * x + y * y + z * z) + 1e-9;
     return [x / n, y / n, z / n];
   }
@@ -448,19 +563,50 @@ export class Life {
     return most;
   }
 
+  /** The three directions of a ring. */
+  private static frame(p: ArrayLike<number>, ring: number): number[] {
+    const c = ring * 12;
+    const x = [0, 1, 2].map((k) => p[c + k]! - p[c + 6 + k]!);
+    const y = [0, 1, 2].map((k) => p[c + 3 + k]! - p[c + 9 + k]!);
+    const n = Math.sqrt(x[0]! * x[0]! + x[1]! * x[1]! + x[2]! * x[2]!) + 1e-12;
+    const [a, b, d] = [x[0]! / n, x[1]! / n, x[2]! / n];
+    const slant = a * y[0]! + b * y[1]! + d * y[2]!;
+    const [e, f, g] = [y[0]! - a * slant, y[1]! - b * slant, y[2]! - d * slant];
+    const m = Math.sqrt(e * e + f * f + g * g) + 1e-12;
+    const [q, r, s] = [e / m, f / m, g / m];
+    return [a, b, d, q, r, s, b * s - d * r, d * q - a * s, a * r - b * q];
+  }
+
+  private static against(p: ArrayLike<number>, ring: number, other: number): number[] {
+    const [a, b] = [Life.frame(p, other), Life.frame(p, ring)];
+    return [0, 1, 2].flatMap((i) => [0, 1, 2].map((j) => a[i * 3]! * b[j * 3]! + a[i * 3 + 1]! * b[j * 3 + 1]! + a[i * 3 + 2]! * b[j * 3 + 2]!));
+  }
+
+  private straight: number[][] | null = null;
+  /** How straight its most bent or twisted joint is, against how it was born: 1 as it was, less than -0.3 folded over. */
+  folded(): number {
+    const { rings, points } = this.body;
+    const from = (r: number): number => (rings[r]!.before >= 0 ? rings[r]!.before : rings[r]!.on);
+    this.straight ??= rings.map((_, r) => (from(r) < 0 ? [] : Life.against(points, r, from(r))));
+    let least = 1;
+    for (const [r, was] of this.straight.entries()) if (was.length) least = Math.min(least, (Life.against(this.at, r, from(r)).reduce((n, v, i) => n + v * was[i]!, 0) - 1) / 2);
+    return least;
+  }
+
   /** A knock, and time to settle with every muscle asleep: whether it comes to rest. A body that does not would move by a
    * fault of the arithmetic and not by its own strength, and evolution would find it. */
   static restful(body: Body): boolean {
-    const life = new Life({ ...body, afloat: true, springs: { ...body.springs, beat: new Float64Array(body.springs.beat.length) } }, [0, KNOCKED, 0]);
+    const life = new Life({ ...body, afloat: true, rises: false, jets: false, arms: [], springs: { ...body.springs, beat: new Float64Array(body.springs.beat.length) } }, [0, KNOCKED, 0]);
     for (let i = 0; i < life.speed.length; i++) life.speed[i] = 0.06 * sin(i * i * 0.7 + i);
     for (let i = 0; i < 70; i++) life.step();
     return life.strain() < 0.006;
   }
 
-  /** Moved whole, on the level. For whoever looks after it, as turning is. */
-  shift(x: number, z: number): void {
+  /** Moved whole, on the level unless it swims. For whoever looks after it, as turning is. */
+  shift(x: number, z: number, y = 0): void {
     for (let i = 0; i < this.at.length; i += 3) {
       this.at[i]! += x;
+      this.at[i + 1]! += y;
       this.at[i + 2]! += z;
     }
   }

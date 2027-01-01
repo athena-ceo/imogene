@@ -31,7 +31,7 @@ test.beforeEach(async ({ page }) => {
       document.body.replaceChildren(stage);
       const land = { seed: 3 };
       const worn = Object.fromEntries(Object.entries(wild(land)).map(([place, image]) => [place, { worn: image }]));
-      window.cast = founders.default.filter((f: { creature: { afloat: boolean } }) => !f.creature.afloat).map(({ name, creature }: { name: string; creature: { skin: number } }) => ({ key: name, born: serve({ kind: 'flesh', creature }), skin: SKINS[creature.skin] }));
+      window.cast = founders.default.filter((f: { creature: { afloat: boolean; bed?: boolean } }) => !f.creature.afloat && !f.creature.bed).map(({ name, creature }: { name: string; creature: { skin: number } }) => ({ key: name, born: serve({ kind: 'flesh', creature }), skin: SKINS[creature.skin] }));
       window.sitting = await Sitting.open(stage, shore({ land, worn }), window.cast.map((s) => s.skin), () => undefined);
       window.heads = () => {
         // what a sitting keeps to itself

@@ -16,6 +16,9 @@ const TOPPLES = 0.06; // of its size, outside its feet, at which the middle of i
 const AHEAD = 0.5; // how nearly one who walks has to go where its eyes are, from 1: straight at it
 const CREEPS = 0.05; // what only sinks or settles goes nowhere
 const BRISK = 3; // times its own size in ten seconds: going faster than this is hardly better
+const FOLDS = 0.45; // how straight a joint has to stay in water, where nothing else would stop it from turning inside out
+const STREAMS = 3; // the same for one that swims with its arms apart
+const NODS = 6; // how much less able one is that swings its head about
 const HOPE = 0.7; // of what is asked, in the first moments
 const TORN = 1.1; // flesh stretched to more than twice its length
 
@@ -46,7 +49,7 @@ export function trial(k: Creature, seconds = 9, least = 0): Ability {
   if (body.points.length > POINTS * 3 || body.size > 8) return { ...NONE, fault: 'large' };
   if (!Life.restful(body)) return { ...NONE, fault: 'restless' };
   const life = new Life(body, [0, body.afloat ? OPEN : 0, 0]);
-  const look = body.afloat ? null : gaze(life); // a swimmer may go any way, as a squid does
+  const look = body.jets ? null : gaze(life); // whoever goes by jet does so away from its eyes
   const settled = Math.round(2.5 / STEP);
   const all = Math.round(seconds / STEP);
   const mark = Math.round(0.5 / STEP);
@@ -54,11 +57,12 @@ export function trial(k: Creature, seconds = 9, least = 0): Ability {
   let last: number[] = [];
   let path = 0;
   let way: Level = [0, 0];
-  const manner = body.afloat ? null : new Manner(life);
+  const manner = body.afloat ? new Drift(life) : new Manner(life);
   for (let i = 0; i <= all; i++) {
     life.step();
     if (i === settled && !body.afloat) life.weigh();
-    if (i >= settled) manner?.watch();
+    if (i >= settled) manner.watch();
+    if (body.afloat && i % 7 === 0 && life.folded() < FOLDS) return { ...NONE, fault: 'torn' };
     if (i < settled || (i - settled) % mark) continue;
     const c = [...life.centre()];
     if (!c.every((v) => Math.abs(v) < 100)) return { ...NONE, fault: 'broken' };
@@ -87,8 +91,50 @@ export function trial(k: Creature, seconds = 9, least = 0): Ability {
   const able = ((far / body.size) * 10 * (0.4 + 0.6 * straight)) / span;
   if (able < CREEPS) return { ...NONE, fault: 'still' };
   way = [way[0] / span, way[1] / span];
+  // a jet leaves past the arms, so that the other end goes first
+  const first = body.jets ? Math.max(0, life.leads([0, 1, 2].map((k) => last[k]! - from[k]!))) : 1;
   if (seen < AHEAD) return { ...NONE, way, fault: 'blind' };
-  return { able: able * seen, grace: manner?.grace() ?? 1, far, way };
+  return { able: able * seen * first, grace: manner.grace(), far, way };
+}
+
+/** How steadily one swims: its back up, and its nose where it goes. */
+class Drift {
+  private much = 0;
+  private many = 0;
+  private was: Level;
+  private held: number[] | null;
+  constructor(private life: Life) {
+    this.was = life.facing();
+    this.held = this.head();
+  }
+
+  watch(): void {
+    const { life, was } = this;
+    const [x, y, z] = life.upward();
+    const now = life.facing();
+    // a bell may turn about its own line without anyone seeing it
+    const yaw = life.body.rises ? 0 : Math.abs(now[0] * was[1] - now[1] * was[0]) / STEP;
+    this.much += Math.acos(Math.min(1, Math.max(-1, x * life.upright[0] + y * life.upright[1] + z * life.upright[2]))) * 3 + yaw * 0.6;
+    if (this.held) this.much += (Math.hypot(...this.head()!.map((v, k) => v - this.held![k]!)) / life.body.size) * NODS;
+    if (life.body.arms.length) this.much += life.spread() * STREAMS;
+    this.many++;
+    this.was = now;
+  }
+
+  /** Where its first eye is from its middle, seen from its own body. */
+  private head(): number[] | null {
+    const { life } = this;
+    const [eye] = life.body.eyes;
+    if (!eye) return null;
+    const c = life.centre();
+    const d = [0, 1, 2].map((k) => life.at[eye.ring * 12 + k]! - c[k]!);
+    const [fx, fz] = life.facing();
+    return [d[0]! * fx + d[2]! * fz, d[1]!, d[2]! * fx - d[0]! * fz];
+  }
+
+  grace(): number {
+    return 1 / (1 + this.much / this.many);
+  }
 }
 
 /** How it carries itself as it goes. */

@@ -16,6 +16,13 @@ type Point = readonly [number, number, number];
 const TURNS = { water: 0.55, land: 1.1 }; // radians a second, at most
 const STROLL = 0.8; // of the pace at which it goes fastest: nothing chases it yet
 const HELPED = 1.4; // metres a second
+const RISES = 1.8; // metres that one who swims goes up, from where it has just enough room
+const PAUSE = 5; // seconds for which arms are at work, at least
+const GATHERING = 1.6; // how fast they open and come together, a second
+const CLIMBS = 0.5; // radians from level, for one that swims along
+const BENDS = 0.65; // and from upright, for one that swims upwards
+const RESTS = 0.4; // of its rhythm, when it lets itself sink
+const SLOWLY = 0.02; // of the way it wants to lean, in a step
 const PATIENCE = 2; // seconds in which one who walks should have got somewhere
 const MENDING = 0.6; // seconds
 const BREATH = 0.07; // of the movement it walks with, when it sits for its portrait
@@ -65,6 +72,9 @@ export function sockets({ eyes, points, rings }: Body): { ring: number; home: TH
   });
 }
 
+/** How far above the bottom one who swims has room for all of itself. One that rises and sinks trails its threads. */
+export const depth = ({ afloat, rises, size }: Pick<Body, 'afloat' | 'rises' | 'size'>): number => (!afloat ? 0 : rises ? size * 0.7 + 0.6 : Math.max(1.8, size * 0.5));
+
 export class Animal {
   readonly group = new THREE.Group();
   readonly skin: THREE.Mesh;
@@ -87,17 +97,21 @@ export class Animal {
   readonly going = new THREE.Vector3();
   private last = new THREE.Vector3();
   private rethink = 0;
+  private pause = 0;
+  private floating: number[] | null = null; // where one who swims sits
   private called = false;
   private since = { at: new THREE.Vector3(), left: PATIENCE * 2, mending: 0 };
   private random: () => number;
-  /** How far from the middle of the pool it may wander, and how high. */
-  range = { far: 7, low: 1.6, high: 5.5 };
+  /** How far from its home it may wander, and how high if it swims. */
+  range: { far: number; low: number; high: number };
   home = new THREE.Vector3();
 
   constructor(readonly creature: Creature, private made: Flesh, private way: Level, private skins: Skins<string>, public wearing: string, private place: Place, private everyone: readonly Animal[], private herd: readonly Animal[], spot: Point, facing: number, seed: number) {
     this.random = chance(seed);
     this.body = grow(creature);
-    this.life = new Life(this.body, spot, facing, place.ground);
+    const level = depth(this.body);
+    this.range = { far: 7, low: level * 0.9, high: level + RISES };
+    this.life = new Life(this.body, [spot[0], spot[1] + level, spot[2]], facing, place.ground);
     this.pose = new Pose(this.body);
     const { rings } = this.body;
 
@@ -224,13 +238,15 @@ normal=normalize(abs(d)*normal-sign(d)*bumps*(dFdx(h)*r1+dFdy(h)*r2));}`,
     this.show();
   }
 
-  /** Stand still for so many seconds, breathing, its head high. */
+  /** Stand still for so many seconds, breathing, its head high. One who swims stays where it floats, its arms open. */
   sit(dt: number): void {
     if (!this.sitting) {
       this.sitting = true;
       this.body.springs.beat.forEach((v, i, all) => (all[i] = v * BREATH));
       const { rings, neck } = head(this.body);
-      this.lifted = [...rings, ...neck.slice(0, Math.ceil(neck.length / 2))];
+      this.floating = this.body.afloat ? [...this.life.centre()] : null;
+      if (this.body.jets) this.life.drive = 0;
+      this.lifted = this.floating ? [] : [...rings, ...neck.slice(0, Math.ceil(neck.length / 2))];
     }
     this.life.tempo = 0.5;
     this.spare = Math.min(this.spare + dt, 0.1);
@@ -238,6 +254,10 @@ normal=normalize(abs(d)*normal-sign(d)*bumps*(dFdx(h)*r1+dFdy(h)*r2));}`,
       this.life.lift(this.lifted, LIFT * STEP);
       this.life.step();
       this.spare -= STEP;
+    }
+    if (this.floating) {
+      const [x, y, z] = this.life.centre();
+      this.life.shift(this.floating[0]! - x!, this.floating[2]! - z!, this.floating[1]! - y!);
     }
     this.last.fromArray(this.life.centre());
     this.show();
@@ -254,7 +274,7 @@ normal=normalize(abs(d)*normal-sign(d)*bumps*(dFdx(h)*r1+dFdy(h)*r2));}`,
   /** Which way it is going. A step on land throws a body about, so there it is known from its first trial: this body,
    * facing this way, goes that way. */
   private head(now: THREE.Vector3): void {
-    if (this.body.afloat) {
+    if (this.body.rises) {
       this.going.lerp(now, 0.012);
       return;
     }
@@ -272,11 +292,20 @@ normal=normalize(abs(d)*normal-sign(d)*bumps*(dFdx(h)*r1+dFdy(h)*r2));}`,
     this.rethink -= STEP;
     const [first] = this.herd;
     if (first && first !== this) this.aim.copy(first.aim); // a herd goes to one place
-    else if (this.rethink < 0 || now.distanceTo(this.aim) < 1) this.choose();
+    else if (this.rethink < 0 || now.distanceTo(this.aim) < 1) {
+      this.choose();
+      if (this.body.arms.length) this.pause = PAUSE * (1 + this.random());
+    }
     const { afloat } = this.body;
     const wish = steer(this, this.aim, this.herd, this.everyone.filter((a) => !this.herd.includes(a)), this.place.obstacles);
-    this.life.tempo = afloat ? 1 : STROLL * tempo(this, this.herd);
-    let turns = afloat ? TURNS.water : TURNS.land;
+    this.life.tempo = (afloat ? 1 : STROLL) * tempo(this, this.herd);
+    if (afloat) this.lean(wish);
+    if (this.body.arms.length) {
+      // it comes to rest where it wanted to be, and its arms go about their business
+      this.pause -= STEP;
+      this.life.drive += (Number(this.pause <= 0) - this.life.drive) * GATHERING * STEP;
+    }
+    let turns = (afloat ? TURNS.water : TURNS.land) * this.life.drive;
     if (!afloat) {
       wish.y = this.going.y = 0;
       const ahead = this.going.clone().normalize().multiplyScalar(this.size * 0.7 + 2).add(now);
@@ -290,20 +319,38 @@ normal=normalize(abs(d)*normal-sign(d)*bumps*(dFdx(h)*r1+dFdy(h)*r2));}`,
       if (this.called) this.life.shift(wish.x * HELPED * STEP, wish.z * HELPED * STEP);
       this.mend(now);
     }
-    if (this.going.length() > 0.02 && this.life.time > 1.5) {
+    if (this.going.length() > 0.02 && this.life.time > 1.5 && !this.body.rises) {
       const angle = Math.min(1, this.going.angleTo(wish)) * turns * STEP;
-      const axis = afloat ? this.going.clone().cross(wish) : new THREE.Vector3(0, Math.sign(this.going.z * wish.x - this.going.x * wish.z), 0);
+      const axis = new THREE.Vector3(0, Math.sign(this.going.z * wish.x - this.going.x * wish.z), 0);
       if (axis.lengthSq() > 1e-9) this.life.turnBy(axis.normalize().toArray() as unknown as Point, angle);
     }
     const up = new THREE.Vector3(...this.life.upward());
-    if (afloat ? Math.abs(this.creature.poise) < 0.7 : up.y < 0.7) {
+    if (!afloat && up.y < 0.7) {
       const right = up.clone().cross(new THREE.Vector3(0, 1, 0));
       const much = up.y < 0 ? 1 : right.length();
       if (right.lengthSq() < 0.01 && up.y < 0) right.set(1, 0, 0); // quite upside down, any side will do
-      if (right.lengthSq() > 1e-6) this.life.turnBy(right.normalize().toArray() as unknown as Point, (afloat ? 0.5 : 2) * STEP * much);
-      if (!afloat && up.y < 0.3) this.life.raise(0.35);
-      if (!afloat && up.y > 0.1 && up.y < 0.6) this.life.mend(0.06); // it catches itself before it rolls away
+      if (right.lengthSq() > 1e-6) this.life.turnBy(right.normalize().toArray() as unknown as Point, 2 * STEP * much);
+      if (up.y < 0.3) this.life.raise(0.35);
+      if (up.y > 0.1 && up.y < 0.6) this.life.mend(0.06); // it catches itself before it rolls away
     }
+  }
+
+  /** A fish points its nose a little up or down, to climb or to dive. A bell leans to where it wants to go, and lets itself
+   * sink when that is lower. Neither lies on its side. */
+  private lean(wish: THREE.Vector3): void {
+    const { life, body } = this;
+    const level = new THREE.Vector3(wish.x, 0, wish.z);
+    let much = BENDS * Math.min(1, level.length());
+    if (body.rises) life.tempo *= wish.y < -0.25 ? RESTS : 1;
+    else {
+      level.set(this.going.x, 0, this.going.z).negate();
+      much = CLIMBS * THREE.MathUtils.clamp(wish.y * 1.6, -1, 1);
+      wish.y = 0;
+    }
+    if (level.lengthSq() < 1e-6) return;
+    level.normalize().multiplyScalar(Math.sin(much));
+    const to = new THREE.Vector3(...life.upright).lerp(level.setY(Math.cos(much)), SLOWLY).normalize();
+    life.upright = [to.x, to.y, to.z];
   }
 
   /** One who walks and gets nowhere has a limb folded under it: it stretches, and stands as it did at first. */

@@ -7,7 +7,7 @@ import '@fontsource/federo/400.css';
 import { useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import founders from '../../creatures/founders.json';
-import { genesOf } from '../../creatures/genes';
+import { atSea, genesOf } from '../../creatures/genes';
 import type { Founder, Kind } from '../../creatures/home';
 import { SKINS } from '../../creatures/wardrobe';
 import { type Alive, Life } from '../../screens/Life';
@@ -20,7 +20,7 @@ import { isle, wild } from '../../world/isle';
 const land = { seed: Number(new URLSearchParams(location.search).get('seed')) || 3 };
 const wardrobe = { all: SKINS.map((s) => ({ ...s, urls: [] })), offered: SKINS.length };
 const nothing = { landings: [], pages: [], moments: [], last: null };
-const kinds = (founders as unknown as Founder[]).filter((f) => !f.creature.afloat).map(({ name, creature }): Kind => {
+const kinds = (founders as unknown as Founder[]).filter((f) => !atSea(f.creature)).map(({ name, creature }): Kind => {
   const skin = wardrobe.all[creature.skin]!;
   return { key: name, name, genes: genesOf(creature), skin, first: skin, founder: name, parents: [] };
 });

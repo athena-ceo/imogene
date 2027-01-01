@@ -48,7 +48,7 @@ export class Sitting {
     this.camera = setting.eye(ANGLE);
     this.camera.aspect = SIZE.w / SIZE.h;
     // a flat floor in the same light; the place itself is moved on by `moment`
-    this.flat = { scene: place.scene, home: new THREE.Vector3(), facing: 0, far: place.far, obstacles: [], ground: () => 0, dry: () => true, dressed: (m) => place.dressed(m), ratio: () => undefined, moment: () => undefined };
+    this.flat = { scene: place.scene, home: new THREE.Vector3(), facing: 0, far: place.far, room: place.room, obstacles: [], ground: () => 0, dry: () => true, dressed: (m) => place.dressed(m), ratio: () => undefined, moment: () => undefined };
     this.stage.position.copy(place.home).y += 0.1;
     this.stage.scale.setScalar(UNIT);
     place.scene.add(this.stage);

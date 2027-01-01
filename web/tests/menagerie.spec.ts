@@ -389,3 +389,27 @@ test('a creature says how its body grows, word by word', async ({ page }) => {
   await expect(menu(page).locator('.body-rule').getByRole('status')).toHaveText('along Where it sits, from 0 in front to 1 at the back.');
   await noSideways(page);
 });
+
+test('creatures of the sea have their own place, where they are bred, and stay out of the island', async ({ page }) => {
+  await keeper(page);
+  await open(page);
+  const where = page.getByRole('group', { name: 'Where they live' });
+  await expect(where.getByRole('button', { name: 'On the beach' })).toHaveAttribute('aria-pressed', 'true');
+  await where.getByRole('button', { name: 'Under the sea' }).click();
+  await expect(creatures(page)).toHaveCount(13);
+  await expect(page.locator('.sea canvas')).toBeVisible();
+  await noSideways(page);
+  await choose(page, 'Octave');
+  await act(page, 'Place', 'On the island');
+  await expect(menu(page).getByText('It lives in the sea.')).toBeVisible();
+  await act(page, 'Breed', 'Cross with another…');
+  await expect(menu(page).getByRole('button', { name: 'Nautilus' })).toBeVisible();
+  await expect(menu(page).getByRole('button', { name: 'Hundred' })).toHaveCount(0);
+  // its address leads to where it lives
+  await page.reload();
+  await called(page, 'Octave');
+  await expect(creatures(page).filter({ hasText: 'Nautilus' })).toHaveCount(1);
+  await act(page, 'Breed', 'See its young');
+  await expect(page.getByRole('heading', { name: 'Young of Octave' })).toBeVisible();
+  await expect(creatures(page)).toHaveCount(6, { timeout: 60_000 });
+});

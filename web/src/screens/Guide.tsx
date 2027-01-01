@@ -31,6 +31,7 @@ import reef from './story/reef.webp';
 import reshape from './story/reshape.webp';
 import round from './story/round.webp';
 import rules from './story/rules.webp';
+import sea from './story/sea.webp';
 import settle from './story/settle.webp';
 import watch from './story/watch.webp';
 import worn from './story/worn.webp';
@@ -300,6 +301,8 @@ const SITES: Record<string, string> = {
   'Growing a Silica Skeleton in Code': 'https://medium.com/@pierrefeillet/growing-a-silica-skeleton-in-code-local-rules-no-master-plan-c35ea963a01b',
   'Alan Turing': 'https://doi.org/10.1098/rstb.1952.0012',
   'Lewis Wolpert': 'https://embryo.asu.edu/pages/french-flag-model',
+  'John Gosline': 'https://www.scientificamerican.com/article/jet-propelled-swimming-in-squids/',
+  'Germán Sumbre': 'https://cris.huji.ac.il/en/publications/control-of-octopus-arm-extension-by-a-peripheral-motor-program/',
   'Karl Sims': 'https://www.karlsims.com/',
   'Genetic Images': 'https://www.karlsims.com/genetic-images.html',
   'Evolved Virtual Creatures': 'https://www.karlsims.com/evolved-virtual-creatures.html',
@@ -350,6 +353,11 @@ const PLANS: Book[] = [
   ['Richard Owen', 'On the Nature of Limbs', 1849, 'https://archive.org/details/Owen1849br46D'],
   ['Edward Lewis', 'A Gene Complex Controlling Segmentation in Drosophila', 1978, 'https://doi.org/10.1038/276565a0'],
   ['Christiane Nüsslein-Volhard, Eric Wieschaus', 'Mutations Affecting Segment Number and Polarity in Drosophila', 1980, 'https://doi.org/10.1038/287795a0'],
+];
+const SEA: Book[] = [
+  ['John Gosline, Edwin DeMont', 'Jet-Propelled Swimming in Squids', 1985, 'https://www.scientificamerican.com/article/jet-propelled-swimming-in-squids/'],
+  ['Germán Sumbre, Yoram Gutfreund, Graziano Fiorito, Tamar Flash, Binyamin Hochner', 'Control of Octopus Arm Extension by a Peripheral Motor Program', 2001, 'https://cris.huji.ac.il/en/publications/control-of-octopus-arm-extension-by-a-peripheral-motor-program/'],
+  ['Joel Lehman and colleagues', 'The Surprising Creativity of Digital Evolution', 2018, 'https://arxiv.org/abs/1803.03453'],
 ];
 const REEFS: Book[] = [
   ['Pierre Feillet', 'Growing a Silica Skeleton in Code: Local Rules, No Master Plan', 2026, 'https://medium.com/@pierrefeillet/growing-a-silica-skeleton-in-code-local-rules-no-master-plan-c35ea963a01b'],
@@ -520,6 +528,16 @@ export function Ideas() {
           <Said text={ideas.plans.slice(1)} />
         </div>
         <Reading books={PLANS} />
+      </section>
+      <section className="nature">
+        <div>
+          <h2>{ideas.sea[0]}</h2>
+          <Said text={ideas.sea.slice(1)} />
+        </div>
+        <figure>
+          <img src={sea} alt={ideas.swimming} loading="lazy" style={{ borderRadius: outline(membrane('sea')) }} />
+        </figure>
+        <Reading books={SEA} />
       </section>
       <section className="nature">
         <div>

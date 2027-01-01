@@ -9,6 +9,7 @@ import type { Doing } from './ecosystem/near/living';
 import type { Stage, Step } from './journey/stages';
 import type { Act, WayNames } from './menu/acts';
 import type { Calling } from './creatures/calling';
+import type { Element } from './creatures/home';
 import type { Naming } from './naming';
 import { inEnglish, inFrench } from './growing';
 import { inEnglish as epithetsInEnglish, inFrench as epithetsInFrench } from './epithets';
@@ -125,6 +126,7 @@ const en = {
     wornBy: (place: string) => `Worn here: ${place}`,
     crossImage: 'Touch the other image, here or among those you kept.', alone: 'There is no other image to cross it with yet.',
     crossCreature: 'Choose the other creature.',
+    atSea: 'It lives in the sea. The island’s animals live on land.', landWords: 'Claude only writes land animals for now.',
     first: 'It is the first of its line, so it has no parents.', from: 'It grew from these.',
     said: 'Describe the change, and Claude writes the variations.',
     imageLeft: (name: string) => `${name} is no longer in your garden.`,
@@ -303,6 +305,8 @@ const en = {
     breeding: 'Six young are being bred, and are learning to move…',
     wearing: (image: string) => `Choose a creature to wear “${image}”.`,
     creatures: 'Creatures',
+    where: 'Where they live',
+    places: { land: 'On the beach', sea: 'Under the sea' } as Record<Element, string>,
     youngOf: (parents: string[]) => `Young of ${parents.join(' and ')}`,
     wears: (image: string) => `Wears “${image}”`,
     after: (animal: string) => `After ${animal}`,
@@ -350,7 +354,7 @@ const en = {
     bringBack: 'Bring it back',
     nobody: 'Nobody lives here any more.',
     firstBack: 'Bring the first ones back',
-    names: { 'Reverie': 'Reverie', 'Quintet': 'Quintet', 'Halberd': 'Halberd', 'Hundred': 'Hundred', 'Strider': 'Strider', 'Carrier': 'Carrier', 'Sail': 'Sail', 'Wader': 'Wader', 'Pip': 'Pip', 'Antler': 'Antler', 'Longneck': 'Longneck', 'Stalker': 'Stalker', 'Dome': 'Dome', 'Hopper': 'Hopper', 'Basker': 'Basker', 'Tusker': 'Tusker', 'Strutter': 'Strutter', 'Prowler': 'Prowler', 'Slither': 'Slither' } as Record<string, string>,
+    names: { 'Reverie': 'Reverie', 'Quintet': 'Quintet', 'Halberd': 'Halberd', 'Hundred': 'Hundred', 'Strider': 'Strider', 'Carrier': 'Carrier', 'Sail': 'Sail', 'Wader': 'Wader', 'Pip': 'Pip', 'Antler': 'Antler', 'Longneck': 'Longneck', 'Stalker': 'Stalker', 'Dome': 'Dome', 'Hopper': 'Hopper', 'Basker': 'Basker', 'Tusker': 'Tusker', 'Strutter': 'Strutter', 'Prowler': 'Prowler', 'Slither': 'Slither', 'Glint': 'Glint', 'Lance': 'Lance', 'Veil': 'Veil', 'Paddler': 'Paddler', 'Sidestep': 'Sidestep', 'Jet': 'Jet', 'Octave': 'Octave', 'Nautilus': 'Nautilus', 'Bell': 'Bell', 'Lantern': 'Lantern', 'Plume': 'Plume', 'Asterisk': 'Asterisk', 'Ribbon': 'Ribbon' } as Record<string, string>,
     /** Imogene's own images, by their names in the wardrobe. */
     skins: {} as Record<string, string>,
   },
@@ -699,7 +703,7 @@ const en = {
         back: ['Come back to your garden', 'Your garden holds every lineage you have guided. Touch any of its generations to go on from there.'],
       },
       creatures: {
-        meet: ['Meet them', '*Creatures*, in the menu, starts with nineteen of them, on the beach of your island. Some have a spine and four legs or two, some have many legs, and one slithers. Ten are inspired by real prehistoric animals. Twelve at most are out at once: choose any other by its name and it comes.'],
+        meet: ['Meet them', '*Creatures*, in the menu, starts with thirty-two of them: nineteen on the beach of your island, and thirteen under the sea. *Under the sea* takes you there, and *On the beach* brings you back. On land, some have a spine and four legs or two, some have many legs, and one slithers. Eleven are inspired by real prehistoric animals. Thirteen at most are out at once: choose any other by its name and it comes.'],
         young: ['Breed them', 'Touch a creature, then *Breed*. *See its young* shows six, each a little different. *Cross with another…* mixes two creatures. Keep the young you like, and breed from them in turn. Some are born with a rule for their body: *How its body grows*, under *Inside*, says in plain words what it does to their legs, their spines or their trunk.'],
         words: ['Describe them', '', '*Describe a creature*, and Claude writes the genes, the skin and the name of six that suggest it. Each one learns to walk, then comes ashore; if one never manages, you are told. What they learned is remembered. *Say what should change*, under *Change* on any creature, gives six of its relatives, changed as you say.'],
         dress: ['Change their skin', '*Its skin*, under *Change*, offers every image you have kept, your photos as they are, and some of Imogene’s own. To grow a skin out of a photo, *Make one from a photo*, keep the image you like, then *Place* it on a creature.'],
@@ -791,6 +795,14 @@ const en = {
         'On land, whatever its plan, a body has to stand. While a young one takes its first steps, we look at where its feet carry it: the middle of its weight must stay over them, or it is not born. Two legs are enough if the rest balances around them, as the heavy tail of a *Tyrannosaurus* balanced its head and chest. Front legs that become arms therefore succeed only in a body that no longer needs them to stand.',
         'Two creatures with the same plan are crossed part by part, neck for neck and front legs for front legs. When their plans differ, each young one has the whole plan of one parent, with the skin, colours and tempo of the other. In our trials 74% of such young could walk. When limbs were exchanged whatever they were, 42% could.',
       ],
+      sea: [
+        'Life in the sea',
+        'Thirteen of the first creatures live under the sea, on all six body plans. Water carries them, so most of them never have to stand: they push against the water instead. A fish does it with its tail, a ray with its wings, and a worm with waves that run down its body. A jellyfish beats to rise and rests to sink. A crab and a starfish walk on the bottom.',
+        'Squids, octopuses and nautiluses go by jet. The body fills with water and squeezes it out past the arms, so the animal shoots off the other way, with its arms trailing together, as *John Gosline* and Edwin DeMont describe. When it stops, its arms open and each moves by itself. A real octopus leaves much to its arms: *Germán Sumbre* and his colleagues found that an arm cut off from the brain can still stretch out as usual. We built the jet and these habits of the arms into the animals, and evolution set their rhythm and their strength.',
+        'Evolution uses whatever it is not forbidden. Our first swimmers were judged only by how far they got, so they rolled like drills and folded their joints right over. Karl Sims had warned of this in 1994: creatures find every flaw in a simulated world. Joel Lehman and many colleagues have collected such stories, and some are very funny. Now a body that folds over is refused, and one that sways or spins counts for less.',
+        'Creatures of the sea have no young with those of the land, and they cannot go and live on the island.',
+      ],
+      swimming: 'Some of the creatures that live under the sea',
       ruled: 'Four creatures shaped by rules: raised arms, a sail, heavy hindquarters, and spines long and short in turn',
       reefs: [
         'Living reefs',
@@ -969,6 +981,7 @@ const fr: typeof en = {
     wornBy: (place) => `Portée ici : ${place}`,
     crossImage: 'Touchez l’autre image, ici ou parmi celles que vous gardez.', alone: 'Il n’y a pas encore d’autre image avec qui la croiser.',
     crossCreature: 'Choisissez l’autre créature.',
+    atSea: 'Elle vit dans la mer. Les animaux de l’île vivent sur la terre.', landWords: 'Pour l’instant, Claude n’écrit que des animaux terrestres.',
     first: 'C’est la première de sa lignée : elle n’a pas de parents.', from: 'Elle vient de celles-ci.',
     said: 'Décrivez le changement, et Claude écrit les variations.',
     imageLeft: (name) => `${name} n’est plus dans votre jardin.`,
@@ -1141,6 +1154,8 @@ const fr: typeof en = {
     breeding: 'Six petits naissent, et apprennent à bouger…',
     wearing: (image) => `Choisissez la créature qui portera « ${image} ».`,
     creatures: 'Créatures',
+    where: 'Où elles vivent',
+    places: { land: 'Sur la plage', sea: 'Sous la mer' },
     youngOf: (parents) => `Petits de ${parents.join(' et ')}`,
     wears: (image) => `Porte « ${image} »`,
     after: (animal) => `D’après ${animal}`,
@@ -1187,7 +1202,7 @@ const fr: typeof en = {
     bringBack: 'La faire revenir',
     nobody: 'Plus personne ne vit ici.',
     firstBack: 'Faire revenir les premières',
-    names: { 'Reverie': 'Rêverie', 'Quintet': 'Quintette', 'Halberd': 'Hallebarde', 'Hundred': 'Centaine', 'Strider': 'Arpenteur', 'Carrier': 'Porteur', 'Sail': 'Voile', 'Wader': 'Échassier', 'Pip': 'Pip', 'Antler': 'Ramure', 'Longneck': 'Long-Cou', 'Stalker': 'Traqueur', 'Dome': 'Dôme', 'Hopper': 'Sauteur', 'Basker': 'Lézardeur', 'Tusker': 'Défenses', 'Strutter': 'Fanfaron', 'Prowler': 'Rôdeur', 'Slither': 'Serpentin' },
+    names: { 'Reverie': 'Rêverie', 'Quintet': 'Quintette', 'Halberd': 'Hallebarde', 'Hundred': 'Centaine', 'Strider': 'Arpenteur', 'Carrier': 'Porteur', 'Sail': 'Voile', 'Wader': 'Échassier', 'Pip': 'Pip', 'Antler': 'Ramure', 'Longneck': 'Long-Cou', 'Stalker': 'Traqueur', 'Dome': 'Dôme', 'Hopper': 'Sauteur', 'Basker': 'Lézardeur', 'Tusker': 'Défenses', 'Strutter': 'Fanfaron', 'Prowler': 'Rôdeur', 'Slither': 'Serpentin', 'Glint': 'Éclat', 'Lance': 'Lance', 'Veil': 'Traîne', 'Paddler': 'Pagayeur', 'Sidestep': 'Pas-de-Côté', 'Jet': 'Jet', 'Octave': 'Octave', 'Nautilus': 'Nautile', 'Bell': 'Clochette', 'Lantern': 'Lanterne', 'Plume': 'Plume', 'Asterisk': 'Astérisque', 'Ribbon': 'Ruban' },
     skins: { 'Blue cells': 'Cellules bleues', 'Amber rosette': 'Rosette d’ambre', 'Green stripes': 'Rayures vertes', 'Sea spiral': 'Spirale marine', 'Teal labyrinth': 'Labyrinthe turquoise', 'Red and blue maze': 'Dédale rouge et bleu', 'Overlapping scales': 'Écailles', 'Turquoise pavement': 'Pavage turquoise', 'Violet barnacles': 'Balanes violettes', 'Copper current': 'Courant de cuivre', 'Mint and rust': 'Menthe et rouille', 'Seed spirals': 'Spirales de graines', 'Violet rings': 'Anneaux violets', 'Blue nautilus': 'Nautile bleu', 'Coral cells': 'Cellules corail', 'Lagoon stripes': 'Rayures du lagon', 'Peach mosaic': 'Mosaïque pêche', 'Dusk cells': 'Cellules du crépuscule', 'Lilac net': 'Filet lilas', 'Rose maze': 'Dédale rose', 'Slate and rose': 'Ardoise et rose', 'Polyps': 'Polypes', 'Lamplight': 'Lueur de lampe', 'Red maze': 'Dédale rouge', 'Meadow stripes': 'Rayures des prés', 'Violet marble': 'Marbre violet' },
   },
   portrait: {
@@ -1630,7 +1645,7 @@ const fr: typeof en = {
         back: ['Retrouver votre jardin', 'Votre jardin réunit toutes les lignées que vous avez guidées. Touchez l’une de leurs générations pour repartir de là.'],
       },
       creatures: {
-        meet: ['Faites leur connaissance', '*Créatures*, dans le menu, en compte dix-neuf au départ, sur la plage de votre île. Certaines ont une colonne vertébrale et quatre pattes ou deux, d’autres des pattes par dizaines, et l’une d’elles rampe. Dix s’inspirent de vrais animaux préhistoriques. Douze au plus sortent à la fois : choisissez une autre par son nom et elle arrive.'],
+        meet: ['Faites leur connaissance', '*Créatures*, dans le menu, en compte trente-deux au départ : dix-neuf sur la plage de votre île, et treize sous la mer. *Sous la mer* vous y emmène, et *Sur la plage* vous ramène. À terre, certaines ont une colonne vertébrale et quatre pattes ou deux, d’autres des pattes par dizaines, et l’une d’elles rampe. Onze s’inspirent de vrais animaux préhistoriques. Treize au plus sortent à la fois : choisissez une autre par son nom et elle arrive.'],
         young: ['Faites-les se reproduire', 'Touchez une créature, puis *Croiser*. *Voir ses petits* en montre six, chacun un peu différent. *Croiser avec une autre…* mêle deux créatures. Gardez les petits qui vous plaisent, et repartez d’eux. Certains naissent avec une règle pour leur corps : *Comment pousse son corps*, sous *Dedans*, dit avec des mots simples ce qu’elle fait de leurs pattes, de leurs épines ou de leur tronc.'],
         words: ['Décrivez-les', '', '*Décrire une créature* : Claude écrit les gènes, la peau et le nom de six créatures qui l’évoquent. Chacune apprend à marcher, puis arrive sur la plage ; si l’une n’y arrive jamais, on vous le dit. Ce qu’elles ont appris est retenu. *Dire ce qui doit changer*, sous *Changer* pour n’importe quelle créature, donne six de ses parentes, changées comme vous le dites.'],
         dress: ['Changez leur peau', '*Sa peau*, sous *Changer*, propose toutes les images que vous avez gardées, vos photos telles quelles, et quelques-unes d’Imogene. Pour faire pousser une peau à partir d’une photo, choisissez *En faire une à partir d’une photo*, gardez l’image qui vous plaît, puis *Placer* la met sur une créature.'],
@@ -1722,6 +1737,14 @@ const fr: typeof en = {
         'Sur terre, quel que soit son plan, un corps doit tenir debout. Pendant les premiers pas d’un petit, nous regardons où ses pieds le portent : le centre de son poids doit rester au-dessus d’eux, sinon il ne naît pas. Deux pattes suffisent si le reste s’équilibre autour d’elles, comme la lourde queue d’un *Tyrannosaurus* équilibrait sa tête et sa poitrine. Des pattes avant ne deviennent donc des bras que dans un corps qui n’en a plus besoin pour se tenir.',
         'Deux créatures de même plan se croisent partie par partie, cou pour cou et pattes avant pour pattes avant. Quand leurs plans diffèrent, chaque petit a le plan entier d’un parent, avec la peau, les couleurs et le rythme de l’autre. Dans nos essais, 74 % de ces petits savaient marcher. Quand les membres s’échangeaient quels qu’ils soient, 42 % y arrivaient.',
       ],
+      sea: [
+        'La vie dans la mer',
+        'Treize des premières créatures vivent sous la mer, et les six plans d’organisation y sont tous. L’eau les porte, et la plupart n’ont jamais à tenir debout : elles poussent sur l’eau. Un poisson le fait avec sa queue, une raie avec ses ailes, et un ver avec des vagues qui parcourent son corps. Une méduse bat pour monter et se repose pour descendre. Un crabe et une étoile de mer marchent sur le fond.',
+        'Les calmars, les pieuvres et les nautiles avancent par réaction. Le corps se remplit d’eau et la chasse entre les bras ; l’animal file dans l’autre sens, les bras réunis derrière lui, comme le décrivent *John Gosline* et Edwin DeMont. Quand il s’arrête, ses bras s’ouvrent et chacun bouge de son côté. Une vraie pieuvre laisse beaucoup à faire à ses bras : *Germán Sumbre* et ses collègues ont vu qu’un bras coupé du cerveau sait encore se tendre comme d’habitude. Nous avons donné à ces animaux leur jet et ces habitudes des bras, et l’évolution en a réglé le rythme et la force.',
+        'L’évolution se sert de tout ce qui n’est pas interdit. Nos premiers nageurs n’étaient jugés que sur la distance parcourue : ils tournaient donc comme des vrilles et repliaient complètement leurs articulations. Karl Sims avait prévenu dès 1994 que les créatures trouvent tous les défauts d’un monde simulé. Joel Lehman et de nombreux collègues ont réuni des histoires de ce genre, dont certaines sont très drôles. Maintenant, un corps qui se replie est refusé, et celui qui se balance ou tournoie compte pour moins.',
+        'Les créatures de la mer n’ont pas de petits avec celles de la terre, et elles ne peuvent pas aller vivre sur l’île.',
+      ],
+      swimming: 'Quelques-unes des créatures qui vivent sous la mer',
       ruled: 'Quatre créatures façonnées par des règles : des bras levés, une voile, un arrière-train puissant, et des épines tour à tour longues et courtes',
       reefs: [
         'Des récifs vivants',

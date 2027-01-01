@@ -13,7 +13,7 @@ export const NUMBERS = {
   radius: [0.035, 0.6, 0.05],
   taper: [0.05, 1.1, 0.15], // how thick the end is, against the start
   bulge: [-0.4, 1.1, 0.2], // how much thicker the middle is
-  flat: [0.22, 1.8, 0.2], // its height against its width
+  flat: [0.22, 4.5, 0.2], // its height against its width
   ribs: [0, 14, 2],
   ribbing: [0, 0.3, 0.06],
   curl: [-14, 14, 0.8], // how far it bends up from start to end, in radians: tighter where it is thinner, as a shell grows
@@ -55,7 +55,9 @@ export type Mouth = Record<keyof typeof MOUTH, number>;
 /** `plan` is the layout it shares with its family, `pace` is in beats a second, `poise` how far it stands up from lying flat, in radians, `snap` how sudden each beat is, `balance` how firmly it keeps itself upright, as those with a spine do, `afloat` whether it lives in open water,
  * `pupil` which of its kinds an eye has (`drawn.ts`), `outline` the rule of how thick its trunk is along it, if it has one, and `mind` the behaviours it has of its own: it
  * does as all animals do in the rest. */
-export type Creature = { plan: Plan; trunk: Part; mouth: Mouth; poise: number; pace: number; snap: number; balance: number; afloat: boolean; skin: number; grain: number; pupil: number; outline?: Thought; mind?: Bent };
+export type Creature = { plan: Plan; trunk: Part; mouth: Mouth; poise: number; pace: number; snap: number; balance: number; afloat: boolean; bed?: boolean; skin: number; grain: number; pupil: number; outline?: Thought; mind?: Bent };
+/** It lives in the sea, in open water or on the bottom, and not on an island. */
+export const atSea = (k: Pick<Creature, 'afloat' | 'bed'>): boolean => k.afloat || !!k.bed;
 
 /** What is inherited but the skin, which is an image and is kept as one. */
 export type Genes = Omit<Creature, 'skin'>;

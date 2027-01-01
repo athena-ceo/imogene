@@ -28,6 +28,16 @@ export type Body = {
   pace: number;
   balance: number;
   afloat: boolean;
+  bed?: boolean;
+  /** Whether it swims upwards, as a bell does, and sinks between its beats. */
+  rises: boolean;
+  /** Whether it swims by the water that it squeezes out of its body. */
+  jets: boolean;
+  /** Its arms, if they are many around a mouth: for each spring of theirs, which one it is in, how far along, how it bends
+   * the arm outwards and sideways, and how much it is stretched when the arm is held out behind. */
+  arms: { spring: number; arm: number; along: number; out: number; side: number; trail: number }[];
+  /** Whether its mouth is beneath it: that of a jellyfish, or of a starfish. */
+  under: boolean;
 };
 
 const add = (a: V, b: V, k = 1): V => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
@@ -57,6 +67,7 @@ const KNOB = 1.22; // a knee and a foot, against the leg
 const SHIN = 0.84; // and what is between them
 const HAIR = { thick: 0.045, long: 0.6 }; // what is under both, in metres, and is no leg, is carried and has no weight
 const PAST = 0.15; // how far a knee may go past straight, in radians
+const GATHERS = 2; // lengths of an arm, from its root, that bring it in line with the body
 const HARDEST = 0.42; // no muscle shortens or stretches more than this
 
 /** How thick a part is at `s`, from 0 at its start to 1 at its end. */
@@ -99,6 +110,8 @@ function build(k: Creature, known?: ReadonlySet<number>): Body {
   const hair: (() => void)[] = [];
   let made = 0;
   let carried = false;
+  const jets = k.plan === 'tentacled' && k.afloat;
+  const arms: Body['arms'] = [];
   const join = (i: number, j: number, give: number, wave: { much: number; when: number }[] = []): void => {
     if (carried) return;
     a.push(i);
@@ -116,7 +129,7 @@ function build(k: Creature, known?: ReadonlySet<number>): Body {
     beat.push(c1, s1, c2, s2);
   };
 
-  const raise = (p: Part, start: V, frame: Frame, scale: number, late: number, hold: number[], side: number, limb: number): void => {
+  const raise = (p: Part, start: V, frame: Frame, scale: number, late: number, hold: number[], side: number, limb: number, splay = -1): void => {
     const trunk = limb === 0;
     const long = p.length * scale;
     const leg = legs.has(limb) && !p.hard;
@@ -164,7 +177,14 @@ function build(k: Creature, known?: ReadonlySet<number>): Body {
             const across = (CORNERS[x]![0] + CORNERS[y]![0]) / 2;
             const up = (CORNERS[x]![1] + CORNERS[y]![1]) / 2;
             const straight = x === y ? 1 : 0.6;
-            join(c - 4 + x, c + y, p.hard ? SKIN * 2 : give, p.hard ? [] : leg ? hinge(i, across, up, straight, wide, tall, long / (n - 1)) : [
+            if (splay >= 0) {
+              // born with its arms open, it needs them straight and side by side to swim: the first two lengths bring them in
+              const inwards = (p.curl * thin[i - 1]!) / bends + (i <= GATHERS ? splay / GATHERS : 0);
+              const [out, across1] = [((-up * tall) / (long / (n - 1))) * straight, ((across * wide) / (long / (n - 1))) * straight];
+              // its muscles are for feeling about: what drives it is its jet
+              arms.push({ spring: a.length, arm: limb, along: i / (n - 1), out: out * p.lift, side: across1 * p.sway, trail: Math.max(-HARDEST, Math.min(HARDEST, -out * inwards)) });
+            }
+            join(c - 4 + x, c + y, p.hard ? SKIN * 2 : give, p.hard || splay >= 0 ? [] : leg ? hinge(i, across, up, straight, wide, tall, long / (n - 1)) : [
               { much: ((p.sway * side * across * wide) / long) * straight, when },
               { much: ((-p.lift * up * tall) / long) * straight, when: when + p.apart },
               { much: p.reach * straight, when },
@@ -203,7 +223,7 @@ function build(k: Creature, known?: ReadonlySet<number>): Body {
           const f2: Frame = pair ? { f: way, u: left ? mix(over, -1, over, 0) : over, r: left ? back : mix(back, -1, back, 0) } : { f: way, r: over, u: back };
           const root = add(middle, away, 0.55 * Math.min(w / Math.max(Math.abs(cos(angle)), 0.001), h / Math.max(Math.abs(sin(angle)), 0.001)));
           const number = made++;
-          const sprout = (): void => raise(part, root, f2, grown, late + row * l.follow + (left ? l.against : 0), [here, beside], left ? -1 : 1, number);
+          const sprout = (): void => raise(part, root, f2, grown, late + row * l.follow + (left ? l.against : 0), [here, beside], left ? -1 : 1, number, jets && l.around > 2 ? Math.max(0, 1.571 + lean) : -1);
           if (known && !known.has(number) && downy(part, grown)) hair.push(sprout);
           else sprout();
         }
@@ -221,7 +241,7 @@ function build(k: Creature, known?: ReadonlySet<number>): Body {
   let size = 0;
   for (let i = 0; i < points.length; i += 3) size = Math.max(size, 2 * Math.sqrt((points[i]! - middle[0]!) ** 2 + (points[i + 1]! - middle[1]!) ** 2 + (points[i + 2]! - middle[2]!) ** 2));
   return {
-    points, rings, eyes, size, scales: !k.afloat && !legs.size && slender(k.trunk), feet: rings.flatMap(({ limb }, i) => (legs.has(limb) && rings[i + 1]?.limb !== limb ? [i] : [])), pace: k.pace, balance: k.balance, afloat: k.afloat,
+    points, rings, eyes, size, scales: !k.afloat && !legs.size && slender(k.trunk), feet: rings.flatMap(({ limb }, i) => (legs.has(limb) && rings[i + 1]?.limb !== limb ? [i] : [])), pace: k.pace, balance: k.balance, afloat: k.afloat, bed: k.bed, rises: k.afloat && k.poise > 1.2, jets, arms, under: k.plan === 'bell' || (k.plan === 'star' && !k.afloat),
     trunk: rings.filter((r) => r.limb === 0).length, living,
     springs: { a: Int32Array.from(a), b: Int32Array.from(b), rest, soft: Float64Array.from(soft), beat: Float64Array.from(beat) },
   };

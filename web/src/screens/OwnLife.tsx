@@ -2,7 +2,7 @@
 // What lives on someone's own island: their creatures come ashore, and all of it is remembered.
 import { useEffect, useRef, useState } from 'react';
 import { type Beast, Refusal, api } from '../api';
-import { type Home, callThem, dressOf, everyone, gather, keyOf, nameFor, nameOf, remember, whole, wornBy } from '../creatures/home';
+import { type Home, callThem, dressOf, elementOf, everyone, gather, keyOf, nameFor, nameOf, remember, whole, wornBy } from '../creatures/home';
 import { keepLine } from '../ecosystem/near/descent';
 import { Keeper, type Kept, fetched, recall } from '../ecosystem/near/keeper';
 import { OwnWeaver } from '../ecosystem/near/weaver';
@@ -77,7 +77,7 @@ function living(home: Home, kept: Kept, isle: Alive['where']['isle'], keeper: Ke
     const skin = wornBy(wardrobe, came.skin);
     return { line, key: keyOf(b), name: nameOf(b, t), skin, creature: whole({ genes: b.genes, skin }, wardrobe) };
   });
-  const kinds = everyone(home, t);
+  const kinds = everyone(home, t).filter((k) => elementOf(k) === 'land');
   const weaver = new OwnWeaver(kept.coats, keeper);
   const beastOf = (key: string): Beast | undefined => beasts.find((b) => keyOf(b) === key);
   return {

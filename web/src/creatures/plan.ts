@@ -14,7 +14,7 @@ type Bounds = readonly [number, number];
 /** Between what a limb stays while it is what it is. */
 const STAYS: Partial<Record<LimbKind, { part?: Partial<Record<Trait, Bounds>>; place?: Partial<Record<Place, Bounds>> }>> = {
   leg: { part: { length: [0.4, 3.2], flat: [0.4, 1.8] }, place: { out: [-1.5, 0.6] } }, // no leg grows higher than this on its side
-  fin: { part: { length: [0.4, 3.2], flat: [0.22, 0.6] } },
+  fin: { part: { length: [0.2, 3.2] } },
   wing: { part: { length: [0.4, 3.2], flat: [0.22, 0.6] }, place: { out: [-0.3, 1.3] } },
   neck: { place: { from: [0, 0.2], out: [0.8, 1.5] } },
   head: { place: { from: [0.8, 1] } },
