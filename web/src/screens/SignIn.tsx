@@ -19,6 +19,7 @@ export function SignIn({ why, beside, photos, onDone }: { why: Why; beside: Img;
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [trap, setTrap] = useState('');
+  const [followed, setFollowed] = useState(false);
   const { busy, trouble, work } = useWork();
   useEffect(() => wants(why), [why]);
 
@@ -26,7 +27,7 @@ export function SignIn({ why, beside, photos, onDone }: { why: Why; beside: Img;
     e.preventDefault();
     void work(async () => {
       try {
-        const next = await (fresh ? api.openAccount(name, email, password, trap, why) : api.signIn(email, password));
+        const next = await (fresh ? api.openAccount(name, email, password, trap, why, followed) : api.signIn(email, password));
         onDone?.();
         setMe(next);
       } catch (wrong) {
@@ -54,6 +55,13 @@ export function SignIn({ why, beside, photos, onDone }: { why: Why; beside: Img;
         </label>
         <Secret label={t.password} value={password} onChange={setPassword} fresh={fresh} />
         {fresh && <input className="trap" name="leave-empty" tabIndex={-1} autoComplete="off" aria-hidden="true" value={trap} onChange={(e) => setTrap(e.target.value)} />}
+        {fresh && (
+          <label className="agree">
+            <input type="checkbox" checked={followed} onChange={(e) => setFollowed(e.target.checked)} aria-describedby="agree" />
+            <span>{t.follow.ask}</span>
+            <small id="agree">{t.follow.how}</small>
+          </label>
+        )}
         {fresh && (
           <p className="small">
             {t.dataShort} <Link to={{ screen: 'data' }}>{t.data.title}</Link>

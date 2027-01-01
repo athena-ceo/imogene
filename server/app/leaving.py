@@ -11,7 +11,8 @@ from sqlalchemy.orm import Session
 from . import photos
 from .account import COOKIE, Database, Member, prove
 from .activity import today
-from .models import Creature, Evolution, Kept, Person, Photo, Snapshot, Tally
+from .history import STEPS_LAST, now
+from .models import Creature, Evolution, Kept, Person, Photo, Snapshot, Step, Tally
 from .refusals import refuse
 
 GUEST_LASTS = timedelta(days=30)  # since they last came; web/src/guest.ts says so to them
@@ -29,9 +30,10 @@ def erase(db: Session, person: Person) -> None:
 
 
 def sweep(db: Session) -> None:
-    """Visitors who have not come back for a while, and numbers too old to be compared with. Backups forget them in turn."""
+    """Visitors who have not come back for a while, steps of members long ago, and numbers too old to be compared with. Backups forget them in turn."""
     for guest in db.scalars(select(Person).where(Person.email.is_(None), Person.seen < today() - GUEST_LASTS)).all():
         erase(db, guest)
+    db.execute(delete(Step).where(Step.until < now() - STEPS_LAST))
     db.execute(delete(Tally).where(Tally.day < today() - TALLY_LASTS))
     db.commit()
 

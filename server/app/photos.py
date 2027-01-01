@@ -16,6 +16,7 @@ from sqlalchemy import Select, delete, select
 from sqlalchemy.orm import Session
 
 from .account import Database, Known, Member
+from .history import noted
 from .models import Evolution, Generation, Individual, Kept, Person, Photo
 from .refusals import refuse
 from .settings import settings
@@ -89,6 +90,7 @@ def add(file: UploadFile, db: Database, person: Member) -> PhotoOut:
     db.add(photo)
     db.flush()
     store(photo.id, image)
+    noted(db, person, "brought")
     db.commit()
     return PhotoOut.model_validate(photo, from_attributes=True)
 

@@ -8,7 +8,6 @@ shows. Until it has, the generation is unsorted, and whoever opens it sorts it.
 from base64 import b64decode
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import replace
-from datetime import datetime, timezone
 from random import Random, SystemRandom
 from typing import Annotated, Literal
 from uuid import UUID
@@ -46,6 +45,7 @@ from imogene_genome.pond import part
 from . import criteria, naming, photos, words
 from .account import Database, Known, Member, Unhurried, Visitor, Welcome
 from .activity import grew
+from .history import noted, now
 from .criteria import Criterion
 from .models import Asking, Choice, Evolution, Generation, Individual, Kept, Parentage, Person, Symbiont
 from .refusals import refuse
@@ -378,7 +378,11 @@ class WishOut(BaseModel):
 def imagine(w: Wish, db: Database, person: Member) -> WishOut:
     """Formulas written for some words, before anything grows from them."""
     parents = [read(my_individual(db, person, i).formula) for i in w.images]
-    return WishOut(id=words.imagine(db, person, w.text, parents, w.keep if parents else ()))
+    wish = WishOut(id=words.imagine(db, person, w.text, parents, w.keep if parents else ()))
+    if not parents:
+        noted(db, person, "words")
+        db.commit()
+    return wish
 
 
 @router.post("/first", dependencies=[Unhurried])
@@ -450,15 +454,13 @@ def begin(b: BeginningShown, db: Database, person: Welcome) -> EvolutionOut:
     _add(db, g, _live(brood, sources, b.seed, e.moving), roots)
     _sort(g, b)
     grew(db, person)
+    if b.origin != "words":  # which was noted when they were written
+        noted(db, person, "again" if b.origin == "kept" else b.origin)
     db.commit()
     return _evolution(db, e, g)
 
 
 # ---- breeding
-
-
-def now() -> datetime:
-    return datetime.now(timezone.utc)
 
 
 def _taken(db: Session, person: UUID, brood: Sequence[Birth], parents: Sequence[Individual]) -> list[list[str]]:
@@ -536,6 +538,7 @@ def breed_generation(id: UUID, b: Breeding, db: Database, person: Known) -> Evol
     if b.asking:
         words.imagined(db, person, b.asking)
     db.add_all(Choice(person_id=person.id, individual_id=p.id, kind="bred") for p in parents)
+    noted(db, person, "bred")
     return _grow(db, e, Generation(parent_id=g.id, keep=b.keep, boldness=b.boldness, asking_id=b.asking), parents)
 
 
@@ -699,6 +702,8 @@ def look_for(id: UUID, w: LookFor, db: Database, person: Member) -> LookForOut:
         always = {c["name"].lower() for c in e.criteria if c["always"]}
         e.criteria = [c.model_copy(update={"always": c.name.lower() in always}).model_dump() for c in found]
         e.look_for = said
+        if said:
+            noted(db, person, "looked for")
         db.commit()
     return LookForOut(look_for=e.look_for, criteria=e.criteria)
 
@@ -803,6 +808,7 @@ def keep(k: Keeping, db: Database, person: Member) -> KeptOut:
     if found is None:
         found = Kept(person_id=person.id, individual_id=i.id)
         db.add_all([found, Choice(person_id=person.id, individual_id=i.id, kind="kept")])
+        noted(db, person, "kept")
     found.name = k.name.strip()
     db.commit()
     return _kept(found)

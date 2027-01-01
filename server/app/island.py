@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from . import photos
 from .account import Database, Member
 from .evolutions import my_kept
+from .history import noted
 from .life import end
 from .models import Individual, Island, Kept, Life, Person, Worn
 
@@ -86,6 +87,7 @@ def reshape(land: Land, db: Database, person: Member) -> None:
     chosen = {"seed": land.seed, "relief": land.relief, "made": func.now()}
     row = insert(Island).values(person_id=person.id, **chosen)
     db.execute(row.on_conflict_do_update(index_elements=["person_id"], set_=chosen))
+    noted(db, person, "shaped")
     db.commit()
 
 
@@ -94,6 +96,7 @@ def wear(place: Place, w: Wearing, db: Database, person: Member) -> None:
     image = {"kept_id": w.kept and my_kept(db, person, w.kept).id, "own": w.own}
     row = insert(Worn).values(person_id=person.id, place=place, **image)
     db.execute(row.on_conflict_do_update(index_elements=["person_id", "place"], set_=image))
+    noted(db, person, "placed")
     db.commit()
 
 

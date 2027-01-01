@@ -15,15 +15,24 @@ import life from './still/life.jpg';
 /** What there will be, shown until there is something of the person's own. */
 const STILL = { creatures: creature, island: land, life, album };
 
+/** A part as it looks to whoever has nothing there yet. */
+export function Still({ stage, size }: { stage: Stage; size: number }) {
+  return (
+    <span className="organ closed" style={{ width: size, height: size, borderRadius: outline(membrane(stage)) }}>
+      {stage === 'images' ? <Picture tree={CHANCE} width={size} height={size} photos={[]} /> : <img src={STILL[stage]} alt="" />}
+    </span>
+  );
+}
+
 export function Organism({ stage, size }: { stage: Stage; size: number }) {
   const mine = useMine();
   const journey = mine.journey!;
   const { image } = journey;
-  const grew = has(journey)[stage] || (stage === 'images' && !!image);
+  if (!has(journey)[stage] && !(stage === 'images' && image)) return <Still stage={stage} size={size} />;
   const taken = { creatures: mine.creature, island: mine.land, life: undefined, album: journey.portrait && portraitUrl(journey.portrait) };
   return (
-    <span className={`organ ${grew ? 'grew' : 'closed'}`} style={{ width: size, height: size, borderRadius: outline(membrane(stage)) }}>
-      {stage === 'images' ? <Picture tree={image?.tree ?? CHANCE} width={size} height={size} photos={image ? photosOf(image.photos, [image]) : []} /> : <img src={(grew && taken[stage]) || STILL[stage]} alt="" />}
+    <span className="organ grew" style={{ width: size, height: size, borderRadius: outline(membrane(stage)) }}>
+      {stage === 'images' ? <Picture tree={image?.tree ?? CHANCE} width={size} height={size} photos={image ? photosOf(image.photos, [image]) : []} /> : <img src={taken[stage] || STILL[stage]} alt="" />}
     </span>
   );
 }

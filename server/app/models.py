@@ -4,7 +4,7 @@
 from datetime import date, datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Identity, LargeBinary, Text, UniqueConstraint, func
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Identity, Index, LargeBinary, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -34,6 +34,7 @@ class Person(Base):
     suspended: Mapped[datetime | None]  # shut out, with everything kept as it was
     stirred: Mapped[datetime | None]  # when something last dropped into their pond, or could have
     seen: Mapped[date] = mapped_column(server_default=func.current_date())  # the last day they came: a visitor is forgotten some time after
+    followed: Mapped[datetime | None]  # when they said that the admin may see what they do, if they did
 
 
 class Door(Base):
@@ -51,6 +52,19 @@ class Tally(Base):
     day: Mapped[date] = mapped_column(primary_key=True)
     what: Mapped[str] = mapped_column(primary_key=True)
     many: Mapped[int]
+
+
+class Step(Base):
+    """Something that a member did, some times in a row, who said that it may be seen. It says what, and never with what."""
+
+    __tablename__ = "step"
+    __table_args__ = (Index("step_person", "person_id", "id"),)
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    person_id: Mapped[UUID] = mapped_column(ForeignKey("person.id", ondelete="CASCADE"))
+    what: Mapped[str]
+    many: Mapped[int]
+    since: Mapped[datetime]
+    until: Mapped[datetime]
 
 
 class SignIn(Base):

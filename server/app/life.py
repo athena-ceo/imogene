@@ -20,6 +20,7 @@ from imogene_genome.living import URGES
 from .account import Database, Member
 from .creatures import Skin, mine, skin_of
 from .evolutions import ImageOut, Keeping, Photos, Seed, image_out, keep, photos_of, planted
+from .history import noted
 from .models import Chapter, Coat, Homecoming, Kept, Landing, Life, Moment, Person
 from .playground import Planted, readable
 from .refusals import refuse
@@ -210,6 +211,7 @@ def ashore(c: Coming, db: Database, person: Member) -> None:
         its = creatures[l.creature]
         db.add(Landing(person_id=person.id, creature_id=its.id, skin_id=its.skin_id, own=its.own, **l.model_dump(exclude={"creature"})))
         db.flush()  # in the order they came
+    noted(db, person, "landed")
     db.commit()
 
 
@@ -282,6 +284,7 @@ def home(kind: int, r: Return, db: Database, person: Member) -> Planted:
     db.execute(row.on_conflict_do_nothing())
     if db.scalar(select(Kept.id).where(Kept.person_id == person.id, Kept.individual_id == image)) is None:
         keep(Keeping(image=image, name=r.name), db, person)
+        noted(db, person, "home")
     db.commit()
     return Planted(image=image)
 

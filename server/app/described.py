@@ -26,6 +26,7 @@ from .account import Database, Member
 from .creatures import Genes, Skin, Worn, creature_out, images, mine
 from .db import Sessions
 from .evolutions import planted
+from .history import noted
 from .models import Asking, Creature, Person
 from .refusals import refuse
 from .settings import settings
@@ -177,6 +178,7 @@ def describe(d: Description, after: BackgroundTasks, db: Database, person: Membe
     request = _request(said, before.name if before else "", d.creature)
     asking = claude.count(db, person, "creatures", said)
     asking.creature_id = before and before.id
+    noted(db, person, "described")
     db.commit()
     after.add_task(_write, asking.id, request, d.creature.skin if d.creature else "")
     return Asked(id=asking.id)

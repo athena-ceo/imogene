@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from .account import Database, Member, Visitor
 from .evolutions import ImageOut, Photos, expression, image_out, my_individual, photos_of
+from .history import noted
 from .models import Creature, Homecoming, Individual, Kept, Landing, Person
 from .refusals import refuse
 
@@ -163,6 +164,8 @@ def born(n: Newborn, db: Database, person: Member) -> CreatureOut:
     id = db.scalar(row.on_conflict_do_nothing(index_elements=["person_id", "founder"]).returning(Creature.id))
     c = db.get(Creature, id) if id else db.scalar(select(Creature).where(Creature.person_id == person.id, Creature.founder == n.founder))
     assert c
+    if id and n.kept:
+        noted(db, person, "kept creature")
     db.commit()
     return creature_out(c)
 
@@ -176,6 +179,7 @@ def change(id: UUID, change: Change, db: Database, person: Member) -> None:
     if change.skin:
         for column, value in _worn(db, person, change.skin).items():
             setattr(c, column, value)
+        noted(db, person, "dressed")
     if change.kept is not None and change.kept != (c.kept is not None):
         c.kept = datetime.now(timezone.utc) if change.kept else None
         db.flush()

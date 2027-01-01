@@ -62,7 +62,7 @@ def test_only_an_admin_looks_after_the_people(app, admin, browser):
         for method in methods if path.startswith("/api/people") else ():
             assert code(lay.request(method, path.replace("{id}", "00000000-0000-0000-0000-000000000000"), json={})) == (403, "admin_only")
             tried += 1
-    assert tried == 6
+    assert tried == 7
 
 
 def test_the_admin_shuts_the_door_and_opens_it_again(admin, browser):

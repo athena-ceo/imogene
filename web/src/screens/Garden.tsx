@@ -3,7 +3,7 @@ import { type FormEvent, useEffect, useState } from 'react';
 import { type Why, type Glimpse, type Kept, type Photo, api, photoUrl } from '../api';
 import { membrane, outline } from '../membrane';
 import { PhotoMenu } from '../menu/photo';
-import { Link, Picture, Trouble, Waiting, useMe, useSize, useWork } from '../pieces';
+import { Link, Picture, Switch, Trouble, Waiting, useMe, useSize, useWork } from '../pieces';
 import { photoOf } from '../photo';
 import { type Place, go, pond } from '../place';
 import { type Spot, plant } from '../plant';
@@ -219,7 +219,7 @@ function Greeting() {
     void work(async () => {
       await api.signOut();
       knows('garden'); // the way in that they see next is not one they asked for
-      setMe({ ...me!, email: null, name: '', admin: false }); // together, so that no page loads for someone who may no longer see it
+      setMe({ ...me!, email: null, name: '', admin: false, followed: false }); // together, so that no page loads for someone who may no longer see it
       go({ screen: 'home' });
     });
   const change = (e: FormEvent): void => {
@@ -257,6 +257,8 @@ function Greeting() {
       <button className="leave" onClick={signOut}>
         {t.signOut}
       </button>
+      {/* nobody looks at whoever looks after the people */}
+      {(!me!.admin || me!.followed) && <Switch on={me!.followed} says={me!.followed ? `${t.follow.short} ${t.follow.off}` : t.follow.short} disabled={busy} onTurn={() => void work(async () => setMe(await api.follow(!me!.followed)))} />}
       <Trouble with={trouble} />
       {leaving && <Leave onStay={() => setLeaving(false)} />}
     </div>

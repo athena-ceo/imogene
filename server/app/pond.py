@@ -32,6 +32,7 @@ from . import evolutions
 from .account import Database, Known, Visitor, Welcome
 from .creatures import mine as my_creature
 from .evolutions import ImageOut, Photos, Seed, guest, image_out, mistake, my_individual, now, photos_of, planted
+from .history import noted
 from .models import Choice, Creature, Evolution, Generation, Individual, Kept, Person, Symbiont
 from .playground import PathText, Planted, Text, readable
 from .refusals import refuse
@@ -278,6 +279,7 @@ def put_in(p: Placed, db: Database, person: Welcome) -> PlacedOut:
         same.why = "hand"
     else:
         same = _add(db, person, n, origin, "hand", now())
+    noted(db, person, "pond")
     db.commit()
     return PlacedOut(symbiont=same.id)
 
@@ -327,6 +329,7 @@ def put_in_living(p: LivingPlaced, db: Database, person: Welcome) -> PlacedOut:
         same.why = "hand"
     else:
         same = _join(db, person, p, its, "hand", now(), creature)
+    noted(db, person, "pond")
     db.commit()
     return PlacedOut(symbiont=same.id)
 

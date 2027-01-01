@@ -2,6 +2,7 @@
 // Taking an image away: in which format, then as a file or through the device's own sheet.
 import { useState } from 'react';
 import type { Living } from '../api';
+import { did } from '../history';
 import { Switch, useWork, Trouble } from '../pieces';
 import { ShareButton, rememberSigns, sharing, signs } from '../sharing';
 import { file } from '../studio';
@@ -61,7 +62,7 @@ export function Formats({ how, image, photos, name, format, onFormat, size: [w, 
       {how === 'share' ? (
         <ShareButton className="go" label={sharing(t)} tree={image.tree} photos={photos} size={[w, h]} name={name} />
       ) : (
-        <button type="button" className="go" disabled={busy} onClick={() => void work(async () => save(await file(image.tree, w, h, photos), `${name || 'Imogene'}.png`))}>
+        <button type="button" className="go" disabled={busy} onClick={() => void work(async () => (save(await file(image.tree, w, h, photos), `${name || 'Imogene'}.png`), did('shared')))}>
           {t.download}
         </button>
       )}

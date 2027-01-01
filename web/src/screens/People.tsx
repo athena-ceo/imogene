@@ -79,6 +79,11 @@ export function People() {
         ))}
         {others.map((m) => (
           <Row key={m.id} state={m.suspended ? 'out' : 'in'} name={m.name || m.email} about={[m.name && m.email, m.suspended ? t.suspended : t.joined(m.joined)].filter(Boolean).join(', ')}>
+            {m.followed && (
+              <Link className="quiet" to={{ screen: 'people', of: m.id }}>
+                {t.history.title}
+              </Link>
+            )}
             <button className="quiet" disabled={busy} onClick={() => letChoose(m.id, m.name || m.email)}>
               {t.newPassword}
             </button>

@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // What the server offers. Every refusal carries a code, which the screens turn into a sentence.
+import type { Stage } from './journey/stages';
 import { type Genes, planned } from './creatures/genes';
 import type { Bent, Urge } from './ecosystem/mind';
 import type { Motion } from './drawing/motion';
@@ -17,15 +18,23 @@ export type Glimpse = { id: string; name: string; photos: Pair; stem: Stem[] };
 /** The photo an evolution grows from and the second one, where there are any. */
 export type Pair = [string | null, string | null];
 export type Photo = { id: string; width: number; height: number };
-export type Me = { email: string | null; name: string; admin: boolean; words: boolean; door: Door; contact: string };
+export type Me = { email: string | null; name: string; admin: boolean; followed: boolean; words: boolean; door: Door; contact: string };
 /** Whether anyone may open an account. */
 export type Door = 'open' | 'closed';
 /** What someone wanted that needs an account. */
 export type Why = 'keep' | 'photo' | 'words' | 'creatures' | 'island' | 'garden';
 export type Belongings = { evolutions: number; kept: number; photos: number; creatures: number; portraits: number };
-export type Member = { id: string; name: string; email: string; joined: string; suspended: boolean; you: boolean };
+export type Member = { id: string; name: string; email: string; joined: string; suspended: boolean; you: boolean; followed: boolean };
 /** Whether anyone may open an account, and what Claude has cost everyone together over the last day, in dollars. */
 export type People = { members: Member[]; open: boolean; spent: number; limit: number };
+/** What a member does that only the browser knows of. */
+export type Noted = 'opened' | `opened ${Stage | 'guide'}` | 'young' | 'shared';
+/** What a member did: the words of `server/app/history.py`, but for opening a garden, which says what for. */
+export type Deed = Noted | 'chance' | 'photo' | 'formula' | 'again' | 'words' | 'bred' | 'looked for' | 'kept' | 'brought' | 'pond' | 'described' | 'kept creature' | 'dressed' | 'shaped' | 'placed' | 'landed' | 'home' | 'portrait';
+/** What was done at one sitting, in order, each thing so many times in a row. `many` is all of them. */
+export type Visit = { since: string; until: string; did: { what: Deed | 'joined' | `joined ${Why}`; area: Stage | 'guide'; many: number }[]; many: number };
+/** What one member does, since they said that it may be seen. The last visit comes first. */
+export type History = { name: string; email: string; joined: string; followed: string; visits: Visit[] };
 /** What people do, all together. `made` says how many members made something of each sort, and `size` is in bytes. */
 export type Activity = {
   steps: Record<'opened' | 'grew' | 'bred' | 'asked' | 'joined', number>;
@@ -254,10 +263,13 @@ export const api = {
   keepPhoto: (id: string) => ask<Kept>('PUT', `/photos/${id}/kept`),
   removePhoto: (id: string) => ask<void>('DELETE', `/photos/${id}`),
   me: () => ask<Me>('GET', '/account'),
-  openAccount: (name: string, email: string, password: string, trap: string, why: Why) => ask<Me>('POST', '/account', { name, email, password, trap, why }),
+  openAccount: (name: string, email: string, password: string, trap: string, why: Why, followed: boolean) => ask<Me>('POST', '/account', { name, email, password, trap, why, followed }),
   /** Counts that someone wanted what needs an account, and not who. */
   asked: (why: Why) => ask<void>('POST', '/account/asked', { why }),
   rename: (name: string) => ask<Me>('PATCH', '/account', { name }),
+  /** Lets the admin see what one does, or takes that back, which erases it. */
+  follow: (followed: boolean) => ask<Me>('PATCH', '/account', { followed }),
+  did: (what: Noted) => ask<void>('POST', '/account/step', { what }),
   signIn: (email: string, password: string) => ask<Me>('POST', '/account/sign-in', { email, password }),
   signOut: () => ask<void>('POST', '/account/sign-out'),
   /** Whose password a link is for, and the new one they choose. */
@@ -268,6 +280,7 @@ export const api = {
   people: () => ask<People>('GET', '/people'),
   turnDoor: (open: boolean) => ask<void>('PATCH', '/people/door', { open }),
   activity: (days: number | null) => ask<Activity>('GET', `/people/activity${days ? `?days=${days}` : ''}`),
+  history: (person: string) => ask<History>('GET', `/people/${person}/history`),
   newPassword: (person: string) => ask<{ code: string }>('POST', `/people/${person}/new-password`),
   suspend: (person: string, suspended: boolean) => ask<void>('PATCH', `/people/${person}`, { suspended }),
   removePerson: (person: string) => ask<void>('DELETE', `/people/${person}`),

@@ -2,7 +2,7 @@
 // Every word on the screens, in each language. A new language is one more entry here.
 import type { Plan } from './creatures/plan';
 import { createContext, useContext } from 'react';
-import type { Belongings, Refusal } from './api';
+import type { Belongings, Deed, Refusal } from './api';
 import { GENES } from './drawing/catalogue';
 import type { Reason } from './ecosystem/census';
 import type { Doing } from './ecosystem/near/living';
@@ -26,6 +26,8 @@ const day = (language: string, when: string): string => {
   const year = d.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' as const };
   return new Intl.DateTimeFormat(language === 'en' ? 'en-GB' : language, { day: 'numeric', month: 'long', ...year }).format(d);
 };
+
+const hour = (language: string, when: string): string => new Intl.DateTimeFormat(language === 'en' ? 'en-GB' : language, { hour: 'numeric', minute: '2-digit' }).format(new Date(when));
 
 const dollars = (language: string, sum: number): string =>
   new Intl.NumberFormat(language, { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol', minimumFractionDigits: Number.isInteger(sum) ? 0 : 2, maximumFractionDigits: 2 }).format(sum);
@@ -451,6 +453,56 @@ const en = {
     made: { images: 'Images', creatures: 'Creatures', photos: 'Photos', words: 'Words', islands: 'Islands', lives: 'Life', portraits: 'Portraits' },
     of: (n: number) => `Of ${n} ${n === 1 ? 'member' : 'members'} who came in that time.`,
   },
+  history: {
+    title: 'History',
+    who: (email: string, joined: string, followed: string) => {
+      const [came, agreed] = [day('en', joined), day('en', followed)];
+      return `${email}, joined ${came} and agreed to this ${came === agreed ? 'the same day' : `on ${agreed}`}.`;
+    },
+    each: (name: string) => `What ${name} did each day`,
+    things: (when: string, n: number) => `${day('en', when)}: ${n} ${n === 1 ? 'thing' : 'things'}`,
+    visits: 'Visit by visit',
+    none: 'Nothing yet.',
+    when: (since: string, minutes: number) => `${hour('en', since)}, ${minutes < 1 ? 'less than a minute' : minutes === 1 ? '1 minute' : `${minutes} minutes`}`,
+    left: (what: string) => `${what}, then left`,
+    joined: (why?: string) => (why ? `Opened a garden ${why}` : 'Opened a garden'),
+    did: {
+      opened: () => 'Opened Imogene',
+      'opened images': () => 'Opened the images',
+      'opened creatures': () => 'Opened the creatures',
+      'opened island': () => 'Opened the island',
+      'opened life': () => 'Opened life on the island',
+      'opened album': () => 'Opened the album',
+      'opened guide': () => 'Read the guide',
+      young: (n: number) => (n === 1 ? 'Bred creatures' : `Bred creatures ${n} times`),
+      shared: (n: number) => (n === 1 ? 'Shared or saved an image' : `Shared or saved ${n} images`),
+      chance: (n: number) => (n === 1 ? 'Grew from chance' : `Grew from chance ${n} times`),
+      photo: (n: number) => (n === 1 ? 'Grew from a photo' : `Grew from a photo ${n} times`),
+      formula: (n: number) => (n === 1 ? 'Grew from a formula' : `Grew from a formula ${n} times`),
+      again: (n: number) => (n === 1 ? 'Grew from a kept image' : `Grew from a kept image ${n} times`),
+      words: (n: number) => (n === 1 ? 'Described one in words' : `Described one in words, ${n} times`),
+      bred: (n: number) => (n === 1 ? 'Bred a generation' : `Bred ${n} generations`),
+      'looked for': () => 'Said what to look for',
+      kept: (n: number) => (n === 1 ? 'Kept an image' : `Kept ${n} images`),
+      brought: (n: number) => (n === 1 ? 'Brought in a photo' : `Brought in ${n} photos`),
+      pond: (n: number) => (n === 1 ? 'Put a part in the pond' : `Put ${n} parts in the pond`),
+      described: (n: number) => (n === 1 ? 'Described a creature in words' : `Described creatures in words, ${n} times`),
+      'kept creature': (n: number) => (n === 1 ? 'Kept a creature' : `Kept ${n} creatures`),
+      dressed: (n: number) => (n === 1 ? 'Dressed a creature' : `Dressed a creature ${n} times`),
+      shaped: (n: number) => (n === 1 ? 'Shaped the island' : `Shaped the island ${n} times`),
+      placed: (n: number) => (n === 1 ? 'Placed an image on the island' : `Placed ${n} images on the island`),
+      landed: (n: number) => (n === 1 ? 'Brought creatures ashore' : `Brought creatures ashore ${n} times`),
+      home: (n: number) => (n === 1 ? 'Brought a pattern home' : `Brought ${n} patterns home`),
+      portrait: (n: number) => (n === 1 ? 'Took a portrait' : `Took ${n} portraits`),
+    } as Record<Deed, (n: number) => string>,
+    note: (name: string) => `You see what was done, never the images, photos or words themselves. A visit is erased after 12 months, and all of them at once if ${name} takes the yes back.`,
+  },
+  follow: {
+    ask: 'Let us see how you use Imogene, so we can improve it.',
+    how: 'If you like. We see what you do and when, not your images, photos or words. You can stop at any time.',
+    short: 'Let us see how you use Imogene.',
+    off: 'Turning this off erases what we saw.',
+  },
   newAccounts: 'New accounts',
   anyoneOpens: 'Anyone can open a garden.',
   nobodyOpens: 'Nobody can open a garden. People still play without one.',
@@ -487,8 +539,9 @@ const en = {
     who: 'Imogene is run by Athena Decision Systems SAS, in France.',
     parts: [
       ['What is kept', 'Your name, your e-mail address, what you wrote, your images, your island and the life on it, your creatures, their portraits and your photos. Your password is kept in a form that nobody can read. The place and date hidden in a photo are erased when it arrives.'],
-      ['Who sees it', 'Nobody else sees your images or photos in Imogene. The people who run it see your name and address. Nothing is sold.'],
-      ['What is counted', 'How many people come each day, how many grow images and go on breeding them, what makes them open a garden, and how many members make images, creatures and the rest. These are totals for everyone together: they name nobody, no other company takes part, and they are erased after 25 months. So that you are counted once a day, the date of your last visit is kept. Nobody follows what you do, step by step.'],
+      ['Who sees it', 'Nobody else sees your images or photos in Imogene. The people who run it see your name and address, and how you use Imogene only if you let them. Nothing is sold.'],
+      ['What is counted', 'How many people come each day, how many grow images and go on breeding them, what makes them open a garden, and how many members make images, creatures and the rest. These are totals for everyone together: they name nobody, no other company takes part, and they are erased after 25 months. So that you are counted once a day, the date of your last visit is kept.'],
+      ['If you let us see', 'Nobody follows what you do step by step, unless you say yes when you open your garden, or later in it. Then the people who run Imogene see when you come and what you do, such as “bred 5 generations” or “took a portrait”: never your images, photos or words, and nothing from before your yes. Each visit is erased after 12 months. Take your yes back with the switch in your garden, and all of it is erased at once. Backups forget it within 30 days.'],
       ['Without an account', 'What you grow is kept for 30 days after your last visit, and only this browser can open it, with a cookie. If you open a garden before then, it all comes with you.'],
       ['What goes to Claude', 'What you describe in words, and what you say you look for, go to Claude, made by Anthropic in the United States. So do the name and the genes of a creature you change in words, images it has to judge by eye, and each image you are about to keep, for a name. Images made from your photos go only to be judged, and only if you say so, for each evolution. Your name and address never go.'],
       ['How to leave', '“Delete my account”, in your garden, erases everything at once. Backups keep a copy for 30 days, then it is gone there too. The same goes for what you grew without an account.'],
@@ -940,6 +993,7 @@ const en = {
     suspended: 'This garden is closed for now.',
     admin_only: 'This page is for whoever looks after Imogene.',
     person_missing: 'This person is no longer here.',
+    not_followed: 'This person does not let their steps be seen.',
     yourself: 'You can’t do this to your own account.',
     character_unknown: 'This starting point no longer exists. Choose another.',
     symbiont_missing: 'This one is no longer in your pond.',
@@ -1356,6 +1410,56 @@ const fr: typeof en = {
     made: { images: 'Images', creatures: 'Créatures', photos: 'Photos', words: 'Mots', islands: 'Îles', lives: 'Vie', portraits: 'Portraits' },
     of: (n) => `Sur ${n} ${n < 2 ? 'membre venu' : 'membres venus'} pendant cette période.`,
   },
+  history: {
+    title: 'Historique',
+    who: (email, joined, followed) => {
+      const [came, agreed] = [day('fr', joined), day('fr', followed)];
+      return `${email}, compte ouvert le ${came}, accord donné ${came === agreed ? 'le même jour' : `le ${agreed}`}.`;
+    },
+    each: (name) => `Ce que ${name} a fait chaque jour`,
+    things: (when, n) => `${day('fr', when)} : ${n} ${n < 2 ? 'chose' : 'choses'}`,
+    visits: 'Visite par visite',
+    none: 'Rien pour l’instant.',
+    when: (since, minutes) => `${hour('fr', since)}, ${minutes < 1 ? 'moins d’une minute' : minutes === 1 ? '1 minute' : `${minutes} minutes`}`,
+    left: (what) => `${what}, puis au revoir`,
+    joined: (why) => (why ? `Ouverture d’un jardin : ${why}` : 'Ouverture d’un jardin'),
+    did: {
+      opened: () => 'Visite d’Imogene',
+      'opened images': () => 'Visite des images',
+      'opened creatures': () => 'Visite des créatures',
+      'opened island': () => 'Visite de l’île',
+      'opened life': () => 'Visite de la vie sur l’île',
+      'opened album': () => 'Visite de l’album',
+      'opened guide': () => 'Lecture du guide',
+      young: (n) => (n < 2 ? 'Des créatures croisées' : `Des créatures croisées ${n} fois`),
+      shared: (n) => (n < 2 ? 'Une image partagée ou enregistrée' : `${n} images partagées ou enregistrées`),
+      chance: (n) => (n < 2 ? 'Départ du hasard' : `${n} départs du hasard`),
+      photo: (n) => (n < 2 ? 'Départ d’une photo' : `${n} départs d’une photo`),
+      formula: (n) => (n < 2 ? 'Départ d’une formule' : `${n} départs d’une formule`),
+      again: (n) => (n < 2 ? 'Départ d’une image gardée' : `${n} départs d’une image gardée`),
+      words: (n) => (n < 2 ? 'Une image décrite en mots' : `Des images décrites en mots, ${n} fois`),
+      bred: (n) => (n < 2 ? 'Une génération croisée' : `${n} générations croisées`),
+      'looked for': (n) => (n < 2 ? 'Choix de ce qu’il faut chercher' : `Choix de ce qu’il faut chercher`),
+      kept: (n) => (n < 2 ? 'Une image gardée' : `${n} images gardées`),
+      brought: (n) => (n < 2 ? 'Une photo apportée' : `${n} photos apportées`),
+      pond: (n) => (n < 2 ? 'Un morceau mis dans la mare' : `${n} morceaux mis dans la mare`),
+      described: (n) => (n < 2 ? 'Une créature décrite en mots' : `Des créatures décrites en mots, ${n} fois`),
+      'kept creature': (n) => (n < 2 ? 'Une créature gardée' : `${n} créatures gardées`),
+      dressed: (n) => (n < 2 ? 'Une créature habillée' : `Une créature habillée ${n} fois`),
+      shaped: (n) => (n < 2 ? 'Une nouvelle forme pour l’île' : `${n} nouvelles formes pour l’île`),
+      placed: (n) => (n < 2 ? 'Une image placée sur l’île' : `${n} images placées sur l’île`),
+      landed: (n) => (n < 2 ? 'Des créatures débarquées' : `Des créatures débarquées ${n} fois`),
+      home: (n) => (n < 2 ? 'Un motif ramené de l’île' : `${n} motifs ramenés de l’île`),
+      portrait: (n) => (n < 2 ? 'Un portrait pris' : `${n} portraits pris`),
+    },
+    note: (name) => `Vous voyez ce qui a été fait, jamais les images, les photos ni les mots. Une visite est effacée après 12 mois, et toutes le sont aussitôt si ${name} retire son accord.`,
+  },
+  follow: {
+    ask: 'Laissez-nous voir comment vous utilisez Imogene, pour l’améliorer.',
+    how: 'Si vous voulez bien. Nous voyons ce que vous faites et quand, pas vos images, vos photos ni vos mots. Vous pouvez arrêter à tout moment.',
+    short: 'Laissez-nous voir comment vous utilisez Imogene.',
+    off: 'Désactiver ceci efface ce que nous avons vu.',
+  },
   newAccounts: 'Nouveaux comptes',
   anyoneOpens: 'Tout le monde peut ouvrir un jardin.',
   nobodyOpens: 'Personne ne peut ouvrir de jardin. On peut toujours jouer sans.',
@@ -1392,8 +1496,9 @@ const fr: typeof en = {
     who: 'Imogene est géré par Athena Decision Systems SAS, en France.',
     parts: [
       ['Ce qui est conservé', 'Votre nom, votre adresse e-mail, ce que vous avez écrit, vos images, votre île et la vie qui s’y déroule, vos créatures, leurs portraits et vos photos. Votre mot de passe est conservé sous une forme que personne ne peut lire. Le lieu et la date cachés dans une photo sont effacés à son arrivée.'],
-      ['Qui les voit', 'Personne d’autre ne voit vos images ni vos photos dans Imogene. Les personnes qui le gèrent voient votre nom et votre adresse. Rien n’est vendu.'],
-      ['Ce qui est compté', 'Combien de personnes viennent chaque jour, combien font pousser des images et continuent à les croiser, ce qui leur fait ouvrir un jardin, et combien de membres font des images, des créatures et le reste. Ce sont des totaux pour tout le monde : ils ne désignent personne, aucune autre société n’y participe, et ils sont effacés après 25 mois. Pour que vous soyez compté une fois par jour, la date de votre dernière visite est conservée. Personne ne suit pas à pas ce que vous faites.'],
+      ['Qui les voit', 'Personne d’autre ne voit vos images ni vos photos dans Imogene. Les personnes qui le gèrent voient votre nom et votre adresse, et comment vous utilisez Imogene seulement si vous le voulez bien. Rien n’est vendu.'],
+      ['Ce qui est compté', 'Combien de personnes viennent chaque jour, combien font pousser des images et continuent à les croiser, ce qui leur fait ouvrir un jardin, et combien de membres font des images, des créatures et le reste. Ce sont des totaux pour tout le monde : ils ne désignent personne, aucune autre société n’y participe, et ils sont effacés après 25 mois. Pour que vous soyez compté une fois par jour, la date de votre dernière visite est conservée.'],
+      ['Si vous nous laissez voir', 'Personne ne suit pas à pas ce que vous faites, sauf si vous dites oui en ouvrant votre jardin, ou plus tard dans celui-ci. Les personnes qui gèrent Imogene voient alors quand vous venez et ce que vous faites, par exemple « 5 générations croisées » ou « un portrait pris » : jamais vos images, vos photos ni vos mots, et rien d’avant votre oui. Chaque visite est effacée après 12 mois. Retirez votre accord avec l’interrupteur de votre jardin, et tout est effacé immédiatement. Les sauvegardes l’oublient en 30 jours.'],
       ['Sans compte', 'Ce que vous faites pousser est conservé 30 jours après votre dernière visite, et seul ce navigateur peut l’ouvrir, grâce à un cookie. Si vous ouvrez un jardin d’ici là, tout vous suit.'],
       ['Ce qui est envoyé à Claude', 'Ce que vous décrivez en mots et ce que vous dites chercher sont envoyés à Claude, créé par Anthropic aux États-Unis. Le sont aussi le nom et les gènes d’une créature que vous changez avec des mots, les images qu’il doit juger à l’œil, et chacune de celles que vous allez garder, pour lui trouver un nom. Celles faites à partir de vos photos ne le sont que pour être jugées, et seulement si vous le dites, pour chaque évolution. Votre nom et votre adresse ne le sont jamais.'],
       ['Comment partir', '« Supprimer mon compte », dans votre jardin, efface tout immédiatement. Les sauvegardes en gardent une copie pendant 30 jours, puis elle disparaît aussi. Il en va de même pour ce que vous avez fait pousser sans compte.'],
@@ -1940,6 +2045,7 @@ const fr: typeof en = {
     suspended: 'Ce jardin est fermé pour le moment.',
     admin_only: 'Cette page est réservée à qui s’occupe d’Imogene.',
     person_missing: 'Cette personne n’est plus là.',
+    not_followed: 'Cette personne ne laisse pas voir ce qu’elle fait.',
     yourself: 'Vous ne pouvez pas faire cela à votre propre compte.',
     character_unknown: 'Ce point de départ n’existe plus. Choisissez-en un autre.',
     symbiont_missing: 'Celui-ci n’est plus dans votre mare.',

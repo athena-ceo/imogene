@@ -9,6 +9,7 @@ import { createRoot } from 'react-dom/client';
 import { type Me, api } from './api';
 import { Link, MeContext } from './pieces';
 import { Help } from './Help';
+import { follows, opens } from './history';
 import { Path } from './journey/Path';
 import { MineProvider } from './journey/mine';
 import { usePlace } from './place';
@@ -17,6 +18,7 @@ import { Album } from './screens/Album';
 import { About, Guide, Ideas } from './screens/Guide';
 import { Garden } from './screens/Garden';
 import { Genes } from './screens/Genes';
+import { History } from './screens/History';
 import { Home } from './screens/Home';
 import { Island } from './screens/Island';
 import { Keep } from './screens/Keep';
@@ -39,7 +41,7 @@ import './menu/menu.css';
 import './journey/journey.css';
 import { LANGUAGES, type Language, TONGUES, WordsContext, firstLanguage, rememberLanguage } from './words';
 
-const STRANGER: Me = { email: null, name: '', admin: false, words: false, door: 'closed', contact: '' };
+const STRANGER: Me = { email: null, name: '', admin: false, followed: false, words: false, door: 'closed', contact: '' };
 let arrival: Promise<Me> | undefined; // asked once, as it counts a visit
 
 function App() {
@@ -52,6 +54,8 @@ function App() {
     arrival ??= api.me();
     arrival.then(setMe, () => setMe(STRANGER)); // each screen says that Imogene cannot be reached
   }, []);
+  useEffect(() => follows(!!me?.followed), [me?.followed]);
+  useEffect(() => opens(place), [place, me?.followed]);
   useEffect(() => {
     document.documentElement.lang = language;
     rememberLanguage(language);
@@ -101,7 +105,7 @@ function App() {
           {place.screen === 'genes' && <Genes gene={place.gene} />}
           {place.screen === 'pond' && <Pond symbiont={place.symbiont} />}
           {place.screen === 'playground' && <Playground />}
-          {place.screen === 'people' && (place.activity ? <Activity /> : <People />)}
+          {place.screen === 'people' && (place.activity ? <Activity /> : place.of ? <History of={place.of} /> : <People />)}
           {place.screen === 'guide' && <Guide />}
         </>
       )}

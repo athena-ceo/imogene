@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from . import claude
 from .account import Admin, Database, Known, new_password_link, the_door
 from .activity import Activity, activity
+from .history import History, history
 from .leaving import erase
 from .models import Person
 from .refusals import refuse
@@ -28,6 +29,7 @@ class Member(BaseModel):
     joined: datetime
     suspended: bool
     you: bool
+    followed: bool  # whether they let their steps be seen
 
 
 class People(BaseModel):
@@ -45,7 +47,7 @@ def people(db: Database, person: Known) -> People:
         spent=claude.spent(db),
         limit=settings.claude_a_day,
         members=[
-            Member(id=p.id, name=p.name, email=p.email, joined=p.created, suspended=p.suspended is not None, you=p.id == person.id)
+            Member(id=p.id, name=p.name, email=p.email, joined=p.created, suspended=p.suspended is not None, you=p.id == person.id, followed=p.followed is not None)
             for p in members
         ],
     )
@@ -79,6 +81,15 @@ def _other(db: Session, person: Person, id: UUID) -> Person:
     if found.id == person.id:  # the last admin would shut everyone out of this screen
         raise refuse(409, "yourself")
     return found
+
+
+@router.get("/{id}/history")
+def what_they_do(id: UUID, db: Database, person: Known) -> History:
+    """Step by step, if they said that it may be seen."""
+    found = _other(db, person, id)
+    if found.followed is None:
+        raise refuse(404, "not_followed")
+    return history(db, found)
 
 
 @router.post("/{id}/new-password", status_code=201)

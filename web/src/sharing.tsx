@@ -2,6 +2,7 @@
 // Handing an image to the device's own sheet, which has the photo gallery, messages and whatever else is installed.
 import { useEffect, useRef, useState } from 'react';
 import type { Tree } from './drawing/plan';
+import { did } from './history';
 import { useWork } from './pieces';
 import { file } from './studio';
 import { type Words, useWords } from './words';
@@ -64,6 +65,7 @@ export function SharePicture({ what, make, name, label, className }: Said & { wh
       try {
         await navigator.share({ files: [new File([image], `${name || 'Imogene'}.jpg`, { type: TYPE })] });
         setReady('');
+        did('shared');
       } catch (e) {
         const why = e instanceof DOMException ? e.name : '';
         if (why === 'NotAllowedError') return setReady(what);

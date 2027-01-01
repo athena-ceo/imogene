@@ -2,6 +2,7 @@
 // The menu of a portrait of the album.
 import { type Snapshot, Refusal, api, portraitUrl } from '../api';
 import { keyOf } from '../creatures/home';
+import { did } from '../history';
 import { useWork } from '../pieces';
 import { go, menagerie } from '../place';
 import { SharePicture, canShare, downloads, sharing } from '../sharing';
@@ -28,7 +29,7 @@ export function PortraitMenu({ portrait: { id, name, sitter_id }, onRemove, onSh
     family: { sitter: sitter_id ? { does: () => void work(visit) } : { says: t.menu.unknown } },
     share: {
       share: canShare() ? { shows: () => <SharePicture className="go" what={id} make={get} name={name} label={sharing(t)} /> } : null,
-      download: downloads() ? { does: () => void work(async () => save(await get(), `${name}.jpg`)) } : null,
+      download: downloads() ? { does: () => void work(async () => (save(await get(), `${name}.jpg`), did('shared'))) } : null,
     },
     keep: { keep: { shows: () => <Sure busy={busy} onSure={() => void work(onRemove)} /> } },
   };

@@ -136,10 +136,72 @@ test('while no gardens are opened people still play, and those who have one come
 test('everyone reads what becomes of their data, in both languages', async ({ page }) => {
   await page.goto('/your-data');
   await expect(page.getByRole('link', { name: 'help@example.com' })).toBeVisible();
-  for (const [other, titles] of [['Français', ['Ce qui est compté', 'Sans compte']], ['English', ['What is counted', 'Without an account']]] as const) {
+  for (const [other, titles] of [['Français', ['Ce qui est compté', 'Si vous nous laissez voir', 'Sans compte']], ['English', ['What is counted', 'If you let us see', 'Without an account']]] as const) {
     await words(page, other).click();
     await everySize(page, async () => {
       for (const name of titles) await expect(page.getByRole('heading', { name })).toBeVisible();
     });
   }
+});
+
+test('who ticks the box is followed step by step, and takes it back', async ({ page, browser, refusals }) => {
+  const box = page.getByRole('checkbox', { name: 'Let us see how you use Imogene, so we can improve it.' });
+  await page.goto('/garden');
+  await everySize(page, () => expect(box).not.toBeChecked());
+  await fill(page, 'Ana');
+  await box.check();
+  await page.screenshot({ path: 'test-results/box.png', fullPage: true });
+  await words(page, 'Open my garden').click();
+  await expect(page.getByRole('heading', { name: 'Welcome back Ana' })).toBeVisible();
+  await page.goto('/new');
+  await words(page, 'Begin').click();
+  for (const n of [2, 3]) {
+    await words(page, 'Choose image 1').click();
+    await words(page, 'Breed this one').click();
+    await expect(page.getByRole('region', { name: `Generation ${n}` }).locator('.cell')).toHaveCount(12);
+  }
+  await words(page, 'Look closer at image 2').click();
+  await act(page, 'Keep');
+  await expect(menu(page)).toContainText('Image, kept');
+  await page.goto('/garden/album');
+  await expect(page.getByRole('main')).not.toBeEmpty();
+
+  const admin = await (await browser.newContext({ baseURL: 'http://localhost:3079' })).newPage();
+  await admin.request.post('/api/account/sign-in', { data: { email: 'grace@example.com', password: '8 chars!' } });
+  await admin.request.post('/api/account', { data: { name: 'Tom', email: 'tom@example.com', password: '8 chars!' } });
+  await admin.request.post('/api/account/sign-in', { data: { email: 'grace@example.com', password: '8 chars!' } });
+  await admin.goto('/people');
+  await expect(admin.getByRole('listitem', { name: 'Tom' })).toBeVisible();
+  await expect(admin.getByRole('link', { name: 'History' })).toHaveCount(1);
+  await admin.getByRole('listitem', { name: 'Ana' }).getByRole('link', { name: 'History' }).click();
+  const visits = admin.getByRole('main').getByRole('list').first().locator('> li');
+  await expect(visits).toHaveCount(1);
+  await expect(visits.locator('ul li')).toHaveText(['Opened a garden from “Sign in”', 'Grew from chance, bred 2 generations', 'Kept an image', 'Opened the album, then left']);
+  await expect(admin.getByText(/^ana@example.com, joined .* and agreed to this the same day\.$/)).toBeVisible();
+  await expect(admin.getByRole('img', { name: /: 6 things$/ })).toBeVisible();
+  for (const [other, title] of [['Français', 'Visite par visite'], ['English', 'Visit by visit']] as const) {
+    await words(admin, other).click();
+    await everySize(admin, async () => {
+      await expect(admin.getByRole('heading', { name: title })).toBeVisible();
+      await admin.screenshot({ path: `test-results/history-${other}-${admin.viewportSize()!.width}.png`, fullPage: true });
+    });
+  }
+
+  // the switch in the garden erases it all
+  await page.goto('/garden');
+  const follow = page.getByRole('switch', { name: 'Let us see how you use Imogene.' });
+  await expect(follow).toHaveAttribute('aria-checked', 'true');
+  await everySize(page, () => expect(page.getByText('Turning this off erases what we saw.')).toBeVisible());
+  await page.screenshot({ path: 'test-results/garden.png' });
+  await follow.click();
+  await expect(follow).toHaveAttribute('aria-checked', 'false');
+  await admin.reload();
+  await expect(admin.getByRole('alert')).toHaveText('This person does not let their steps be seen.');
+  await admin.getByRole('banner').getByRole('link', { name: 'Back to the people' }).click();
+  await expect(admin.getByRole('listitem', { name: 'Ana' })).toBeVisible();
+  await expect(admin.getByRole('link', { name: 'History' })).toHaveCount(0);
+  await admin.goto('/garden');
+  await expect(admin.getByRole('heading', { name: 'Welcome back Grace' })).toBeVisible();
+  await expect(admin.getByRole('switch')).toHaveCount(0); // nobody looks at whoever looks after the people
+  expect(refusals).toEqual([]);
 });

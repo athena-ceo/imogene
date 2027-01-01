@@ -22,6 +22,12 @@
     server and fails if a new one is neither on the list of what guests may do nor behind an account.
   - What a guest grew is erased 30 days after their last visit (`leaving.sweep`). Whoever has no account may ask for 120 things a minute from one place on
     the network, and the limit on accounts opened from one place now also holds for whoever played first.
+- **History** (Harley: « make people consent to have an account so B will work », then « ok » to a box that nobody has to tick, and « It's good, build it »
+  to the mock-up): the admin sees what a member does, visit by visit, if that member ticked the box at sign-up or turned on the switch in their garden.
+  - Each step is one of a few words (`server/app/history.py`), noted in the same transaction as what was done, and never says with which image, photo or
+    words. Only pages opened, litters bred and images shared are told by the browser (`web/src/history.ts`), which sends nothing of anyone else.
+  - Turning the switch off erases the steps at once; each is erased after a year, and all of them with the account. Nothing from before the yes is there.
+    Migration 0032. « Your data » says all this.
 - **Activity** (Harley: « good tracking of user activity [...] available to the admin user »): how far newcomers get, who comes each day, what makes them
   join and what members make, over 7 days, 30 days or since the start (`server/app/activity.py`, table `tally`). Only totals of a day are kept, for 25
   months, and they name nobody. « Your data » says so, and no longer that nothing is followed.

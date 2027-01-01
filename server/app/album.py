@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from . import creatures, photos
 from .account import Database, Known, Member
+from .history import noted
 from .models import Person, Snapshot
 from .refusals import refuse
 
@@ -45,6 +46,7 @@ def take(file: UploadFile, name: Annotated[Name, Form()], db: Database, person: 
     db.add(snapshot)
     db.flush()
     photos.store(snapshot.id, image)
+    noted(db, person, "portrait")
     db.commit()
     return SnapshotOut.model_validate(snapshot, from_attributes=True)
 

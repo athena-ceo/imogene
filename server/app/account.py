@@ -21,7 +21,8 @@ from sqlalchemy.orm import Session
 
 from .activity import Why, came, tally
 from .db import database
-from .models import Asking, Choice, Door, Draft, Evolution, Kept, NewPassword, Person, Photo, SignIn, Symbiont
+from .history import Shown, noted, now
+from .models import Asking, Choice, Door, Draft, Evolution, Kept, NewPassword, Person, Photo, SignIn, Step, Symbiont
 from .refusals import refuse
 from .settings import settings
 
@@ -199,6 +200,7 @@ class Named(BaseModel):
 
 class Newcomer(Credentials, Named):
     why: Why | None = None  # what they were about to do
+    followed: bool = False  # whether the admin may see what they do: nobody has to say yes
     trap: str = Field("", max_length=200)  # nobody sees this field: only a program fills it in
 
 
@@ -212,6 +214,7 @@ class Me(BaseModel):
     email: str | None = None
     name: str = ""
     admin: bool = False
+    followed: bool = False  # whether they let the admin see what they do
     words: bool = False  # whether images can be described in words
     door: Literal["open", "closed"] = "open"  # whether anyone may open an account
     contact: str = ""
@@ -222,7 +225,7 @@ def the_door(db: Session) -> Door:
 
 
 def _me(db: Session, person: Person | None) -> Me:
-    known = {"email": person.email, "name": person.name, "admin": person.admin} if person else {}
+    known = {"email": person.email, "name": person.name, "admin": person.admin, "followed": person.followed is not None} if person else {}
     return Me(**known, words=bool(settings.anthropic_api_key), door="open" if the_door(db).open else "closed", contact=settings.contact)
 
 
@@ -267,6 +270,8 @@ def open_account(who: Newcomer, db: Database, person: Visitor, response: Respons
         raise refuse(409, "email_taken") from None
     tally(db, "members")
     tally(db, "joined", who.why)
+    person.followed = now() if who.followed else None
+    noted(db, person, "joined", who.why)
     remember(db, person, response)
     db.commit()
     if place:
@@ -274,11 +279,33 @@ def open_account(who: Newcomer, db: Database, person: Visitor, response: Respons
     return _me(db, person)
 
 
+class Changed(BaseModel):
+    name: str | None = Field(None, max_length=60)
+    followed: bool | None = None
+
+
 @router.patch("")
-def rename(who: Named, db: Database, person: Member) -> Me:
-    person.name = _name(who.name)
+def change(who: Changed, db: Database, person: Member) -> Me:
+    """Another name, or what the admin may see. To take that back erases all that was seen."""
+    db.refresh(person, with_for_update=True)  # no step is being noted meanwhile
+    if who.name is not None:
+        person.name = _name(who.name)
+    if who.followed is not None and who.followed != (person.followed is not None):
+        person.followed = now() if who.followed else None
+        db.execute(delete(Step).where(Step.person_id == person.id))
     db.commit()
     return _me(db, person)
+
+
+class Doing(BaseModel):
+    what: Shown
+
+
+@router.post("/step", status_code=204)
+def step(d: Doing, db: Database, person: Member) -> None:
+    """What the browser alone knows of: a page that is opened, or an image that is shared."""
+    noted(db, person, d.what)
+    db.commit()
 
 
 @router.post("/sign-in")

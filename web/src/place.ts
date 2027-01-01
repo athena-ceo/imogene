@@ -30,7 +30,7 @@ export type Place =
   | { screen: 'genes'; gene: string | null }
   | { screen: 'pond'; symbiont: string | null } // the one that is open
   | { screen: 'playground' }
-  | { screen: 'people'; activity?: true } // who they are, or what they all do
+  | { screen: 'people'; activity?: true; of?: string } // who they are, or what they all do, or one of them
   | { screen: 'about' }
   | { screen: 'guide'; at?: string } // the part it opens at
   | { screen: 'ideas'; at?: string }
@@ -78,7 +78,7 @@ export function read(path: string, search = ''): Place {
   if (kind === 'garden') return { screen: 'garden', kept: id === 'kept' };
   if (kind === 'genes') return { screen: 'genes', gene: id ? decodeURIComponent(id) : null };
   if (kind === 'pond') return { screen: 'pond', symbiont: query.get('symbiont') };
-  if (kind === 'people') return { screen: 'people', ...(id === 'activity' && { activity: true }) };
+  if (kind === 'people') return { screen: 'people', ...(id === 'activity' ? { activity: true } : id && { of: id }) };
   if (kind === 'playground' || kind === 'about' || kind === 'guide' || kind === 'ideas') return { screen: kind };
   if (kind === 'keep' && id) return { screen: 'keep', image: id };
   return { screen: 'home' };
@@ -92,7 +92,7 @@ export function write(p: Place): string {
   if (p.screen === 'genes') return `${BASE}genes${p.gene ? `/${encodeURIComponent(p.gene)}` : ''}`;
   if (p.screen === 'pond') return `${BASE}pond${p.symbiont ? `?${new URLSearchParams({ symbiont: p.symbiont })}` : ''}`;
   if (p.screen === 'guide' || p.screen === 'ideas') return `${BASE}${p.screen}${p.at ? `#${p.at}` : ''}`;
-  if (p.screen === 'people') return `${BASE}people${p.activity ? '/activity' : ''}`;
+  if (p.screen === 'people') return `${BASE}people${p.activity ? '/activity' : p.of ? `/${p.of}` : ''}`;
   if (p.screen === 'playground' || p.screen === 'about') return `${BASE}${p.screen}`;
   if (p.screen === 'keep') return `${BASE}keep/${p.image}`;
   if (p.screen === 'garden') return `${BASE}garden${p.kept ? '/kept' : ''}`;
@@ -169,6 +169,7 @@ export function above(p: Place): Place | null {
     return p.image || p.aside ? { screen: 'pool', evolution: p.evolution, generation: p.generation, image: null } : null;
   }
   if (p.screen === 'genes') return p.gene ? { screen: 'genes', gene: null } : null;
+  if (p.screen === 'people') return p.of ? { screen: 'people' } : null;
   if (p.screen === 'pond') return p.symbiont ? pond() : null;
   if (p.screen === 'keep' || p.screen === 'return') return { screen: 'garden', kept: true };
   if (p.screen === 'menagerie') return p.young ? menagerie() : p.litter !== undefined ? rooted(p.rooted!) : null;
