@@ -111,11 +111,14 @@ export function About() {
           <img src={hero} alt="" />
           <div>
             <h2>{t.guide.title}</h2>
-            <p>{t.guide.lead}</p>
+            {t.guide.lead.map((p) => (
+              <p key={p}>{p}</p>
+            ))}
           </div>
         </div>
       }
     >
+      <p className="behind">{t.guide.behind}</p>
       {(Object.keys(t.guide.stages) as (keyof typeof t.guide.stages)[]).map((key, i) => {
         const [title, ...text] = t.guide.stages[key];
         return (

@@ -36,7 +36,7 @@ const stranger = async (browser: Browser): Promise<Page> => (await browser.newCo
 test('what Imogene is and the ideas behind it are for everyone to read', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('link', { name: 'What is Imogene?' }).click();
-  await expect(page.getByRole('heading', { name: 'Everything here evolves, and you steer it' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'A playground where everything evolves' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'How to use it' })).toHaveCount(2);
   await noSideways(page);
   await page.getByRole('link', { name: 'Ideas behind it' }).click();
@@ -52,7 +52,7 @@ test('what Imogene is and the ideas behind it are for everyone to read', async (
   await expect(page.getByRole('link', { name: 'Connection Machine' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Genetic Images' })).toHaveAttribute('href', /karlsims.*genetic-images/);
   await page.getByRole('link', { name: 'What it is' }).click();
-  await expect(page.getByRole('heading', { name: 'Everything here evolves, and you steer it' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'A playground where everything evolves' })).toBeVisible();
 });
 
 test('the contents of a long page lead to its parts, and say which one is being read', async ({ page }) => {

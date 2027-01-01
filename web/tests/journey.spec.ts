@@ -52,7 +52,7 @@ test('whoever has just arrived is told what Imogene is, until an image is theirs
   await noSideways(page);
   await words(page, 'English').click();
   await what.click();
-  await expect(page.getByRole('heading', { name: 'Everything here evolves, and you steer it' })).toBeInViewport();
+  await expect(page.getByRole('heading', { name: 'A playground where everything evolves' })).toBeInViewport();
   await back(page, 'Back to the opening page').click();
   await expect(what).toBeVisible();
   await keeper(page, 'Low tide');

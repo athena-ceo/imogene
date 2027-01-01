@@ -6,6 +6,8 @@
 
 ### 2027-01-01
 
+- « What it is » opens with what Imogene is, and no longer with what happens in it (Harley): a playground, what one does there, then artificial evolution,
+  AE, next to AI.
 - The opening page no longer says « No account needed » (Harley).
 - In the flower, the keyboard stays on the petal where it is when the page changes size. It went back to the heart, so that *Enter* could choose
   the heart instead of bringing the petal there (`web/src/screens/Flower.tsx`). The test of a reef and a ruin pauses life before it looks at one.
