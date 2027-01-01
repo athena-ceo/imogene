@@ -414,3 +414,49 @@ test('creatures of the sea have their own place, where they are bred, and stay o
   await expect(page.getByRole('heading', { name: 'Young of Octave' })).toBeVisible();
   await expect(creatures(page)).toHaveCount(6, { timeout: 60_000 });
 });
+
+test('what stays on the seabed is bred one choice at a time, and can go back', async ({ page }) => {
+  await keeper(page);
+  await open(page);
+  await page.getByRole('group', { name: 'Where they live' }).getByRole('button', { name: 'On the seabed' }).click();
+  const seabed = page.getByRole('group', { name: 'What grows on the seabed' });
+  await expect(seabed.getByRole('button')).toHaveCount(14);
+  const bed = (): Promise<string> => page.evaluate(() => document.documentElement.dataset.bed ?? ''); // without a graphics card, the page says what it would draw
+  const line = async (kind: string): Promise<number[]> => ((await (await page.request.get('/api/seabed')).json()) as Record<string, number[]>)[kind] ?? [];
+  await words(seabed, 'Kelp').click();
+  await called(page, 'Kelp');
+  await expect(menu(page)).toContainText('Seaweed, the first of its line');
+  await act(page, 'Family', 'The one before it');
+  await expect(menu(page).getByRole('status')).toHaveText('It is the first of its line.');
+  await act(page, 'Inside');
+  await expect(menu(page)).toContainText('Every leaf hangs from a float');
+  await noSideways(page);
+  await act(page, 'Breed');
+  await expect(page.getByRole('heading', { name: 'Young of Kelp' })).toBeVisible();
+  for (const births of [1, 2]) {
+    await words(seabed, 'Young 2').click();
+    await expect.poll(async () => (await line('kelp')).length).toBe(births);
+  }
+  await noSideways(page);
+  const before = page.url();
+  await words(seabed, 'Three others').click();
+  await expect(page).not.toHaveURL(before);
+  await words(seabed, 'Back to the seabed').click();
+  await expect(menu(page)).toContainText('Seaweed, 2 births from the first');
+  const two = await line('kelp');
+  if (process.env.IMAGES === 'off') expect(await bed()).toContain(`kelp ${two.join(' ')},`);
+  // it is still there another day, goes back to the first, and comes forward again
+  await page.reload();
+  await expect(menu(page)).toContainText('2 births from the first');
+  await act(page, 'Family', 'Back to the first');
+  await expect(menu(page)).toContainText('Seaweed, the first of its line');
+  expect(await line('kelp')).toEqual([]);
+  await words(menu(page), 'Bring it back').click();
+  await expect(menu(page)).toContainText('2 births from the first');
+  await act(page, 'Family', 'The one before it');
+  await expect(menu(page)).toContainText('1 birth from the first');
+  expect(await line('kelp')).toEqual(two.slice(0, 1));
+  await page.keyboard.press('Escape');
+  await expect(menu(page)).toHaveCount(0);
+  await expect(seabed.getByRole('button')).toHaveCount(14);
+});

@@ -46,7 +46,7 @@
 .shore .menu p{padding:0;background:none;border-radius:0;box-shadow:none;max-width:none}.shore .menu{text-align:left}
 @media(max-width:860px){.shore .menu{width:calc(100% - 16px)}.shore:has(.more-of):not(:has(.said)) .names{display:none}}
 .isle .shore .menu .quiet{line-height:inherit;padding:0;background:none;border-radius:0}.shore .menu .speak{width:auto;padding:0;background:none;border-radius:0;box-shadow:none;animation:none}
-.life footer>.menu{margin-bottom:12px}.mesh{width:100%;height:100%;stroke:var(--shell)}
+.life footer>.menu{margin-bottom:12px}.who-is .mesh{box-sizing:border-box;padding:7px;width:100%;height:100%;stroke:var(--shell)}
 /* beside a mind, only who it is of */
 .life:has(.mind) footer>.menu{margin-left:0}.life:has(.mind) .menu :is(.acts-of,.more-of,.ends-of){display:none}.life:has(.mind) .acts-bar{padding-right:26px}.life:has(.mind) .who-is{flex:0 1 auto}
 @media(max-width:860px){.life:has(.mind) .menu{display:none}}

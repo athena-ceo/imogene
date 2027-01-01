@@ -2,6 +2,7 @@
 // The menagerie on the screen: a place, the creatures that live there, and an eye that turns round them or follows one.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import type { Garden } from '../rooted/garden';
 import type { Spot } from '../world/land';
 import { Animal } from './animal';
 import type { Born } from './nursery';
@@ -11,6 +12,10 @@ import type { Named } from './wardrobe';
 export type Living = Omit<Born, 'tried'>;
 /** A creature to show, known by its key, or a herd of them. */
 export type Shown = { key: string; born: Living; skin: Named; many: number; /** Its own corner, of six, when they come one by one. */ corner?: number };
+/** Somewhere to look at that does not move, and from how far. */
+export type Still = { at: THREE.Vector3; near: number };
+/** One of what stays in one place: its kind, or which of the young it is. */
+export type Touched = ReturnType<Garden['under']>;
 const WHOLE = 14; // from how far they are all seen
 const HANDHELD = 600; // the narrow side of a screen held in the hand
 const TAP = 6; // dots a finger may move and still be a tap
@@ -21,6 +26,9 @@ export class Menagerie {
   readonly place: Place;
   readonly controls: OrbitControls;
   followed: Animal | null = null;
+  /** What stays in one place here, if anything does. */
+  garden: Garden | null = null;
+  private still: Still | null = null;
   /** How many pixels of the screen are covered at its foot: what is shown stands clear of them. */
   covered = 0;
   private shift = 0;
@@ -38,11 +46,11 @@ export class Menagerie {
   private latest = 0;
   private young = false;
 
-  static async open(stage: HTMLElement, where: Somewhere, wardrobe: readonly Named[], onPick: (a: Animal | null) => void, onLost = (): void => undefined): Promise<Menagerie> {
+  static async open(stage: HTMLElement, where: Somewhere, wardrobe: readonly Named[], onPick: (a: Animal | null, standing: Touched) => void, onLost = (): void => undefined): Promise<Menagerie> {
     return new Menagerie(stage, await Setting.open(where, wardrobe, Math.min(screen.width, screen.height) < HANDHELD ? 512 : 1024), onPick, onLost);
   }
 
-  private constructor(stage: HTMLElement, private setting: Setting, onPick: (a: Animal | null) => void, onLost: () => void) {
+  private constructor(stage: HTMLElement, private setting: Setting, onPick: (a: Animal | null, standing: Touched) => void, onLost: () => void) {
     const { place } = setting;
     this.place = place;
     this.camera = setting.eye(48);
@@ -57,7 +65,10 @@ export class Menagerie {
     let down: [number, number] = [0, 0];
     canvas.addEventListener('pointerdown', (e) => (down = [e.clientX, e.clientY]));
     canvas.addEventListener('pointerup', (e) => {
-      if (Math.hypot(e.clientX - down[0], e.clientY - down[1]) < TAP) onPick(this.under(e.clientX, e.clientY));
+      if (Math.hypot(e.clientX - down[0], e.clientY - down[1]) < TAP) {
+        const a = this.under(e.clientX, e.clientY);
+        onPick(a, a ? null : (this.garden?.under(e.clientX, e.clientY) ?? null));
+      }
     });
     addEventListener('resize', this.resize, { signal: this.gone.signal });
     // a phone takes the graphics card back from a page left for long
@@ -142,15 +153,15 @@ export class Menagerie {
     return WHOLE * Math.sqrt(this.place.room);
   }
 
-  /** Follow the creature of a key, if it is there. */
-  look(key: string | null): void {
+  /** Follow the creature of a key, if it is there, or look at something that stays where it is. */
+  look(key: string | null, still: Still | null = null): void {
     const a = (key !== null && this.kinds.get(key)?.animals[0]) || null;
-    if (a !== this.followed || (!a && this.near !== this.whole)) this.follow(a);
+    if (a !== this.followed || still !== this.still || (!a && !still && this.near !== this.whole)) this.follow(a, still);
   }
 
-  /** Where the one that is followed is on the screen, if it is in sight. */
+  /** Where the one that is looked at is on the screen, if it is in sight. */
   whereabouts(): { x: number; y: number } | null {
-    const at = this.followed?.at.clone().project(this.camera);
+    const at = (this.followed ?? this.still)?.at.clone().project(this.camera);
     return at && at.z < 1 ? { x: ((at.x + 1) / 2) * innerWidth, y: ((1 - at.y) / 2) * innerHeight } : null;
   }
 
@@ -163,6 +174,7 @@ export class Menagerie {
   close(): void {
     cancelAnimationFrame(this.frame);
     this.gone.abort();
+    this.garden?.close();
     this.clear();
     this.controls.dispose();
     this.setting.close();
@@ -179,9 +191,10 @@ export class Menagerie {
     this.followed = null;
   }
 
-  follow(a: Animal | null): void {
+  follow(a: Animal | null, still: Still | null = null): void {
     this.followed = a;
-    this.near = a ? Math.max(3.2, a.body.size * 1.75) : this.whole;
+    this.still = still;
+    this.near = a ? Math.max(3.2, a.body.size * 1.75) : (still?.near ?? this.whole);
     this.reaching = true;
   }
 
@@ -196,9 +209,11 @@ export class Menagerie {
     this.time += dt;
     this.place.moment(this.time, this.controls.target);
     for (const a of this.animals) a.moment(dt);
+    this.garden?.moment(dt);
     if (!draw) return;
     const { camera, controls } = this;
-    if (this.followed) this.aim.copy(this.followed.at);
+    const at = (this.followed ?? this.still)?.at;
+    if (at) this.aim.copy(at);
     else this.aim.set(0, 1.8, 0).add(this.place.home);
     const step = this.aim.clone().sub(controls.target).multiplyScalar(1 - Math.exp(-dt * 3));
     controls.target.add(step);

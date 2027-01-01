@@ -13,7 +13,7 @@ export class Menagerie implements Pick_<Real> {
   }
 
   private constructor(stage: HTMLElement, onPick: Pick) {
-    this.canvas.onclick = (e) => onPick((this.shown[Math.floor((e.clientX / innerWidth) * this.shown.length)] ?? null) as never);
+    this.canvas.onclick = (e) => onPick((this.shown[Math.floor((e.clientX / innerWidth) * this.shown.length)] ?? null) as never, null);
     stage.append(this.canvas);
   }
 
@@ -31,6 +31,7 @@ export class Menagerie implements Pick_<Real> {
   }
 
   covered = 0;
+  garden: Real['garden'] = null;
 
   whereabouts(): { x: number; y: number } | null {
     const n = this.shown.findIndex((s) => s.key === this.canvas.dataset.followed);
@@ -44,4 +45,4 @@ export class Menagerie implements Pick_<Real> {
   }
 }
 
-type Pick_<T> = { [K in Extract<keyof T, 'show' | 'look' | 'start' | 'close' | 'keyOf' | 'covered' | 'whereabouts'>]: T[K] };
+type Pick_<T> = { [K in Extract<keyof T, 'show' | 'look' | 'start' | 'close' | 'keyOf' | 'covered' | 'garden' | 'whereabouts'>]: T[K] };

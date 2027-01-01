@@ -255,6 +255,15 @@ class Worn(Base):
     own: Mapped[str | None]
 
 
+class Bred(Base):
+    """A kind of seaweed, coral or other that stays in one place, as someone bred it. The rest are as they were at first."""
+
+    __tablename__ = "bred"
+    person_id: Mapped[UUID] = mapped_column(ForeignKey("person.id", ondelete="CASCADE"), primary_key=True)
+    kind: Mapped[str] = mapped_column(primary_key=True)
+    seeds: Mapped[list]  # of each birth, from the first on
+
+
 class Creature(Base):
     """An animal of someone's menagerie. One that was let go stays while others descend from it, and so does one of those
     that everyone begins with, which would otherwise come back."""

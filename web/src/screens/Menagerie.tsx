@@ -6,7 +6,7 @@ import { genesOf, same } from '../creatures/genes';
 import type { Cloth } from '../creatures/garden';
 import { hosting, lives } from '../creatures/guests';
 import { type Beach, type Element, type Home, type Kind, type Wardrobe, callIt, callThem, called, elementOf, everyone, gather, nursery, whole, wornBy } from '../creatures/home';
-import type { Menagerie as Stage, Shown } from '../creatures/menagerie';
+import type { Menagerie as Stage, Shown, Touched } from '../creatures/menagerie';
 import type { Born } from '../creatures/nursery';
 import { useCreature } from '../menu/creature';
 import { Stem } from '../menu/Menu';
@@ -17,13 +17,18 @@ import { useLeft } from '../trail';
 import { type Words, languageOf, useWords } from '../words';
 import { Learning, Lessons, Speak, useDescribed } from './Described';
 import { Outside } from './Garden';
+import { useSeabed } from './Seabed';
+import type { Bed } from '../rooted/garden';
 
 type At = Omit<Place & { screen: 'menagerie' }, 'screen'>;
 const BROOD = 6;
 const MOST = 13; // kinds there at once: more would slow the island down
 const SHARES: Share[] = ['none', 'few', 'many'];
 const HERD = 6;
-const PLACES: Element[] = ['land', 'sea'];
+const NOBODY: Shown[] = [];
+const SOON = 150; // milliseconds: what takes no longer needs no word
+const PLACES = ['land', 'sea', 'seabed'] as const; // the last two are one place, with what swims there and with what stands there
+export type Part = (typeof PLACES)[number];
 const HERDS = ['Pip', 'Glint']; // those that go about together
 
 /** It needs an account, as the garden does. */
@@ -33,7 +38,7 @@ export function Menagerie(at: At) {
   return me.email ? <Beach {...at} /> : <Outside />;
 }
 
-function Beach({ creature, young, wear }: At) {
+function Beach({ creature, young, wear, ...its }: At) {
   const t = useWords();
   const say = t.menagerie;
   const { me } = useMe();
@@ -45,15 +50,16 @@ function Beach({ creature, young, wear }: At) {
   const litter = young && 'of' in young ? young : null;
   const words = young && 'words' in young ? young.words : null;
   // whoever the address names is shown where it lives, and the others that live there with it
-  const [chosen, choose] = useLeft<Element>('where creatures live', 'land');
+  const [chosen, choose] = useLeft<Part>('where creatures live', 'land');
   const someone = litter?.of[0] ?? (words ? null : creature);
   const lives = useMemo(() => {
     const k = home && someone ? everyone(home, t, true).find((x) => x.key === someone) : null;
-    return k ? elementOf(k) : words ? 'land' : null;
-  }, [home, t, someone, words]);
+    return its.rooted ? 'seabed' : k ? elementOf(k) : words ? 'land' : null;
+  }, [home, t, someone, words, its.rooted]);
   const where = lives ?? chosen;
+  const element: Element = where === 'land' ? 'land' : 'sea';
   useEffect(() => void (lives && choose(lives)), [lives]); // eslint-disable-line
-  const all = useMemo(() => (home ? everyone(home, t).filter((k) => elementOf(k) === where) : []), [home, t, where]);
+  const all = useMemo(() => (home ? everyone(home, t).filter((k) => elementOf(k) === element) : []), [home, t, element]);
   const mixed = !!litter && new Set(litter.of.flatMap((key) => all.find((k) => k.key === key)?.genes.plan ?? [])).size > 1;
   const [, setShare] = useLeft<Share>('young from the pond', 'few');
   const symbionts = useSymbionts(!!litter);
@@ -93,22 +99,27 @@ function Beach({ creature, young, wear }: At) {
       setDressed((d) => ({ ...d, [k.key]: { ...d[k.key], ...(suits && { name: suits }), ...(skin && { skin }), ...(name && { name, given: true }) } }));
     });
   const stood = useRef<Stage | null>(null);
+  const cover = (bottom: number): void => void (stood.current && (stood.current.covered = bottom));
   const { menu, crossing, wear: dress } = useCreature(open, home, setHome, {
     ...((!young || open?.beast?.kept) && { look: { on: true } }),
     ...(young && { around: list }),
     hold,
     waits: true,
     onShut: () => pick(null),
-    onCover: (bottom) => void (stood.current && (stood.current.covered = bottom)),
+    onCover: cover,
   });
-  const pick = (key: string | null): void => {
+  const [growing, setGrowing] = useState(false);
+  const seabed = useSeabed(element === 'sea', its, growing, cover);
+  const pick = (key: string | null, standing: Touched = null): void => {
+    if (standing !== null && !crossing && !young) return seabed.touch(standing);
+    if (key === null && seabed.breeding) return; // a touch beside them leaves them there
     const k = list.find((x) => x.key === key);
     if (crossing && k && k.key !== open?.key) return crossing(k);
     setSpeaking(false);
     if (wearing && k) dress(k, wearing);
     look(key);
   };
-  const [world, stage, unseen] = useStage(home?.beach, where, shown, !!young, crossing ? null : (open?.key ?? null), pick);
+  const [world, stage, unseen] = useStage(home?.beach, element, seabed.breeding ? NOBODY : shown, !!young, crossing ? null : (open?.key ?? null), seabed.bed, setGrowing, pick);
   stood.current = world;
 
   const firstBack = (some: Beast[]): void =>
@@ -128,14 +139,14 @@ function Beach({ creature, young, wear }: At) {
     });
 
   const back = useRef(() => undefined as void);
-  back.current = () => (speaking ? setSpeaking(false) : creature || wear ? look(null) : undefined);
+  back.current = () => (speaking ? setSpeaking(false) : seabed.back() ? undefined : creature || wear ? look(null) : undefined);
   useEffect(() => {
     const key = (e: KeyboardEvent): void => void (e.key === 'Escape' && back.current());
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
   }, []);
 
-  const away = young ? [] : (home?.beasts.filter((b) => b.founder && !b.kept && elementOf(b) === where) ?? []);
+  const away = young ? [] : (home?.beasts.filter((b) => b.founder && !b.kept && elementOf(b) === element) ?? []);
   const named = (keys: string[]): string[] => keys.map((key) => (home ? everyone(home, t, true).find((k) => k.key === key || k.beast?.id === key)?.name ?? '' : ''));
   const learning = six.filter((k) => !k.born);
   const waited = !!words && !unheard && (!answer || answer.writing || learning.length > 0);
@@ -147,15 +158,16 @@ function Beach({ creature, young, wear }: At) {
           <h2>{'of' in young ? say.youngOf(named(young.of)) : answer && say.said(answer.said, answer.creature && named([answer.creature])[0])}</h2>
         </>
       )}
-      <Trouble with={trouble ?? unseen ?? unheard} />
+      {seabed.title && <h2>{seabed.title}</h2>}
+      <Trouble with={trouble ?? unseen ?? unheard ?? seabed.trouble} />
       <div className="shore">
         {speaking && !open ? (
           <Speak title={say.describe} example={say.forInstance} about={say.sixWritten} sayings={say.sayings} busy={busy} onSay={describe} onShut={() => setSpeaking(false)} />
         ) : (
-          world && !open && !unheard && <p role="status">{words && !wearing ? <Lessons answer={answer} six={six} never={never} /> : breeding ? say.breeding : wearing ? say.wearing(called(wearing, t)) : young ? `${mixed ? `${say.twoPlans} ` : ''}${say.chooseYoung}` : list.length ? say.choose : say.nobody}</p>
+          world && !open && !unheard && !seabed.menu && <p role="status">{where === 'seabed' ? (growing ? t.seabed.growing : seabed.breeding ? t.seabed.chooseYoung : t.seabed.choose) : words && !wearing ? <Lessons answer={answer} six={six} never={never} /> : breeding ? say.breeding : wearing ? say.wearing(called(wearing, t)) : young ? `${mixed ? `${say.twoPlans} ` : ''}${say.chooseYoung}` : list.length ? say.choose : say.nobody}</p>
         )}
-        {menu}
-        {!young && !open && !speaking && home && (
+        {menu || seabed.menu}
+        {!young && !open && !seabed.open && !speaking && home && (
           <div className="characters places" role="group" aria-label={say.where}>
             {PLACES.map((p) => (
               <button key={p} aria-pressed={p === where} onClick={() => choose(p)}>
@@ -164,7 +176,7 @@ function Beach({ creature, young, wear }: At) {
             ))}
           </div>
         )}
-        <div className="names" role="group" aria-label={say.creatures}>
+        {where === 'seabed' ? seabed.names : <div className="names" role="group" aria-label={say.creatures}>
           {learning.map((k) => (
             <Learning key={k.key} name={k.name} />
           ))}
@@ -181,7 +193,7 @@ function Beach({ creature, young, wear }: At) {
               {say.firstBack}
             </button>
           )}
-        </div>
+        </div>}
         {litter && !!symbionts?.length && !open && !speaking && (
           <div className="characters shares" role="group" aria-label={say.pondShare}>
             <span>{t.pond.share}</span>
@@ -198,7 +210,7 @@ function Beach({ creature, young, wear }: At) {
           </button>
         )}
       </div>
-      {world && open && <Stem at={() => world.whereabouts()} />}
+      {world && (open || seabed.menu) && <Stem at={() => world.whereabouts()} />}
       <Waiting when={(!world && !trouble && !unseen) || breeding} />
     </main>
   );
@@ -268,7 +280,7 @@ function useBodies(there: Kind[], brood: (Kind & { born: Born })[] | null, wardr
 }
 
 /** The beach or the seabed on the screen, for as long as the screen is there. The code that draws it is only fetched here. */
-function useStage(beach: Beach | undefined, where: Element, shown: Shown[], young: boolean, followed: string | null, onPick: (key: string | null) => void): [Stage | null, React.RefObject<HTMLDivElement | null>, Refusal | null] {
+function useStage(beach: Beach | undefined, where: Element, shown: Shown[], young: boolean, followed: string | null, bed: Bed | null, onGrowing: (growing: boolean) => void, onPick: (key: string | null, standing: Touched) => void): [Stage | null, React.RefObject<HTMLDivElement | null>, Refusal | null] {
   const stage = useRef<HTMLDivElement>(null);
   const [world, setWorld] = useState<Stage | null>(null);
   const [unseen, setUnseen] = useState<Refusal | null>(null);
@@ -281,10 +293,12 @@ function useStage(beach: Beach | undefined, where: Element, shown: Shown[], youn
     let opened: Stage | undefined;
     void (async () => {
       const [{ Menagerie: Stage }, place] = await Promise.all([import('../creatures/menagerie'), where === 'sea' ? import('../creatures/waters').then((w) => w.waters) : import('../creatures/shore').then((s) => s.shore(beach))]);
+      const planting = where === 'sea' ? await import('../rooted/garden') : null;
       if (gone) return;
-      const made: Stage = await Stage.open(stage.current!, place, [], (a) => picked.current(made.keyOf(a)), () => setTimes((n) => n + 1));
-      opened = made;
+      const made: Stage = await Stage.open(stage.current!, place, [], (a, standing) => picked.current(made.keyOf(a), standing), () => setTimes((n) => n + 1));
+      opened = made
       if (gone) return made.close();
+      if (planting) made.garden = new planting.Garden(made);
       made.start();
       setWorld(made);
     })().catch((e: unknown) => {
@@ -298,7 +312,18 @@ function useStage(beach: Beach | undefined, where: Element, shown: Shown[], youn
     };
   }, [beach, where, times]);
   useEffect(() => {
-    if (world) void world.show(shown, young).then(() => world.look(followed));
-  }, [world, shown, young, followed]);
+    if (!world) return;
+    let gone = false;
+    const { garden } = world;
+    const planted = (garden && bed && garden.show(bed)) || Promise.resolve();
+    const slow = setTimeout(() => onGrowing(true), SOON);
+    void Promise.all([world.show(shown, young), planted]).then(() => {
+      clearTimeout(slow);
+      if (gone) return;
+      onGrowing(false);
+      world.look(followed, garden?.still ?? null);
+    });
+    return () => (clearTimeout(slow), void (gone = true));
+  }, [world, shown, young, followed, bed]); // eslint-disable-line
   return [world, stage, unseen];
 }

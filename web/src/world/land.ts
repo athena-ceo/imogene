@@ -8,7 +8,8 @@ const WADE = 0.9; // how deep a person goes into the water
 const STEEP = 1.25; // metres up for each metre forward
 
 export type Spot = { x: number; z: number };
-export type Obstacle = Spot & { r: number };
+/** One with a `top` is swum over. */
+export type Obstacle = Spot & { r: number; top?: number };
 /** A value from 0 to 1 at any place of an image, whose middle is at 0, 0 and whose edges are at -1 and 1. */
 export type Field = (x: number, y: number) => number;
 
@@ -24,7 +25,8 @@ export function chance(seed: number): () => number {
 }
 
 /** Where chance starts for something new: a creature, or a land. */
-export const anySeed = (): number => Math.floor(Math.random() * 1e9);
+export const SEEDS = 1e9;
+export const anySeed = (): number => Math.floor(Math.random() * SEEDS);
 
 export const smooth = (from: number, to: number, v: number): number => {
   const t = Math.min(1, Math.max(0, (v - from) / (to - from)));

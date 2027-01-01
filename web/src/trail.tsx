@@ -89,7 +89,7 @@ function called(p: Place, sign: Sign | undefined, { way }: Words): string {
     return p.image ? way.image : sign?.generation ? way.generation(sign.generation) : way.images;
   }
   if (p.screen === 'genes') return p.gene ? way.gene(p.gene) : way.genes;
-  if (p.screen === 'menagerie') return p.young ? way.young : way.menagerie;
+  if (p.screen === 'menagerie') return p.litter !== undefined ? way.bred : p.young ? way.young : way.menagerie;
   if (p.screen === 'island') return p.reshape ? way.reshape : way.island;
   return way[p.screen];
 }

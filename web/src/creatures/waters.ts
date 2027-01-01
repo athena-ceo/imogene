@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // Under the sea, as somewhere creatures live: a seabed of sand, the light that the waves gather on it, and water that hides what is far.
 import * as THREE from 'three';
-import { chance } from '../world/land';
+import { type Obstacle, chance } from '../world/land';
 import type { Place, Somewhere } from './setting';
 
 const WATER = '#1b6f80';
@@ -12,7 +12,7 @@ const LIT = 11; // metres around the middle where things throw a shadow
 const DRIFTING = 300; // specks in the water
 
 const ground = (x: number, z: number): number => 0.1 * Math.sin(x * 0.7 + Math.sin(z * 0.4)) * Math.sin(z * 0.6) * Math.max(0, 1 - Math.hypot(x, z) / DUNES);
-const stretched = (v: number): number => (Math.abs(v) < 25 ? v : v + (Math.sign(v) * (Math.abs(v) - 25) ** 2) / 6);
+const stretched = (v: number): number => (Math.abs(v) < 25 ? v : v + (Math.sign(v) * (Math.abs(v) - 25) ** 2) / 2); // past what the eye sees, or it would end in a line
 
 /** Sand, and the net of light that waves throw on it. */
 function sand(time: { value: number }): THREE.Material {
@@ -66,9 +66,9 @@ class Waters implements Place {
   readonly scene = new THREE.Scene();
   readonly home = new THREE.Vector3();
   readonly facing = 0;
-  readonly far = 60;
+  readonly far = 170; // well past what the water hides, or the seabed would end in a line
   readonly room = 1.45;
-  readonly obstacles = [];
+  readonly obstacles: Obstacle[] = []; // the garden sets them
   readonly ground = ground;
   private clock = { value: 0 };
 

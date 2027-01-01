@@ -118,3 +118,44 @@ test('no skin covers the eyes of any of the first creatures', async ({ page }) =
   });
   expect(hidden).toEqual([]);
 });
+
+test('the garden of the seabed grows, is touched, and its crowns draw in', async ({ page }) => {
+  test.setTimeout(180_000);
+  const seen = await page.evaluate(async () => {
+    const from = (name: string) => import(/* @vite-ignore */ `/src/${name}`);
+    const [{ Menagerie }, { waters }, { Garden }, { ROOTED }, { child }] = await Promise.all(['creatures/menagerie.ts', 'creatures/waters.ts', 'rooted/garden.ts', 'rooted/first.ts', 'rooted/genome.ts'].map(from));
+    window.world.close();
+    const world = (window.world = (await Menagerie.open(document.body, waters, [], () => undefined)) as typeof window.world);
+    const g = (world.garden = new Garden(world) as NonNullable<typeof world.garden>);
+    const garden = Object.fromEntries(Object.entries(ROOTED).map(([name, genes]) => [name, { name, genes }])) as never;
+    const middle = (): ReturnType<typeof g.under> => {
+      for (let i = 0; i < 4; i++) world.moment(3); // the eye gets there
+      return g.under(innerWidth / 2, innerHeight / 2);
+    };
+    await g.show({ garden, litter: null, open: 'brain' });
+    world.look(null, g.still);
+    const touched = middle();
+    const swum = world.place.obstacles.length;
+    // something comes close to one with arms
+    await g.show({ garden, litter: null, open: 'plume' });
+    const crown = [...(g as unknown as { beds: Map<number, { kind: string; top: { clone(): never }; stand: { uniforms: { shut: { value: number } } } }> }).beds.values()].find((s) => s.kind === 'plume')!;
+    const shut = (): number => crown.stand.uniforms.shut.value;
+    const wide = shut();
+    world.animals.push({ at: crown.top.clone(), moment: () => undefined, close: () => undefined } as never);
+    for (let i = 0; i < 20; i++) g.moment(0.05);
+    const drawnIn = shut();
+    world.clear();
+    for (let i = 0; i < 200; i++) g.moment(0.05);
+    const again = shut();
+    const parent = (ROOTED as Record<string, object>).pipes;
+    await g.show({ garden, litter: [0, 1, 2, 3].map((i) => ({ name: `pipes ${i}`, genes: i ? child(parent, i) : parent })) as never, open: 'pipes' });
+    world.look(null, g.still);
+    middle();
+    const across = [0.2, 0.28, 0.36, 0.44, 0.5, 0.56, 0.64, 0.72, 0.8].flatMap((x) => [0.4, 0.45, 0.5, 0.55].map((y) => g.under(innerWidth * x, innerHeight * y)));
+    return { touched, swum, wide, drawnIn, again, young: [...new Set(across.filter((k) => k !== null))].sort() };
+  });
+  expect(seen).toMatchObject({ touched: 'brain', wide: 0, young: [0, 1, 2, 3] });
+  expect(seen.swum).toBeGreaterThan(0);
+  expect(seen.drawnIn).toBeGreaterThan(0.95);
+  expect(seen.again).toBeLessThan(0.05);
+});

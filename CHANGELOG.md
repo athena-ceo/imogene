@@ -6,6 +6,18 @@
 
 ### 2027-01-01
 
+- **A garden on the seabed** (Harley: « The ocean needs some plant life too and maybe some static animal life (coral, anemones, etc) », and « Excellent »
+  to the samples). Fourteen kinds stay in one place among the swimmers: kelp, sea grass, sea grapes, a red weed, staghorn, table, brain and star corals, a
+  sea fan, two anemones, a fan worm, and sponges of tubes and of glass (`web/src/rooted`).
+  - Each grows from its genes in one of six ways, away from the page: branches that reach for free room (Runions, Lane and Prusinkiewicz, 2007), stems
+    with leaves, arms round a mouth, a cushion or tubes folded by a chemical signal (Turing; Gray and Scott), and the skeleton of the living reefs.
+  - They sway with the swell, which the graphics card does by itself. Anemones and the fan worm draw in when a swimmer comes near, and swimmers go round
+    what is hard. A phone shows one of each.
+  - The menagerie has a third button, « On the seabed ». One that is touched, there or among the swimmers, has the same menu as everything else. *Breed*
+    shows it beside three young: the one that is touched takes its parent's place. *Family* goes back by one birth, or to the first.
+  - What one breeds is kept as the seeds of its births (`/api/seabed`, migration 0030), from which the browser grows it again.
+  - The guide has a section on them, with its sources.
+  - The seabed no longer ends in a faint line above the horizon.
 - **Creatures of the sea** (Harley: « good enough, add it », to the third version of the samples). Thirteen first creatures live under the sea, on all six
   body plans: fish in a shoal, a shark, a ray, a long-necked reptile, a crab, a squid, an octopus, a nautilus, two jellyfish, a feather star, a starfish
   and a worm. They take the place of four older swimmers that no page showed.

@@ -32,6 +32,7 @@ import reshape from './story/reshape.webp';
 import round from './story/round.webp';
 import rules from './story/rules.webp';
 import sea from './story/sea.webp';
+import seabed from './story/seabed.webp';
 import settle from './story/settle.webp';
 import watch from './story/watch.webp';
 import worn from './story/worn.webp';
@@ -300,6 +301,7 @@ function Drawn({ text, label }: { text: string; label: string }) {
 const SITES: Record<string, string> = {
   'Growing a Silica Skeleton in Code': 'https://medium.com/@pierrefeillet/growing-a-silica-skeleton-in-code-local-rules-no-master-plan-c35ea963a01b',
   'Alan Turing': 'https://doi.org/10.1098/rstb.1952.0012',
+  'Adam Runions': 'http://algorithmicbotany.org/papers/colonization.egwnp2007.html',
   'Lewis Wolpert': 'https://embryo.asu.edu/pages/french-flag-model',
   'John Gosline': 'https://www.scientificamerican.com/article/jet-propelled-swimming-in-squids/',
   'Germán Sumbre': 'https://cris.huji.ac.il/en/publications/control-of-octopus-arm-extension-by-a-peripheral-motor-program/',
@@ -358,6 +360,9 @@ const SEA: Book[] = [
   ['John Gosline, Edwin DeMont', 'Jet-Propelled Swimming in Squids', 1985, 'https://www.scientificamerican.com/article/jet-propelled-swimming-in-squids/'],
   ['Germán Sumbre, Yoram Gutfreund, Graziano Fiorito, Tamar Flash, Binyamin Hochner', 'Control of Octopus Arm Extension by a Peripheral Motor Program', 2001, 'https://cris.huji.ac.il/en/publications/control-of-octopus-arm-extension-by-a-peripheral-motor-program/'],
   ['Joel Lehman and colleagues', 'The Surprising Creativity of Digital Evolution', 2018, 'https://arxiv.org/abs/1803.03453'],
+];
+const SEABED: Book[] = [
+  ['Adam Runions, Brendan Lane, Przemyslaw Prusinkiewicz', 'Modeling Trees with a Space Colonization Algorithm', 2007, 'http://algorithmicbotany.org/papers/colonization.egwnp2007.html'],
 ];
 const REEFS: Book[] = [
   ['Pierre Feillet', 'Growing a Silica Skeleton in Code: Local Rules, No Master Plan', 2026, 'https://medium.com/@pierrefeillet/growing-a-silica-skeleton-in-code-local-rules-no-master-plan-c35ea963a01b'],
@@ -538,6 +543,16 @@ export function Ideas() {
           <img src={sea} alt={ideas.swimming} loading="lazy" style={{ borderRadius: outline(membrane('sea')) }} />
         </figure>
         <Reading books={SEA} />
+      </section>
+      <section className="nature">
+        <div>
+          <h2>{ideas.seabed[0]}</h2>
+          <Said text={ideas.seabed.slice(1)} />
+        </div>
+        <figure>
+          <img src={seabed} alt={ideas.gardened} loading="lazy" style={{ borderRadius: outline(membrane('seabed')) }} />
+        </figure>
+        <Reading books={SEABED} />
       </section>
       <section className="nature">
         <div>

@@ -2,6 +2,7 @@
 // A skeleton grows tile by tile from local rules: no rule knows the final shape. After the idea of Pierre Feillet's SILICO
 // (2026), and Alan Turing's of 1952; written afresh, on any surface.
 import { chance } from '../creatures/exact';
+import type { Form } from './form';
 import type { Genome } from './genome';
 import { type V, add, clamp, cross, dot, from, unit } from './space';
 import { type Tiled, tiled } from './tiles';
@@ -201,4 +202,12 @@ export function grown(g: Genome): Skeleton {
     many: built.reduce((m, b) => m + (b >= 0 ? 1 : 0), 0),
     books: { silica0: g.silica * n, left: silica.reduce((a, b) => a + b, 0), spent, energy0, food, energy, upkeep },
   };
+}
+
+const LEAST = 25; // tiles, or it did not take
+const SURE: Form = ['open', -0.3, ['egg', 0.9, 0.9]];
+/** It grows on its own form or, where that cannot hold it, on a plain one. */
+export function surely(look: Genome): ReturnType<typeof grown> {
+  const k = grown(look);
+  return k.many < LEAST ? grown({ ...look, form: SURE }) : k;
 }

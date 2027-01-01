@@ -42,7 +42,7 @@ export function steer(me: Mover, aim: THREE.Vector3, herd: readonly Mover[], oth
     wish.addScaledVector(far.clone().normalize(), Math.min(1, far.length() / (2 * me.size)) * 0.9);
   }
   for (const o of others) if (o !== me && Math.abs(o.at.y - me.at.y) < (o.size + me.size) / 2) clear(wish, me.at, o.at, (o.size + me.size) * 0.32);
-  for (const o of obstacles) clear(wish, me.at, o, o.r + me.size * 0.35);
+  for (const o of obstacles) if (o.top === undefined || me.at.y - me.size * 0.3 < o.top) clear(wish, me.at, o, o.r + me.size * 0.35);
   return wish;
 }
 

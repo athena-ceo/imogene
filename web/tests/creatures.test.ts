@@ -9,6 +9,7 @@ import { type Body, grow } from '../src/creatures/growth';
 import { Life, outside } from '../src/creatures/life';
 import { conceive, serve } from '../src/creatures/nursery';
 import { read } from '../src/creatures/spoken';
+import type { Obstacle } from '../src/world/land';
 import { type Mover, steer, tempo } from '../src/creatures/steer';
 import { ahead, gaze, trial } from '../src/creatures/trial';
 
@@ -222,8 +223,19 @@ describe('on the ground', () => {
 describe('a herd', () => {
   const one = (x: number, z: number, gx = 0, gz = 1): Mover => ({ at: new THREE.Vector3(x, 0, z), going: new THREE.Vector3(gx, 0, gz), size: 1 });
   const north = new THREE.Vector3(0, 0, 50);
-  const wish = (me: Mover, herd: Mover[] = [], others: Mover[] = [], stones: { x: number; z: number; r: number }[] = []): THREE.Vector3 => steer(me, north, [me, ...herd], others, stones);
+  const wish = (me: Mover, herd: Mover[] = [], others: Mover[] = [], stones: Obstacle[] = []): THREE.Vector3 => steer(me, north, [me, ...herd], others, stones);
 
+  test('what is low is swum over, and what is high is gone round', () => {
+    const coral = { x: 0.2, z: 1, r: 0.8 };
+    const over = (top: number): number => {
+      const me = one(0, 0);
+      me.at.y = 2;
+      return wish(me, [], [], [{ ...coral, top }]).x;
+    };
+    expect(over(1)).toBe(0);
+    expect(over(3)).toBeLessThan(0);
+    expect(wish(one(0, 0), [], [], [coral]).x).toBeLessThan(0);
+  });
   test('one alone goes where it means to', () => expect(wish(one(0, 0)).normalize().z).toBeCloseTo(1, 5));
   test('neighbours too close are kept clear of', () => expect(wish(one(0, 0), [one(0.2, 0)]).x).toBeLessThan(0));
   test('neighbours further off are drawn near to', () => expect(wish(one(0, 0), [one(5, 0)]).x).toBeGreaterThan(0));

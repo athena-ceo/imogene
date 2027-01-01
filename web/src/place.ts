@@ -19,7 +19,7 @@ export type Place =
   | { screen: 'pool'; evolution: string; generation: string | null; image: string | null; aside?: boolean; large?: boolean; tree?: boolean } // the image that is looked at, and whether it is alone or in its family tree
   | { screen: 'garden'; kept: boolean }
   | { screen: 'island'; ashore: boolean; image: string | null; place: string | null; reshape: Shaping | null } // the image or the place that is open, or the land that is tried
-  | { screen: 'menagerie'; creature: string | null; young: Brood | Described | null; wear?: string } // the creature that is open, among all or among new ones, or the image that one of them is to wear
+  | { screen: 'menagerie'; creature: string | null; young: Brood | Described | null; wear?: string; rooted?: string; litter?: number } // the creature that is open, among all or among new ones, or the image that one of them is to wear, or what stays in one place, or its young by their seed
   // what lives on the island, and the creature that is about to, or that lands at once if it is said how it lives, or the family that is open
   | { screen: 'life'; creature: string | null; lands?: Settling; family?: number }
   | { screen: 'return'; image: string; young?: Young } // a pattern that came home from the island, and its young
@@ -71,7 +71,8 @@ export function read(path: string, search = ''): Place {
   if (kind === 'garden' && id === 'album') return { screen: 'album', portrait: query.get('portrait') };
   if (kind === 'garden' && id === 'menagerie') {
     const [of, seed, takes] = [query.get('young'), Number(query.get('seed')), query.get('takes')?.split(',').slice(0, 6)];
-    const [wear, words] = [query.get('wear'), query.get('words')];
+    const [wear, words, rooted, litter] = [query.get('wear'), query.get('words'), query.get('rooted'), Number(query.get('litter') ?? NaN)];
+    if (rooted) return { screen: 'menagerie', creature: null, young: null, rooted, ...(Number.isSafeInteger(litter) && litter >= 0 && { litter }) };
     return { screen: 'menagerie', ...(wear && { wear }), creature: query.get('creature'), young: words ? { words } : of && Number.isSafeInteger(seed) ? { of: of.split(',').slice(0, 2), seed, ...(takes && { takes }) } : null };
   }
   if (kind === 'garden') return { screen: 'garden', kept: id === 'kept' };
@@ -117,6 +118,8 @@ export function write(p: Place): string {
     else if (p.young) query.set('young', p.young.of.join()), query.set('seed', String(p.young.seed)), p.young.takes?.length && query.set('takes', p.young.takes.join());
     if (p.creature) query.set('creature', p.creature);
     if (p.wear) query.set('wear', p.wear);
+    if (p.rooted) query.set('rooted', p.rooted);
+    if (p.litter !== undefined) query.set('litter', String(p.litter));
     return `${BASE}garden/menagerie${query.size ? `?${query}` : ''}`;
   }
   if (p.generation) query.set('generation', p.generation);
@@ -137,6 +140,9 @@ export const island = (open: { image?: string; place?: string; reshape?: Shaping
 
 /** The menagerie, or some young or described creatures, with one open if it is said. */
 export const menagerie = (creature: string | null = null, young: Brood | Described | null = null): Place & { screen: 'menagerie' } => ({ screen: 'menagerie', creature, young });
+
+/** A kind of what stays in one place under the sea, or some of its young. */
+export const rooted = (kind: string, litter?: number): Place => ({ ...menagerie(), rooted: kind, ...(litter !== undefined && { litter }) });
 
 /** The warm pond, with one of those in it open if it is said. */
 export const pond = (symbiont: string | null = null): Place & { screen: 'pond' } => ({ screen: 'pond', symbiont });
@@ -165,7 +171,7 @@ export function above(p: Place): Place | null {
   if (p.screen === 'genes') return p.gene ? { screen: 'genes', gene: null } : null;
   if (p.screen === 'pond') return p.symbiont ? pond() : null;
   if (p.screen === 'keep' || p.screen === 'return') return { screen: 'garden', kept: true };
-  if (p.screen === 'menagerie') return p.young ? menagerie() : null;
+  if (p.screen === 'menagerie') return p.young ? menagerie() : p.litter !== undefined ? rooted(p.rooted!) : null;
   if (p.screen === 'descent') return menagerie(p.creature);
   if (p.screen === 'portrait') return menagerie(p.creature);
   if (p.screen === 'island') return p.ashore || p.reshape ? island() : null;
