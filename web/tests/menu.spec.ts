@@ -86,7 +86,9 @@ test('a creature offers the same everywhere, on the island too', async ({ page }
     'one of the first': () => page.goto('/garden/menagerie?creature=Pip'),
     'a young one, not kept yet': async () => {
       await act(page, 'Breed', 'See its young');
-      await page.getByRole('group', { name: 'Creatures' }).getByRole('button').nth(1).click();
+      const litter = page.getByRole('group', { name: 'Creatures' }).getByRole('button');
+      await expect(litter).toHaveCount(6); // until they are born, those of the beach are still listed
+      await litter.nth(1).click();
       await expect(acts(page, 'Keep')).toBeVisible();
     },
     'in its family tree': async () => {

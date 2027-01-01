@@ -9,6 +9,8 @@ export const test = plain.extend<{ refusals: string[]; watch: void }>({
   watch: [
     async ({ page, refusals }, use) => {
       const wrong: string[] = [];
+      // some browsers can share files and others can't: here none can, but where a test says so
+      await page.addInitScript(() => Object.assign(navigator, { canShare: undefined }));
       page.on('pageerror', (e) => wrong.push(e.message));
       page.on('response', (r) => {
         if (r.status() >= 400 && !refusals.some((x) => `${r.status()} ${r.url()}`.includes(x))) wrong.push(`${r.status()} ${r.url()}`);

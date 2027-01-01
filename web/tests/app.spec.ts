@@ -883,7 +883,6 @@ test('when the image was not ready in time, one more touch shares it', async ({ 
 });
 
 test('a browser that cannot share offers the download alone', async ({ page }) => {
-  await page.addInitScript(() => Object.assign(navigator, { canShare: undefined }));
   await begin(page);
   await enlarge(page, 2);
   await act(page, 'Share');

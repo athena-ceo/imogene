@@ -13,6 +13,7 @@ export default defineConfig({
   fullyParallel: true,
   workers: 3,
   timeout: 60_000,
+  expect: { timeout: 15_000 }, // three worlds drawn at once keep a graphics card busy
   use: {
     baseURL: 'http://localhost:3071',
     channel: 'chrome',

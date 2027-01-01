@@ -171,6 +171,7 @@ test('a behaviour is put in an animal, is read on its card, and goes back into t
   await words(menu(page), 'Prowler').click();
   await expect(menu(page)).toContainText('It looks the same: a behaviour only shows in what it does, once it is on the island.');
   await words(menu(page), 'Keep this one').click();
+  await expect(page).toHaveURL(/\/garden\/menagerie\?creature=/); // the pond's own menu has an « Inside » too
   await act(page, 'Inside', 'Its mind');
   await expect(menu(page)).toContainText('its pain sets its urge to rest');
   await act(page, 'Place', 'A part of it, in the pond');
