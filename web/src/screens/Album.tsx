@@ -13,7 +13,7 @@ import { Outside } from './Garden';
 export function Album({ open }: { open: string | null }) {
   const { me } = useMe();
   if (!me) return <main />;
-  return me.email ? <Portraits open={open} /> : <Outside />;
+  return me.email ? <Portraits open={open} /> : <Outside why="creatures" />;
 }
 
 function Portraits({ open }: { open: string | null }) {

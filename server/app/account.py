@@ -5,8 +5,9 @@ import hashlib
 import hmac
 import secrets
 import time
-from collections import defaultdict
+from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
+from threading import Lock
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -14,12 +15,13 @@ from fastapi import APIRouter, Cookie, Depends, Header, Response
 from pydantic import BaseModel, Field
 from pydantic.networks import validate_email
 from pydantic_core import PydanticCustomError
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from .activity import Why, came, tally
 from .db import database
-from .models import Asking, Beta, Choice, Draft, Evolution, Invitation, Kept, NewPassword, Person, Photo, SignIn, Symbiont
+from .models import Asking, Choice, Door, Draft, Evolution, Kept, NewPassword, Person, Photo, SignIn, Symbiont
 from .refusals import refuse
 from .settings import settings
 
@@ -33,26 +35,31 @@ LINK_LASTS = timedelta(days=1)
 class Often:
     """What may happen only so many times in so many seconds, to an address. It is remembered here, and nowhere for long."""
 
-    def __init__(self, times: int, seconds: int) -> None:
-        self.times, self.seconds = times, seconds
-        self._seen: dict[str, list[float]] = defaultdict(list)
+    def __init__(self, times: int, seconds: int, code: str = "too_many_tries") -> None:
+        self.times, self.seconds, self.code = times, seconds, code
+        self._seen: dict[str, deque[float]] = defaultdict(lambda: deque(maxlen=times))  # older ones change nothing
+        self._lock = Lock()
 
     def check(self, who: str) -> None:
         now = time.monotonic()
-        for key in [k for k, seen in self._seen.items() if now - seen[-1] >= self.seconds]:
-            del self._seen[key]
-        if len([t for t in self._seen.get(who, ()) if now - t < self.seconds]) >= self.times:
-            raise refuse(429, "too_many_tries")
+        with self._lock:
+            for key in [k for k, seen in self._seen.items() if now - seen[-1] >= self.seconds]:
+                del self._seen[key]
+            if len([t for t in self._seen.get(who, ()) if now - t < self.seconds]) >= self.times:
+                raise refuse(429, self.code)
 
     def add(self, who: str) -> None:
-        self._seen[who].append(time.monotonic())
+        with self._lock:
+            self._seen[who].append(time.monotonic())
 
     def clear(self, who: str) -> None:
-        self._seen.pop(who, None)
+        with self._lock:
+            self._seen.pop(who, None)
 
 
 failed = Often(8, 600)  # wrong passwords, for an e-mail address
-opened = Often(5, 600)  # accounts opened in the beta, from one place on the network
+opened = Often(5, 600)  # accounts opened, from one place on the network
+grown = Often(120, 60, "too_fast")  # what visitors ask the server to grow, from one place on the network: a program would go on and on
 
 
 # ---- passwords
@@ -99,19 +106,22 @@ def visitor(db: Database, imogene: Annotated[str | None, Cookie()] = None) -> Pe
     found = db.get(SignIn, _token(imogene))
     if found is None or found.person.suspended or found.created < datetime.now(timezone.utc) - LASTS:
         return None
+    came(db, found.person)
     return found.person
 
 
 Visitor = Annotated[Person | None, Depends(visitor)]
+Place = Annotated[str | None, Header(alias="X-Real-IP")]  # on the network, as nginx says; remembered for minutes, and never stored
 
 
-def admitted(person: Visitor) -> None:
-    """While Imogene is by invitation, only someone who was let in goes further."""
-    if settings.invited_only and person is None:
-        raise refuse(401, "invitation_needed")
+def unhurried(person: Visitor, place: Place = None) -> None:
+    """A visitor costs nothing but the server's time, of which a program could take all."""
+    if place and (person is None or person.email is None):
+        grown.check(place)
+        grown.add(place)
 
 
-Admitted = Depends(admitted)
+Unhurried = Depends(unhurried)
 
 
 def known(person: Visitor) -> Person:
@@ -154,6 +164,7 @@ def welcome(db: Database, person: Visitor, response: Response) -> Person:
         person = Person()
         db.add(person)
         db.flush()
+        tally(db, "guests")
         remember(db, person, response)
     return person
 
@@ -187,6 +198,7 @@ class Named(BaseModel):
 
 
 class Newcomer(Credentials, Named):
+    why: Why | None = None  # what they were about to do
     trap: str = Field("", max_length=200)  # nobody sees this field: only a program fills it in
 
 
@@ -196,108 +208,76 @@ def _name(given: str) -> str:
     return name
 
 
-Door = Literal["open", "full", "closed"]
-
-
 class Me(BaseModel):
     email: str | None = None
     name: str = ""
-    admitted: bool = True
     admin: bool = False
     words: bool = False  # whether images can be described in words
-    door: Door = "open"  # whether anyone may open an account: full when every place of the beta is taken
+    door: Literal["open", "closed"] = "open"  # whether anyone may open an account
     contact: str = ""
 
 
-def places_left(db: Session, beta: Beta) -> int:
-    taken = db.scalar(select(func.count()).select_from(Person).where(Person.beta)) or 0
-    return max(0, beta.places - taken)
-
-
-def the_beta(db: Session, change: bool = False) -> Beta:
-    return db.get_one(Beta, 1, with_for_update=change)
-
-
-def _door(db: Session, change: bool = False) -> Door:
-    if not settings.invited_only:
-        return "open"
-    beta = the_beta(db, change)
-    return "closed" if not beta.on else "open" if places_left(db, beta) else "full"
+def the_door(db: Session) -> Door:
+    return db.get_one(Door, 1)
 
 
 def _me(db: Session, person: Person | None) -> Me:
-    known = {"email": person.email, "name": person.name, "admin": person.admin} if person else {"admitted": not settings.invited_only}
-    return Me(**known, words=bool(settings.anthropic_api_key), door=_door(db), contact=settings.contact)
+    known = {"email": person.email, "name": person.name, "admin": person.admin} if person else {}
+    return Me(**known, words=bool(settings.anthropic_api_key), door="open" if the_door(db).open else "closed", contact=settings.contact)
 
 
 @router.get("")
 def me(db: Database, person: Visitor) -> Me:
+    """Every page asks this once as it opens."""
+    if person is None:
+        tally(db, "opened")
+        db.commit()
     return _me(db, person)
 
 
+class Asked(BaseModel):
+    why: Why
+
+
+@router.post("/asked", status_code=204, dependencies=[Unhurried])
+def asked(a: Asked, db: Database) -> None:
+    """Someone without an account came to something that needs one. Who it was is not remembered."""
+    tally(db, "asked", a.why)
+    db.commit()
+
+
 @router.post("", status_code=201)
-def open_account(
-    who: Newcomer, db: Database, person: Visitor, response: Response, x_real_ip: Annotated[str | None, Header()] = None
-) -> Me:
+def open_account(who: Newcomer, db: Database, person: Visitor, response: Response, place: Place = None) -> Me:
     if who.trap:
         raise refuse(400, "unexpected")
     name = _name(who.name)
     email = _address(who.email)
     password = _password(who.password)
-    newcomer = person is None or person.email is not None  # and not someone who was let in, or has begun
-    if newcomer:
-        door = _door(db, change=True)  # one at a time, so that the last place is taken once
-        if door != "open":
-            raise refuse(401, "beta_full" if door == "full" else "invitation_needed")
-        if x_real_ip:
-            opened.check(x_real_ip)
-        person = Person(beta=settings.invited_only)
+    if not the_door(db).open:
+        raise refuse(403, "door_closed")
+    if place:
+        opened.check(place)
+    if person is None or person.email is not None:  # and not someone who has begun, whose work stays theirs
+        person = Person()
         db.add(person)
     person.name, person.email, person.password = name, email, password
     try:
         db.flush()
     except IntegrityError:
         raise refuse(409, "email_taken") from None
+    tally(db, "members")
+    tally(db, "joined", who.why)
     remember(db, person, response)
     db.commit()
-    if newcomer and x_real_ip:
-        opened.add(x_real_ip)
+    if place:
+        opened.add(place)
     return _me(db, person)
 
 
-@router.patch("", dependencies=[Admitted])
+@router.patch("")
 def rename(who: Named, db: Database, person: Member) -> Me:
     person.name = _name(who.name)
     db.commit()
-    return _me(db, person)
-
-
-def invite(db: Session, note: str) -> str:
-    code = secrets.token_urlsafe(16)
-    db.add(Invitation(code=_token(code), note=note))
-    db.commit()
-    return code
-
-
-class Code(BaseModel):
-    code: str = Field(max_length=100)
-
-
-@router.post("/invitation")
-def accept(c: Code, db: Database, person: Visitor, response: Response) -> Me:
-    if person is None:  # someone already in keeps what they have, and the invitation stays free
-        found = db.get(Invitation, _token(c.code), with_for_update=True)
-        if found is None:
-            raise refuse(404, "invitation_unknown")
-        if found.person and found.person.email:
-            raise refuse(409, "invitation_used")
-        if found.person is None:
-            found.person = Person()
-            db.add(found.person)
-            db.flush()
-        person = found.person
-        remember(db, person, response)
-        db.commit()
     return _me(db, person)
 
 
@@ -322,6 +302,10 @@ def _come_back(db: Session, person: Person, guest: Person | None, response: Resp
 
 
 # ---- a lost password: whoever looks after the people makes a link, and sends it
+
+
+class Code(BaseModel):
+    code: str = Field(max_length=100)
 
 
 def new_password_link(db: Session, person: Person) -> str:
@@ -367,7 +351,7 @@ def choose_password(c: Chosen, db: Database, guest: Visitor, response: Response)
 
 def _bring(db: Session, guest: UUID, person: UUID) -> None:
     """What someone made before signing in comes with them."""
-    for table in (Evolution, Photo, Asking, Choice, Kept, Draft, Symbiont, Invitation):
+    for table in (Evolution, Photo, Asking, Choice, Kept, Draft, Symbiont):
         db.query(table).filter(table.person_id == guest).update({"person_id": person})
     db.execute(delete(Person).where(Person.id == guest))
 

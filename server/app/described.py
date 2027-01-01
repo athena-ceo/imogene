@@ -22,7 +22,7 @@ from imogene_genome import ExpressionError, read, still, write
 from imogene_genome.language import photos
 
 from . import claude
-from .account import Admitted, Database, Member
+from .account import Database, Member
 from .creatures import Genes, Skin, Worn, creature_out, images, mine
 from .db import Sessions
 from .evolutions import planted
@@ -31,7 +31,7 @@ from .refusals import refuse
 from .settings import settings
 
 log = logging.getLogger("uvicorn.error")
-router = APIRouter(prefix="/api/creatures/words", tags=["creatures"], dependencies=[Admitted])
+router = APIRouter(prefix="/api/creatures/words", tags=["creatures"])
 MANY = 6  # written for one description
 PATIENCE = timedelta(minutes=4)  # one that is still being written after that never will be
 

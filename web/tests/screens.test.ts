@@ -263,7 +263,7 @@ describe('the address of the island', () => {
 });
 
 describe('the address of the menagerie, of a portrait and of the album', () => {
-  test.each<Place>([menagerie(), menagerie('Pip'), rooted('kelp'), rooted('kelp', 0), { ...menagerie(), wear: 'a-b' }, { screen: 'start' }, { screen: 'start', photo: true }, menagerie(null, { of: ['Pip'], seed: 0 }), menagerie(null, { words: 'a-b' }), menagerie('a-b.3', { words: 'a-b' }), menagerie('7.3', { of: ['Pip', 'a-b'], seed: 7 }), origin('Pip'), origin('a-b'), portrait('Pip'), portrait('a-b', 'Pip'), album(), album('a-b')])('leads back to %o', (p) => {
+  test.each<Place>([menagerie(), menagerie('Pip'), rooted('kelp'), rooted('kelp', 0), { ...menagerie(), wear: 'a-b' }, { screen: 'start' }, { screen: 'start', from: 'photo' }, { screen: 'start', from: 'words' }, { screen: 'people' }, { screen: 'people', activity: true }, menagerie(null, { of: ['Pip'], seed: 0 }), menagerie(null, { words: 'a-b' }), menagerie('a-b.3', { words: 'a-b' }), menagerie('7.3', { of: ['Pip', 'a-b'], seed: 7 }), origin('Pip'), origin('a-b'), portrait('Pip'), portrait('a-b', 'Pip'), album(), album('a-b')])('leads back to %o', (p) => {
     const [path, search] = write(p).split('?');
     expect(readPlace(path!, search)).toEqual(p);
   });

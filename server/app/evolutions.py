@@ -44,12 +44,13 @@ from imogene_genome.living import rule
 from imogene_genome.pond import part
 
 from . import criteria, naming, photos, words
-from .account import Admitted, Database, Known, Member, Visitor, Welcome
+from .account import Database, Known, Member, Unhurried, Visitor, Welcome
+from .activity import grew
 from .criteria import Criterion
 from .models import Asking, Choice, Evolution, Generation, Individual, Kept, Parentage, Person, Symbiont
 from .refusals import refuse
 
-router = APIRouter(prefix="/api", tags=["evolutions"], dependencies=[Admitted])
+router = APIRouter(prefix="/api", tags=["evolutions"])
 BROOD = 30
 FROM_PHOTO = 60  # about half of what grows from a photo no longer shows it
 MOST = 300  # candidates in one generation, however often more are asked for
@@ -374,13 +375,13 @@ class WishOut(BaseModel):
 
 
 @router.post("/words", status_code=201)
-def imagine(w: Wish, db: Database, person: Welcome) -> WishOut:
+def imagine(w: Wish, db: Database, person: Member) -> WishOut:
     """Formulas written for some words, before anything grows from them."""
     parents = [read(my_individual(db, person, i).formula) for i in w.images]
     return WishOut(id=words.imagine(db, person, w.text, parents, w.keep if parents else ()))
 
 
-@router.post("/first")
+@router.post("/first", dependencies=[Unhurried])
 def first_images(b: Beginning, db: Database, person: Visitor) -> FirstOut:
     """The first images, before anything is saved."""
     seed = SystemRandom().randrange(2**53) if b.seed is None else b.seed
@@ -420,7 +421,7 @@ def planted(db: Session, person: Person, source: Node, pair: Photos, came: Indiv
     return ancestor(db, e, source, SystemRandom().randrange(2**53), came, changes)
 
 
-@router.post("/evolutions", status_code=201)
+@router.post("/evolutions", status_code=201, dependencies=[Unhurried])
 def begin(b: BeginningShown, db: Database, person: Welcome) -> EvolutionOut:
     sources, brood = _first(db, person, b, b.seed, _pond(db, person.id, b.symbionts))
     chosen: list[UUID | None] = [*b.photos]
@@ -448,6 +449,7 @@ def begin(b: BeginningShown, db: Database, person: Welcome) -> EvolutionOut:
     db.flush()
     _add(db, g, _live(brood, sources, b.seed, e.moving), roots)
     _sort(g, b)
+    grew(db, person)
     db.commit()
     return _evolution(db, e, g)
 
@@ -522,7 +524,7 @@ class Breeding(BaseModel):
     asking: UUID | None = None  # how they should change, in words
 
 
-@router.post("/generations/{id}/breed", status_code=201)
+@router.post("/generations/{id}/breed", status_code=201, dependencies=[Unhurried])
 def breed_generation(id: UUID, b: Breeding, db: Database, person: Known) -> EvolutionOut:
     g = _my_generation(db, person, id)
     e = db.get(Evolution, g.evolution_id, with_for_update=True)
@@ -545,6 +547,7 @@ def _grow(
     db.add(new)
     db.flush()
     _add(db, new, _brood(db, e, new, parents, new.seed, known), parents)
+    grew(db, db.get_one(Person, e.person_id))
     db.commit()
     return _evolution(db, e, new)
 
@@ -553,7 +556,7 @@ def _parents(db: Session, g: Generation) -> list[Individual]:
     return [db.get_one(Individual, i) for i in dict.fromkeys(p.parent_id for i in g.individuals for p in i.parents)]
 
 
-@router.post("/generations/{id}/again", status_code=201)
+@router.post("/generations/{id}/again", status_code=201, dependencies=[Unhurried])
 def again(id: UUID, db: Database, person: Known) -> EvolutionOut:
     """Other images from the same parents, or from chance as these were, when none of them pleases. These stay beside."""
     g = _my_generation(db, person, id)
@@ -563,7 +566,7 @@ def again(id: UUID, db: Database, person: Known) -> EvolutionOut:
     return _grow(db, e, Generation(parent_id=g.parent_id, keep=g.keep, boldness=g.boldness, asking_id=g.asking_id), _parents(db, g), known)
 
 
-@router.post("/generations/{id}/more")
+@router.post("/generations/{id}/more", dependencies=[Unhurried])
 def more(id: UUID, db: Database, person: Known) -> GenerationOut:
     """More candidates, when too few were worth showing."""
     g = _my_generation(db, person, id, lock=True)
@@ -599,7 +602,7 @@ class Looking(BaseModel):
 
 
 @router.post("/generations/{id}/marks")
-def marks(id: UUID, s: Looking, db: Database, person: Known) -> dict[int, dict[str, float]]:
+def marks(id: UUID, s: Looking, db: Database, person: Member) -> dict[int, dict[str, float]]:
     """How far candidates are what the person looks for, where that needs an eye. The browser sorts with it."""
     g = _my_generation(db, person, id)
     e = g.evolution
@@ -687,7 +690,7 @@ class LookForOut(BaseModel):
 
 
 @router.put("/evolutions/{id}/look-for")
-def look_for(id: UUID, w: LookFor, db: Database, person: Known) -> LookForOut:
+def look_for(id: UUID, w: LookFor, db: Database, person: Member) -> LookForOut:
     """What the person looks for, in words, and how it is understood. It holds from the next generation on."""
     e = _mine(db, person, id)
     said = w.text.strip()
@@ -759,7 +762,7 @@ class Named(BaseModel):
 
 
 @router.post("/images/{id}/name")
-def name(id: UUID, n: Naming, db: Database, person: Known) -> Named:
+def name(id: UUID, n: Naming, db: Database, person: Member) -> Named:
     """A name to propose, from what the image evokes. One made from a photo is never shown to Claude for this."""
     i = my_individual(db, person, id)
     if used(read(i.formula)):

@@ -1,116 +1,75 @@
 # Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
-"""Who may come in: for the admin only, who sees names and addresses and nothing that anyone made."""
+"""Who has an account, and how things go: for the admin only, who sees names, addresses and numbers, and nothing that anyone made."""
 
 from datetime import datetime, timezone
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter
-from pydantic import BaseModel, Field, StringConstraints
+from fastapi import APIRouter, Query
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import claude
-from .account import Admin, Admitted, Database, Known, invite, new_password_link, places_left, the_beta
+from .account import Admin, Database, Known, new_password_link, the_door
+from .activity import Activity, activity
 from .leaving import erase
-from .models import Invitation, Person
+from .models import Person
 from .refusals import refuse
 from .settings import settings
 
-router = APIRouter(prefix="/api/people", tags=["people"], dependencies=[Admitted, Admin])
+router = APIRouter(prefix="/api/people", tags=["people"], dependencies=[Admin])
 
 
 class Member(BaseModel):
     id: UUID
-    name: str  # theirs, or while they have not said, what the invitation calls them
+    name: str
     email: str
     joined: datetime
     suspended: bool
     you: bool
 
 
-class Invited(BaseModel):
-    """An invitation that no account has taken the place of yet."""
-
-    id: str
-    name: str
-    created: datetime
-    came: bool  # the link was opened
-
-
-class PublicBeta(BaseModel):
-    on: bool
-    places: int
-    left: int
-
-
 class People(BaseModel):
-    beta: PublicBeta
+    open: bool  # whether anyone may open an account
     spent: float  # on Claude over the last day, in dollars
     limit: float
     members: list[Member]
-    invited: list[Invited]
 
 
 @router.get("")
 def people(db: Database, person: Known) -> People:
-    invitations = db.scalars(select(Invitation).order_by(Invitation.created.desc())).all()
-    names = {i.person_id: i.note for i in invitations}
     members = db.scalars(select(Person).where(Person.email.is_not(None)).order_by(Person.created.desc()))
-    beta = the_beta(db)
     return People(
-        beta=PublicBeta(on=beta.on, places=beta.places, left=places_left(db, beta)),
+        open=the_door(db).open,
         spent=claude.spent(db),
         limit=settings.claude_a_day,
         members=[
-            Member(id=p.id, name=p.name or names.get(p.id, ""), email=p.email, joined=p.created, suspended=p.suspended is not None, you=p.id == person.id)
+            Member(id=p.id, name=p.name, email=p.email, joined=p.created, suspended=p.suspended is not None, you=p.id == person.id)
             for p in members
-        ],
-        invited=[
-            Invited(id=i.code, name=i.note, created=i.created, came=i.person is not None)
-            for i in invitations
-            if i.person is None or i.person.email is None
         ],
     )
 
 
-class BetaChange(BaseModel):
-    on: bool | None = None
-    places: int | None = Field(None, ge=0, le=10_000)
+class DoorChange(BaseModel):
+    open: bool
 
 
-@router.patch("/beta", status_code=204)
-def change_beta(c: BetaChange, db: Database) -> None:
-    beta = the_beta(db, change=True)
-    if c.on is not None:
-        beta.on = c.on
-    if c.places is not None:
-        beta.places = c.places
+@router.patch("/door", status_code=204)
+def turn(c: DoorChange, db: Database) -> None:
+    """Shut, nobody opens an account: for a day when too many would. Visitors still play."""
+    the_door(db).open = c.open
     db.commit()
 
 
-class Invitee(BaseModel):
-    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+@router.get("/activity")
+def how_it_goes(db: Database, days: Annotated[int | None, Query(ge=1, le=760)] = None) -> Activity:
+    """What people do, all together, over so many days or since the numbers began."""
+    return activity(db, days)
 
 
 class Made(BaseModel):
     code: str
-
-
-@router.post("/invitations", status_code=201)
-def make_invitation(i: Invitee, db: Database) -> Made:
-    return Made(code=invite(db, i.name))
-
-
-@router.delete("/invitations/{id}", status_code=204)
-def withdraw(id: str, db: Database) -> None:
-    found = db.get(Invitation, id, with_for_update=True)
-    if found is None or (found.person and found.person.email):
-        raise refuse(404, "invitation_unknown")
-    if found.person:
-        return erase(db, found.person)
-    db.delete(found)
-    db.commit()
 
 
 def _other(db: Session, person: Person, id: UUID) -> Person:

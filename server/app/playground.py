@@ -19,12 +19,12 @@ from imogene_genome.language import get
 from imogene_genome.pond import lives_alone
 
 from . import photos
-from .account import Admitted, Database, Known, Visitor, Welcome
+from .account import Database, Known, Visitor, Welcome
 from .evolutions import ImageOut, Photos, expression, image_out, mistake, my_individual, planted
 from .models import Draft, Person
 from .refusals import refuse
 
-router = APIRouter(prefix="/api/playground", tags=["playground"], dependencies=[Admitted])
+router = APIRouter(prefix="/api/playground", tags=["playground"])
 STEPS = 100  # how far back one can go
 START = (
     "(image (form (at (add (shell 2.6 24 3) (mul (noise 1.6 12) 0.4)) (swirl here (noise 1.1 3)))) "

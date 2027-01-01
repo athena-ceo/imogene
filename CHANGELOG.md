@@ -13,6 +13,18 @@
 - **« Ideas behind it » has a table of contents** (Harley: « very good but long »), which says which part one is reading: beside
   the text where there is room, and elsewhere in a bar that stays at the top and opens. Each part has an address of its own that
   can be shared, and a page of the guide that one comes back to is found as it was left (`web/src/screens/Contents.tsx`).
+- **Play first, sign up later** (Harley: « I would like to allow them to play around before having to sign up », at no cost « until they sign up »).
+  Anyone grows and breeds images without an account. Keeping one, photos, words, creatures, the island and the album need « a garden of your own », which
+  says so where it is offered and brings along everything that was grown.
+  - It replaces the invitations and the 20 places of the beta (Harley: « we can forget the beta places »), with one switch for new accounts on the People
+    screen. `./imogene.sh invite` and `INVITED_ONLY` are gone. Migration 0031 drops what was kept of them.
+  - Nothing a guest does reaches Claude: every call passes `claude.count`, which refuses whoever has no account. A test goes through every address of the
+    server and fails if a new one is neither on the list of what guests may do nor behind an account.
+  - What a guest grew is erased 30 days after their last visit (`leaving.sweep`). Whoever has no account may ask for 120 things a minute from one place on
+    the network, and the limit on accounts opened from one place now also holds for whoever played first.
+- **Activity** (Harley: « good tracking of user activity [...] available to the admin user »): how far newcomers get, who comes each day, what makes them
+  join and what members make, over 7 days, 30 days or since the start (`server/app/activity.py`, table `tally`). Only totals of a day are kept, for 25
+  months, and they name nobody. « Your data » says so, and no longer that nothing is followed.
 - **A garden on the seabed** (Harley: « The ocean needs some plant life too and maybe some static animal life (coral, anemones, etc) », and « Excellent »
   to the samples). Fourteen kinds stay in one place among the swimmers: kelp, sea grass, sea grapes, a red weed, staghorn, table, brain and star corals, a
   sea fan, two anemones, a fan worm, and sponges of tubes and of glass (`web/src/rooted`).

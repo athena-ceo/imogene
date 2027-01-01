@@ -123,6 +123,7 @@ test('a gene opens in the library, and one comes back to the formula as it was',
 });
 
 test('one goes back page by page, and finds each as one left it', async ({ page }) => {
+  await keeper(page);
   let asked = 0;
   page.on('request', (r) => void (r.url().endsWith('/api/first') && asked++));
   await page.goto('/new');

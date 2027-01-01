@@ -23,7 +23,7 @@ type Arrival = Stay & { home: Home; pattern: Cloth; pair: Pair; skin: Cloth; kin
 export function Return({ image, young }: { image: string; young?: Young }) {
   const { me } = useMe();
   if (!me) return <main />;
-  return me.email ? <Came image={image} young={young} /> : <Outside />;
+  return me.email ? <Came image={image} young={young} /> : <Outside why="island" />;
 }
 
 function Came({ image, young }: { image: string; young?: Young }) {

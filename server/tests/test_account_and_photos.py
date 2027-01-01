@@ -9,21 +9,21 @@ WHO = {"name": " Ada ", "email": "Ada@Example.com", "password": "correct horse"}
 
 def test_an_account_can_be_opened_left_and_returned_to(browser):
     a = browser()
-    assert a.get("/api/account").json() == {"email": None, "name": "", "admitted": True, "admin": False, "words": False, "door": "open", "contact": ""}
-    assert a.post("/api/account", json=WHO).json() == {"email": "ada@example.com", "name": "Ada", "admitted": True, "admin": False, "words": False, "door": "open", "contact": ""}
-    assert a.get("/api/account").json() == {"email": "ada@example.com", "name": "Ada", "admitted": True, "admin": False, "words": False, "door": "open", "contact": ""}
+    assert a.get("/api/account").json() == {"email": None, "name": "", "admin": False, "words": False, "door": "open", "contact": ""}
+    assert a.post("/api/account", json=WHO).json() == {"email": "ada@example.com", "name": "Ada", "admin": False, "words": False, "door": "open", "contact": ""}
+    assert a.get("/api/account").json() == {"email": "ada@example.com", "name": "Ada", "admin": False, "words": False, "door": "open", "contact": ""}
     assert a.post("/api/account/sign-out").status_code == 204
-    assert a.get("/api/account").json() == {"email": None, "name": "", "admitted": True, "admin": False, "words": False, "door": "open", "contact": ""}
+    assert a.get("/api/account").json() == {"email": None, "name": "", "admin": False, "words": False, "door": "open", "contact": ""}
     b = browser()
     assert b.post("/api/account/sign-in", json={**WHO, "email": "ada@example.com"}).status_code == 200
-    assert b.get("/api/account").json() == {"email": "ada@example.com", "name": "Ada", "admitted": True, "admin": False, "words": False, "door": "open", "contact": ""}
+    assert b.get("/api/account").json() == {"email": "ada@example.com", "name": "Ada", "admin": False, "words": False, "door": "open", "contact": ""}
 
 
 def test_signing_out_ends_the_session_on_the_server(member):
     cookie = dict(member.cookies)
     member.post("/api/account/sign-out")
     member.cookies.update(cookie)
-    assert member.get("/api/account").json() == {"email": None, "name": "", "admitted": True, "admin": False, "words": False, "door": "open", "contact": ""}
+    assert member.get("/api/account").json() == {"email": None, "name": "", "admin": False, "words": False, "door": "open", "contact": ""}
 
 
 def test_a_password_of_eight_characters_is_enough(browser):

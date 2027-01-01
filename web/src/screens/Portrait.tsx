@@ -21,7 +21,7 @@ type At = { creature: string; alone: string | null };
 export function Portrait(at: At) {
   const { me } = useMe();
   if (!me) return <main />;
-  return me.email ? <Studio {...at} /> : <Outside />;
+  return me.email ? <Studio {...at} /> : <Outside why="creatures" />;
 }
 
 function Studio({ creature, alone }: At) {

@@ -13,16 +13,19 @@ curl -fsS -o /dev/null "$SITE/sample.jpg"
 # links to where Imogene lived first lead to the same page at its address, whatever they carry
 leads() { [ "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$SITE$1")" = "302 https://$(cat web/address)$2" ] || { echo "$1 does not lead to $2"; exit 1; }; }
 leads /imogene /
-leads "/imogene/?invite=a-B_9" "/?invite=a-B_9"
 leads "/imogene/?password=a-B_9" "/?password=a-B_9"
 leads "/imogene/evolution/1?image=a%2Fb&large=" "/evolution/1?image=a%2Fb&large="
-# nobody comes in without an invitation, and an invitation lets one in
+# anyone plays, and only an account brings in photos and words; the one opened here leaves again at the end
 api="$SITE/api"
-curl -s "$api/characters" | grep -q invitation_needed
+send() { curl -s -H 'Content-Type: application/json' "$@"; }
+cookie() { sed -n 's/^[Ss]et-[Cc]ookie: \([^;]*\).*/\1/p'; }
 curl -fsS "$api/account" | grep -q '"contact":"contact@athenadecisions.com"'
-code="$(./imogene.sh invite prod "the check of production" | sed 's/.*invite=//')"
-in="$(curl -fsS -D - -o /dev/null -H 'Content-Type: application/json' -d "{\"code\": \"$code\"}" "$api/account/invitation" | sed -n 's/^[Ss]et-[Cc]ookie: \([^;]*\).*/\1/p')"
-curl -fsS -H "Cookie: $in" "$api/characters" | grep -q tissue
+curl -fsS "$api/characters" | grep -q tissue
+guest="$(send -f -D - -o /dev/null -d '{"origin": "chance", "seed": 7, "shown": [0]}' "$api/evolutions" | cookie)"
+send -H "Cookie: $guest" -d '{"text": "coral"}' "$api/words" | grep -q account_needed
+who="check-$(openssl rand -hex 8)@example.com"
+password="$(openssl rand -hex 16)"
+in="$(send -f -D - -o /dev/null -H "Cookie: $guest" -d "{\"name\": \"Check\", \"email\": \"$who\", \"password\": \"$password\"}" "$api/account" | cookie)"
 # a photo of 20 MB gets as far as the server, which says that this one is no photo
 head -c 20000000 /dev/zero > /tmp/not-a-photo.jpg
 curl -s -H "Cookie: $in" -F file=@/tmp/not-a-photo.jpg "$api/photos" | grep -q photo_unreadable
@@ -45,14 +48,15 @@ if box -e PGPASSWORD=wrong backup once 2>/dev/null; then echo "A backup without 
 [ "$(old)" -eq 1 ]  # that of dev is not its business
 sleep 1
 ./imogene.sh backup prod
-box --entrypoint sh -e PHOTO="$photo" backup -c '
+box --entrypoint sh -e PHOTO="$photo" -e WHO="$who" backup -c '
   set -e; cd /backups
   last="$(ls imogene-prod-*.sql.gz | tail -n 1)"
   psql -q -h db -U imogene -c "drop database if exists again" -c "create database again" imogene 2>/dev/null
   gzip -dc "$last" | psql -q -v ON_ERROR_STOP=1 -h db -U imogene again >/dev/null  # it can be put back
-  psql -At -h db -U imogene -c "select note from invitation" again | grep -q "the check of production"
+  psql -At -h db -U imogene -c "select email from person" again | grep -qx "$WHO"
   psql -q -h db -U imogene -c "drop database again" imogene
   [ "$(stat -c %h "${last%.sql.gz}.photos/$PHOTO.jpg")" -eq 2 ]  # stored once for both
   [ -z "$(find . -name "*.part")" ]
   rm imogene-dev-2020-01-01-000000.sql.gz'
+send -f -H "Cookie: $in" -d "{\"password\": \"$password\"}" "$api/account/leave"
 echo "production answers"

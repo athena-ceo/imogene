@@ -26,7 +26,6 @@ services:
       PHOTOS: /photos
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       SECURE_COOKIES: "false"
-      INVITED_ONLY: ${INVITED_ONLY:-false}
       CLAUDE_A_DAY: ${CLAUDE_A_DAY:-5}
       CONTACT: ${CONTACT:-contact@athenadecisions.com}
     volumes:

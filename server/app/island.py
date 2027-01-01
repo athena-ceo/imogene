@@ -12,12 +12,12 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from . import photos
-from .account import Admitted, Database, Member
+from .account import Database, Member
 from .evolutions import my_kept
 from .life import end
 from .models import Individual, Island, Kept, Life, Person, Worn
 
-router = APIRouter(prefix="/api/island", tags=["island"], dependencies=[Admitted])
+router = APIRouter(prefix="/api/island", tags=["island"])
 PLAIN = r"^[a-z]{1,20}$"
 Place = Annotated[str, Path(pattern=PLAIN)]
 SEEDS = 1_000_000_000

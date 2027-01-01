@@ -38,7 +38,7 @@ export function Wardrobe<T extends Piece>({ on, photo, yours, imogenes, photos: 
       {row(t.island.imogenes, imogenes)}
       {children}
       <PhotoButton label={t.addPhoto} onPhoto={onAdd} />
-      <Link className="quiet" to={{ screen: 'start', photo: true }}>
+      <Link className="quiet" to={{ screen: 'start', from: 'photo' }}>
         {t.island.fromPhoto}
       </Link>
     </>

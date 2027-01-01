@@ -60,17 +60,11 @@ export async function meet(page: Page): Promise<void> {
   await words(page, 'Go and see one').click();
 }
 
-/** Whoever has just come in is where Imogene opens, and is greeted in their garden. */
-export async function greeted(page: Page, name: string): Promise<void> {
-  await bud(page, 'Images').getByRole('link').first().click();
-  await expect(page.getByRole('heading', { name: `Welcome back ${name}` })).toBeVisible();
-}
-
 /** What is done from the server's own computer. */
-export const command = (door: 'closed' | 'beta', ...args: string[]): string =>
+export const command = (server: 'people' | 'guests', ...args: string[]): string =>
   execFileSync('.venv/bin/python', ['-m', 'app.command', ...args], {
     cwd: '../server',
-    env: { ...process.env, DATABASE_URL: `${(process.env.TEST_DATABASE ?? 'postgresql://imogene:imogene@localhost:5470').replace('postgresql:', 'postgresql+psycopg:')}/imogene_walk_${door}` },
+    env: { ...process.env, DATABASE_URL: `${(process.env.TEST_DATABASE ?? 'postgresql://imogene:imogene@localhost:5470').replace('postgresql:', 'postgresql+psycopg:')}/imogene_walk_${server}` },
     encoding: 'utf8',
   }).trim();
 

@@ -16,7 +16,6 @@ from fastapi import FastAPI
 
 NAME = "imogene_test" + os.environ.get("TEST_PART", "")  # parts of the tests can run side by side
 os.environ["DATABASE_URL"] = url(NAME)
-os.environ["INVITED_ONLY"] = "false"
 os.environ["ANTHROPIC_API_KEY"] = ""  # nothing here may reach the real Claude
 
 
@@ -50,13 +49,29 @@ _count = 0
 
 
 @pytest.fixture
-def member(browser):
-    global _count
-    _count += 1
-    b = browser()
-    b.email = f"person{_count}@example.com"
-    assert b.post("/api/account", json={"name": "Someone", "email": b.email, "password": "correct horse"}).status_code == 201
-    return b
+def join(browser):
+    """Opens accounts, each in a browser of its own."""
+
+    def new():
+        global _count
+        _count += 1
+        b = browser()
+        b.email = f"person{_count}@example.com"
+        assert b.post("/api/account", json={"name": "Someone", "email": b.email, "password": "correct horse"}).status_code == 201
+        return b
+
+    return new
+
+
+@pytest.fixture
+def member(join):
+    return join()
+
+
+@pytest.fixture
+def someone(join):
+    """Another member."""
+    return join()
 
 
 @pytest.fixture

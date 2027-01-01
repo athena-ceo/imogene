@@ -15,12 +15,12 @@ from pydantic import BaseModel
 from sqlalchemy import Select, delete, select
 from sqlalchemy.orm import Session
 
-from .account import Admitted, Database, Known, Welcome
+from .account import Database, Known, Member
 from .models import Evolution, Generation, Individual, Kept, Person, Photo
 from .refusals import refuse
 from .settings import settings
 
-router = APIRouter(prefix="/api/photos", tags=["photos"], dependencies=[Admitted])
+router = APIRouter(prefix="/api/photos", tags=["photos"])
 MOST_BYTES = 30 * 1024 * 1024
 MOST_PIXELS = 100_000_000
 PLAIN = "(free (look photo))"  # the image that shows a photo as it is
@@ -83,7 +83,7 @@ def sent(id: UUID) -> FileResponse:
 
 
 @router.post("", status_code=201)
-def add(file: UploadFile, db: Database, person: Welcome) -> PhotoOut:
+def add(file: UploadFile, db: Database, person: Member) -> PhotoOut:
     image = received(file)
     photo = Photo(person_id=person.id, width=image.width, height=image.height)
     db.add(photo)

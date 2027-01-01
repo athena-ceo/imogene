@@ -23,7 +23,11 @@ export function Picture({ tree, width, height, photos, className, later }: { tre
 
 /** Who is here: null while the server has not said. Only it knows; this is its last answer. */
 export const MeContext = createContext<{ me: Me | null; setMe: (me: Me) => void }>({ me: null, setMe: () => undefined });
-export const useMe = () => useContext(MeContext);
+/** Who is here, and whether Claude does things for them: it costs, so it does only for whoever has an account. */
+export function useMe() {
+  const { me, setMe } = useContext(MeContext);
+  return { me, setMe, speaks: !!me?.email && me.words };
+}
 
 /** The size of an element, followed as it changes. */
 export function useSize<T extends HTMLElement>(): [React.RefObject<T | null>, { width: number; height: number }] {

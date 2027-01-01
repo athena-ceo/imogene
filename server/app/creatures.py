@@ -14,12 +14,12 @@ from sqlalchemy import or_, select, union
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from .account import Admitted, Database, Member, Visitor
+from .account import Database, Member, Visitor
 from .evolutions import ImageOut, Photos, expression, image_out, my_individual, photos_of
 from .models import Creature, Homecoming, Individual, Kept, Landing, Person
 from .refusals import refuse
 
-router = APIRouter(prefix="/api/creatures", tags=["creatures"], dependencies=[Admitted])
+router = APIRouter(prefix="/api/creatures", tags=["creatures"])
 MOST = 12_000  # characters of genes: several times what the largest body takes
 
 

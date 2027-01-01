@@ -12,6 +12,7 @@ import { go, island, menagerie } from '../place';
 import { stir } from '../pond';
 import { Speak } from '../screens/Described';
 import { photosOf } from '../screens/Pool';
+import { until } from '../guest';
 import { SignIn } from '../screens/SignIn';
 import { beginWith, firstOf } from '../screens/Start';
 import { canShare, downloads } from '../sharing';
@@ -78,7 +79,7 @@ export type ImageMenu = {
 export function useImage(subject: Subject | null, here: Here = {}): ImageMenu {
   const t = useWords();
   const say = t.menu;
-  const { me } = useMe();
+  const { me, speaks } = useMe();
   const id = subject?.image.id ?? null;
   const [state, setState] = useState(() => fresh(id, subject?.imogenes));
   if (state.of !== id) setState(fresh(id, subject?.imogenes));
@@ -118,7 +119,7 @@ export function useImage(subject: Subject | null, here: Here = {}): ImageMenu {
   const name = s.typed ?? proposed;
 
   // Claude looks at it for a better name. Nothing waits for that, and an image made from a photo is not shown
-  const wanted = !!here.alone && !!subject && !!s.seen && !filter && !!me?.words && s.typed === null && evokes === undefined;
+  const wanted = !!here.alone && !!subject && !!s.seen && !filter && speaks && s.typed === null && evokes === undefined;
   useEffect(() => {
     if (!wanted) return;
     const { image } = subject!;
@@ -197,7 +198,7 @@ export function useImage(subject: Subject | null, here: Here = {}): ImageMenu {
       cross: { shows: () => <Mates of={image} photos={photos} around={here.around ?? []} busy={busy} onPick={cross} /> },
     },
     change: {
-      say: me?.words ? { shows: () => <Speak title={t.change} example={t.changeFor} about={say.said} busy={busy} onSay={(said) => void work(() => breed(null, said))} onShut={() => setOpen(null)} /> } : null,
+      say: speaks ? { shows: () => <Speak title={t.change} example={t.changeFor} about={say.said} busy={busy} onSay={(said) => void work(() => breed(null, said))} onShut={() => setOpen(null)} /> } : me?.words ? { says: t.sayInGarden } : null,
       edit: { does: () => void work(async () => (await api.take(await real()), go({ screen: 'playground' }))) },
     },
     place: {
@@ -224,7 +225,7 @@ export function useImage(subject: Subject | null, here: Here = {}): ImageMenu {
         id={image.id}
         name={name}
         picture={<Picture tree={image.tree} width={SMALL} height={SMALL} photos={photos} />}
-        about={here.about ?? (imogenes !== undefined && !s.kept ? say.is.imogenes : say.kept(filter ? say.is.filter : say.is.image, !!s.kept))}
+        about={here.about ?? (imogenes !== undefined && !s.kept ? say.is.imogenes : me?.email ? say.kept(filter ? say.is.filter : say.is.image, !!s.kept) : say.until(say.is.image, until()))}
         kept={!!s.kept}
         does={does}
         open={open}
@@ -245,7 +246,7 @@ export function useImage(subject: Subject | null, here: Here = {}): ImageMenu {
                 <Offers key={image.id} image={image.id} />
               </>
             )}
-            {here.alone && filter && <PhotoButton label={t.another} onPhoto={another} />}
+            {here.alone && filter && me?.email && <PhotoButton label={t.another} onPhoto={another} />}
             {here.extra}
           </>
         ) : null}
@@ -256,7 +257,7 @@ export function useImage(subject: Subject | null, here: Here = {}): ImageMenu {
   const goOn = (): void => void work(() => keep(name, waiting.current ?? undefined));
   return {
     menu,
-    signIn: s.asked ? <SignIn beside={image} photos={photos} onDone={goOn} /> : null,
+    signIn: s.asked ? <SignIn why="keep" beside={image} photos={photos} onDone={goOn} /> : null,
     shape: open?.act === 'share' && open.way ? size[0] / size[1] : filter ? size[0] / size[1] : subject.shape,
     photos,
     crossing: open?.act === 'breed' && open.way === 'cross' ? cross : null,

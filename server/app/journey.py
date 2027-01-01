@@ -10,13 +10,13 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from . import photos
-from .account import Admitted, Database, Visitor
+from .account import Database, Visitor
 from .creatures import CreatureOut, Skin, creature_out, skin_of
 from .evolutions import ImageOut, Photos, expression, image_out, photos_of
 from .life import Told
 from .models import Chapter, Coat, Creature, Evolution, Generation, Homecoming, Individual, Island, Kept, Landing, Life, Person, Snapshot
 
-router = APIRouter(prefix="/api/journey", tags=["journey"], dependencies=[Admitted])
+router = APIRouter(prefix="/api/journey", tags=["journey"])
 
 
 class LatestImage(ImageOut):

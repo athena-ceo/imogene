@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 import { type FormEvent, useEffect, useState } from 'react';
-import { type Glimpse, type Kept, type Photo, api, photoUrl } from '../api';
+import { type Why, type Glimpse, type Kept, type Photo, api, photoUrl } from '../api';
 import { membrane, outline } from '../membrane';
 import { PhotoMenu } from '../menu/photo';
 import { Link, Picture, Trouble, Waiting, useMe, useSize, useWork } from '../pieces';
@@ -10,6 +10,7 @@ import { type Spot, plant } from '../plant';
 import { useWords } from '../words';
 import { Leave } from './Leave';
 import { photosOf } from './Pool';
+import { knows } from '../guest';
 import { SignIn } from './SignIn';
 import { CHANCE } from './Start';
 
@@ -17,7 +18,7 @@ import { CHANCE } from './Start';
 export function Garden({ kept }: { kept: boolean }) {
   const { me } = useMe();
   if (!me) return <main />;
-  if (!me.email) return <Outside />;
+  if (!me.email) return <Outside why="garden" />;
   return (
     <main className="garden">
       <Greeting />
@@ -48,7 +49,7 @@ export function Sides({ at }: { at: 'evolutions' | 'kept' | 'genes' | 'pond' | '
 }
 
 /** Whoever has no garden yet sees the last image they grew beside the way in. */
-export function Outside() {
+export function Outside({ why }: { why: Why }) {
   const [last, setLast] = useState<{ tree: Kept['tree']; formula: string; photos: string[] } | null>(null);
   useEffect(() => {
     const chance = { tree: CHANCE, formula: '', photos: [] };
@@ -60,7 +61,7 @@ export function Outside() {
       () => setLast(chance),
     );
   }, []);
-  return last ? <SignIn beside={last} photos={last.photos} /> : <main />;
+  return last ? <SignIn why={why} beside={last} photos={last.photos} /> : <main />;
 }
 
 function Plants() {
@@ -217,8 +218,8 @@ function Greeting() {
   const signOut = (): void =>
     void work(async () => {
       await api.signOut();
-      const next = await api.me();
-      setMe(next); // together, so that no page loads for someone who may no longer see it
+      knows('garden'); // the way in that they see next is not one they asked for
+      setMe({ ...me!, email: null, name: '', admin: false }); // together, so that no page loads for someone who may no longer see it
       go({ screen: 'home' });
     });
   const change = (e: FormEvent): void => {

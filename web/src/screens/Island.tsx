@@ -24,7 +24,7 @@ type At = Omit<Place & { screen: 'island' }, 'screen'>;
 export function Island(at: At) {
   const { me } = useMe();
   if (!me) return <main />;
-  return me.email ? <Grown {...at} /> : <Outside />;
+  return me.email ? <Grown {...at} /> : <Outside why="island" />;
 }
 
 function Grown({ ashore, image, place, reshape }: At) {

@@ -7,7 +7,7 @@ import { rest, stirring } from '../mover';
 import { FormulaField, Picture, PhotoButton, SAMPLE, Saying, Switch, Trouble, Waiting, useMe, useSize, useWork } from '../pieces';
 import { PHOTO, photoOf } from '../photo';
 import { go } from '../place';
-import { Sides } from './Garden';
+import { Outside, Sides } from './Garden';
 import { photosOf } from './Pool';
 import { type Sorted, fill, ratio, sort } from '../studio';
 import { useLeftHere } from '../trail';
@@ -46,10 +46,12 @@ export async function beginWith({ asked, seed, sorted, symbionts }: First): Prom
   go({ screen: 'pool', evolution: e.id, generation: null, image: null });
 }
 
-export function Start({ photo }: { photo?: true }) {
+export function Start({ from }: { from?: 'photo' | 'words' }) {
   const t = useWords();
   const { me } = useMe();
-  const [origin, setOrigin] = useLeftHere<Origin>('origin', photo ? 'photo' : 'chance');
+  /** What costs something waits for an account: the page that asks for one is the way there. */
+  const needs = (o: Origin): 'photo' | 'words' | null => (!me?.email && (o === 'photo' || o === 'words') ? o : null);
+  const [origin, setOrigin] = useLeftHere<Origin>('origin', from ?? 'chance');
   const [character, setCharacter] = useLeftHere('character', 'everything');
   const [own, setOwn] = useLeftHere<string[]>('own', []); // the person's photo, and a second one
   const [said, setSaid] = useLeftHere('said', '');
@@ -74,6 +76,7 @@ export function Start({ photo }: { photo?: true }) {
   }, []);
 
   useEffect(() => {
+    if (from && needs(from)) return;
     const mine = ++latest.current;
     const asked: Beginning = {
       chance: { origin, character },
@@ -105,10 +108,11 @@ export function Start({ photo }: { photo?: true }) {
     const timer = setTimeout(() => void work(look), origin === 'formula' ? 350 : 0);
     return () => clearTimeout(timer);
     // eslint-disable-next-line
-  }, [origin, character, asking, own, image, formula, throws, share]);
+  }, [origin, character, asking, own, image, formula, throws, share, me?.email]);
 
+  const choose = (o: Origin): void => (needs(o) ? go({ screen: 'start', from: needs(o)! }) : setOrigin(o));
   const add = (file: File, place = 0): void =>
-    void work(async () => {
+    needs('photo') ? choose('photo') : void work(async () => {
       const { id } = await api.addPhoto(file);
       setOwn((now) => (place ? [now[0]!, id] : [id, ...now.slice(1)]));
       setOrigin('photo');
@@ -117,6 +121,9 @@ export function Start({ photo }: { photo?: true }) {
   const imagine = (): void => void work(async () => setAsking((await api.imagine(said)).id));
 
   const begin = (): void => void work(() => beginWith({ ...first!, asked: { ...first!.asked, moving } }));
+
+  const wanted = from && needs(from);
+  if (wanted) return <Outside why={wanted} />;
 
   const origins: [Origin, React.ReactNode][] = [
     ['chance', <Picture tree={CHANCE} width={70} height={70} photos={[]} />],
@@ -144,9 +151,12 @@ export function Start({ photo }: { photo?: true }) {
         <h2>{t.growFrom}</h2>
         {origins.map(([o, sign]) => (
           <div key={o}>
-            <button className="origin" data-origin={o} aria-pressed={o === origin} onClick={() => setOrigin(o)}>
+            <button className="origin" data-origin={o} aria-pressed={o === origin} onClick={() => choose(o)}>
               {sign}
-              <b>{t.origins[o]}</b>
+              <b>
+                {t.origins[o]}
+                {needs(o) && <small>{t.withGarden}</small>}
+              </b>
             </button>
             {o === origin && o !== 'chance' && (
               <div className="more">

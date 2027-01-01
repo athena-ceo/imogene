@@ -12,11 +12,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import creatures, photos
-from .account import Admitted, Database, Known, Member
+from .account import Database, Known, Member
 from .models import Person, Snapshot
 from .refusals import refuse
 
-router = APIRouter(prefix="/api/album", tags=["album"], dependencies=[Admitted])
+router = APIRouter(prefix="/api/album", tags=["album"])
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 
 

@@ -1,26 +1,39 @@
 # Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 """Leaving Imogene, and taking everything along."""
 
+from datetime import timedelta
+
 from fastapi import APIRouter, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from . import photos
-from .account import COOKIE, Admitted, Database, Member, prove
-from .models import Creature, Evolution, Invitation, Kept, Person, Photo, Snapshot
+from .account import COOKIE, Database, Member, prove
+from .activity import today
+from .models import Creature, Evolution, Kept, Person, Photo, Snapshot, Tally
 from .refusals import refuse
 
-router = APIRouter(prefix="/api/account/leave", tags=["account"], dependencies=[Admitted])
+GUEST_LASTS = timedelta(days=30)  # since they last came; web/src/guest.ts says so to them
+TALLY_LASTS = timedelta(days=760)  # 25 months, the most that the CNIL advises
+
+router = APIRouter(prefix="/api/account/leave", tags=["account"])
 
 
 def erase(db: Session, person: Person) -> None:
-    """The person and everything they made. Their invitation goes too, or its link would let them in again."""
+    """The person and everything they made."""
     files = [id for table in (Photo, Snapshot) for id in db.scalars(select(table.id).where(table.person_id == person.id))]
-    db.execute(delete(Invitation).where(Invitation.person_id == person.id))
     db.execute(delete(Person).where(Person.id == person.id))
     db.commit()
     photos.forget(files)
+
+
+def sweep(db: Session) -> None:
+    """Visitors who have not come back for a while, and numbers too old to be compared with. Backups forget them in turn."""
+    for guest in db.scalars(select(Person).where(Person.email.is_(None), Person.seen < today() - GUEST_LASTS)).all():
+        erase(db, guest)
+    db.execute(delete(Tally).where(Tally.day < today() - TALLY_LASTS))
+    db.commit()
 
 
 class Belongings(BaseModel):

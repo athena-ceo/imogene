@@ -2,7 +2,7 @@
 // The gene library, and the playground where an image, its formula and its tree change together.
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { act, acts, expect, noSideways, test, words } from './watched';
+import { act, acts, expect, keeper, noSideways, test, words } from './watched';
 
 const GENES = Object.keys(JSON.parse(readFileSync('../genome/imogene_genome/genes.json', 'utf8')).genes);
 
@@ -156,6 +156,7 @@ test('one keeps what was written', async ({ page }) => {
 });
 
 test('a photo of one’s own is put in a formula', async ({ page }) => {
+  await keeper(page);
   await play(page);
   await show(page, 'Formula');
   await formula(page).fill('(free (saturate (look photo) 1.5))');

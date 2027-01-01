@@ -43,7 +43,7 @@ def test_an_album_is_private(browser, member, picture):
     other = browser()
     assert other.get("/api/album").status_code == 401
     assert hang(other, picture).status_code == 401
-    other.post("/api/photos", files={"file": picture()})  # someone without an account
+    other.post("/api/evolutions", json={"origin": "chance", "seed": 7, "shown": [0]})  # someone without an account
     assert other.get("/api/album").json() == []
     assert hang(other, picture).json()["detail"]["code"] == "account_needed"
     for id in (mine, uuid4()):

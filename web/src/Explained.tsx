@@ -6,7 +6,7 @@ import { type Meaning, meaning } from './draft';
 import { type Tree, isCall } from './drawing/plan';
 import { changed, pretty, standing, treeOf, within, words } from './formula';
 import { membrane, outline } from './membrane';
-import { Link, Picture, SAMPLE, Toned, useColumns, useMe, useSize } from './pieces';
+import { Link, Picture, SAMPLE, Toned, useColumns, useSize } from './pieces';
 import { go } from './place';
 import { useHeld } from './trail';
 import { type Words, useWords } from './words';
@@ -33,7 +33,6 @@ export function Formula({ text, unlike, part, photos = [] }: { text: string; unl
   const [stop, setStop] = useState(0); // the word the keyboard comes to
   const timer = useRef(0);
   const finger = useRef(false);
-  const page = useMe().me?.admitted;
   useHeld(ref, 'formula', width > 0);
   useEffect(() => () => clearTimeout(timer.current), []);
   useEffect(() => (clearTimeout(timer.current), setOpen(null), setStop(0)), [text]);
@@ -69,7 +68,7 @@ export function Formula({ text, unlike, part, photos = [] }: { text: string; unl
           stay();
           const its = meaning(treeOf(text), all[n]!.path);
           // a finger cannot rest on a word: it opens the card, and the way to the gene is there
-          if (!finger.current && page && its.kind === 'gene' && its.page) go({ screen: 'genes', gene: its.gene });
+          if (!finger.current && its.kind === 'gene' && its.page) go({ screen: 'genes', gene: its.gene });
           else setOpen(n);
         }}
         onFocus={(e) => {
@@ -103,7 +102,7 @@ export function Formula({ text, unlike, part, photos = [] }: { text: string; unl
           }}
         />
       </pre>
-      {about && createPortal(<Card key={said!.path} about={about} name={solid[open!]!.text} photos={photos.length ? photos : [SAMPLE]} page={!!page} word={() => find(open!)} onShut={close} onStay={stay} onLeave={() => wait(close, GONE)} />, document.body)}
+      {about && createPortal(<Card key={said!.path} about={about} name={solid[open!]!.text} photos={photos.length ? photos : [SAMPLE]} word={() => find(open!)} onShut={close} onStay={stay} onLeave={() => wait(close, GONE)} />, document.body)}
     </>
   );
 }
@@ -149,9 +148,9 @@ const Stems = ({ from, apart }: { from: number; apart: number }) => (
   </svg>
 );
 
-type Props = { about: Meaning; name: string; photos: string[]; page: boolean; word: () => HTMLElement | null; onShut: () => void; onStay: () => void; onLeave: () => void };
+type Props = { about: Meaning; name: string; photos: string[]; word: () => HTMLElement | null; onShut: () => void; onStay: () => void; onLeave: () => void };
 
-function Card({ about, name, photos, page, word, onShut, onStay, onLeave }: Props) {
+function Card({ about, name, photos, word, onShut, onStay, onLeave }: Props) {
   const t = useWords();
   const card = useRef<HTMLElement>(null);
   const shut = useRef(onShut);
@@ -220,7 +219,7 @@ function Card({ about, name, photos, page, word, onShut, onStay, onLeave }: Prop
           ))}
         </div>
       )}
-      {about.kind === 'gene' && about.page && page && (
+      {about.kind === 'gene' && about.page && (
         <Link className="quiet" to={{ screen: 'genes', gene: about.gene }}>
           {t.meaning.open}
         </Link>

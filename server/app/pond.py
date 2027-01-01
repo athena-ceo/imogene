@@ -29,14 +29,14 @@ from imogene_genome.living import rule
 from imogene_genome.pond import Find, earlier, finds, kinds, lives_alone, look, part, shades
 
 from . import evolutions
-from .account import Admitted, Database, Known, Visitor, Welcome
+from .account import Database, Known, Visitor, Welcome
 from .creatures import mine as my_creature
 from .evolutions import ImageOut, Photos, Seed, guest, image_out, mistake, my_individual, now, photos_of, planted
 from .models import Choice, Creature, Evolution, Generation, Individual, Kept, Person, Symbiont
 from .playground import PathText, Planted, Text, readable
 from .refusals import refuse
 
-router = APIRouter(prefix="/api/pond", tags=["pond"], dependencies=[Admitted])
+router = APIRouter(prefix="/api/pond", tags=["pond"])
 ROOM = 18  # of each sort, as many as one can tell apart in it
 AT_ONCE = 2  # that drop in together
 AT_FIRST = 6  # into an empty pond, so that it isn't one

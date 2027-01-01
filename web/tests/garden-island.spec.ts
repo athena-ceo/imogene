@@ -260,5 +260,5 @@ test('the island speaks French', async ({ page }) => {
 
 test('whoever has no account is asked to open one', async ({ page }) => {
   await page.goto('/garden/island');
-  await expect(page.getByRole('heading', { name: 'Keep it in a garden of your own' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Open your garden' })).toBeVisible();
 });

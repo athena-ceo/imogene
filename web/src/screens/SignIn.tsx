@@ -1,15 +1,18 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
-import { type FormEvent, type ReactNode, useState } from 'react';
-import { type Door, type Picture as Img, type Refusal, api } from '../api';
+import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
+import { type Picture as Img, Refusal, type Why, api } from '../api';
+import { wants } from '../guest';
+import { useMine } from '../journey/mine';
 import { Link, Picture, Trouble, useMe, useSize, useWork } from '../pieces';
 import { useWords } from '../words';
 
-/** Open a garden, or come back to it, beside the image that is to be kept. A stranger is met at the `door`: while it is
- * not open one can only come back. They are told what was wrong with their invitation, if anything was. */
-export function SignIn({ beside, photos, onDone, door, refused = null }: { beside: Img; photos: string[]; onDone?: () => void; door?: Door; refused?: Refusal | null }) {
+/** Open a garden, or come back to it, beside an image: `why` is what someone was about to do. While no new ones are opened,
+ * one can only come back. */
+export function SignIn({ why, beside, photos, onDone }: { why: Why; beside: Img; photos: string[]; onDone?: () => void }) {
   const t = useWords();
   const { me, setMe } = useMe();
-  const closed = door === 'full' || door === 'closed';
+  const grown = !!useMine().journey?.image;
+  const closed = me?.door === 'closed';
   const [wanted, setWanted] = useState(true);
   const fresh = wanted && !closed;
   const [email, setEmail] = useState('');
@@ -17,17 +20,17 @@ export function SignIn({ beside, photos, onDone, door, refused = null }: { besid
   const [password, setPassword] = useState('');
   const [trap, setTrap] = useState('');
   const { busy, trouble, work } = useWork();
+  useEffect(() => wants(why), [why]);
 
   const enter = (e: FormEvent): void => {
     e.preventDefault();
     void work(async () => {
       try {
-        const next = await (fresh ? api.openAccount(name, email, password, trap) : api.signIn(email, password));
+        const next = await (fresh ? api.openAccount(name, email, password, trap, why) : api.signIn(email, password));
         onDone?.();
         setMe(next);
       } catch (wrong) {
-        // someone else took the last place meanwhile
-        if (door && fresh) setMe(await api.me());
+        if (wrong instanceof Refusal && wrong.code === 'door_closed') setMe(await api.me()); // it was open a moment ago
         throw wrong;
       }
     });
@@ -37,8 +40,8 @@ export function SignIn({ beside, photos, onDone, door, refused = null }: { besid
     <Beside image={beside} photos={photos}>
       {/* the sentences about what is wrong are Imogene's own, in the language of the page */}
       <form onSubmit={enter} noValidate>
-        <h2>{door === 'full' ? t.fullTitle : closed ? t.closedTitle : !fresh ? t.signInTitle : door ? t.openYours : t.openTitle}</h2>
-        {closed && !refused && <p>{door === 'full' ? t.full : t.closed}</p>}
+        <h2>{closed ? t.closedTitle : !fresh ? t.signInTitle : why === 'keep' ? t.openTitle : t.openYours}</h2>
+        {(closed || grown) && <p className="along">{closed ? t.closed : t.comesAlong}</p>}
         {fresh && (
           <label>
             {t.yourName}
@@ -61,7 +64,7 @@ export function SignIn({ beside, photos, onDone, door, refused = null }: { besid
             {t.lostPassword} <a href={`mailto:${me.contact}`}>{me.contact}</a>
           </p>
         )}
-        <Trouble with={trouble ?? refused} />
+        <Trouble with={trouble} />
         <button className="go" disabled={busy}>
           {fresh ? t.openGarden : t.signIn}
         </button>
@@ -69,11 +72,6 @@ export function SignIn({ beside, photos, onDone, door, refused = null }: { besid
           <button type="button" className="quiet" onClick={() => setWanted(!wanted)}>
             {fresh ? t.haveOne : t.haveNone}
           </button>
-        )}
-        {door && (
-          <Link className="quiet" to={{ screen: 'about' }}>
-            {t.guide.whatIs}
-          </Link>
         )}
       </form>
     </Beside>

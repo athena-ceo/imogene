@@ -17,14 +17,14 @@ from imogene_genome import Rules, breed, still, write
 from imogene_genome.language import photos as used
 from imogene_genome.living import URGES
 
-from .account import Admitted, Database, Member
+from .account import Database, Member
 from .creatures import Skin, mine, skin_of
 from .evolutions import ImageOut, Keeping, Photos, Seed, image_out, keep, photos_of, planted
 from .models import Chapter, Coat, Homecoming, Kept, Landing, Life, Moment, Person
 from .playground import Planted, readable
 from .refusals import refuse
 
-router = APIRouter(prefix="/api/life", tags=["life"], dependencies=[Admitted])
+router = APIRouter(prefix="/api/life", tags=["life"])
 GENES = 15
 WIDE = 176  # metres on a side of the country
 TOGETHER = 8  # creatures that come ashore at once

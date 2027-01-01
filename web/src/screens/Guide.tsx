@@ -66,7 +66,6 @@ const PAGES = ['about', 'guide', 'ideas'] as const;
 function Page({ at, opening, long, children }: { at: (typeof PAGES)[number]; opening?: ReactNode; long?: boolean; children: ReactNode }) {
   const page = useRef<HTMLElement>(null);
   const t = useWords();
-  const { me } = useMe();
   const returning = useReturning();
   useEffect(() => {
     if (location.hash && !returning) document.getElementById(location.hash.slice(1))?.scrollIntoView();
@@ -79,8 +78,7 @@ function Page({ at, opening, long, children }: { at: (typeof PAGES)[number]; ope
   return (
     <>
       <nav className="tabs">
-        {/* how to use it is of no use to someone who cannot come in */}
-        {PAGES.filter((p) => p !== 'guide' || me?.admitted).map((p) => (
+        {PAGES.map((p) => (
           <Link key={p} to={{ screen: p }} aria-current={at === p ? 'page' : undefined}>
             {t.guide.pages[p]}
           </Link>
@@ -101,7 +99,6 @@ function Page({ at, opening, long, children }: { at: (typeof PAGES)[number]; ope
 
 export function About() {
   const t = useWords();
-  const { me } = useMe();
   const [turn, setTurn] = useState(0);
   const name = TURNS[turn]!;
   return (
@@ -164,8 +161,8 @@ export function About() {
           <Formula text={family[name].text} unlike={family.flower.text} />
         </div>
       </div>
-      <Link className="go" to={{ screen: me?.admitted ? 'guide' : 'start' }}>
-        {me?.admitted ? t.guide.pages.guide : me?.door === 'open' ? t.openGarden : t.signIn}
+      <Link className="go" to={{ screen: 'guide' }}>
+        {t.guide.pages.guide}
       </Link>
       <p className="small">
         <Link to={{ screen: 'data' }}>{t.data.title}</Link>

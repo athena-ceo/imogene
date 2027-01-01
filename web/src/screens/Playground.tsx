@@ -6,7 +6,7 @@ import { Saver, type Reading, alone, colourOf, core, hexOf, nameOf, nearest, par
 import { type Tree, isCall } from '../drawing/plan';
 import { carry, flat, spoken } from '../formula';
 import { membrane, outline } from '../membrane';
-import { FormulaField, Link, Picture, PhotoButton, Trouble, Waiting, useSize, useWork } from '../pieces';
+import { FormulaField, Link, Picture, PhotoButton, Trouble, Waiting, useMe, useSize, useWork } from '../pieces';
 import { go, pond } from '../place';
 import { Sides } from './Garden';
 import { useSign } from '../trail';
@@ -23,6 +23,7 @@ type Kind = 'type' | 'one' | `slide ${string}`;
 
 export function Playground() {
   const t = useWords();
+  const { me } = useMe();
   const [draft, setDraft] = useState<Omit<Draft, 'reading' | 'text'> | null>(null);
   const [text, setText] = useState('');
   const [reading, setReading] = useState<Reading | null>(null); // of the last text that could be read
@@ -169,7 +170,7 @@ export function Playground() {
         <Trouble with={trouble ?? lost} />
       </div>
       <div className="does">
-        {photos.length > 0 && <PhotoButton onPhoto={photo} />}
+        {photos.length > 0 && me?.email && <PhotoButton onPhoto={photo} />}
         <button className="go" disabled={!usable} onClick={breed}>
           {t.play.breed}
         </button>

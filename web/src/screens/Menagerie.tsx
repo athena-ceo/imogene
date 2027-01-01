@@ -35,7 +35,7 @@ const HERDS = ['Pip', 'Glint']; // those that go about together
 export function Menagerie(at: At) {
   const { me } = useMe();
   if (!me) return <main />;
-  return me.email ? <Beach {...at} /> : <Outside />;
+  return me.email ? <Beach {...at} /> : <Outside why="creatures" />;
 }
 
 function Beach({ creature, young, wear, ...its }: At) {

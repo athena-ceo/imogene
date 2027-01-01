@@ -226,6 +226,7 @@ test('an address that names only the image finds its generation', async ({ page 
 });
 
 test('when nothing pleases, other images take the place of these', async ({ page }) => {
+  await keeper(page);
   const shapes = (): Promise<string[]> => page.locator('.pool .cell').evaluateAll((all) => all.map((b) => (b as HTMLElement).style.borderRadius || (b.firstElementChild as HTMLElement).style.borderRadius));
   const fresh = async (button: string): Promise<void> => {
     await expect(page.locator('.pool .cell')).toHaveCount(12);
@@ -407,6 +408,7 @@ test('an image is alone, as large as the screen, and one goes from it to the nex
 });
 
 test('two photos grow into one image', async ({ page }) => {
+  await keeper(page);
   await page.goto('/new');
   await words(page, 'A photo').click();
   const input = page.locator('input[type=file]');
@@ -433,6 +435,7 @@ test('two photos grow into one image', async ({ page }) => {
 });
 
 test('a second photo can be taken away', async ({ page }) => {
+  await keeper(page);
   await page.goto('/new');
   await words(page, 'A photo').click();
   const input = page.locator('input[type=file]');
@@ -446,6 +449,7 @@ test('a second photo can be taken away', async ({ page }) => {
 });
 
 test('a photo grows into filters, and one is taken away', async ({ page }) => {
+  await keeper(page);
   await page.goto('/new');
   await words(page, 'A photo').click();
   const asked: string[] = []; // of Claude, for a name: never for an image made from a photo
@@ -467,6 +471,7 @@ test('a photo grows into filters, and one is taken away', async ({ page }) => {
 });
 
 test('an image about to be kept has a name already, which is one’s own to change', async ({ page }) => {
+  await keeper(page);
   // Claude takes its time, and nothing waits for it
   let answer = (): void => undefined;
   const waits = new Promise<void>((done) => (answer = done));
@@ -609,6 +614,7 @@ test('a photo is removed for good, once one is sure', async ({ page }) => {
 });
 
 test('what was set aside is shown with its reason, and can be put back', async ({ page }) => {
+  await keeper(page);
   await begin(page);
   // chance decides what is set aside, so the reasons are given here
   const [evolution] = await (await page.request.get('/api/evolutions')).json();
@@ -638,6 +644,7 @@ test('what was set aside is shown with its reason, and can be put back', async (
 test.describe('on a screen with fine pixels', () => {
   test.use({ deviceScaleFactor: 2 });
   test('images set aside are seen whole', async ({ page }) => {
+    await keeper(page);
     await begin(page);
     const [evolution] = await (await page.request.get('/api/evolutions')).json();
     await page.request.put(`/api/generations/${evolution.stem[0].id}/shown`, { data: { shown: [...Array(12).keys()], aside: { 12: 'flat' } } });
@@ -729,6 +736,7 @@ test('what is selected in a formula stays selected when it is laid out again', a
 });
 
 test('images are imagined from words, and an evolution begins with them', async ({ page, refusals }) => {
+  await keeper(page);
   refusals.push('/api/words');
   await page.goto('/new');
   await words(page, 'Words').click();
@@ -762,6 +770,7 @@ test('images are imagined from words, and an evolution begins with them', async 
 });
 
 test('what one looks for is said in words, corrected, and sorts the next generation', async ({ page, refusals }) => {
+  await keeper(page);
   refusals.push('/look-for');
   await page.goto('/new');
   await words(page, 'Words').click();
@@ -807,6 +816,7 @@ test('what one looks for is said in words, corrected, and sorts the next generat
 });
 
 test('images made from a photo are judged by Claude only once one agrees', async ({ page }) => {
+  await keeper(page);
   await page.goto('/new');
   await words(page, 'A photo').click();
   await Promise.all([page.waitForResponse('**/api/photos'), page.locator('input[type=file]').setInputFiles(PHOTO)]);
@@ -891,6 +901,7 @@ test('a browser that cannot share offers the download alone', async ({ page }) =
 });
 
 test('an image made from a photo says that it shows it before it is shared', async ({ page }) => {
+  await keeper(page);
   await sheet(page);
   await page.goto('/new');
   await words(page, 'A photo').click();

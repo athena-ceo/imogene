@@ -18,7 +18,7 @@ const NAMED = 44; // the room a name takes under a portrait
 export function Descent({ creature }: { creature: string }) {
   const { me } = useMe();
   if (!me) return <main />;
-  return me.email ? <Family of={creature} /> : <Outside />;
+  return me.email ? <Family of={creature} /> : <Outside why="creatures" />;
 }
 
 function Family({ of }: { of: string }) {

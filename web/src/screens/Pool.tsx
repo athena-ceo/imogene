@@ -76,7 +76,7 @@ export function Pool({ evolution, generation, image, aside, large, tree }: Props
   const [e, setE] = useState<Evolution | null>(null);
   const [shape, setShape] = useState(1.3);
   const [short, setShort] = useState<Short>({});
-  const { me } = useMe();
+  const { speaks } = useMe();
   // how one breeds belongs to the evolution
   const [keep, setKeep] = useLeft<Part[]>(`${evolution} keep`, []);
   const [boldness, setBoldness] = useLeft(`${evolution} boldness`, 0.4);
@@ -207,7 +207,7 @@ export function Pool({ evolution, generation, image, aside, large, tree }: Props
         e={e}
         photos={photosOf(e.photos, e.generation.images)}
         ratio={shape}
-        words={!!me?.words}
+        words={speaks}
         onPutBack={update}
         onChange={(c) => setE((now) => now && { ...now, ...c })}
       />
@@ -257,9 +257,9 @@ export function Pool({ evolution, generation, image, aside, large, tree }: Props
             if (chosen.length && !busy) breed();
           }}
         >
-          {e && (me?.words || away.length > 0) && (
+          {e && (speaks || away.length > 0) && (
             <Link className="quiet" to={{ ...at, image: null, aside: true }}>
-              {me?.words ? t.lookFor : t.setAsideCount(away.length)}
+              {speaks ? t.lookFor : t.setAsideCount(away.length)}
             </Link>
           )}
           {!trouble && !short.unseen && short.few && !chosen.length && <p className="few">{t.few}</p>}
@@ -277,7 +277,7 @@ export function Pool({ evolution, generation, image, aside, large, tree }: Props
               </label>
             </div>
           )}
-          {chosen.length > 0 && me?.words && (
+          {chosen.length > 0 && speaks && (
             <input className="tell" aria-label={t.change} placeholder={t.changeFor} maxLength={300} value={change} onChange={(x) => setChange(x.target.value)} />
           )}
           {e && !chosen.length && <Switch on={e.moving} says={t.moving} disabled={busy} onTurn={turn} />}

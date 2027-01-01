@@ -8,11 +8,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
-from .account import Admitted, Database, Member
+from .account import Database, Member
 from .island import PLAIN, SEEDS
 from .models import Bred
 
-router = APIRouter(prefix="/api/seabed", tags=["seabed"], dependencies=[Admitted])
+router = APIRouter(prefix="/api/seabed", tags=["seabed"])
 LONGEST = 500  # births in a line
 
 

@@ -15,7 +15,7 @@ export type Settling = 'grazes' | 'hunts';
 export type Young = { mate: string | null } & ({ seed: number } | { evolution: string; generation: string });
 export type Place =
   | { screen: 'home' }
-  | { screen: 'start'; photo?: true } // from a photo, where that is asked
+  | { screen: 'start'; from?: 'photo' | 'words' } // what it grows from, where that is asked
   | { screen: 'pool'; evolution: string; generation: string | null; image: string | null; aside?: boolean; large?: boolean; tree?: boolean } // the image that is looked at, and whether it is alone or in its family tree
   | { screen: 'garden'; kept: boolean }
   | { screen: 'island'; ashore: boolean; image: string | null; place: string | null; reshape: Shaping | null } // the image or the place that is open, or the land that is tried
@@ -30,7 +30,7 @@ export type Place =
   | { screen: 'genes'; gene: string | null }
   | { screen: 'pond'; symbiont: string | null } // the one that is open
   | { screen: 'playground' }
-  | { screen: 'people' }
+  | { screen: 'people'; activity?: true } // who they are, or what they all do
   | { screen: 'about' }
   | { screen: 'guide'; at?: string } // the part it opens at
   | { screen: 'ideas'; at?: string }
@@ -60,7 +60,7 @@ export function read(path: string, search = ''): Place {
   const query = new URLSearchParams(search);
   if (!kind && query.get('password')) return { screen: 'password', code: query.get('password')! };
   if (kind === 'your-data') return { screen: 'data' };
-  if (kind === 'new') return { screen: 'start', ...(query.get('from') === 'photo' && { photo: true }) };
+  if (kind === 'new') return { screen: 'start', ...((query.get('from') === 'photo' || query.get('from') === 'words') && { from: query.get('from') as 'photo' | 'words' }) };
   if (kind === 'evolution' && id)
     return { screen: 'pool', evolution: id, generation: query.get('generation'), image: query.get('image'), ...(query.has('aside') && { aside: true }), ...(query.has('large') && { large: true }), ...(query.has('tree') && { tree: true }) };
   if (kind === 'garden' && id === 'island' && more === 'life') return living(query);
@@ -78,20 +78,22 @@ export function read(path: string, search = ''): Place {
   if (kind === 'garden') return { screen: 'garden', kept: id === 'kept' };
   if (kind === 'genes') return { screen: 'genes', gene: id ? decodeURIComponent(id) : null };
   if (kind === 'pond') return { screen: 'pond', symbiont: query.get('symbiont') };
-  if (kind === 'playground' || kind === 'people' || kind === 'about' || kind === 'guide' || kind === 'ideas') return { screen: kind };
+  if (kind === 'people') return { screen: 'people', ...(id === 'activity' && { activity: true }) };
+  if (kind === 'playground' || kind === 'about' || kind === 'guide' || kind === 'ideas') return { screen: kind };
   if (kind === 'keep' && id) return { screen: 'keep', image: id };
   return { screen: 'home' };
 }
 
 export function write(p: Place): string {
   if (p.screen === 'home') return BASE;
-  if (p.screen === 'start') return `${BASE}new${p.photo ? '?from=photo' : ''}`;
+  if (p.screen === 'start') return `${BASE}new${p.from ? `?from=${p.from}` : ''}`;
   if (p.screen === 'password') return `${BASE}?password=${p.code}`;
   if (p.screen === 'data') return `${BASE}your-data`;
   if (p.screen === 'genes') return `${BASE}genes${p.gene ? `/${encodeURIComponent(p.gene)}` : ''}`;
   if (p.screen === 'pond') return `${BASE}pond${p.symbiont ? `?${new URLSearchParams({ symbiont: p.symbiont })}` : ''}`;
   if (p.screen === 'guide' || p.screen === 'ideas') return `${BASE}${p.screen}${p.at ? `#${p.at}` : ''}`;
-  if (p.screen === 'playground' || p.screen === 'people' || p.screen === 'about') return `${BASE}${p.screen}`;
+  if (p.screen === 'people') return `${BASE}people${p.activity ? '/activity' : ''}`;
+  if (p.screen === 'playground' || p.screen === 'about') return `${BASE}${p.screen}`;
   if (p.screen === 'keep') return `${BASE}keep/${p.image}`;
   if (p.screen === 'garden') return `${BASE}garden${p.kept ? '/kept' : ''}`;
   const query = new URLSearchParams();
@@ -131,9 +133,6 @@ export function write(p: Place): string {
   return `${BASE}evolution/${p.evolution}${query.size ? `?${query}` : ''}`;
 }
 
-/** The invitation in an address, which is opened once and then leaves it. */
-export const invitation = (search: string): string | null => new URLSearchParams(search).get('invite');
-export const invitationLink = (code: string): string => `${location.origin}${BASE}?invite=${code}`;
 export const newPasswordLink = (code: string): string => location.origin + write({ screen: 'password', code });
 
 /** The island from above, with an image or a place open if one is said, or being reshaped. */

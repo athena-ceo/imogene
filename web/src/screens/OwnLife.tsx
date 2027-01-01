@@ -20,7 +20,7 @@ type Asked = { creature: string | null; lands?: Settling; family?: number };
 export function OwnLife(asked: Asked) {
   const { me } = useMe();
   if (!me) return <main />;
-  return me.email ? <Remembered {...asked} /> : <Outside />;
+  return me.email ? <Remembered {...asked} /> : <Outside why="island" />;
 }
 
 function Remembered({ creature, lands, family }: Asked) {

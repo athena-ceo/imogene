@@ -23,17 +23,22 @@ def fresh(name: str) -> None:
     subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=Path(__file__).parent.parent, check=True, env=env)
 
 
-if __name__ == "__main__":  # a server for the browser tests, with nothing in it: python tests/database.py 8072 open
+def execute(statement: str, **values: object):
+    """On the database of the application being tested."""
+    from app.db import engine
+    from sqlalchemy import text
+
+    with engine.begin() as db:
+        return db.execute(text(statement), values)
+
+
+if __name__ == "__main__":  # a server for the browser tests, with nothing in it: python tests/database.py 8072 most
     import tempfile
 
-    port, door = sys.argv[1:]  # open to everyone, beta while there are places, or closed to whoever was not invited
-    name = f"imogene_walk_{door}"
+    port, which = sys.argv[1:]
+    name = f"imogene_walk_{which}"
     fresh(name)
-    if door == "closed":
-        with psycopg.connect(f"{SERVER}/{name}") as db:
-            db.execute('update beta set "on" = false')
-    invited = str(door != "open").lower()
-    settings = {"DATABASE_URL": url(name), "PHOTOS": tempfile.mkdtemp(), "SECURE_COOKIES": "false", "INVITED_ONLY": invited, "CONTACT": "help@example.com"}
+    settings = {"DATABASE_URL": url(name), "PHOTOS": tempfile.mkdtemp(), "SECURE_COOKIES": "false", "CONTACT": "help@example.com"}
     settings |= {"ANTHROPIC_API_KEY": "test", "ANTHROPIC_BASE_URL": f"http://127.0.0.1:{port}/claude"}
     os.chdir(Path(__file__).parent.parent)
     os.execvpe(sys.executable, [sys.executable, "-m", "uvicorn", "tests.walk:app", "--port", port], {**os.environ, **settings})

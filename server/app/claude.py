@@ -105,7 +105,10 @@ def spent(db: Session) -> float:
 
 def count(db: Session, person: Person, kind: Kind, said: str) -> Asking:
     """Every request counts, also one that fails: it is the asking that costs. Judging images has a limit
-    of its own, and so do naming them and describing creatures."""
+    of its own, and so do naming them and describing creatures. Every way to Claude leads through here, and none is open
+    to a visitor: whoever has no account costs nothing."""
+    if person.email is None:
+        raise refuse(403, "account_needed")
     if not settings.anthropic_api_key:
         raise refuse(503, "words_unavailable")
     alike, most, over = {

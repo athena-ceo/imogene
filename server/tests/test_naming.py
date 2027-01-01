@@ -13,15 +13,15 @@ def name(browser, image, colour="navy", language="en", **more):
 
 
 @pytest.fixture
-def images(visitor):
-    return [i["id"] for i in begin(visitor, origin="chance")[1]["generation"]["images"]]
+def images(someone):
+    return [i["id"] for i in begin(someone, origin="chance")[1]["generation"]["images"]]
 
 
-def test_an_image_is_named_after_what_it_evokes_once_in_each_language(visitor, images):
-    assert name(visitor, images[0]).json() == {"name": "Low tide"}
-    assert name(visitor, images[0]).json() == {"name": "Low tide"} and len(claude.asked) == 1
-    assert name(visitor, images[0], language="fr").json() == {"name": "Marée basse"}
-    assert name(visitor, images[1], "orange").json() == {"name": "Embers"}
+def test_an_image_is_named_after_what_it_evokes_once_in_each_language(someone, images):
+    assert name(someone, images[0]).json() == {"name": "Low tide"}
+    assert name(someone, images[0]).json() == {"name": "Low tide"} and len(claude.asked) == 1
+    assert name(someone, images[0], language="fr").json() == {"name": "Marée basse"}
+    assert name(someone, images[1], "orange").json() == {"name": "Embers"}
     assert len(claude.asked) == 3 and all("haiku" in a["model"] for a in claude.asked)
 
 
@@ -34,29 +34,29 @@ def test_an_image_made_from_a_photo_is_never_shown_to_claude_for_its_name(member
     assert claude.asked == []
 
 
-def test_only_ones_own_images_are_named_and_only_from_a_small_picture(visitor, member, images):
+def test_only_ones_own_images_are_named_and_only_from_a_small_picture(someone, member, images):
     assert refused(name(member, images[0])) == (404, "image_missing")
     for wrong in ({"picture": small("navy", "PNG")}, {"picture": "A" * 200_004}, {"language": "de"}):
-        assert name(visitor, images[0], **wrong).status_code == 422
+        assert name(someone, images[0], **wrong).status_code == 422
     assert claude.asked == []
 
 
-def test_naming_has_a_limit_of_its_own(visitor, images, words, monkeypatch):
+def test_naming_has_a_limit_of_its_own(someone, images, words, monkeypatch):
     monkeypatch.setattr(words, "names_a_day", 1)
     monkeypatch.setattr(words, "words_a_day", 1)
-    assert name(visitor, images[0]).status_code == 200
-    assert refused(name(visitor, images[1])) == (429, "name_limit")
-    assert name(visitor, images[0]).status_code == 200  # it has its name already
-    assert visitor.post("/api/words", json={"text": "coral"}).status_code == 201
+    assert name(someone, images[0]).status_code == 200
+    assert refused(name(someone, images[1])) == (429, "name_limit")
+    assert name(someone, images[0]).status_code == 200  # it has its name already
+    assert someone.post("/api/words", json={"text": "coral"}).status_code == 201
     monkeypatch.setattr(words, "claude_a_day", 0)
-    assert refused(name(visitor, images[1])) == (429, "name_limit")
+    assert refused(name(someone, images[1])) == (429, "name_limit")
 
 
-def test_a_name_is_not_a_formula_to_begin_with(visitor, images):
+def test_a_name_is_not_a_formula_to_begin_with(someone, images):
     from app.db import engine
     from sqlalchemy import text
 
-    name(visitor, images[0])
+    name(someone, images[0])
     with engine.connect() as db:
         asking = str(db.scalar(text("select id from asking where kind = 'name' order by created desc limit 1")))
-    assert refused(visitor.post("/api/first", json={"origin": "words", "asking": asking})) == (404, "words_missing")
+    assert refused(someone.post("/api/first", json={"origin": "words", "asking": asking})) == (404, "words_missing")

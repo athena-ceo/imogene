@@ -9,7 +9,7 @@ The first Imogene was Windows freeware written by Harley Davis and released in 1
 exhibit at the Centre Pompidou. This repository is its new version: a multi-user web application for evolving both
 images and image filters.
 
-**Status:** evolving, looking closer, keeping images and a garden of one's own; online by invitation.
+**Status:** evolving, looking closer, keeping images and a garden of one's own; online, for everyone to play with.
 
 ```bash
 ./imogene.sh start    # then open http://localhost:3070
@@ -26,7 +26,7 @@ images and image filters.
 
 ## Online
 
-Production runs at <https://imogene.athenadecisions.com/>, by invitation. The address is written once, in `web/address`,
+Production runs at <https://imogene.athenadecisions.com/>. The address is written once, in `web/address`,
 and must have a DNS record that points at the server. The first time, on the server, beside the other applications:
 
 ```bash
@@ -38,8 +38,7 @@ sudo cp nginx/$site /etc/nginx/sites-available/
 sudo ln -s /etc/nginx/sites-available/$site /etc/nginx/sites-enabled/
 sudo nginx -t && sudo systemctl reload nginx
 sudo certbot --nginx -d $site                # adds https to the installed file
-./imogene.sh invite prod "Ana"               # open the link it prints, then My garden, and open an account
-./imogene.sh admin prod ana@example.com      # that account now invites the others, on the People screen
+./imogene.sh admin prod ana@example.com      # once Ana has opened a garden there: she now looks after the people
 ```
 
 Later changes to the marked part of that file go in with `./imogene.sh nginx prod`, which keeps what certbot added, shows
@@ -48,8 +47,9 @@ the change, and puts the old file back if nginx refuses the new one.
 Imogene lived at `apps.athenadecisions.com/imogene/` until the end of 2026. The part that leads there stays in the nginx
 file of that site: Imogene itself sends whoever comes that way on to the same page at its own address.
 
-In the public beta, the first 20 people open an account without an invitation; the People screen shows how many places
-are left, adds some, or ends it. In `.env`, `CLAUDE_A_DAY` is the most to spend on Claude in a day, in dollars, and
+Anyone can play without an account, which costs nothing: whatever calls Claude and every photo needs one. What a guest
+grows is erased 30 days after their last visit. On the People screen, « Activity » shows how many people do what, in
+totals that name nobody, and a switch stops new accounts. In `.env`, `CLAUDE_A_DAY` is the most to spend on Claude in a day, in dollars, and
 `CONTACT` the address people write to, contact@athenadecisions.com if it is not set. The server makes a backup each day
 by itself, in `backups/`, and erases one after 30 days, once a newer one is whole.
 

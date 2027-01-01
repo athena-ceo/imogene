@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 """What is stored. Images are never stored, only their formulas: any of them can be drawn again."""
 
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID, uuid4
 
 from sqlalchemy import BigInteger, DateTime, ForeignKey, Identity, LargeBinary, Text, UniqueConstraint, func
@@ -30,19 +30,27 @@ class Person(Base):
     password: Mapped[str | None]
     name: Mapped[str] = mapped_column(default="")  # what they like to be called
     created: Mapped[datetime] = _now()
-    admin: Mapped[bool] = mapped_column(default=False)  # may invite, suspend and remove people, and see nothing they made
+    admin: Mapped[bool] = mapped_column(default=False)  # may suspend and remove people, and sees nothing they made
     suspended: Mapped[datetime | None]  # shut out, with everything kept as it was
     stirred: Mapped[datetime | None]  # when something last dropped into their pond, or could have
-    beta: Mapped[bool] = mapped_column(default=False)  # took one of the places of the public beta
+    seen: Mapped[date] = mapped_column(server_default=func.current_date())  # the last day they came: a visitor is forgotten some time after
 
 
-class Beta(Base):
-    """While it is on, so many people may open an account without an invitation. There is one row."""
+class Door(Base):
+    """Whether anyone may open an account. There is one row."""
 
-    __tablename__ = "beta"
+    __tablename__ = "door"
     id: Mapped[int] = mapped_column(primary_key=True)
-    on: Mapped[bool]
-    places: Mapped[int]  # in all, those taken included
+    open: Mapped[bool]
+
+
+class Tally(Base):
+    """How many times something happened in a day, for everyone together. It names nobody, and says nothing of who they were."""
+
+    __tablename__ = "tally"
+    day: Mapped[date] = mapped_column(primary_key=True)
+    what: Mapped[str] = mapped_column(primary_key=True)
+    many: Mapped[int]
 
 
 class SignIn(Base):
@@ -51,17 +59,6 @@ class SignIn(Base):
     person_id: Mapped[UUID] = mapped_column(ForeignKey("person.id", ondelete="CASCADE"), index=True)
     created: Mapped[datetime] = _now()
     person: Mapped[Person] = relationship()
-
-
-class Invitation(Base):
-    """A link for one person. It lets them in again until they have an account, which then takes its place."""
-
-    __tablename__ = "invitation"
-    code: Mapped[str] = mapped_column(primary_key=True)  # a digest: the link itself is not stored
-    note: Mapped[str]  # who it is for
-    created: Mapped[datetime] = _now()
-    person_id: Mapped[UUID | None] = mapped_column(ForeignKey("person.id", ondelete="SET NULL"))
-    person: Mapped[Person | None] = relationship()
 
 
 class NewPassword(Base):

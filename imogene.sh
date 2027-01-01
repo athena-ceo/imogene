@@ -47,10 +47,6 @@ case "$CMD" in
   ps)      $COMPOSE ps && urls ;;
   health)  health ;;
   backup)  backup ;;
-  invite)
-    [ -n "${1:-}" ] || { echo 'Who is it for? ./imogene.sh invite [dev|prod] "Ana"'; exit 1; }
-    code="$($COMPOSE exec -T server python -m app.command invite "$1")"
-    echo "$SITE/?invite=$code" ;;
   admin)
     [ -n "${1:-}" ] || { echo 'Which account? ./imogene.sh admin [dev|prod] ana@example.com'; exit 1; }
     $COMPOSE exec -T server python -m app.command admin "$1" && echo "$1 now looks after the people" ;;
@@ -116,8 +112,7 @@ case "$CMD" in
   logs [dev|prod] [service]
   backup [dev|prod]    the database and the photos, into backups/; prod makes one each day by itself
 
-  invite [dev|prod] "Ana"   a link that lets one person in
-  admin [dev|prod] ana@example.com   lets this account invite, suspend and remove people
+  admin [dev|prod] ana@example.com   lets this account see the activity, suspend and remove people
   password [dev|prod] ana@example.com   a link to choose a new password, for a day
 
   db                   only the database, for the tests

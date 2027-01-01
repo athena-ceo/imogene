@@ -17,14 +17,28 @@ export type Glimpse = { id: string; name: string; photos: Pair; stem: Stem[] };
 /** The photo an evolution grows from and the second one, where there are any. */
 export type Pair = [string | null, string | null];
 export type Photo = { id: string; width: number; height: number };
-export type Me = { email: string | null; name: string; admitted: boolean; admin: boolean; words: boolean; door: Door; contact: string };
-/** Whether anyone may open an account: full when every place of the public beta is taken. */
-export type Door = 'open' | 'full' | 'closed';
+export type Me = { email: string | null; name: string; admin: boolean; words: boolean; door: Door; contact: string };
+/** Whether anyone may open an account. */
+export type Door = 'open' | 'closed';
+/** What someone wanted that needs an account. */
+export type Why = 'keep' | 'photo' | 'words' | 'creatures' | 'island' | 'garden';
 export type Belongings = { evolutions: number; kept: number; photos: number; creatures: number; portraits: number };
 export type Member = { id: string; name: string; email: string; joined: string; suspended: boolean; you: boolean };
-export type Invited = { id: string; name: string; created: string; came: boolean };
-/** The public beta, and what Claude has cost everyone together over the last day, in dollars. */
-export type People = { members: Member[]; invited: Invited[]; beta: { on: boolean; places: number; left: number }; spent: number; limit: number };
+/** Whether anyone may open an account, and what Claude has cost everyone together over the last day, in dollars. */
+export type People = { members: Member[]; open: boolean; spent: number; limit: number };
+/** What people do, all together. `made` says how many members made something of each sort, and `size` is in bytes. */
+export type Activity = {
+  steps: Record<'opened' | 'grew' | 'bred' | 'asked' | 'joined', number>;
+  back: number;
+  days: { day: string; guests: number; members: number }[];
+  reasons: { why: Why; asked: number; joined: number }[];
+  members: number;
+  made: Record<'images' | 'creatures' | 'photos' | 'words' | 'islands' | 'lives' | 'portraits', number>;
+  guests: number;
+  size: number;
+  spent: number;
+  limit: number;
+};
 export type Evolution = {
   id: string;
   name: string;
@@ -240,21 +254,21 @@ export const api = {
   keepPhoto: (id: string) => ask<Kept>('PUT', `/photos/${id}/kept`),
   removePhoto: (id: string) => ask<void>('DELETE', `/photos/${id}`),
   me: () => ask<Me>('GET', '/account'),
-  openAccount: (name: string, email: string, password: string, trap: string) => ask<Me>('POST', '/account', { name, email, password, trap }),
+  openAccount: (name: string, email: string, password: string, trap: string, why: Why) => ask<Me>('POST', '/account', { name, email, password, trap, why }),
+  /** Counts that someone wanted what needs an account, and not who. */
+  asked: (why: Why) => ask<void>('POST', '/account/asked', { why }),
   rename: (name: string) => ask<Me>('PATCH', '/account', { name }),
   signIn: (email: string, password: string) => ask<Me>('POST', '/account/sign-in', { email, password }),
   signOut: () => ask<void>('POST', '/account/sign-out'),
-  accept: (code: string) => ask<Me>('POST', '/account/invitation', { code }),
   /** Whose password a link is for, and the new one they choose. */
   whose: (code: string) => ask<{ email: string }>('POST', '/account/new-password/whose', { code }),
   choosePassword: (code: string, password: string) => ask<Me>('POST', '/account/new-password', { code, password }),
   belongings: () => ask<Belongings>('GET', '/account/leave'),
   leave: (password: string) => ask<void>('POST', '/account/leave', { password }),
   people: () => ask<People>('GET', '/people'),
-  changeBeta: (c: { on?: boolean; places?: number }) => ask<void>('PATCH', '/people/beta', c),
+  turnDoor: (open: boolean) => ask<void>('PATCH', '/people/door', { open }),
+  activity: (days: number | null) => ask<Activity>('GET', `/people/activity${days ? `?days=${days}` : ''}`),
   newPassword: (person: string) => ask<{ code: string }>('POST', `/people/${person}/new-password`),
-  invite: (name: string) => ask<{ code: string }>('POST', '/people/invitations', { name }),
-  withdraw: (invitation: string) => ask<void>('DELETE', `/people/invitations/${invitation}`),
   suspend: (person: string, suspended: boolean) => ask<void>('PATCH', `/people/${person}`, { suspended }),
   removePerson: (person: string) => ask<void>('DELETE', `/people/${person}`),
 };

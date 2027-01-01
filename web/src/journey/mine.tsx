@@ -26,7 +26,7 @@ const MineContext = createContext<Mine>({ journey: null, trouble: null, account:
 export const useMine = (): Mine => useContext(MineContext);
 
 export function MineProvider({ me, screen, children }: { me: Me | null; screen: Place['screen']; children: ReactNode }) {
-  const who = me?.admitted ? (me.email ?? 'visitor') : null;
+  const who = me && (me.email ?? 'visitor');
   const [found, setFound] = useState<{ who: string; journey: Journey; trouble: Refusal | null } | null>(null);
   const [asked, setAsked] = useState(0);
   useEffect(() => {
