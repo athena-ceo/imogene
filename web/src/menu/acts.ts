@@ -13,6 +13,7 @@ export const OFFERS = {
   photo: { look: ['large'], breed: ['filters'], place: ['creature', 'island'], keep: ['keep'] },
   portrait: { look: ['large'], family: ['sitter'], share: ['share', 'download'], keep: ['keep'] },
   rooted: { look: ['closer'], breed: ['young'], family: ['before', 'first'], inside: ['grows'] },
+  plant: { look: ['closer'], breed: ['young', 'cross'], family: ['before', 'first'], inside: ['grows'] },
   reef: { look: ['closer'], family: ['origin', 'another'], inside: ['life'] },
 } as const satisfies Record<string, Partial<Record<Act, readonly string[]>>>;
 

@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
-// One that stands on the seabed: it grows from its foot, gives way to the swell, and draws in its arms when something comes near.
+// One that stays where it stands: it grows from its foot, gives way to the swell or to the wind, and draws in its arms when something comes near.
 import * as THREE from 'three';
 import { drawn } from '../creatures/drawn';
-import type { Rooted } from './genome';
+import type { Hsl, Rooted } from './genome';
 
 /** What they all feel: the time, and how strong the water moves. */
 export const water = { clock: { value: 0 }, swell: { value: 1 } };
@@ -31,29 +31,39 @@ function held(s: THREE.WebGLProgramParametersWithUniforms, uniforms: Record<stri
   s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>${HELD}`);
 }
 
-export class Stand {
+/** How a body is coloured, from what each of its points says in `seen_look`. All with one `key` share `head` and `colour`. */
+export type Dress = { key: string; uniforms: Record<string, THREE.IUniform>; head: string; colour: string };
+export const painted = ([h, s, l]: Hsl): THREE.IUniform<THREE.Color> => ({ value: new THREE.Color().setHSL(h, s, l) });
+
+/** What grows on the seabed: three colours from its foot to its ends, and polyps. */
+export const wet = ({ colours: [c0, c1, c2], dots }: Rooted): Dress => ({
+  key: 'rooted', uniforms: { c0: painted(c0), c1: painted(c1), c2: painted(c2), dots: { value: dots } }, head: 'uniform vec3 c0,c1,c2;uniform float dots;',
+  colour: `float hue=seen_look.x;
+diffuseColor.rgb=mix(mix(c0,c1,smoothstep(0.,.45,hue)),c2,smoothstep(.62,1.,hue));
+diffuseColor.rgb*=1.-.42*smoothstep(.65,.15,seen_look.y)*step(.001,seen_look.y);
+vec3 cell=rest_p*34.,mid=floor(cell)+.5;mid+=.22*sin(mid.yzx*vec3(12.9,78.2,37.7));
+float w=fwidth(cell.x)+fwidth(cell.y)+fwidth(cell.z);
+diffuseColor.rgb=mix(diffuseColor.rgb,mix(c2,vec3(1.),.35),dots*.75*(1.-smoothstep(.2,.3+w*.3,length(cell-mid)))*(1.-smoothstep(.3,.9,w)));`,
+});
+
+export class Stand<K = Rooted> {
   readonly mesh: THREE.Mesh;
   private uniforms;
   private age = 0;
 
-  constructor(readonly genes: Rooted, geometry: THREE.BufferGeometry, private late = 0) {
-    const [c0, c1, c2] = genes.colours.map(([h, s, l]) => new THREE.Color().setHSL(h, s, l)) as [THREE.Color, THREE.Color, THREE.Color];
-    this.uniforms = { ...water, age: { value: 0 }, shut: { value: 0 }, c0: { value: c0 }, c1: { value: c1 }, c2: { value: c2 }, dots: { value: genes.dots } };
+  /** `shuts`: whether it draws in when something comes near. */
+  constructor(readonly genes: K, geometry: THREE.BufferGeometry, { key, uniforms, head, colour }: Dress, private late = 0, readonly shuts = false) {
+    this.uniforms = { ...water, age: { value: 0 }, shut: { value: 0 }, ...uniforms };
     const m = new THREE.MeshStandardMaterial({ roughness: 1, side: THREE.DoubleSide });
-    m.customProgramCacheKey = () => 'rooted';
+    m.customProgramCacheKey = () => key;
     m.onBeforeCompile = (s) => {
       held(s, this.uniforms);
       s.vertexShader = s.vertexShader
         // the normal is asked for before the place, and both turn together
         .replace('#include <defaultnormal_vertex>', `${MOVED}\nobjectNormal=lie;\n#include <defaultnormal_vertex>`).replace('#include <begin_vertex>', '');
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform vec3 c0,c1,c2;uniform float dots;varying vec3 rest_p,seen_look;')
-        .replace('#include <color_fragment>', `float hue=seen_look.x;
-diffuseColor.rgb=mix(mix(c0,c1,smoothstep(0.,.45,hue)),c2,smoothstep(.62,1.,hue));
-diffuseColor.rgb*=1.-.42*smoothstep(.65,.15,seen_look.y)*step(.001,seen_look.y);
-vec3 cell=rest_p*34.,mid=floor(cell)+.5;mid+=.22*sin(mid.yzx*vec3(12.9,78.2,37.7));
-float w=fwidth(cell.x)+fwidth(cell.y)+fwidth(cell.z);
-diffuseColor.rgb=mix(diffuseColor.rgb,mix(c2,vec3(1.),.35),dots*.75*(1.-smoothstep(.2,.3+w*.3,length(cell-mid)))*(1.-smoothstep(.3,.9,w)));`);
+        .replace('#include <common>', `#include <common>\n${head}varying vec3 rest_p,seen_look;`)
+        .replace('#include <color_fragment>', colour);
       drawn(s);
       // thin edges let the light of the surface through
       s.fragmentShader = s.fragmentShader.replace('#include <fog_fragment>', 'gl_FragColor.rgb+=diffuseColor.rgb*pow(1.-abs(dot(normal,normalize(vViewPosition))),2.5)*.3;\n#include <fog_fragment>');
@@ -74,7 +84,7 @@ diffuseColor.rgb=mix(diffuseColor.rgb,mix(c2,vec3(1.),.35),dots*.75*(1.-smoothst
     this.late -= dt;
     if (this.late < 0) this.age = Math.min(1, this.age + dt / 3.5);
     this.uniforms.age.value = this.age;
-    if (this.genes.habit !== 'crown') return;
+    if (!this.shuts) return;
     const shut = this.uniforms.shut;
     const wanted = near < 1.1 ? 1 : 0;
     shut.value += (wanted - shut.value) * (1 - Math.exp(-dt * (wanted ? 9 : 0.7))); // in at once, and slowly out again

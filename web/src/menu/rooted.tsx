@@ -1,12 +1,14 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
-// The menu of what stays in one place under the sea. What is bred of it is kept at once, so it has nothing to keep or to let go.
+// The menu of what stays in one place, under the sea or on land. What is bred of it is kept at once, so it has nothing to keep or to let go.
 import { type ReactNode, useState } from 'react';
 import { rooted } from '../place';
-import { KINDS, type Kind, ROOTED } from '../rooted/first';
+import { ROOTED } from '../rooted/first';
 import type { Habit } from '../rooted/genome';
+import { type Birth, type Kind, PATCHES, type PatchName, mates } from '../rooted/patches';
+import { nameOf, wordsOf } from '../rooted/called';
 import { useWords } from '../words';
 import { anySeed } from '../world/land';
-import { type Doings, Menu, type MenuProps, Said, useOpen } from './Menu';
+import { type Doings, Menu, type MenuProps, Said, type useOpen, type Way } from './Menu';
 
 /** Each way to grow, as a sign of it. */
 const SIGNS: Record<Habit, string> = {
@@ -18,17 +20,27 @@ const SIGNS: Record<Habit, string> = {
   glass: 'M15 48C8 32 9 18 7 6M37 48C44 32 43 18 45 6M7 6C14 12 38 12 45 6M10 20C20 27 32 27 42 20M11 34C20 40 32 40 41 34M19 48C16 32 20 20 18 10M33 48C36 32 32 20 34 10',
 };
 
-export const isKind = (k: string | null | undefined): k is Kind => KINDS.includes(k as Kind);
+/** And of each kind of plant. */
+const LEAFY = {
+  tree: 'M26 49V27M26 38L15 29M26 34L37 26M8 25C6 12 18 4 26 6 36 2 48 12 44 24 46 32 34 34 30 28 24 34 10 34 8 25',
+  flower: 'M26 49C24 40 27 34 26 25M26 42C18 42 13 37 12 31M26 21C18 24 12 17 17 12 16 5 25 2 27 8 33 3 40 9 36 14 41 20 33 26 27 21M26 11A3 3 0 1 0 26.100 11',
+  leaf: 'M26 49C25 34 18 20 6 14M26 49C26 32 27 18 24 4M26 49C27 34 35 20 47 15M26 49C22 40 14 34 5 33M26 49C30 40 38 35 47 34',
+  dry: 'M20 49V16C20 7 32 7 32 16V49M26 11V49M20 36H13C9 36 9 33 9 24M32 31H39C43 31 43 28 43 20',
+};
+const LEAVES: Partial<Record<Kind, keyof typeof LEAFY>> = { sunwheel: 'flower', lily: 'flower', bells: 'flower', lace: 'flower', fern: 'leaf', reed: 'leaf', tussock: 'leaf', blade: 'leaf', candle: 'dry', barrel: 'dry' };
 
-type Its = { kind: Kind; /** Of each birth since the first. */ line: readonly number[]; onLine: (line: number[]) => void; busy: boolean } & Partial<Pick<MenuProps<'rooted'>, 'onShut' | 'onCover' | 'trouble'>>;
-export function RootedMenu({ kind, line, onLine, busy, ...rest }: Its): ReactNode {
+type Its = {
+  kind: Kind; where: PatchName; /** Each birth since the first. */ line: readonly Birth[]; onLine: (line: Birth[]) => void; busy: boolean; act: ReturnType<typeof useOpen>;
+  /** Those it can be crossed with, where it can be. */
+  others: readonly { key: string; name: string }[]; onMate: (kind: string) => void;
+} & Partial<Pick<MenuProps<'rooted'>, 'onShut' | 'onCover' | 'trouble'>>;
+export function RootedMenu({ kind, where, line, onLine, busy, act: [open, onOpen], others, onMate, ...rest }: Its): ReactNode {
   const t = useWords();
-  const say = t.seabed;
-  const [open, onOpen] = useOpen(kind);
-  const [was, setWas] = useState<{ kind: Kind; line: readonly number[] } | null>(null); // before it went back
-  const { habit } = ROOTED[kind]; // which hardly ever changes
-  const { name, is, about } = say.kinds[kind];
-  const back = (to: number[]) => ({
+  const say = t.rooted;
+  const [was, setWas] = useState<{ kind: Kind; line: readonly Birth[] } | null>(null); // before it went back
+  const habit = kind in ROOTED ? ROOTED[kind as keyof typeof ROOTED].habit : null; // which hardly ever changes
+  const { is, about } = wordsOf(kind, where, t);
+  const back = (to: Birth[]): Way => ({
     does: () => {
       setWas({ kind, line });
       onOpen(null);
@@ -36,6 +48,7 @@ export function RootedMenu({ kind, line, onLine, busy, ...rest }: Its): ReactNod
     },
   });
   const first = { says: say.isFirst };
+  const mixed = [...new Set(mates(line))].map((k) => wordsOf(k, where, t).name);
   const does: Doings<'rooted'> = {
     look: { closer: { on: true } },
     breed: { young: { to: rooted(kind, anySeed()) } },
@@ -44,30 +57,44 @@ export function RootedMenu({ kind, line, onLine, busy, ...rest }: Its): ReactNod
       grows: {
         shows: () => (
           <>
-            <p>{about}</p>
-            <p>{say.habits[habit]}</p>
+            <p>{mixed.length ? t.meadow.mixed(mixed) : about}</p>
+            <p>{habit ? t.seabed.habits[habit] : t.meadow.shared}</p>
           </>
         ),
       },
     },
   };
+  const cross: Way = {
+    shows: () => (
+      <>
+        <p>{t.meadow.chooseMate}</p>
+        <div className="ways-of" role="group" aria-label={t.menu.ways.plant.breed.cross}>
+          {others.map(({ key, name }) => (
+            <button key={key} type="button" disabled={busy} onClick={() => onMate(key)}>
+              {name}
+            </button>
+          ))}
+        </div>
+      </>
+    ),
+  };
   const picture = (
     <svg className="mesh" viewBox="0 0 52 52" aria-hidden="true">
-      <path d={SIGNS[habit]} />
+      <path d={habit ? SIGNS[habit] : LEAFY[LEAVES[kind] ?? 'tree']} />
     </svg>
   );
-  return (
-    <Menu sort="rooted" id={`rooted ${kind}`} kept={false} about={say.from(is, line.length)} {...{ name, picture, does, open, onOpen, busy, ...rest }}>
-      {was?.kind === kind && was.line.length > line.length && (
-        <Said
-          onUndo={() => {
-            setWas(null);
-            onLine([...was.line]);
-          }}
-        >
-          {line.length ? say.wentBack : say.wentFirst}
-        </Said>
-      )}
-    </Menu>
-  );
+  const its = {
+    id: `rooted ${kind}`, kept: false, name: nameOf(kind, line, where, t), about: say.from(is, line.length), picture, open, onOpen, busy, ...rest,
+    children: was?.kind === kind && was.line.length > line.length && (
+      <Said
+        onUndo={() => {
+          setWas(null);
+          onLine([...was.line]);
+        }}
+      >
+        {line.length ? say.wentBack : say.wentFirst}
+      </Said>
+    ),
+  };
+  return PATCHES[where].sort === 'plant' ? <Menu sort="plant" does={{ ...does, breed: { ...does.breed, cross } }} {...its} /> : <Menu sort="rooted" does={does} {...its} />;
 }

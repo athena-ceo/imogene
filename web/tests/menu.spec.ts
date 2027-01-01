@@ -112,7 +112,7 @@ test('a creature offers the same everywhere, on the island too', async ({ page }
   });
 });
 
-test('photos, portraits, symbionts, corals and reefs have what makes sense for them, in the same order', async ({ page }) => {
+test('photos, portraits, symbionts, corals, plants and reefs have what makes sense for them, in the same order', async ({ page }) => {
   await keeper(page);
   const photo = await (await page.request.post('/api/photos', { multipart: { file: { name: 'one.jpg', mimeType: 'image/jpeg', buffer: await (await page.request.get('/sample.jpg')).body() } } })).json();
   await same(page, 'photo', {
@@ -139,6 +139,8 @@ test('photos, portraits, symbionts, corals and reefs have what makes sense for t
   await called(page, 'Pip');
   await page.goto('/garden/menagerie?rooted=brain');
   expect(await offers(page)).toEqual(await all(page, 'rooted'));
+  await page.goto('/garden/menagerie?rooted=palm');
+  expect(await offers(page)).toEqual(await all(page, 'plant'));
   await page.request.post('/api/pond/living', { data: { urge: 'rest', formula: '(if (> danger 0.1) hurt tired)' } });
   await page.goto('/pond');
   await page.locator('.symbiont').click();

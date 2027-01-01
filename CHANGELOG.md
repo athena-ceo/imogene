@@ -6,6 +6,17 @@
 
 ### 2027-01-01
 
+- **A garden in the meadow** (Harley: « Are the land plants evolved as the sea "plants" are? », and « fantastic, build it » to the samples). Sixteen kinds:
+  six trees, four flowers, a fern, two grasses, two cacti and a rosette (`web/src/flora`).
+  - All of them have the same 62 genes in five parts, so any two can be crossed: each part comes whole from one parent, or lies between the two.
+  - Trees shape themselves: buds share what the root sends up by the light that each of them gets (Pałubicki and others, 2009; Borchert and Honda, 1984).
+    Petals are grown by the code of leaves (Goethe), and seeds stand a golden angle apart (Vogel).
+  - The menagerie has a fourth button, « In the meadow », with a few land animals among the plants. *Breed* shows three young, or crosses with another.
+  - What one breeds is kept by its births, as on the seabed (`/api/rooted`, which takes the place of `/api/seabed`). A cross keeps its mate as it was
+    that day. The seabed and the meadow share one garden, one screen and one menu (`web/src/rooted/garden.ts`, `web/src/screens/Rooted.tsx`).
+  - Those that are compared stand side by side by their true widths, so that a cactus is seen next to a tree, on a phone in two rows.
+  - Nothing eats them yet, and they don't evolve by themselves.
+  - The guide has a section on them, with its sources.
 - **A « ? » at the top of every page** (Harley: « button icons on all the pages that go to the appropriate section of the Guide /
   Ideas (or pops up the section for a quick read) »), in place of the word « Guide ». It pops up what the guide says of that page,
   in the guide's own words, with links to the ideas behind it and to the whole guide, which open at the right part

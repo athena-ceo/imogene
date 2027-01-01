@@ -123,10 +123,10 @@ test('the garden of the seabed grows, is touched, and its crowns draw in', async
   test.setTimeout(180_000);
   const seen = await page.evaluate(async () => {
     const from = (name: string) => import(/* @vite-ignore */ `/src/${name}`);
-    const [{ Menagerie }, { waters }, { Garden }, { ROOTED }, { child }] = await Promise.all(['creatures/menagerie.ts', 'creatures/waters.ts', 'rooted/garden.ts', 'rooted/first.ts', 'rooted/genome.ts'].map(from));
+    const [{ Menagerie }, { waters }, { Garden }, { reef }, { ROOTED }, { child }] = await Promise.all(['creatures/menagerie.ts', 'creatures/waters.ts', 'rooted/garden.ts', 'rooted/reef.ts', 'rooted/first.ts', 'rooted/genome.ts'].map(from));
     window.world.close();
     const world = (window.world = (await Menagerie.open(document.body, waters, [], () => undefined)) as typeof window.world);
-    const g = (world.garden = new Garden(world) as NonNullable<typeof world.garden>);
+    const g = (world.garden = new Garden(world, reef) as NonNullable<typeof world.garden>);
     const garden = Object.fromEntries(Object.entries(ROOTED).map(([name, genes]) => [name, { name, genes }])) as never;
     const middle = (): ReturnType<typeof g.under> => {
       for (let i = 0; i < 4; i++) world.moment(3); // the eye gets there
@@ -158,4 +158,35 @@ test('the garden of the seabed grows, is touched, and its crowns draw in', async
   expect(seen.swum).toBeGreaterThan(0);
   expect(seen.drawnIn).toBeGreaterThan(0.95);
   expect(seen.again).toBeLessThan(0.05);
+});
+
+test('the garden of the meadow grows, is touched, and a cross stands between its parents', async ({ page }) => {
+  test.setTimeout(180_000);
+  const seen = await page.evaluate(async () => {
+    const from = (name: string) => import(/* @vite-ignore */ `/src/${name}`);
+    const [{ Menagerie }, { meadow }, { Garden }, { lawn }, { FLORA }, { cross }] = await Promise.all(['creatures/menagerie.ts', 'flora/meadow.ts', 'rooted/garden.ts', 'flora/lawn.ts', 'flora/first.ts', 'flora/genome.ts'].map(from));
+    window.world.close();
+    const world = (window.world = (await Menagerie.open(document.body, meadow, [], () => undefined)) as typeof window.world);
+    const g = (world.garden = new Garden(world, lawn) as NonNullable<typeof world.garden>);
+    const garden = Object.fromEntries(Object.entries(FLORA).map(([name, genes]) => [name, { name, genes }])) as never;
+    const look = (): void => {
+      world.look(null, g.still);
+      for (let i = 0; i < 4; i++) world.moment(3);
+    };
+    await g.show({ garden, litter: null, open: 'bottle' });
+    look();
+    const touched = g.under(innerWidth / 2, innerHeight / 2);
+    const round = world.place.obstacles.length;
+    const { palm, candle } = FLORA as Record<string, object>;
+    await g.show({ garden, litter: [palm, ...[1, 2, 3].map((i) => cross(palm, candle, i)), candle].map((genes, i) => ({ name: `cross ${i}`, genes })) as never, open: 'palm' });
+    look();
+    // from left to right, as their feet are seen
+    const feet = (g as unknown as { young: { stand: { mesh: { position: { clone(): { project(c: unknown): { x: number } } } } } }[] }).young.map((s) => s.stand.mesh.position.clone().project(world.camera).x);
+    return { touched, round, feet };
+  });
+  expect(seen.touched).toBe('bottle');
+  expect(seen.round).toBeGreaterThan(0);
+  expect(seen.feet).toHaveLength(5);
+  expect(seen.feet).toEqual([...seen.feet].sort((a, b) => a - b));
+  for (const x of seen.feet) expect(Math.abs(x)).toBeLessThan(1);
 });

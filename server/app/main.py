@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from sqlalchemy import text
 
-from . import account, album, creatures, described, evolutions, island, journey, leaving, life, people, photos, playground, pond, seabed
+from . import account, album, creatures, described, evolutions, island, journey, leaving, life, people, photos, playground, pond, rooted
 from .account import Database
 from .db import Sessions
 
@@ -35,7 +35,7 @@ async def _running(_: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="Imogene", lifespan=_running, docs_url="/api/docs", openapi_url="/api/openapi.json")
-for part in (account, leaving, photos, evolutions, island, seabed, creatures, described, life, album, journey, playground, pond, people):
+for part in (account, leaving, photos, evolutions, island, rooted, creatures, described, life, album, journey, playground, pond, people):
     app.include_router(part.router)
 
 

@@ -267,12 +267,13 @@ class Worn(Base):
 
 
 class Bred(Base):
-    """A kind of seaweed, coral or other that stays in one place, as someone bred it. The rest are as they were at first."""
+    """A kind of seaweed, coral, land plant or other that stays in one place, as someone bred it. The rest are as they were
+    at first."""
 
     __tablename__ = "bred"
     person_id: Mapped[UUID] = mapped_column(ForeignKey("person.id", ondelete="CASCADE"), primary_key=True)
     kind: Mapped[str] = mapped_column(primary_key=True)
-    seeds: Mapped[list]  # of each birth, from the first on
+    births: Mapped[list] = mapped_column("seeds")  # from the first on: a seed each, with the mate of those that had one
 
 
 class Creature(Base):

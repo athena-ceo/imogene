@@ -35,6 +35,7 @@ import reshape from './story/reshape.webp';
 import round from './story/round.webp';
 import rules from './story/rules.webp';
 import sea from './story/sea.webp';
+import meadow from './story/meadow.webp';
 import seabed from './story/seabed.webp';
 import settle from './story/settle.webp';
 import watch from './story/watch.webp';
@@ -376,6 +377,12 @@ const SEA: Book[] = [
 const SEABED: Book[] = [
   ['Adam Runions, Brendan Lane, Przemyslaw Prusinkiewicz', 'Modeling Trees with a Space Colonization Algorithm', 2007, 'http://algorithmicbotany.org/papers/colonization.egwnp2007.html'],
 ];
+const MEADOW: Book[] = [
+  ['Johann Wolfgang von Goethe', 'Versuch die Metamorphose der Pflanzen zu erklären', 1790, 'https://archive.org/details/Versuch-die-Metamorphose-der-Pflanzen-zu-erklaren-PHAIDRA_o_415796'],
+  ['Helmut Vogel', 'A Better Way to Construct the Sunflower Head', 1979, 'https://doi.org/10.1016/0025-5564(79)90080-4'],
+  ['Rolf Borchert, Hisao Honda', 'Control of Development in the Bifurcating Branch System of Tabebuia rosea: A Computer Simulation', 1984, 'https://www.journals.uchicago.edu/doi/10.1086/337445'],
+  ['Wojciech Pałubicki, Kipp Horel, Steven Longay, Adam Runions, Brendan Lane, Radomír Měch, Przemyslaw Prusinkiewicz', 'Self-Organizing Tree Models for Image Synthesis', 2009, 'https://www.algorithmicbotany.org/papers/selforg.sig2009.html'],
+];
 const REEFS: Book[] = [
   ['Pierre Feillet', 'Growing a Silica Skeleton in Code: Local Rules, No Master Plan', 2026, 'https://medium.com/@pierrefeillet/growing-a-silica-skeleton-in-code-local-rules-no-master-plan-c35ea963a01b'],
   ['Ernst Haeckel', 'Kunstformen der Natur', 1904, 'https://archive.org/details/KunstformenderN00Haec'],
@@ -573,6 +580,16 @@ export function Ideas() {
           <img src={seabed} alt={ideas.gardened} loading="lazy" style={{ borderRadius: outline(membrane('seabed')) }} />
         </figure>
         <Reading books={SEABED} />
+      </section>
+      <section className="nature">
+        <div>
+          <Title of="meadow" />
+          <Said text={ideas.meadow.slice(1)} />
+        </div>
+        <figure>
+          <img src={meadow} alt={ideas.meadowed} loading="lazy" style={{ borderRadius: outline(membrane('meadow')) }} />
+        </figure>
+        <Reading books={MEADOW} />
       </section>
       <section className="nature">
         <div>

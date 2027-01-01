@@ -422,7 +422,7 @@ test('what stays on the seabed is bred one choice at a time, and can go back', a
   const seabed = page.getByRole('group', { name: 'What grows on the seabed' });
   await expect(seabed.getByRole('button')).toHaveCount(14);
   const bed = (): Promise<string> => page.evaluate(() => document.documentElement.dataset.bed ?? ''); // without a graphics card, the page says what it would draw
-  const line = async (kind: string): Promise<number[]> => ((await (await page.request.get('/api/seabed')).json()) as Record<string, number[]>)[kind] ?? [];
+  const line = async (kind: string): Promise<number[]> => ((await (await page.request.get('/api/rooted')).json()) as Record<string, number[]>)[kind] ?? [];
   await words(seabed, 'Kelp').click();
   await called(page, 'Kelp');
   await expect(menu(page)).toContainText('Seaweed, the first of its line');
@@ -461,6 +461,55 @@ test('what stays on the seabed is bred one choice at a time, and can go back', a
   await expect(seabed.getByRole('button')).toHaveCount(14);
 });
 
+test('any two plants of the meadow can be crossed, and the young one keeps both in its name', async ({ page }) => {
+  await keeper(page);
+  await open(page);
+  await page.getByRole('group', { name: 'Where they live' }).getByRole('button', { name: 'In the meadow' }).click();
+  const meadow = page.getByRole('group', { name: 'What grows in the meadow' });
+  await expect(meadow.getByRole('button')).toHaveCount(16);
+  await noSideways(page);
+  const line = async (kind: string): Promise<unknown[]> => ((await (await page.request.get('/api/rooted')).json()) as Record<string, unknown[]>)[kind] ?? [];
+  await words(meadow, 'Palm').click();
+  await called(page, 'Palm');
+  await expect(menu(page)).toContainText('Tree, the first of its line');
+  await act(page, 'Breed', 'Cross with another…');
+  const others = menu(page).getByRole('group', { name: 'Cross with another…' }).getByRole('button');
+  await expect(others).toHaveCount(15);
+  await expect(meadow).toHaveCount(0); // they are named once
+  await noSideways(page);
+  await others.filter({ hasText: 'Candle cactus' }).click();
+  await expect(page.getByRole('heading', { name: 'Young of Palm and Candle cactus' })).toBeVisible();
+  await expect(words(meadow, 'Candle cactus')).toBeDisabled();
+  const address = page.url();
+  await words(meadow, 'Three others').click();
+  await expect(page).not.toHaveURL(address);
+  await expect(page).toHaveURL(/mate=candle/);
+  await words(meadow, 'Young 2').click();
+  // it takes the place of the palm, and its own young come next
+  await expect(page.getByRole('heading', { name: 'Young of Palm × candle cactus' })).toBeVisible();
+  const [birth] = await line('palm');
+  expect(birth).toMatchObject({ mate: { kind: 'candle' } });
+  expect(await line('candle')).toEqual([]);
+  if (process.env.IMAGES === 'off') await expect.poll(() => page.evaluate(() => document.documentElement.dataset.bed)).toContain('palm candle.');
+  await words(meadow, 'Young 1').click();
+  await expect.poll(async () => (await line('palm')).length).toBe(2);
+  await words(meadow, 'Back to the meadow').click();
+  await page.reload();
+  await called(page, 'Palm × candle cactus');
+  await expect(menu(page)).toContainText('2 births from the first');
+  await act(page, 'Inside');
+  await expect(menu(page)).toContainText('crossed with: Candle cactus');
+  await act(page, 'Family', 'Back to the first');
+  await called(page, 'Palm');
+  await words(menu(page), 'Bring it back').click();
+  await called(page, 'Palm × candle cactus');
+  expect((await line('palm'))[0]).toEqual(birth);
+  await page.keyboard.press('Escape');
+  // a creature that is called for is met on its beach
+  await open(page, '/garden/menagerie?creature=Pip');
+  await called(page, 'Pip');
+});
+
 test('no young one can be chosen until those that replace the last ones have grown', async ({ page }) => {
   await keeper(page);
   await open(page, '/garden/menagerie?rooted=kelp&litter=5');
@@ -476,7 +525,7 @@ test('no young one can be chosen until those that replace the last ones have gro
     look();
   });
   await second.click();
-  await expect.poll(async () => (await (await page.request.get('/api/seabed')).json()).kelp).toHaveLength(1);
+  await expect.poll(async () => (await (await page.request.get('/api/rooted')).json()).kelp).toHaveLength(1);
   await expect(second).toBeEnabled();
   // able, then not, then able again: in between, a touch would be lost, or choose one that nobody sees yet
   await expect.poll(() => page.evaluate(() => (window as unknown as { told: boolean[] }).told)).toEqual([true, false, true]);

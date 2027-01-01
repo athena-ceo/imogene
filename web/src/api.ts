@@ -6,6 +6,7 @@ import type { Bent, Urge } from './ecosystem/mind';
 import type { Motion } from './drawing/motion';
 import type { Tree } from './drawing/plan';
 import type { Criterion, Marks } from './drawing/wishes';
+import type { Birth } from './rooted/patches';
 import type { Seedling } from './world/terrain';
 
 export type Picture = { formula: string; tree: Tree };
@@ -218,9 +219,9 @@ export const api = {
     const { land, ...rest } = await ask<{ land: { seed: number; relief?: string }; worn: Record<string, Wearing>; free: string[]; alive: boolean }>('GET', '/island');
     return { land: { seed: land.seed, ...(land.relief && { relief: bytes(land.relief) }) }, ...rest };
   },
-  /** What the person bred under their sea: the seed of each birth in a line, by its kind. */
-  seabed: () => ask<Record<string, number[]>>('GET', '/seabed'),
-  growOn: (kind: string, seeds: number[]) => ask<void>('PUT', `/seabed/${kind}`, { seeds }),
+  /** What the person bred of what stays in one place: each birth in a line, by its kind. */
+  rooted: () => ask<Record<string, Birth[]>>('GET', '/rooted'),
+  growOn: (kind: string, births: readonly Birth[]) => ask<void>('PUT', `/rooted/${kind}`, { births }),
   /** Another land in place of the person's, which is gone. */
   reshape: ({ seed, relief }: Seedling) => ask<void>('PUT', '/island', { seed, ...(relief && { relief: text(relief) }) }),
   wear: (place: string, image: Wearing) => ask<void>('PUT', `/island/${place}`, image),

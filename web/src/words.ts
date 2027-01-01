@@ -10,6 +10,7 @@ import type { Stage, Step } from './journey/stages';
 import type { Act, WayNames } from './menu/acts';
 import { ALL_FIRST, FIRST_ONES } from './creatures/tally';
 import type { Calling } from './creatures/calling';
+import type { Kind as Planted } from './flora/first';
 import type { Kind as Rooted } from './rooted/first';
 import type { Habit } from './rooted/genome';
 import type { Part } from './screens/Menagerie';
@@ -130,6 +131,7 @@ const en = {
       photo: { place: { creature: 'On a creature', island: 'On the island' } },
       portrait: { share: { share: 'Share', download: 'Download' } },
       rooted: { family: { before: 'The one before it', first: 'Back to the first' } },
+      plant: { breed: { young: 'See its young', cross: 'Cross with another…' }, family: { before: 'The one before it', first: 'Back to the first' } },
       reef: { family: { origin: 'The one it came from', another: 'Another reef' } },
     } as WayNames,
     here: 'Wear another image here',
@@ -320,7 +322,7 @@ const en = {
     wearing: (image: string) => `Choose a creature to wear “${image}”.`,
     creatures: 'Creatures',
     where: 'Where they live',
-    places: { land: 'On the beach', sea: 'Under the sea', seabed: 'On the seabed' } as Record<Part, string>,
+    places: { land: 'On the beach', meadow: 'In the meadow', sea: 'Under the sea', seabed: 'On the seabed' } as Record<Part, string>,
     youngOf: (parents: string[]) => `Young of ${parents.join(' and ')}`,
     wears: (image: string) => `Wears “${image}”`,
     after: (animal: string) => `After ${animal}`,
@@ -372,16 +374,21 @@ const en = {
     /** Imogene's own images, by their names in the wardrobe. */
     skins: {} as Record<string, string>,
   },
-  /** What stays in one place under the sea. */
-  seabed: {
-    title: 'What grows on the seabed',
-    choose: 'Touch one to see it close by and to breed from it.',
-    chooseYoung: 'The parent is in front, on the left. Touch one of its young and it takes its place.',
+  /** What stays in one place, wherever that is. */
+  rooted: {
     growing: 'They are growing…',
-    parent: 'The parent', young: (n: number) => `Young ${n}`, others: 'Three others', done: 'Back to the seabed',
+    chooseYoung: 'The parent is in front, on the left. Touch one of its young and it takes its place.',
+    chooseCrossed: 'Their three young stand between the two parents, or in front of them. Touch one and it takes the place of the first.',
+    parent: 'The parent', young: (n: number) => `Young ${n}`, others: 'Three others',
+    crossed: (one: string, other: string) => `${one} × ${other.toLowerCase()}`,
     from: (is: string, births: number) => (births ? `${is}, ${births} ${births === 1 ? 'birth' : 'births'} from the first` : `${is}, the first of its line`),
     isFirst: 'It is the first of its line.',
     wentBack: 'The one before is back in its place.', wentFirst: 'The first of its line is back.',
+  },
+  seabed: {
+    title: 'What grows on the seabed',
+    choose: 'Touch one to see it close by and to breed from it.',
+    done: 'Back to the seabed',
     kinds: {
       kelp: { name: 'Kelp', is: 'Seaweed', about: 'A forest of tall stems that lean with the swell. Every leaf hangs from a float filled with gas, which holds it up to the light.' },
       grass: { name: 'Sea grass', is: 'Plant', about: 'The one true plant here: it flowers under water. Seaweeds are algae.' },
@@ -407,6 +414,32 @@ const en = {
       vase: 'Tubes rise from one foot. Two substances that react and spread draw their ridges.',
       glass: 'It grows tile by tile from local rules, and pays for each tile in silica and energy.',
     } as Record<Habit, string>,
+  },
+  meadow: {
+    title: 'What grows in the meadow',
+    choose: 'Touch a plant to see it close by, to breed from it, or to cross it with any other.',
+    chooseMate: 'Choose the other plant. Any two can have young.',
+    done: 'Back to the meadow',
+    kinds: {
+      shade: { name: 'Shade tree', is: 'Tree', about: 'Every bud looks for light, and shares what comes up from the root with all the others. Nobody decides the shape of the crown.' },
+      spire: { name: 'Spire', is: 'Tree', about: 'The same rule as the shade tree, but its leading tip is served first, so it races upwards.' },
+      parasol: { name: 'Dragon tree', is: 'Tree', about: 'Each tip ends after a while and hands over to two others. A few times over, that makes an umbrella.' },
+      weeper: { name: 'Weeping tree', is: 'Tree', about: 'Its branches mind their weight more than the light. That is one gene, turned the other way.' },
+      bottle: { name: 'Bottle tree', is: 'Tree', about: 'It keeps water in its trunk for the dry years, and spends it on flowers.' },
+      palm: { name: 'Palm', is: 'Tree', about: 'One tip that never divides. Old leaves fall, and each leaves a ring on the trunk.' },
+      sunwheel: { name: 'Sun wheel', is: 'Flower', about: 'Each seed stands a golden angle from the one before, which packs them without a gap.' },
+      lily: { name: 'Whiplash lily', is: 'Flower', about: 'The long curves are for Alphonse Mucha.' },
+      bells: { name: 'Foxbells', is: 'Flower', about: 'Its flowers open from the bottom of the stem upwards. The red edges of its leaves say that it is bitter.' },
+      lace: { name: 'Lace flower', is: 'Flower', about: 'Thin rays from one point, each with a flower of its own.' },
+      fern: { name: 'Great fern', is: 'Fern', about: 'Its young leaves are still wound up in the middle.' },
+      reed: { name: 'Giant reed', is: 'Grass', about: 'A whole thicket of stems, stiff enough to rattle.' },
+      tussock: { name: 'Plume grass', is: 'Grass', about: 'Hardly any stem, and a lot of leaf. What a grazer dreams of.' },
+      candle: { name: 'Candle cactus', is: 'Cactus', about: 'Its ribs do the work of leaves. The leaves have become nothing, and the thorns stand guard.' },
+      barrel: { name: 'Barrel cactus', is: 'Cactus', about: 'Nearly all water, nearly all thorns, and one good flower on each.' },
+      blade: { name: 'Blade rosette', is: 'Succulent', about: 'Thick leaves that keep water, stiff and bitter.' },
+    } as Record<Planted, { name: string; is: string; about: string }>,
+    mixed: (others: string[]) => `This line was crossed with: ${others.join(', ')}.`,
+    shared: 'All the plants have the same genes, in five parts: how it branches, its stem, its leaves, its flowers and its defences. When two are crossed, each part comes whole from one of them, or lies between the two.',
   },
   portrait: {
     family: (name: string) => `${name} and family`,
@@ -818,8 +851,8 @@ const en = {
         back: ['Come back to your garden', 'Your garden holds every lineage you have guided. Touch any of its generations to go on from there.'],
       },
       creatures: {
-        meet: ['Meet them', `*Creatures*, in the menu, starts with ${ALL_FIRST} of them: ${FIRST_ONES.land} on the beach of your island, and ${FIRST_ONES.sea} under the sea. *Under the sea* takes you there, *On the seabed* to the seaweeds and corals, and *On the beach* brings you back. On land, some have a spine and four legs or two, some have many legs, and one slithers. Eleven are inspired by real prehistoric animals. Thirteen at most are out at once: choose any other by its name and it comes.`],
-        young: ['Breed them', 'Touch a creature, then *Breed*. *See its young* shows six, each a little different. *Cross with another…* mixes two creatures. Keep the young you like, and breed from them in turn. On the seabed it goes faster: touch a young one and it takes its parent’s place. Some are born with a rule for their body: *How its body grows*, under *Inside*, says in plain words what it does to their legs, their spines or their trunk.'],
+        meet: ['Meet them', `*Creatures*, in the menu, starts with ${ALL_FIRST} of them: ${FIRST_ONES.land} on the beach of your island, and ${FIRST_ONES.sea} under the sea. *Under the sea* takes you there, *On the seabed* to the seaweeds and corals, *In the meadow* to the trees, flowers and cacti, and *On the beach* brings you back. On land, some have a spine and four legs or two, some have many legs, and one slithers. Eleven are inspired by real prehistoric animals. Thirteen at most are out at once: choose any other by its name and it comes.`],
+        young: ['Breed them', 'Touch a creature, then *Breed*. *See its young* shows six, each a little different. *Cross with another…* mixes two creatures. Keep the young you like, and breed from them in turn. On the seabed and in the meadow it goes faster: touch a young one and it takes its parent’s place. Any two plants of the meadow can be crossed, even a palm and a cactus. Some are born with a rule for their body: *How its body grows*, under *Inside*, says in plain words what it does to their legs, their spines or their trunk.'],
         words: ['Describe them', '', '*Describe a creature*, and Claude writes the genes, the skin and the name of six that suggest it. Each one learns to walk, then comes ashore; if one never manages, you are told. What they learned is remembered. *Say what should change*, under *Change* on any creature, gives six of its relatives, changed as you say.'],
         dress: ['Change their skin', '*Its skin*, under *Change*, offers every image you have kept, your photos as they are, and some of Imogene’s own. To grow a skin out of a photo, *Make one from a photo*, keep the image you like, then *Place* it on a creature.'],
         family: ['Follow the family', '*Family* draws its family tree, back to the first ancestors, and shows its young.'],
@@ -925,6 +958,13 @@ const en = {
         'The swell that moves them is a picture, and not physics. Anemones and fan worms draw in their arms when a swimmer comes near, as real ones do. They don’t live or die yet: nothing eats them, and nothing shelters in them.',
       ],
       gardened: 'Corals, seaweeds and sponges under the sea, with some of the swimmers',
+      meadow: [
+        'The garden of the meadow',
+        'Trees, flowers, ferns, grasses and cacti grow here from one and the same set of 62 genes, in five parts: how the plant branches, its stem, its leaves, its flowers and its defences. A tree is a weed with other numbers. That is why any two can be crossed, a palm with a cactus or a fern with a lily: each part comes whole from one parent, or lies between the two. Real plants are far stricter about whom they marry.',
+        'The trees decide their own shape. Each bud sees how much light reaches it, and the light of all of them is counted down to the root; what the root sends back is shared out again at every fork, more to the leading tip or more to the sides. This is how *Wojciech Pałubicki* and his colleagues grow trees, after an idea of *Rolf Borchert* and Hisao Honda. One number makes a spire or a round crown. The petals come from the same code as the leaves, because *Goethe* held that a flower is made of leaves. The seeds of the sun wheel each stand a golden angle from the one before, as *Helmut Vogel* showed, and the long curves of the lily are for *Alphonse Mucha*.',
+        'The wind in them is a picture, and not physics. Thorns, height, tough leaves and bitter ones, which have a red edge, are written in the genes, but protect from nobody yet: no animal eats these plants. They are bred by you, and not by the island.',
+      ],
+      meadowed: 'A meadow with trees, flowers, ferns and cacti, each grown from its genes',
       swimming: 'Some of the creatures that live under the sea',
       ruled: 'Four creatures shaped by rules: raised arms, a sail, heavy hindquarters, and spines long and short in turn',
       reefs: [
@@ -1097,6 +1137,7 @@ const fr: typeof en = {
       photo: { place: { creature: 'Sur une créature', island: 'Sur l’île' } },
       portrait: { share: { share: 'Partager', download: 'Télécharger' } },
       rooted: { family: { before: 'Celui d’avant', first: 'Revenir au premier' } },
+      plant: { breed: { young: 'Voir ses petits', cross: 'Croiser avec une autre…' }, family: { before: 'Celle d’avant', first: 'Revenir à la première' } },
       reef: { family: { origin: 'Celui dont il vient', another: 'Un autre récif' } },
     },
     here: 'Porter une autre image ici',
@@ -1281,7 +1322,7 @@ const fr: typeof en = {
     wearing: (image) => `Choisissez la créature qui portera « ${image} ».`,
     creatures: 'Créatures',
     where: 'Où elles vivent',
-    places: { land: 'Sur la plage', sea: 'Sous la mer', seabed: 'Au fond de la mer' },
+    places: { land: 'Sur la plage', meadow: 'Dans la prairie', sea: 'Sous la mer', seabed: 'Au fond de la mer' },
     youngOf: (parents) => `Petits de ${parents.join(' et ')}`,
     wears: (image) => `Porte « ${image} »`,
     after: (animal) => `D’après ${animal}`,
@@ -1331,15 +1372,20 @@ const fr: typeof en = {
     names: { 'Reverie': 'Rêverie', 'Quintet': 'Quintette', 'Halberd': 'Hallebarde', 'Hundred': 'Centaine', 'Strider': 'Arpenteur', 'Carrier': 'Porteur', 'Sail': 'Voile', 'Wader': 'Échassier', 'Pip': 'Pip', 'Antler': 'Ramure', 'Longneck': 'Long-Cou', 'Stalker': 'Traqueur', 'Dome': 'Dôme', 'Hopper': 'Sauteur', 'Basker': 'Lézardeur', 'Tusker': 'Défenses', 'Strutter': 'Fanfaron', 'Prowler': 'Rôdeur', 'Slither': 'Serpentin', 'Glint': 'Éclat', 'Lance': 'Lance', 'Veil': 'Traîne', 'Paddler': 'Pagayeur', 'Sidestep': 'Pas-de-Côté', 'Jet': 'Jet', 'Octave': 'Octave', 'Nautilus': 'Nautile', 'Bell': 'Clochette', 'Lantern': 'Lanterne', 'Plume': 'Plume', 'Asterisk': 'Astérisque', 'Ribbon': 'Ruban' },
     skins: { 'Blue cells': 'Cellules bleues', 'Amber rosette': 'Rosette d’ambre', 'Green stripes': 'Rayures vertes', 'Sea spiral': 'Spirale marine', 'Teal labyrinth': 'Labyrinthe turquoise', 'Red and blue maze': 'Dédale rouge et bleu', 'Overlapping scales': 'Écailles', 'Turquoise pavement': 'Pavage turquoise', 'Violet barnacles': 'Balanes violettes', 'Copper current': 'Courant de cuivre', 'Mint and rust': 'Menthe et rouille', 'Seed spirals': 'Spirales de graines', 'Violet rings': 'Anneaux violets', 'Blue nautilus': 'Nautile bleu', 'Coral cells': 'Cellules corail', 'Lagoon stripes': 'Rayures du lagon', 'Peach mosaic': 'Mosaïque pêche', 'Dusk cells': 'Cellules du crépuscule', 'Lilac net': 'Filet lilas', 'Rose maze': 'Dédale rose', 'Slate and rose': 'Ardoise et rose', 'Polyps': 'Polypes', 'Lamplight': 'Lueur de lampe', 'Red maze': 'Dédale rouge', 'Meadow stripes': 'Rayures des prés', 'Violet marble': 'Marbre violet' },
   },
-  seabed: {
-    title: 'Ce qui pousse au fond de la mer',
-    choose: 'Touchez-en un pour le voir de près et pour en faire naître d’autres.',
-    chooseYoung: 'Le parent est devant, à gauche. Touchez un de ses petits et il prend sa place.',
+  rooted: {
     growing: 'Ils poussent…',
-    parent: 'Le parent', young: (n) => `Petit ${n}`, others: 'Trois autres', done: 'Retour au fond de la mer',
+    chooseYoung: 'Le parent est devant, à gauche. Touchez un de ses petits et il prend sa place.',
+    chooseCrossed: 'Leurs trois petits sont entre les deux parents, ou devant eux. Touchez-en un et il prend la place du premier.',
+    parent: 'Le parent', young: (n) => `Petit ${n}`, others: 'Trois autres',
+    crossed: (one, other) => `${one} × ${other.toLowerCase()}`,
     from: (is, births) => (births ? `${is}, à ${births} ${births === 1 ? 'naissance' : 'naissances'} de l’origine` : `${is}, à l’origine de sa lignée`),
     isFirst: 'Rien ne le précède : sa lignée commence avec lui.',
     wentBack: 'Le précédent a repris sa place.', wentFirst: 'Sa lignée est revenue à son origine.',
+  },
+  seabed: {
+    title: 'Ce qui pousse au fond de la mer',
+    choose: 'Touchez-en un pour le voir de près et pour en faire naître d’autres.',
+    done: 'Retour au fond de la mer',
     kinds: {
       kelp: { name: 'Kelp', is: 'Algue', about: 'Une forêt de hautes tiges qui penchent avec la houle. Chaque feuille pend d’un flotteur plein de gaz, qui la tient vers la lumière.' },
       grass: { name: 'Herbe marine', is: 'Plante', about: 'La seule vraie plante ici : elle fleurit sous l’eau. Les autres sont des algues.' },
@@ -1364,6 +1410,32 @@ const fr: typeof en = {
       vase: 'Des tubes montent d’un même pied. Deux substances qui réagissent et se répandent dessinent leurs côtes.',
       glass: 'Elle pousse tuile par tuile selon des règles locales, et paie chaque tuile en silice et en énergie.',
     },
+  },
+  meadow: {
+    title: 'Ce qui pousse dans la prairie',
+    choose: 'Touchez une plante pour la voir de près, pour en faire naître d’autres, ou pour la croiser avec n’importe quelle autre.',
+    chooseMate: 'Choisissez l’autre plante. Toutes peuvent se croiser.',
+    done: 'Retour à la prairie',
+    kinds: {
+      shade: { name: 'Arbre à ombre', is: 'Arbre', about: 'Chaque bourgeon cherche la lumière, et partage avec tous les autres ce qui monte de la racine. Personne ne décide de la forme de la couronne.' },
+      spire: { name: 'Flèche', is: 'Arbre', about: 'La même règle que l’arbre à ombre, mais sa pointe est servie la première : il file donc vers le haut.' },
+      parasol: { name: 'Dragonnier', is: 'Arbre', about: 'Chaque pointe s’arrête après un temps et laisse la place à deux autres. Après quelques fois, cela fait un parasol.' },
+      weeper: { name: 'Arbre pleureur', is: 'Arbre', about: 'Ses branches écoutent leur poids plus que la lumière. C’est un seul gène, tourné dans l’autre sens.' },
+      bottle: { name: 'Arbre bouteille', is: 'Arbre', about: 'Il garde de l’eau dans son tronc pour les années sèches, et la dépense en fleurs.' },
+      palm: { name: 'Palmier', is: 'Arbre', about: 'Une seule pointe, qui ne se divise jamais. Les vieilles feuilles tombent, et chacune laisse un anneau sur le tronc.' },
+      sunwheel: { name: 'Roue de soleil', is: 'Fleur', about: 'Chaque graine est à un angle d’or de la précédente, ce qui les serre sans laisser de vide.' },
+      lily: { name: 'Lis coup de fouet', is: 'Fleur', about: 'Ses longues courbes sont pour Alphonse Mucha.' },
+      bells: { name: 'Clochettes', is: 'Fleur', about: 'Ses fleurs s’ouvrent du bas de la tige vers le haut. Le bord rouge de ses feuilles dit qu’elle est amère.' },
+      lace: { name: 'Fleur de dentelle', is: 'Fleur', about: 'De fins rayons partis d’un même point, chacun avec sa propre fleur.' },
+      fern: { name: 'Grande fougère', is: 'Fougère', about: 'Ses jeunes feuilles sont encore enroulées au milieu.' },
+      reed: { name: 'Roseau géant', is: 'Herbe', about: 'Tout un fourré de tiges, assez raides pour cliqueter.' },
+      tussock: { name: 'Herbe à plumets', is: 'Herbe', about: 'Presque pas de tige, et beaucoup de feuilles. Le rêve d’un brouteur.' },
+      candle: { name: 'Cactus cierge', is: 'Cactus', about: 'Ses côtes font le travail des feuilles. Les feuilles ont disparu, et les épines montent la garde.' },
+      barrel: { name: 'Cactus tonneau', is: 'Cactus', about: 'Presque rien que de l’eau et des épines, et une belle fleur sur chacun.' },
+      blade: { name: 'Rosette de lames', is: 'Plante grasse', about: 'D’épaisses feuilles qui gardent l’eau, raides et amères.' },
+    },
+    mixed: (others) => `Cette lignée a été croisée avec : ${others.join(', ')}.`,
+    shared: 'Toutes les plantes ont les mêmes gènes, en cinq parties : sa façon de se ramifier, sa tige, ses feuilles, ses fleurs et ses défenses. Quand on en croise deux, chaque partie vient entière de l’une, ou se situe entre les deux.',
   },
   portrait: {
     family: (name) => `${name} et les siens`,
@@ -1870,8 +1942,8 @@ const fr: typeof en = {
         back: ['Retrouver votre jardin', 'Votre jardin réunit toutes les lignées que vous avez guidées. Touchez l’une de leurs générations pour repartir de là.'],
       },
       creatures: {
-        meet: ['Faites leur connaissance', `*Créatures*, dans le menu, en compte ${ALL_FIRST} au départ : ${FIRST_ONES.land} sur la plage de votre île, et ${FIRST_ONES.sea} sous la mer. *Sous la mer* vous y emmène, *Au fond de la mer* vous montre les algues et les coraux, et *Sur la plage* vous ramène. À terre, certaines ont une colonne vertébrale et quatre pattes ou deux, d’autres des pattes par dizaines, et l’une d’elles rampe. Onze s’inspirent de vrais animaux préhistoriques. Treize au plus sortent à la fois : choisissez une autre par son nom et elle arrive.`],
-        young: ['Faites-les se reproduire', 'Touchez une créature, puis *Croiser*. *Voir ses petits* en montre six, chacun un peu différent. *Croiser avec une autre…* mêle deux créatures. Gardez les petits qui vous plaisent, et repartez d’eux. Au fond de la mer, cela va plus vite : touchez un petit et il prend la place de son parent. Certains naissent avec une règle pour leur corps : *Comment pousse son corps*, sous *Dedans*, dit avec des mots simples ce qu’elle fait de leurs pattes, de leurs épines ou de leur tronc.'],
+        meet: ['Faites leur connaissance', `*Créatures*, dans le menu, en compte ${ALL_FIRST} au départ : ${FIRST_ONES.land} sur la plage de votre île, et ${FIRST_ONES.sea} sous la mer. *Sous la mer* vous y emmène, *Au fond de la mer* vous montre les algues et les coraux, *Dans la prairie* les arbres, les fleurs et les cactus, et *Sur la plage* vous ramène. À terre, certaines ont une colonne vertébrale et quatre pattes ou deux, d’autres des pattes par dizaines, et l’une d’elles rampe. Onze s’inspirent de vrais animaux préhistoriques. Treize au plus sortent à la fois : choisissez une autre par son nom et elle arrive.`],
+        young: ['Faites-les se reproduire', 'Touchez une créature, puis *Croiser*. *Voir ses petits* en montre six, chacun un peu différent. *Croiser avec une autre…* mêle deux créatures. Gardez les petits qui vous plaisent, et repartez d’eux. Au fond de la mer et dans la prairie, cela va plus vite : touchez un petit et il prend la place de son parent. Dans la prairie, toutes les plantes peuvent se croiser, même un palmier et un cactus. Certains naissent avec une règle pour leur corps : *Comment pousse son corps*, sous *Dedans*, dit avec des mots simples ce qu’elle fait de leurs pattes, de leurs épines ou de leur tronc.'],
         words: ['Décrivez-les', '', '*Décrire une créature* : Claude écrit les gènes, la peau et le nom de six créatures qui l’évoquent. Chacune apprend à marcher, puis arrive sur la plage ; si l’une n’y arrive jamais, on vous le dit. Ce qu’elles ont appris est retenu. *Dire ce qui doit changer*, sous *Changer* pour n’importe quelle créature, donne six de ses parentes, changées comme vous le dites.'],
         dress: ['Changez leur peau', '*Sa peau*, sous *Changer*, propose toutes les images que vous avez gardées, vos photos telles quelles, et quelques-unes d’Imogene. Pour faire pousser une peau à partir d’une photo, choisissez *En faire une à partir d’une photo*, gardez l’image qui vous plaît, puis *Placer* la met sur une créature.'],
         family: ['Remontez la famille', '*Famille* dessine son arbre généalogique, jusqu’aux premiers ancêtres, et montre ses petits.'],
@@ -1977,6 +2049,13 @@ const fr: typeof en = {
         'La houle qui les balance est une image, et non de la physique. Les anémones et le ver plumeau rentrent leurs bras quand un nageur approche, comme les vrais. Ils ne vivent ni ne meurent encore : rien ne les mange, et rien ne s’y abrite.',
       ],
       gardened: 'Des coraux, des algues et des éponges sous la mer, avec quelques nageurs',
+      meadow: [
+        'Le jardin de la prairie',
+        'Des arbres, des fleurs, des fougères, des herbes et des cactus poussent ici à partir d’un seul et même jeu de 62 gènes, en cinq parties : la façon de se ramifier, la tige, les feuilles, les fleurs et les défenses. Un arbre est une herbe avec d’autres nombres. C’est pourquoi on peut en croiser deux quelconques, un palmier avec un cactus ou une fougère avec un lis : chaque partie vient entière d’un parent, ou se situe entre les deux. Les vraies plantes sont bien plus difficiles sur leurs mariages.',
+        'Les arbres décident eux-mêmes de leur forme. Chaque bourgeon voit combien de lumière lui parvient, et la lumière de tous est comptée jusqu’à la racine ; ce que la racine renvoie est partagé de nouveau à chaque fourche, davantage vers la pointe ou davantage vers les côtés. C’est ainsi que *Wojciech Pałubicki* et ses collègues font pousser des arbres, d’après une idée de *Rolf Borchert* et Hisao Honda. Un seul nombre fait une flèche ou une couronne ronde. Les pétales viennent du même code que les feuilles, car pour *Goethe* une fleur est faite de feuilles. Chaque graine de la roue de soleil est à un angle d’or de la précédente, comme l’a montré *Helmut Vogel*, et les longues courbes du lis sont pour *Alphonse Mucha*.',
+        'Le vent qui les agite est une image, et non de la physique. Les épines, la taille, les feuilles coriaces et les feuilles amères, au bord rouge, sont écrites dans les gènes, mais ne protègent encore de personne : aucun animal ne mange ces plantes. C’est vous qui les faites évoluer, et non l’île.',
+      ],
+      meadowed: 'Une prairie avec des arbres, des fleurs, des fougères et des cactus, tous nés de leurs gènes',
       swimming: 'Quelques-unes des créatures qui vivent sous la mer',
       ruled: 'Quatre créatures façonnées par des règles : des bras levés, une voile, un arrière-train puissant, et des épines tour à tour longues et courtes',
       reefs: [

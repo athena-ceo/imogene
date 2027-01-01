@@ -287,8 +287,8 @@ test('one reads what Imogene is and how to use it, then begins', async ({ page }
   await page.getByRole('link', { name: 'Les idées derrière' }).click();
   await expect(page.locator('main h2').first()).toHaveText('Qu’est-ce que l’évolution ?');
   await expect(page.locator('.idea .mark').first()).toBeVisible();
-  await pictured(page, 5);
-  await expect(page.locator('.reading li')).toHaveCount(41);
+  await pictured(page, 6);
+  await expect(page.locator('.reading li')).toHaveCount(45);
   expect((await page.locator('.idea .mark').allTextContents()).join('')).toBe('(veins 3 7)');
   await noSideways(page);
   await page.getByRole('link', { name: 'Comment s’en servir' }).click();

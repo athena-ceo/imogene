@@ -28,9 +28,6 @@ export type Rooted = { [H in Habit]: { habit: H; genes: Genes<H>; seed: number; 
 
 const WHOLE = new Set(['stems', 'leaves', 'arms', 'feather', 'tubes', 'many']);
 
-/** What came of a first one: each of these was chosen among the young of the one before. */
-export const descended = (first: Rooted, seeds: readonly number[]): Rooted => seeds.reduce(child, first);
-
 /** The same seed always gives the same one. */
 export function child(k: Rooted, seed: number): Rooted {
   const c = chance(seed * 977 + 5);
