@@ -270,7 +270,10 @@ test('hunters who are on their way are announced, and their family is not taken 
   const awaited = page.getByRole('button', { name: /has not come ashore yet$/ });
   await expect(awaited).toHaveCount(1);
   await expect(awaited).toBeDisabled();
-  for (const name of ['See a hunt', 'Bring hunters ashore']) await expect(words(page, name)).toHaveCount(0);
+  await expect(words(page, 'Bring hunters ashore')).toHaveCount(0);
+  // now and then a grazer's young hunts before they land: a hunt is offered if there was one, and only then
+  const hunted = (): Promise<number> => page.evaluate(() => Number(living.chronicle.scenes.some((s) => s.what === 'hunt')));
+  await expect.poll(async () => (await words(page, 'See a hunt').count()) === (await hunted())).toBe(true);
   await noSideways(page);
   await lives(page, 2600);
   await expect(awaited).toHaveCount(0);
