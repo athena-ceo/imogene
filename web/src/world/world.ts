@@ -2,6 +2,8 @@
 // An island on the screen: seen from above, turned in the hand, or walked on. The screen around it says which.
 import * as THREE from 'three';
 import { Flight } from './flight';
+import type { Planted } from '../rooted/garden';
+import type { Grove } from './grove';
 import { Hands } from './hands';
 import { Island } from './island';
 import { smooth } from './land';
@@ -27,6 +29,8 @@ export type Hint = 'fly' | 'walk' | 'touch' | null;
 export type Heard = {
   /** Something was touched, wearing the image of this place. */
   onPick: (role: Role) => void;
+  /** One of the plants they bred was touched, of this kind. */
+  onPlant: (kind: string) => void;
   /** What the person has to be told now. */
   onHint: (hint: Hint) => void;
   /** The graphics card was taken back: the island has to be opened again. */
@@ -38,6 +42,8 @@ export class World {
   readonly island: Island;
   readonly walker: Walker;
   readonly flight: Flight;
+  private grove: Promise<Grove> | null = null; // once there is something to plant
+  private planted: Grove | null = null;
   private hands: Hands;
   readonly camera = new THREE.PerspectiveCamera(62, 1, NEAR, FAR);
   private ink = new Ink(NEAR, FAR);
@@ -103,6 +109,7 @@ export class World {
   close(): void {
     this.stop();
     this.gone.abort();
+    this.planted?.close();
     this.hands.leave();
     this.skins.release();
     this.renderer.domElement.remove();
@@ -118,6 +125,16 @@ export class World {
 
   dress(role: Role, image: Image): void {
     this.island.dress(role, image);
+  }
+
+  /** The plants that someone bred grow here too. */
+  async plant(plants: readonly Planted[]): Promise<void> {
+    if (!plants.length && !this.grove) return;
+    this.grove ??= import('./grove').then(({ Grove }) => new Grove(this.island, calm()));
+    const grove = await this.grove;
+    if (this.gone.signal.aborted) return;
+    this.planted = grove;
+    await grove.show(plants);
   }
 
   /** From above, go and look at something that wears the image of a place, or come back. */
@@ -170,8 +187,10 @@ export class World {
   }
 
   private pick = (x: number, y: number): void => {
-    const hit = this.behind(x, y).intersectObjects(this.island.wearing, false)[0];
+    const hit = this.behind(x, y).intersectObjects([...this.island.wearing, ...(this.planted?.meshes ?? [])], false)[0];
     this.untold = 0;
+    const kind = hit?.object.userData.kind as string | undefined;
+    if (kind) return this.heard.onPlant(kind);
     const role = hit ? this.island.worn(hit) : 'sky';
     this.picked = hit ? { role, at: hit.point } : null;
     this.heard.onPick(role);
@@ -229,6 +248,7 @@ export class World {
     if (hint === 'touch') this.untold -= dt;
     if (hint !== this.hinted) this.heard.onHint((this.hinted = hint));
     this.island.moment(this.clock.time, camera.position);
+    this.planted?.moment(this.clock.time);
     this.ink.draw(this.renderer, this.island.scene, camera);
   }
 

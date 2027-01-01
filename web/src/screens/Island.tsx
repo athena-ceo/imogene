@@ -8,7 +8,9 @@ import { PhotoMenu } from '../menu/photo';
 import { type Photos, Places, Wardrobe } from '../menu/Wear';
 import { Link, Trouble, Waiting, useMe, useGathered, useWork } from '../pieces';
 import { photoOf } from '../photo';
-import { type Place, type Shaping, go, island, life } from '../place';
+import { type Place, type Shaping, go, island, life, rooted } from '../place';
+import type { Planted } from '../rooted/garden';
+import { bredIn } from '../rooted/patches';
 import { useWords } from '../words';
 import { type Each, type Garden, type Keepsake, type Making, type Own, type Wearable, dress, each, gather, gatherAgain, grownWild, isOwn, isWild, keepsakes } from '../world/garden';
 import { ROLES, type Role, imagesFor } from '../world/places';
@@ -277,6 +279,7 @@ function useWorld(making: Making | undefined, land: Seedling | null, dressed: Ea
       const opened = await World.open(stage.current!, worn, isle, {
         // while another land is tried, nothing on it is changed
         onPick: (place) => void (now.current.trying || go(island({ place }, now.current.ashore), true)),
+        onPlant: (kind) => void (now.current.trying || go(rooted(kind))),
         onHint: setHint,
         onLost: () => setTimes((n) => n + 1),
       });
@@ -292,5 +295,9 @@ function useWorld(making: Making | undefined, land: Seedling | null, dressed: Ea
   }, [making, land, times]);
   useEffect(() => void (dressed && world && ROLES.forEach((r) => world.dress(r, dressed[r].worn))));
   useEffect(() => world?.land(ashore), [world, ashore]);
+  const [bred, setBred] = useState<Planted[]>([]);
+  // the island does without, if they cannot be known
+  useEffect(() => void api.rooted().then((lines) => setBred(bredIn('meadow', lines)), () => undefined), []);
+  useEffect(() => void world?.plant(bred), [world, bred]);
   return [world, stage, hint, unseen];
 }

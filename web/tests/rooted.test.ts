@@ -5,7 +5,7 @@ import { HABITS, type Rooted, child } from '../src/rooted/genome';
 import { bodyOf } from '../src/rooted/grow';
 import type { Plant } from '../src/flora/genome';
 import { abreast } from '../src/rooted/abreast';
-import { type Birth, PATCHES, type PatchName, descended, kindsOf, lineage, mates, patchOf } from '../src/rooted/patches';
+import { type Birth, PATCHES, type PatchName, bredIn, descended, kindsOf, lineage, mates, patchOf } from '../src/rooted/patches';
 
 const check = (k: Rooted, name: string): void => {
   const { parts, index } = bodyOf(k);
@@ -75,4 +75,6 @@ test('every kind is in one place only, and a line with crosses in it is grown ag
   expect(last).not.toEqual(descended(meadow, 'palm', [7, 8, 999_999_999]));
   expect(lineage('palm', births)).toBe('palm 7 candle.9.8 999999999');
   expect(mates(births)).toEqual(['candle']);
+  // only what was bred goes to the island
+  expect(bredIn('meadow', { palm: births, lily: [], kelp: [3] })).toEqual([{ name: lineage('palm', births), genes: last }]);
 });

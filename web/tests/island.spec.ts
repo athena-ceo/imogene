@@ -210,3 +210,35 @@ test('it can be left and opened again many times, and gives the graphics card ba
   expect((await still(page)).length).toBeGreaterThan(100_000);
   await expect(page.locator('canvas')).toHaveCount(1);
 });
+
+test('plants that someone bred grow on it, are touched, and make room again', async ({ page }) => {
+  test.setTimeout(120_000);
+  const seen = await page.evaluate(async () => {
+    const from = (name: string) => import(/* @vite-ignore */ `/src/${name}`);
+    const [{ FLORA }, { child }] = await Promise.all(['flora/first.ts', 'flora/genome.ts'].map(from));
+    const { world } = bench;
+    world.stop();
+    const before = world.island.obstacles.length;
+    const plant = (kind: string, seed: number) => ({ name: `${kind} ${seed}`, genes: child(FLORA[kind], seed) });
+    await world.plant([plant('bottle', 4), plant('lily', 5)]);
+    const meshes = () => world.island.scene.children.filter((o) => o.userData.kind);
+    const at = meshes().map((m) => m.position.toArray().join());
+    for (let i = 0; i < 4; i++) world.moment(2); // they are grown
+    const [one] = meshes().filter((m) => m.userData.kind === 'bottle');
+    const spot = one!.position.clone();
+    spot.y += 2;
+    world.camera.position.copy(spot).add({ x: 0, y: 1, z: 5 } as never);
+    world.camera.lookAt(spot);
+    world.camera.updateMatrixWorld();
+    (world as unknown as { pick: (x: number, y: number) => void }).pick(innerWidth / 2, innerHeight / 2);
+    const among = world.island.obstacles.length;
+    // another of its line takes its place, and nothing else moves
+    await world.plant([plant('bottle', 6), plant('lily', 5)]);
+    const then = meshes().map((m) => m.position.toArray().join());
+    await world.plant([]);
+    return { before, among, after: world.island.obstacles.length, kinds: [...new Set(at)].length, same: [...at].sort().join() === [...then].sort().join(), left: meshes().length, touched: bench.touched };
+  });
+  expect(seen.kinds).toBeGreaterThan(3);
+  expect(seen.among).toBeGreaterThan(seen.before);
+  expect(seen).toMatchObject({ after: seen.before, same: true, left: 0, touched: ['bottle'] });
+});

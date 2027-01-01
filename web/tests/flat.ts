@@ -2,12 +2,13 @@
 // Stands in for the island where there is no graphics card: flat bands in place of a landscape, one for each place, drawn
 // with the tiles that stand in for images.
 import { ROLES, type Role } from '../src/world/places';
+import type { Planted } from '../src/rooted/garden';
 import type { Image } from '../src/world/skins';
 import type { Isle } from '../src/world/isle';
 import type { Heard, World as Real } from '../src/world/world';
 import { Engine } from './tiles';
 
-export class World implements Pick<Real, 'close' | 'dress' | 'show' | 'land' | 'covers' | 'whereabouts'> {
+export class World implements Pick<Real, 'close' | 'plant' | 'dress' | 'show' | 'land' | 'covers' | 'whereabouts'> {
   covers = { right: 0, bottom: 0 };
   private engine = new Engine();
   private canvas = document.createElement('canvas');
@@ -35,6 +36,10 @@ export class World implements Pick<Real, 'close' | 'dress' | 'show' | 'land' | '
     if (image === this.worn[role]) return;
     this.worn[role] = image;
     this.band(role);
+  }
+
+  async plant(plants: readonly Planted[]): Promise<void> {
+    this.canvas.dataset.planted = plants.map((p) => p.name).join();
   }
 
   show(): void {}

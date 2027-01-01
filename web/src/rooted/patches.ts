@@ -29,5 +29,8 @@ export const patchOf = (kind: string | null | undefined): PatchName | null => (k
 export const descended = ({ first, born }: Patch, kind: string, births: readonly Birth[]): Grown => births.reduce<Grown>((k, b) => born(k, b), first[kind]!);
 /** What tells one from every other, its ancestors included. */
 export const lineage = (kind: string, births: readonly Birth[]): string => [kind, ...births.map((b) => (typeof b === 'number' ? b : `${b.mate.kind}.${b.mate.seed}.${b.seed}`))].join(' ');
+/** All that someone bred in a place, and not what is there as it was at first. */
+export const bredIn = (where: PatchName, lines: Readonly<Record<string, readonly Birth[]>>): { name: string; genes: Grown }[] =>
+  kindsOf(where).flatMap((k) => (lines[k]?.length ? [{ name: lineage(k, lines[k]), genes: descended(PATCHES[where], k, lines[k]) }] : []));
 /** The kinds it was crossed with, the latest last. */
 export const mates = (births: readonly Birth[]): string[] => births.flatMap((b) => (typeof b === 'number' ? [] : [b.mate.kind]));

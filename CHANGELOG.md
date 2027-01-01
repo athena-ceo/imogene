@@ -15,6 +15,8 @@
   - What one breeds is kept by its births, as on the seabed (`/api/rooted`, which takes the place of `/api/seabed`). A cross keeps its mate as it was
     that day. The seabed and the meadow share one garden, one screen and one menu (`web/src/rooted/garden.ts`, `web/src/screens/Rooted.tsx`).
   - Those that are compared stand side by side by their true widths, so that a cactus is seen next to a tree, on a phone in two rows.
+  - Those that someone bred grow on their island too, three of each (one on a phone), among what was there already and always in the same places. They are
+    drawn with about half the triangles: all sixteen kinds add 18% to what an island draws. A touch on one leads back to it in the meadow (`web/src/world/grove.ts`).
   - Nothing eats them yet, and they don't evolve by themselves.
   - The guide has a section on them, with its sources.
 - **A « ? » at the top of every page** (Harley: « button icons on all the pages that go to the appropriate section of the Guide /

@@ -36,6 +36,18 @@ describe('what grows on land', () => {
     expect(bodyOf(FLORA.lily)).toEqual(bodyOf(FLORA.lily));
     expect(cross(FLORA.lily, FLORA.palm, 5)).toEqual(cross(FLORA.lily, FLORA.palm, 5));
   });
+  it('one drawn plainly keeps its shape, for fewer triangles', () => {
+    let [whole, plain] = [0, 0];
+    for (const name of KINDS) {
+      const tall = ({ parts }: ReturnType<typeof bodyOf>): number => parts.position.reduce((most, v, i) => (i % 3 === 1 && v > most ? v : most), 0);
+      const [a, b] = [bodyOf(FLORA[name]), bodyOf(FLORA[name], 8)];
+      whole += a.index.length;
+      plain += b.index.length;
+      expect(tall(b) / tall(a), name).toBeGreaterThan(0.8);
+      expect(tall(b) / tall(a), name).toBeLessThan(1.25);
+    }
+    expect(plain).toBeLessThan(whole * 0.5);
+  });
   it('any two can be crossed, and the young take after both', () => {
     for (let n = 0; n < 40; n++) {
       const [a, b] = [KINDS[(n * 5) % KINDS.length] as Kind, KINDS[(n * 7 + 3) % KINDS.length] as Kind];

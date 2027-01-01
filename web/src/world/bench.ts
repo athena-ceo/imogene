@@ -8,11 +8,12 @@ import { homeland } from './terrain';
 import { type Hint, World } from './world';
 
 const picked: Role[] = [];
+const touched: string[] = [];
 const hints: Hint[] = [];
 const hills = nature(3, { shape: 'hills', climate: 'rose' });
 const isle = { nature: hills, land: homeland(hills) };
 const open = async (worn: Partial<Record<Role, Image>> = {}): Promise<World> =>
-  World.open(document.body, { ...OWN, ...worn }, isle, { onPick: (role) => void picked.push(role), onHint: (hint) => void hints.push(hint), onLost: () => undefined });
-const bench = { open, picked, hints, OWN };
+  World.open(document.body, { ...OWN, ...worn }, isle, { onPick: (role) => void picked.push(role), onPlant: (kind) => void touched.push(kind), onHint: (hint) => void hints.push(hint), onLost: () => undefined });
+const bench = { open, picked, touched, hints, OWN };
 export type Bench = typeof bench & { world: World };
 Object.assign(window, { bench });

@@ -13,8 +13,8 @@ const SUNK = 0.1; // metres that go into the ground
 const DRAWN = 90_000; // triangles of leaves that one plant may have
 const THORNS = 1500; // and so many thorns
 
-/** One stem from the ground, with all its branches. `together`: how many stand together. */
-function shoot(g: Genes, c: Chance, tissue: Tissue, foot: V, out: V, size: number, late: number, together: number): void {
+/** One stem from the ground, with all its branches. `together`: how many stand together. `plain`: as below. */
+function shoot(g: Genes, c: Chance, tissue: Tissue, foot: V, out: V, size: number, late: number, together: number, plain: number): void {
   const { stem: s, leaf: l, flower: f, guard } = g;
   const joints = frame(g, c, together);
   const high = Math.max(...joints.map((j) => j.p[1]), 1);
@@ -36,7 +36,7 @@ function shoot(g: Genes, c: Chance, tissue: Tissue, foot: V, out: V, size: numbe
   };
 
   // stems
-  const care = clamp(Math.sqrt(60 / (most * together)), 0.3, 1); // the more stems there are, the plainer each is drawn
+  const care = clamp(Math.sqrt(60 / (most * together * plain)), 0.3, 1); // the more stems there are, the plainer each is drawn
   let spikes = 0;
   joints.forEach((j, i) => {
     if (j.parent >= 0 && joints[j.parent]!.next === i) return;
@@ -71,7 +71,7 @@ function shoot(g: Genes, c: Chance, tissue: Tissue, foot: V, out: V, size: numbe
     if (guard.thorns && wide > 0.008 && (ridged || j.order < 3)) {
       const rows = Math.max(1, Math.round(line.length * (ridged ? 0.9 : 0.6)));
       for (let n = 0; n < rows; n++)
-        for (let k = 0; k < (ridged ? s.ribs : Math.ceil(guard.thorns / 4)) && spikes < THORNS / together; k++) {
+        for (let k = 0; k < (ridged ? s.ribs : Math.ceil(guard.thorns / 4)) && spikes < THORNS / (together * plain); k++) {
           const t = clamp((n + 0.7 + 0.15 * (k % 2)) / (rows + 0.4), 0.02, 0.985);
           const x = t * (line.length - 1);
           const a = Math.min(line.length - 2, Math.floor(x));
@@ -99,7 +99,7 @@ function shoot(g: Genes, c: Chance, tissue: Tissue, foot: V, out: V, size: numbe
   const tips = joints.filter((j) => !j.kids.length);
   const blooming = tips.filter((_, n) => (n === 0 && f.bloom > 0.05 ? true : c() < f.bloom)).slice(0, Math.ceil(90 / together));
   const along = joints.filter(spiked);
-  const others = blooming.length * together + along.length * l.whorl - 1;
+  const others = blooming.length * together + along.length * l.whorl - 1 + (plain - 1) * 3;
   for (const j of along) {
     const t = (j.along - 1 + f.spike) / f.spike;
     for (let k = 0; k < Math.max(1, Math.min(3, l.whorl)); k++) {
@@ -118,9 +118,9 @@ function shoot(g: Genes, c: Chance, tissue: Tissue, foot: V, out: V, size: numbe
   const leafy = joints.filter((j) => j.after < l.keep && j.parent >= 0 && !(f.spike > 0.06 && j.order === 0 && j.along > 1 - f.spike) && !(j.order === 0 && g.frame.years > 2 && j.kids.length > 1));
   const wanted = leafy.length * l.whorl * together;
   const whole = l.parts >= 2;
-  const fine = clamp(1.35 - (wanted * (whole ? 1 + l.parts / 3 : 1)) / 260, 0, 1);
+  const fine = clamp(1.35 - (wanted * (whole ? 1 + l.parts / 3 : 1)) * plain / 260, 0, 1);
   const weight = wanted * (l.thick > 0.1 ? 300 : bladeWeight({ ...l, fine: whole ? 0 : fine }) * (whole ? 2 * l.parts : 1) + (whole ? 200 : 0));
-  const some = Math.min(1, DRAWN / Math.max(1, weight));
+  const some = Math.min(1, DRAWN / plain / Math.max(1, weight));
   const pairs = Math.max(3, Math.round(l.parts * Math.max(0.35, some ** 0.5))); // first fewer leaflets, then fewer leaves
   const kept = Math.min(1, whole ? (some * l.parts) / pairs : some);
   const larger = kept ** -0.35;
@@ -143,7 +143,8 @@ function shoot(g: Genes, c: Chance, tissue: Tissue, foot: V, out: V, size: numbe
   }
 }
 
-export function bodyOf(k: Plant): Flesh {
+/** `plain`: 1 for one that is looked at closely, and more for one that is seen among many, in its same shape but with fewer triangles. */
+export function bodyOf(k: Plant, plain = 1): Flesh {
   const tissue = new Tissue();
   const c = chance(k.seed * 31 + 7);
   const { shoots, spread } = k.genes.frame;
@@ -151,7 +152,7 @@ export function bodyOf(k: Plant): Flesh {
     const far = n ? Math.sqrt((n + 0.3) / shoots) : 0;
     const a = n * GOLDEN + c() * 0.4;
     const out: V = [Math.cos(a) * far, 0, Math.sin(a) * far];
-    shoot(k.genes, c, tissue, add([0, 0, 0], out, spread), out, shoots > 1 ? (1 - 0.35 * far) * (0.75 + 0.35 * c()) : 1, shoots > 1 ? 0.2 * c() : 0, shoots);
+    shoot(k.genes, c, tissue, add([0, 0, 0], out, spread), out, shoots > 1 ? (1 - 0.35 * far) * (0.75 + 0.35 * c()) : 1, shoots > 1 ? 0.2 * c() : 0, shoots, plain);
   }
   return tissue.flesh();
 }

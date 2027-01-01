@@ -32,6 +32,8 @@ function windy(m: THREE.MeshStandardMaterial, time: Swaying, much: number): THRE
 export class Island {
   readonly scene = new THREE.Scene();
   readonly obstacles: Obstacle[] = [];
+  /** What nothing else may grow on. */
+  readonly taken: Obstacle[] = [];
   /** What can be looked at, each knowing the image it wears. */
   readonly wearing: THREE.Object3D[] = [];
   private shaded = 0;
@@ -126,8 +128,7 @@ export class Island {
   // ---- what grows
 
   private plant(random: () => number): void {
-    const { land, obstacles, skins } = this;
-    const taken: Obstacle[] = [];
+    const { land, obstacles, skins, taken } = this;
     const place = (wish: Wish): Spot[] => settle(land, wish, random, taken);
     const between = (a: number, b: number): number => a + (b - a) * random();
 

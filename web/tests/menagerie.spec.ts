@@ -505,6 +505,9 @@ test('any two plants of the meadow can be crossed, and the young one keeps both 
   await called(page, 'Palm × candle cactus');
   expect((await line('palm'))[0]).toEqual(birth);
   await page.keyboard.press('Escape');
+  // it grows on the island too, and nothing that was not bred does
+  await page.goto('/garden/island');
+  if (process.env.IMAGES === 'off') await expect(page.locator('.sea canvas')).toHaveAttribute('data-planted', /^palm candle\.\S+ \d+$/);
   // a creature that is called for is met on its beach
   await open(page, '/garden/menagerie?creature=Pip');
   await called(page, 'Pip');
