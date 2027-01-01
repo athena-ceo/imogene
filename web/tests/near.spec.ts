@@ -183,8 +183,8 @@ test('no dot of the map gets into a portrait taken while animals live there', as
     const { nursery } = await from<typeof import('../src/creatures/home')>('/src/creatures/home.ts');
     const { SKINS } = await from<typeof import('../src/creatures/wardrobe')>('/src/creatures/wardrobe.ts');
     const { default: founders } = await from<{ default: { creature: Creature }[] }>('/src/creatures/founders.json');
-    const { atSea } = await from<typeof import('../src/creatures/genes')>('/src/creatures/genes.ts'); // what runs in the page is loaded there
-    const { creature } = founders.find((f) => !atSea(f.creature as unknown as Creature))!;
+    const { livesIn } = await from<typeof import('../src/creatures/genes')>('/src/creatures/genes.ts'); // what runs in the page is loaded there
+    const { creature } = founders.find((f) => livesIn(f.creature as unknown as Creature) === 'land')!;
     const born = await nursery().ask({ kind: 'flesh', creature });
     const marks = (living.view as unknown as { marks: InstancedMesh }).marks;
     /** How much of a portrait has the colour of a grazer's dot. */

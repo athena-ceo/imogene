@@ -5,7 +5,7 @@ import { ashore, survey } from '../../src/ecosystem/country';
 import { Ecosystem } from '../../src/ecosystem/ecosystem';
 import { drifted, opening } from '../../src/ecosystem/reefs';
 import founders from '../../src/creatures/founders.json';
-import { type Creature, atSea } from '../../src/creatures/genes';
+import { type Creature, livesIn } from '../../src/creatures/genes';
 import { grow } from '../../src/creatures/growth';
 import { traits } from '../../src/ecosystem/near/bodies';
 import { chance } from '../../src/world/land';
@@ -14,7 +14,7 @@ export function island(seed: number, reefs: boolean, laws = {}): Ecosystem {
   const { land } = isle({ seed: seed * 7919 });
   const country = survey({ height: (x, z) => land.height(x, z), slope: (x, z) => land.slope(x, z), blocked: () => false });
   const c = chance(seed);
-  const bodies = founders.filter((f) => !atSea(f.creature as Pick<Creature, 'afloat' | 'bed'>)).map((f) => grow(f.creature as unknown as Creature));
+  const bodies = founders.filter((f) => livesIn(f.creature as unknown as Creature) === 'land').map((f) => grow(f.creature as unknown as Creature));
   const some = (hunts: boolean): number[] => traits(bodies.splice(Math.floor(c() * bodies.length), 1)[0]!, { coat: 0.12 + 0.76 * c(), coarse: c(), strong: c() }, hunts);
   const { x, z } = land.plan.sites.landing;
   const landings = Array.from({ length: 6 }, (_, line) => { const genes = some(line < 1); return { at: line < 1 ? 2500 : 1, line: line + 1, genes, ...ashore(country, genes, { x: x + 88, y: z + 88 }), many: 16 }; });

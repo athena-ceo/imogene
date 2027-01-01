@@ -10,6 +10,12 @@ const PARTS = { water: 4, land: 12 };
 const WEIGHT = 9.8;
 const SUNK = 4; // under water, most of a weight is carried
 const AIR = 0.004; // how thick it is, against water
+const DENSE = 0.6; // how dense the air is, against flesh: more than ours, so that what is as large as a person flies slowly
+const LIFTS = 3.4;
+const EDGE = 0.75; // how much of what pushes a wing back its rounded edge gives back
+const STALLS = 0.45; // the sine of the angle at which the air leaves that edge
+const RUBS = 0.025;
+const SLIPS = 0.04; // a body, against a plate as large
 const GRIP = 0.9;
 const GLIDE = 0.08; // the same along the belly of a snake, whose scales catch only what they cross
 const CALM = 0.4;
@@ -17,6 +23,11 @@ const FIRM = 90; // how hard one with a sense of balance is turned back up, a se
 const STILL = 14; // and how hard its falling is stopped, a second
 const BEARS = 0.03; // of its weight, carried by what counts as a foot
 const FLOATS = 16; // the same for one that lives in water, turned up by the air it carries above its weight
+const BRACED = 0.3;
+const TAIL = 100; // how firmly its nose is brought round in the air
+const HOLDS = 0.7; // how far its nose follows where it means to go, and not where the air takes it
+const DIVES = 1; // the steepest it points its nose, as a slope
+const [HANGS, HELD] = [300, 45]; // both, for a bell in the air: no beat of five petals is quite even
 const STEADY = 7; // how hard its turning is stopped, a second: fins hold it, and nothing spins that has any
 const SINKS = 0.5; // what a bell weighs under water, against its beat
 const JET = 12; // how hard the water that leaves a body pushes it, in metres for all that it holds
@@ -32,6 +43,9 @@ const TOUCHES = 0.035; // metres from the ground at which a foot is on it
 const BESIDE = 0.3; // metres over which a slope is felt
 
 export type Level = [x: number, z: number];
+const SACS = 0.03; // square metres across: what is thicker holds air, and weighs no more
+const HINGED = 0.1; // how bent a joint of one that flies may get
+const EASED = 0.012; // metres, in a part of a step
 type Place = readonly [number, number, number];
 
 /** A ring: its middle, and which way its right, its top and its front are, square to each other. */
@@ -51,17 +65,21 @@ function seen(at: Float64Array, ring: number): [middle: Place, right: Place, top
   return [[mean(0), mean(1), mean(2)], r, u, [r[1] * u[2] - r[2] * u[1], r[2] * u[0] - r[0] * u[2], r[0] * u[1] - r[1] * u[0]]];
 }
 
+/** Where the points of a ring are, as another ring sees them. */
+function placed(points: Float64Array, ring: number, other: number): Float64Array {
+  const [m, ...ways] = seen(points, other);
+  return Float64Array.from({ length: 12 }, (_, i) => {
+    const [way, p] = [ways[i % 3]!, ring * 12 + i - (i % 3)];
+    return way.reduce((sum, v, d) => sum + v * (points[p + d]! - m[d]!), 0);
+  });
+}
+
 /** Where a ring of hair is, as the ring that its hair grows from sees it. */
 function rooted({ rings, points }: Body, ring: number): { on: number; from: Float64Array } {
   let first = ring;
   while (rings[first]!.before >= 0) first = rings[first]!.before;
   const { on } = rings[first]!;
-  const [m, ...ways] = seen(points, on);
-  const from = Float64Array.from({ length: 12 }, (_, i) => {
-    const [way, p] = [ways[i % 3]!, ring * 12 + i - (i % 3)];
-    return way.reduce((sum, v, d) => sum + v * (points[p + d]! - m[d]!), 0);
-  });
-  return { on, from };
+  return { on, from: placed(points, ring, on) };
 }
 
 /** How far the point [0, 0] is from the smallest shape without a dent that holds all of these. */
@@ -100,6 +118,26 @@ export class Life {
   /** The ground under each point, as a plane: how high it is where the point was, and how it rises along x and z. */
   private under: Float64Array;
   time = 0;
+  /** How open its wings are, from 0, on the ground, to 1. */
+  aloft = 0;
+  /** How far its legs are drawn up, from 0, when it stands, to 1. */
+  drawn = 0;
+  /** How much it walks, from 0 to 1, if it can also fly. */
+  tread = 1;
+  private wingbeat = 0;
+  /** How far it leans over to its right, in radians, and how far its nose is above where it goes, as a slope. */
+  bank = 0;
+  trim: number;
+  /** How far its nose is turned to its right of where it goes, in radians. */
+  veer = 0;
+  /** How steeply it means to go up, as a slope. */
+  course = 0;
+  private spins: readonly [number, number, number] = [0, 0, 0]; // how fast it turns as a whole
+  private going = [0, 0, 0];
+  private sails: boolean[];
+  private full: number; // what its heaviest ring weighs
+  /** The air that it is in, as it moves. */
+  wind: [number, number, number] = [0, 0, 0];
   /** How fast its rhythm goes, against its usual one. */
   tempo = 1;
   private beat = 0;
@@ -124,8 +162,13 @@ export class Life {
   /** How it stood when it was set down: each point from the middle, its height over the ground, and which way it faced. */
   private stood: { from: Float64Array; facing: Level };
 
-  constructor(readonly body: Body, place: readonly [number, number, number] = [0, 0, 0], facing = 0, private ground: Ground = LEVEL) {
-    const { points, rings, afloat } = body;
+  constructor(readonly body: Body, place: readonly [number, number, number] = [0, 0, 0], facing = 0, private ground: Ground = LEVEL, aloft = false) {
+    const { rings, afloat } = body;
+    const points = (!aloft && body.perched) || body.points;
+    this.aloft = this.drawn = Number(aloft);
+    this.trim = body.trim;
+    const own = new Set(body.wings.map(({ ring }) => ring));
+    this.sails = rings.map((_, i) => own.has(i));
     this.parts = afloat ? PARTS.water : PARTS.land;
     this.alive = body.living * 12;
     this.hair = rings.slice(body.living).map((_, i) => rooted(body, body.living + i));
@@ -153,9 +196,13 @@ export class Life {
     this.stood = { from: this.at.map((v, i) => v - (i % 3 === 0 ? mx! : i % 3 === 2 ? mz! : ground(this.at[i - 1]!, this.at[i + 1]!))), facing: this.facing() };
     this.speed = new Float64Array(points.length);
     this.bent = new Float64Array(body.springs.a.length);
-    const heavy = rings.slice(0, body.living).map((r) => r.w * r.h * Math.sqrt(r.w * r.h));
+    // an insect that flies is full of air where it is thick, as bees are
+    const thick = body.sacs ? SACS : Infinity;
+    const heavy = rings.slice(0, body.living).map((r) => Math.min(thick, r.w * r.h) * Math.sqrt(Math.min(thick, r.w * r.h)));
     const most = Math.max(...heavy);
-    this.light = Float64Array.from({ length: heavy.length * 4 }, (_, i) => 1 / Math.max(heavy[i >> 2]! / most, body.afloat ? 0.06 : 0.25));
+    this.full = most;
+    const least = (ring: number): number => (body.afloat ? 0.06 : this.sails[ring] ? 0.1 : 0.25); // wings are hollow
+    this.light = Float64Array.from({ length: heavy.length * 4 }, (_, i) => 1 / Math.max(heavy[i >> 2]! / most, least(i >> 2)));
   }
 
   step(): void {
@@ -168,9 +215,42 @@ export class Life {
     for (let i = 0; i < this.parts; i++) this.part(STEP / this.parts);
     this.calm();
     if (this.body.jets) this.jet();
-    if (this.body.afloat) this.float();
-    else if (this.body.balance > 0) this.right();
+    const { wings, afloat, balance } = this.body;
+    const flies = wings.length > 0 && this.aloft > 0.5;
+    if (flies) this.soar();
+    else if (afloat) this.float();
+    else if (balance > 0) this.right();
+    if (flies || (wings.length && this.tread < 0.5)) this.braced(); // and as it stands still
+    if (this.body.perched) this.hinged();
     this.carry();
+  }
+
+  private limits: { ring: number; to: number; was: number[][]; from: Float64Array[] }[] | null = null;
+  /** A joint has an end to how far it goes. One that a hard landing forces past it is set back at once to how it was born,
+   * ring by ring from its chest out. Without this a thin limb can turn inside out, and stay so. */
+  private hinged(): void {
+    const { at, speed } = this;
+    const { rings, points, perched, living } = this.body;
+    this.limits ??= rings.slice(0, living).flatMap((r, ring) => {
+      const to = r.before >= 0 ? r.before : r.on;
+      if (to < 0 || !perched) return [];
+      const both = [points, perched];
+      return [{ ring, to, was: both.map((p) => Life.against(p, ring, to)), from: both.map((p) => placed(p, ring, to)) }];
+    });
+    for (const { ring, to, was, from } of this.limits) {
+      const is = Life.against(at, ring, to);
+      const [open, shut] = was.map((w) => (is.reduce((n, v, i) => n + v * w[i]!, 0) - 1) / 2) as [number, number];
+      if (Math.max(open, shut) > HINGED) continue;
+      const born = from[open > shut ? 0 : 1]!;
+      const [m, r, u, f] = seen(at, to);
+      for (let i = 0; i < 12; i++) {
+        const [d, p] = [i % 3, i - (i % 3)];
+        const c = ring * 12 + i;
+        at[c] = m[d]! + r[d]! * born[p]! + u[d]! * born[p + 1]! + f[d]! * born[p + 2]!;
+        const o = to * 12 + d;
+        speed[c] = (speed[o]! + speed[o + 3]! + speed[o + 6]! + speed[o + 9]!) / 4;
+      }
+    }
   }
 
   /** Hair goes with the ring it grows from. */
@@ -199,8 +279,59 @@ export class Life {
 
   /** In water, too, its back stays up, and it doesn't spin: its fins stop what turning there is in the whole of it, and
    * the air it carries brings it to where it leans. */
-  private float(): void {
-    const { at, speed, light, upright: [ux, uy, uz] } = this;
+  private float(firm = FLOATS, calm = STEADY): void {
+    const [x, y, z] = this.upward();
+    const [ux, uy, uz] = this.upright;
+    this.settled([y * uz - z * uy, z * ux - x * uz, x * uy - y * ux], firm, calm);
+  }
+
+  /** The tendons of a wing hold it in its plane, and leave it free to beat: what sways it back and forth dies away, or the
+   * air would feed that until the wing broke, as it did with early aeroplanes. Its neck and its legs it holds still. What
+   * they lose the trunk takes. */
+  private braced(): void {
+    const { at, speed, light, body } = this;
+    const [mx, my, mz] = this.weight();
+    const trunk = body.trunk * 4;
+    const v = [0, 0, 0];
+    for (let i = 0; i < trunk; i++) for (let k = 0; k < 3; k++) v[k]! += speed[i * 3 + k]! / trunk;
+    const [ox, oy, oz] = this.spins;
+    const taken = [0, 0, 0];
+    let whole = 0;
+    for (let i = 0; i < trunk; i++) whole += 1 / light[i]!;
+    for (const { ring } of body.wings) {
+      const c = ring * 12;
+      const other = body.rings[ring]!.before * 12;
+      const mean = (list: Float64Array, from: number, k: number): number => (list[from + k]! + list[from + 3 + k]! + list[from + 6 + k]! + list[from + 9 + k]!) / 4;
+      const f = [0, 1, 2].map((k) => mean(at, c, k) - mean(at, other, k)) as [number, number, number];
+      const r = [0, 1, 2].map((k) => at[c + k]! - at[c + 6 + k]!) as [number, number, number];
+      let [nx, ny, nz] = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
+      const n = 1 / Math.sqrt(nx * nx + ny * ny + nz * nz + 1e-12);
+      [nx, ny, nz] = [nx * n, ny * n, nz * n];
+      const [px, py, pz] = [mean(at, c, 0) - mx, mean(at, c, 1) - my, mean(at, c, 2) - mz];
+      const [x, y, z] = [mean(speed, c, 0) - v[0]! - (oy * pz - oz * py), mean(speed, c, 1) - v[1]! - (oz * px - ox * pz), mean(speed, c, 2) - v[2]! - (ox * py - oy * px)];
+      const beats = x * nx + y * ny + z * nz;
+      const lost = [x - nx * beats, y - ny * beats, z - nz * beats].map((w) => w * BRACED);
+      for (let k = 0; k < 3; k++) {
+        for (let i = 0; i < 12; i += 3) speed[c + i + k]! -= lost[k]!;
+        taken[k]! += (lost[k]! * 4) / light[ring * 4]!;
+      }
+    }
+    for (let i = trunk; i < this.alive / 3; i++) {
+      if (this.sails[i >> 2]) continue;
+      const [px, py, pz] = [at[i * 3]! - mx, at[i * 3 + 1]! - my, at[i * 3 + 2]! - mz];
+      const turned = [oy * pz - oz * py, oz * px - ox * pz, ox * py - oy * px];
+      for (let k = 0; k < 3; k++) {
+        const lost = (speed[i * 3 + k]! - v[k]! - turned[k]!) * BRACED;
+        speed[i * 3 + k]! -= lost;
+        taken[k]! += lost / light[i]!;
+      }
+    }
+    for (let i = 0; i < trunk; i++) for (let k = 0; k < 3; k++) speed[i * 3 + k]! += taken[k]! / whole;
+  }
+
+  /** Turned by so much, and its turning as a whole stopped at such a rate. */
+  private settled([tx, ty, tz]: readonly [number, number, number], firm: number, calm: number): void {
+    const { at, speed, light } = this;
     const [mx, my, mz] = this.weight();
     // how fast it turns as a whole, from how each part goes round the middle and how much that weighs
     let [l, m, n] = [0, 0, 0];
@@ -216,9 +347,47 @@ export class Life {
     const [p, q, r] = [b * c - f * f, e * f - d * c, d * f - b * e];
     const whole = a * p + d * q + e * r + 1e-12;
     const [ox, oy, oz] = [(p * l + q * m + r * n) / whole, (q * l + (a * c - e * e) * m + (d * e - a * f) * n) / whole, (r * l + (d * e - a * f) * m + (a * b - d * d) * n) / whole];
+    const [still, back] = [calm * STEP, firm * STEP];
+    this.spins = [ox * (1 - still), oy * (1 - still), oz * (1 - still)];
+    this.turned([tx * back - ox * still, ty * back - oy * still, tz * back - oz * still]);
+  }
+
+  /** Its tail does in the air what the feathers of an arrow do: the nose comes round to where it is going, and a little above
+   * that, by its trim. The slower it goes, the less it can do. Leaning to one side, it turns. */
+  private soar(): void {
+    const { body, going, bank, wind } = this;
+    const now = this.velocity();
+    const slow = Math.min(1, STEP * 4);
+    for (let k = 0; k < 3; k++) going[k]! += (now[k]! - wind[k]! - going[k]!) * slow;
+    if (body.rises) return this.float(HANGS, HELD);
+    const last = (body.trunk - 1) * 12;
+    const { at } = this;
+    const unit = ([x, y, z]: Place): Place => {
+      const n = Math.sqrt(x * x + y * y + z * z) + 1e-9;
+      return [x / n, y / n, z / n];
+    };
+    const nose = unit([0, 1, 2].map((k) => at[k]! + at[6 + k]! - at[last + k]! - at[last + 6 + k]!) as unknown as Place);
+    const swift = Math.sqrt(going[0]! ** 2 + going[1]! ** 2 + going[2]! ** 2);
+    const level = Math.sqrt(going[0]! ** 2 + going[2]! ** 2);
+    // where it goes, seen from above, or where it looks while it is too slow to tell
+    const [tx, , tz] = level > 0.6 ? unit([going[0]!, 0, going[2]!]) : unit([nose[0], 0, nose[2]]);
+    const [vc, vs] = [cos(this.veer), sin(this.veer)];
+    const [hx, hz] = [tx * vc - tz * vs, tz * vc + tx * vs];
+    const path = Math.max(-DIVES, Math.min(DIVES, going[1]! / (level + 0.6))) * (1 - HOLDS) + this.course * HOLDS;
+    const up = path + this.trim; // as a slope
+    const n = unit([hx, up, hz]);
+    // straight up from that line, then leant over
+    const flat: Place = [-hz, 0, hx]; // to its right
+    const top: Place = [n[1] * flat[2] - 0, n[2] * flat[0] - n[0] * flat[2], -n[1] * flat[0]];
+    const [c, s] = [cos(bank), sin(bank)];
+    const u: Place = [-top[0] * c + flat[0] * s, -top[1] * c + flat[1] * s, -top[2] * c + flat[2] * s];
     const [x, y, z] = this.upward();
-    const [still, back] = [STEADY * STEP, FLOATS * STEP];
-    this.turned([(y * uz - z * uy) * back - ox * still, (z * ux - x * uz) * back - oy * still, (x * uy - y * ux) * back - oz * still]);
+    const much = Math.min(1, 0.3 + swift / 4);
+    this.settled([
+      y * u[2] - z * u[1] + nose[1] * n[2] - nose[2] * n[1],
+      z * u[0] - x * u[2] + nose[2] * n[0] - nose[0] * n[2],
+      x * u[1] - y * u[0] + nose[0] * n[1] - nose[1] * n[0],
+    ], TAIL * much, STEADY);
   }
 
   /** Turned about the middle of its weight, by so many radians a second more. */
@@ -327,7 +496,8 @@ export class Life {
     this.time += h;
     const heavy = !afloat ? (bed ? SUNK : WEIGHT) : body.rises ? SINKS : 0;
     if (heavy) for (let i = 1; i < n; i += 3) speed[i]! -= heavy * h;
-    this.water(afloat || bed ? 1 : AIR, h);
+    if (body.wings.length) this.air(h);
+    else this.water(afloat || bed ? 1 : AIR, h);
     for (let i = 0; i < n; i++) {
       was[i] = at[i]!;
       at[i]! += speed[i]! * h;
@@ -338,8 +508,14 @@ export class Life {
     const angle = this.beat * pace * 6.283185307179586;
     const [c1, s1] = [cos(angle) * awake, sin(angle) * awake];
     const [c2, s2] = [cos(2 * angle) * awake, sin(2 * angle) * awake];
-    const { a, b, rest, soft, beat } = springs;
-    const { bent } = this;
+    const { a, b, rest, soft, beat, shut, wing } = springs;
+    const { bent, aloft, tread } = this;
+    const flies = body.wings.length > 0;
+    this.wingbeat += h * body.flap * this.tempo * 6.283185307179586;
+    const beats = aloft * this.drive;
+    const [d1, e1] = [cos(this.wingbeat) * beats, sin(this.wingbeat) * beats];
+    const [d2, e2] = [cos(2 * this.wingbeat) * beats, sin(2 * this.wingbeat) * beats];
+    const walks = flies ? tread * (1 - aloft) * (this.drive > 0 ? 1 / Math.max(this.drive, 0.01) : 0) : 1;
     const many = a.length;
     for (let k = 0; k < many; k++) {
       const m = k * 4;
@@ -351,7 +527,9 @@ export class Life {
       const y = at[j + 1]! - at[i + 1]!;
       const z = at[j + 2]! - at[i + 2]!;
       const long = Math.sqrt(x * x + y * y + z * z) + 1e-9;
-      const wanted = rest[k]! * (1 + beat[m]! * c1 + beat[m + 1]! * s1 + beat[m + 2]! * c2 + beat[m + 3]! * s2 + bent[k]!);
+      const own = flies ? shut[k]! + (rest[k]! - shut[k]!) * (wing[k] ? aloft : this.drawn) : rest[k]!;
+      const moved = wing[k] === 1 ? beat[m]! * d1 + beat[m + 1]! * e1 + beat[m + 2]! * d2 + beat[m + 3]! * e2 : (beat[m]! * c1 + beat[m + 1]! * s1 + beat[m + 2]! * c2 + beat[m + 3]! * s2) * walks;
+      const wanted = own * (1 + moved + bent[k]!);
       const pull = (long - wanted) / ((p + q + soft[k]! * stiff) * long);
       at[i] = at[i]! + x * pull * p;
       at[i + 1] = at[i + 1]! + y * pull * p;
@@ -367,12 +545,15 @@ export class Life {
   /** The ground holds what presses on it, and lets slide what is pushed harder than it presses. */
   private hold(): void {
     const { at, was, under, body, borne, light, middling } = this;
+    // a wing that opens into a hill is eased out of it, and not thrown
+    const most = body.wings.length ? EASED : Infinity;
     for (let i = 0; i < this.alive; i += 3) {
       const [gx, gz] = [under[i + 1]!, under[i + 2]!];
       const up = 1 / Math.sqrt(1 + gx * gx + gz * gz);
       const sole = 0.012 + 0.25 * Math.min(body.rings[(i / 12) | 0]!.h, 0.05);
-      const deep = (under[i]! + gx * at[i]! + gz * at[i + 2]! - at[i + 1]!) * up + sole;
-      if (deep <= 0) continue;
+      const sunk = (under[i]! + gx * at[i]! + gz * at[i + 2]! - at[i + 1]!) * up + sole;
+      if (sunk <= 0) continue;
+      const deep = Math.min(sunk, most);
       if (borne) {
         const much = deep / light[i / 3]!;
         const [dx, dz] = [at[i]! - middling.x, at[i + 2]! - middling.z];
@@ -455,8 +636,80 @@ export class Life {
     }
   }
 
+  /** What the air does to a wing: it pushes square to it, the harder the faster it goes and the more it meets it (3.4 times the
+   * sine of that angle, as measured on the wings of flies by Dickinson and others, 1999); and while that angle is small it
+   * also draws it forward, by its rounded edge. The rest of the body only slows it. */
+  private air(span: number): void {
+    const { at, speed, light, body, full, wind } = this;
+    const { rings, wings } = body;
+    for (let i = 0; i < this.alive; i += 3) {
+      const o = rings[(i / 12) | 0]!;
+      const [x, y, z] = [speed[i]! - wind[0], speed[i + 1]! - wind[1], speed[i + 2]! - wind[2]];
+      const d = (span * 0.5 * DENSE * SLIPS * o.w * o.h * Math.sqrt(x * x + y * y + z * z) * light[i / 3]!) / full;
+      const k = d / (1 + d);
+      speed[i]! -= x * k;
+      speed[i + 1]! -= y * k;
+      speed[i + 2]! -= z * k;
+    }
+    for (const { ring, area } of wings) {
+      const c = ring * 12;
+      const other = rings[ring]!.before * 12;
+      const mean = (list: Float64Array, from: number, k: number): number => (list[from + k]! + list[from + 3 + k]! + list[from + 6 + k]! + list[from + 9 + k]!) / 4;
+      const [fx, fy, fz] = [0, 1, 2].map((k) => mean(at, c, k) - mean(at, other, k)) as [number, number, number];
+      const ff = fx * fx + fy * fy + fz * fz + 1e-12;
+      // the edge that leads is ahead: across the ring, square to the length of the wing
+      let [cx, cy, cz] = [at[c]! - at[c + 6]!, at[c + 1]! - at[c + 7]!, at[c + 2]! - at[c + 8]!];
+      const along = (cx * fx + cy * fy + cz * fz) / ff;
+      [cx, cy, cz] = [cx - fx * along, cy - fy * along, cz - fz * along];
+      const n = 1 / Math.sqrt(cx * cx + cy * cy + cz * cz + 1e-12);
+      [cx, cy, cz] = [cx * n, cy * n, cz * n];
+      const f = 1 / Math.sqrt(ff);
+      const [nx, ny, nz] = [(cy * fz - cz * fy) * f, (cz * fx - cx * fz) * f, (cx * fy - cy * fx) * f];
+      const [vx, vy, vz] = [0, 1, 2].map((k) => mean(speed, c, k) - wind[k]!) as [number, number, number];
+      const [ahead, through] = [vx * cx + vy * cy + vz * cz, vx * nx + vy * ny + vz * nz];
+      const v = Math.sqrt(ahead * ahead + through * through) + 1e-9;
+      const much = (span * 0.5 * DENSE * area * light[ring * 4]!) / (4 * full);
+      const d = much * v;
+      const sine = through / v;
+      const push = (-through * d * LIFTS) / (1 + d * LIFTS);
+      // either edge may lead
+      const drawn = Math.max(0, 1 - (sine * sine) / (STALLS * STALLS)) * EDGE * LIFTS * sine * sine * v * d;
+      const way = ahead < 0 ? -1 : 1;
+      const on = (-ahead * d * RUBS) / (1 + d * RUBS) + way * Math.min(drawn, Math.abs(push));
+      // it also resists being turned about its length: one edge then meets more air than the other
+      const turns = ((speed[c]! - speed[c + 6]!) * nx + (speed[c + 1]! - speed[c + 7]!) * ny + (speed[c + 2]! - speed[c + 8]!) * nz) / 2;
+      const less = (-turns * d * LIFTS) / (1 + d * LIFTS);
+      for (let i = 0; i < 12; i += 3) {
+        const square = push + (i === 0 ? less : i === 6 ? -less : 0);
+        speed[c + i]! += nx * square + cx * on;
+        speed[c + i + 1]! += ny * square + cy * on;
+        speed[c + i + 2]! += nz * square + cz * on;
+      }
+    }
+  }
+
+  /** How fast it goes, all of it. */
+  velocity(): [number, number, number] {
+    const { speed, light } = this;
+    let [x, y, z, whole] = [0, 0, 0, 0];
+    for (let i = 0; i < this.alive; i += 3) {
+      const m = 1 / light[i / 3]!;
+      [x, y, z, whole] = [x + speed[i]! * m, y + speed[i + 1]! * m, z + speed[i + 2]! * m, whole + m];
+    }
+    return [x / whole, y / whole, z / whole];
+  }
+
+  /** What a leap off the ground gives it, in metres a second. */
+  leap(x: number, y: number, z: number): void {
+    for (let i = 0; i < this.speed.length; i += 3) {
+      this.speed[i]! += x;
+      this.speed[i + 1]! += y;
+      this.speed[i + 2]! += z;
+    }
+  }
+
   /** The middle of its weight. */
-  private weight(): [number, number, number] {
+  weight(): [number, number, number] {
     const { at, light } = this;
     let [x, y, z, whole] = [0, 0, 0, 0];
     for (let i = 0; i < this.alive; i += 3) {
@@ -553,12 +806,13 @@ export class Life {
 
   /** How far the most stretched of its springs is from its length at rest, as a share of it. */
   strain(): number {
-    const { a, b, rest } = this.body.springs;
+    const { a, b, rest, shut, wing } = this.body.springs;
     let most = 0;
     for (let k = 0; k < a.length; k++) {
       const [i, j] = [a[k]! * 3, b[k]! * 3];
       const long = Math.sqrt((this.at[j]! - this.at[i]!) ** 2 + (this.at[j + 1]! - this.at[i + 1]!) ** 2 + (this.at[j + 2]! - this.at[i + 2]!) ** 2);
-      most = Math.max(most, Math.abs(long - rest[k]!) / (rest[k]! + 0.02));
+      const own = this.body.perched ? shut[k]! + (rest[k]! - shut[k]!) * (wing[k] ? this.aloft : this.drawn) : rest[k]!;
+      most = Math.max(most, Math.abs(long - own) / (own + 0.02));
     }
     return most;
   }
@@ -582,14 +836,20 @@ export class Life {
     return [0, 1, 2].flatMap((i) => [0, 1, 2].map((j) => a[i * 3]! * b[j * 3]! + a[i * 3 + 1]! * b[j * 3 + 1]! + a[i * 3 + 2]! * b[j * 3 + 2]!));
   }
 
-  private straight: number[][] | null = null;
+  private straight: number[][][] | null = null;
   /** How straight its most bent or twisted joint is, against how it was born: 1 as it was, less than -0.3 folded over. */
+  worst = 0;
   folded(): number {
-    const { rings, points } = this.body;
+    const { rings, points, perched } = this.body;
     const from = (r: number): number => (rings[r]!.before >= 0 ? rings[r]!.before : rings[r]!.on);
-    this.straight ??= rings.map((_, r) => (from(r) < 0 ? [] : Life.against(points, r, from(r))));
+    // one that flies has two ways to be straight, and may be on its way from one to the other
+    this.straight ??= rings.map((_, r) => (from(r) < 0 ? [] : (perched ? [points, perched] : [points]).map((p) => Life.against(p, r, from(r)))));
     let least = 1;
-    for (const [r, was] of this.straight.entries()) if (was.length) least = Math.min(least, (Life.against(this.at, r, from(r)).reduce((n, v, i) => n + v * was[i]!, 0) - 1) / 2);
+    for (const [r, was] of this.straight.entries()) if (was.length) {
+      const is = Life.against(this.at, r, from(r));
+      const now = Math.max(...was.map((w) => (is.reduce((n, v, i) => n + v * w[i]!, 0) - 1) / 2));
+      if (now < least) [least, this.worst] = [now, r];
+    }
     return least;
   }
 

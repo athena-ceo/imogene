@@ -37,7 +37,7 @@ const TOPICS: { [S in Place['screen']]: Topic | null } = {
   genes: HAND,
   playground: HAND,
   pond: { title: (t) => t.guide.ideas.pond[0]!, part: 'images', steps: ['pond'], ideas: ['pond', 'choices'] },
-  menagerie: { title: CREATURES, part: 'creatures', steps: ['meet', 'young', 'words', 'dress', 'family', 'portrait'], ideas: ['bodies', 'plans', 'sea', 'seabed', 'meadow'] },
+  menagerie: { title: CREATURES, part: 'creatures', steps: ['meet', 'young', 'words', 'dress', 'family', 'portrait'], ideas: ['bodies', 'plans', 'sea', 'air', 'seabed', 'meadow'] },
   descent: { title: CREATURES, part: 'creatures', steps: ['family', 'young'], ideas: ['plans', 'bodies'] },
   portrait: PORTRAIT,
   album: PORTRAIT,

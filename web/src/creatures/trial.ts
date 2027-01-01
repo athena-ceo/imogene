@@ -2,12 +2,13 @@
 // Whether a creature can move. This says who is able, never who is beautiful: that is for a person to say.
 import { type Chance, chance } from './exact';
 import { count, type Creature, mate, mutate, random, unlike } from './genes';
+import { flight } from './flight';
 import { grow } from './growth';
 import { type Level, Life, STEP } from './life';
 
 /** `way` is where it goes in a second, seen from its own body: forwards, backwards, or like a crab. */
 /** `grace` is 1 for one who sets its feet down where they stay, with its back level and its head still, and less for one who scrambles. */
-export type Ability = { able: number; grace: number; far: number; way: Level; fault?: 'slow' | 'large' | 'restless' | 'broken' | 'torn' | 'shaking' | 'rolling' | 'toppling' | 'blind' | 'still' };
+export type Ability = { able: number; grace: number; far: number; way: Level; fault?: 'slow' | 'large' | 'restless' | 'broken' | 'torn' | 'shaking' | 'rolling' | 'toppling' | 'blind' | 'still' | 'sinks' };
 const NONE: Ability = { able: 0, grace: 0, far: 0, way: [1, 0] };
 const POINTS = 720;
 const OPEN = 40; // metres above the ground, where a swimmer cannot push on it
@@ -176,11 +177,24 @@ class Manner {
   }
 }
 
+const SINKS = 0.2; // metres a second: one that climbs no faster than this hardly gets off the ground
+const LAME = 0.1; // one that flies has to walk no better than this
+
+/** What a creature is able to do where it lives. One that flies is judged in the air, and has to walk a little too, unless it is a bell. */
+export function ability(k: Creature, seconds = 9, least = 0): Ability {
+  if (!k.air) return trial(k, seconds, least);
+  const { worth, climb, speed } = flight(k);
+  if (climb < SINKS) return { ...NONE, fault: 'sinks' };
+  const walk = trial(k, seconds);
+  if (k.plan !== 'bell' && walk.able < LAME) return { ...walk, able: 0 };
+  return { able: worth, grace: 1, far: speed * seconds, way: walk.way };
+}
+
 export type Known = { creature: Creature; able: number };
 
 /** What evolution looks for: one who gets somewhere, and carries itself well. At `least` so well, or it need not be known how well. */
 export function judge(creature: Creature, least = 0): Known {
-  const { able, grace } = trial(creature, 9, least);
+  const { able, grace } = ability(creature, 9, least);
   return { creature, able: (able / (1 + able / BRISK)) * grace };
 }
 

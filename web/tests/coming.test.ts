@@ -2,7 +2,7 @@
 // Coming down at any moment of the island's history: what is lived again is what was lived.
 import { beforeAll, describe, expect, test } from 'vitest';
 import founders from '../src/creatures/founders.json';
-import { type Creature, atSea } from '../src/creatures/genes';
+import { type Creature, livesIn } from '../src/creatures/genes';
 import { grow } from '../src/creatures/growth';
 import { CHAPTER, Chronicle, chapter, EACH, live, type Mark, type Page, type Sight, worth } from '../src/ecosystem/chronicle';
 import { WIDE } from '../src/ecosystem/country';
@@ -293,7 +293,7 @@ test('whoever lies there is still of a kind that is known, though it was the las
   expect([...e.kinds.values()].some((k) => k.line === 1)).toBe(false);
 });
 
-const walkers = founders.filter((f) => !atSea(f.creature as Pick<Creature, 'afloat' | 'bed'>)).map((f) => [f.name, f.creature as unknown as Creature] as const);
+const walkers = founders.filter((f) => livesIn(f.creature as unknown as Creature) === 'land').map((f) => [f.name, f.creature as unknown as Creature] as const);
 const still: Drift = { diet: 0, speed: 0, sight: 0 };
 const cloth = (id: string): Cloth => ({ id, name: id, formula: id, tree: 0.5, photos: [], urls: [] });
 /** Images whose looks are written in their names. */

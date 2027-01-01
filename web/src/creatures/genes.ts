@@ -44,20 +44,25 @@ export const PLACES = {
 } as const;
 export type Place = keyof typeof PLACES;
 
-/** What is `hard`, as a shell is, has no muscle. */
-export type Part = Record<Trait, number> & { eye: boolean; hard: boolean; limbs: Limb[] };
+/** What is `hard`, as a shell is, has no muscle. In one that flies, `twist` is how far each beat turns a wing about its own length, in radians from root to tip. */
+export type Part = Record<Trait, number> & { eye: boolean; hard: boolean; twist?: number; limbs: Limb[] };
 /** `kind` is what it is, which its body plan decides (`plan.ts`): one that is only being written may not say. `rules` say how those of a row, or of a ring, are not all alike (`rules.ts`). */
 export type Limb = Record<Place, number> & { part: Part; kind?: LimbKind; rules?: Rules };
 /** `wide` is how far back it goes, `round` whether it is a slit or a ring, and `bite` what is in it, from the flat teeth of
  * one who grazes to the points of one who hunts. */
 const MOUTH = { wide: [0, 1, 0.2], round: [0, 1, 0.15], bite: [0, 1, 0.2] } as const;
 export type Mouth = Record<keyof typeof MOUTH, number>;
-/** `plan` is the layout it shares with its family, `pace` is in beats a second, `poise` how far it stands up from lying flat, in radians, `snap` how sudden each beat is, `balance` how firmly it keeps itself upright, as those with a spine do, `afloat` whether it lives in open water,
+/** For one that flies: how often its wings beat in a second, and how far its nose is up, in radians. */
+const TWIST = [-1.4, 1.4, 0.2] as const;
+const AIR = { beat: [0.5, 7, 0.25], trim: [-0.2, 0.6, 0.06] } as const;
+export type Air = Record<keyof typeof AIR, number>;
+/** `plan` is the layout it shares with its family, `pace` is in beats a second, `poise` how far it stands up from lying flat, in radians, `snap` how sudden each beat is, `balance` how firmly it keeps itself upright, as those with a spine do, `afloat` whether it lives in open water, `air` how it flies if it does,
  * `pupil` which of its kinds an eye has (`drawn.ts`), `outline` the rule of how thick its trunk is along it, if it has one, and `mind` the behaviours it has of its own: it
  * does as all animals do in the rest. */
-export type Creature = { plan: Plan; trunk: Part; mouth: Mouth; poise: number; pace: number; snap: number; balance: number; afloat: boolean; bed?: boolean; skin: number; grain: number; pupil: number; outline?: Thought; mind?: Bent };
-/** It lives in the sea, in open water or on the bottom, and not on an island. */
-export const atSea = (k: Pick<Creature, 'afloat' | 'bed'>): boolean => k.afloat || !!k.bed;
+export type Creature = { plan: Plan; trunk: Part; mouth: Mouth; poise: number; pace: number; snap: number; balance: number; afloat: boolean; bed?: boolean; air?: Air; skin: number; grain: number; pupil: number; outline?: Thought; mind?: Bent };
+/** Where creatures live. Those of one have no young with those of another, and only those of the land live on an island. */
+export type Element = 'land' | 'sea' | 'air';
+export const livesIn = (k: Pick<Creature, 'afloat' | 'bed' | 'air'>): Element => (k.afloat || k.bed ? 'sea' : k.air ? 'air' : 'land');
 
 /** What is inherited but the skin, which is an image and is kept as one. */
 export type Genes = Omit<Creature, 'skin'>;
@@ -130,6 +135,8 @@ export function random(c: Chance, skins: number): Creature {
 
 const parts = (p: Part, depth = 0): { p: Part; depth: number }[] => [{ p, depth }, ...p.limbs.flatMap((l) => parts(l.part, depth + 1))];
 const limbs = (p: Part): Limb[] => p.limbs.flatMap((l) => [l, ...limbs(l.part)]);
+/** The limbs that the air can push on. */
+const sails = (p: Part): Limb[] => p.limbs.filter((l) => l.kind === 'wing' || l.kind === 'tail');
 const copy = <T>(v: T): T => structuredClone(v);
 
 type Unplanned = Omit<Creature, 'plan'> & { plan?: Plan };
@@ -143,6 +150,10 @@ function settle(given: Unplanned): Creature {
   for (const l of limbs(k.trunk)) stays(l);
   for (const [n, r] of Object.entries(WHOLE) as [keyof typeof WHOLE, Range][]) k[n] = tidy(n, r, k[n]);
   for (const [n, r] of Object.entries(MOUTH) as [keyof Mouth, Range][]) k.mouth[n] = tidy(n, r, k.mouth[n]);
+  if (k.air) {
+    for (const [n, r] of Object.entries(AIR) as [keyof Air, Range][]) k.air[n] = tidy(n, r, k.air[n]);
+    for (const l of sails(k.trunk)) l.part.twist = tidy('twist', TWIST, l.part.twist ?? 0);
+  }
   while (count(k.trunk) > MOST) {
     const [widest] = limbs(k.trunk).sort((a, b) => b.rows * b.around * count(b.part) - a.rows * a.around * count(a.part));
     if (widest!.rows > 1) widest!.rows--;
@@ -184,6 +195,10 @@ export function mutate(parent: Creature, c: Chance, skins: number, much = 0.4, b
   for (const l of limbs(k.trunk)) for (const [n, [, , step]] of Object.entries(PLACES) as [Place, Range][]) if (!LAID.has(n) && c() < often && free(n)) l[n] += nudge(c) * step * far;
   for (const { l, from, to } of halves) [l.from, l.to] = [inItsHalf(from, l.from), inItsHalf(to, l.to)];
   for (const [n, [, , step]] of Object.entries(WHOLE) as [keyof typeof WHOLE, Range][]) if (c() < often && free(n)) k[n] += nudge(c) * step * far;
+  if (k.air) {
+    for (const [n, [, , step]] of Object.entries(AIR) as [keyof Air, Range][]) if (c() < 2 * often) k.air[n] += nudge(c) * step * far;
+    for (const l of sails(k.trunk)) if (c() < often) l.part.twist! += nudge(c) * TWIST[2] * far;
+  }
   if (body === 'kept') return settle(k);
   if (c() < 0.35 * much) k.skin = Math.floor(c() * skins);
   if (c() < 0.45 * much) k.pupil = Math.floor(c() * PUPILS);
@@ -272,10 +287,11 @@ export function written(k: Creature, skin = 'skin'): string {
       ...(p.ribs > 2 && p.ribbing > 0.02 ? [`(ribs ${p.ribs} ${Math.round(p.ribbing * 100) / 100})`] : []),
       ...(p.eye ? ['(eye)'] : []),
       ...(p.hard ? ['(hard)'] : []),
+      ...(p.twist && Math.abs(p.twist) > 0.02 ? [say('twist', p.twist)] : []),
       ...(wave.length ? [`(muscle ${wave.join(' ')} ${say('waves', p.waves)})`] : []),
       ...(p === k.trunk && k.outline !== undefined ? [`(outline ${said(k.outline)})`] : []),
       ...p.limbs.map((l) => `(${l.kind} ${l.around === 2 ? 'pairs' : 'ring'} ${l.around === 2 ? l.rows : l.around}${l.around !== 2 && l.rows > 1 ? ` ${l.rows}` : ''}\n${pad}  ${ruling(l.rules, `${pad}  `)}${one(l.part, `${pad}  `)})`),
     ].join(`\n${pad}`);
   };
-  return `(creature\n  (plan ${k.plan})\n  (body\n    ${one(k.trunk, '    ')})\n  (movement (${k.snap > 0.5 ? 'beat' : 'breathe'} ${k.pace} ${k.snap}) ${k.afloat ? '(swims)' : '(crawls)'})\n${k.mind ? `  (mind ${Object.entries(k.mind).map(([u, t]) => `(${u} ${said(t)})`).join('\n        ')})\n` : ''}  (skin ${skin}))`;
+  return `(creature\n  (plan ${k.plan})\n  (body\n    ${one(k.trunk, '    ')})\n  (movement (${k.snap > 0.5 ? 'beat' : 'breathe'} ${k.pace} ${k.snap}) ${k.afloat ? '(swims)' : k.air ? `(flies ${say('beat', k.air.beat)} ${say('trim', k.air.trim)})` : '(crawls)'})\n${k.mind ? `  (mind ${Object.entries(k.mind).map(([u, t]) => `(${u} ${said(t)})`).join('\n        ')})\n` : ''}  (skin ${skin}))`;
 }

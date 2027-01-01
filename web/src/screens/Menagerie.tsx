@@ -2,10 +2,10 @@
 // The creatures someone keeps, on the beach of the island: they are followed, dressed from the garden, and bred.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type Beast, Refusal, api } from '../api';
-import { genesOf, same } from '../creatures/genes';
+import { type Element, genesOf, same } from '../creatures/genes';
 import type { Cloth } from '../creatures/garden';
 import { hosting, lives } from '../creatures/guests';
-import { type Beach, type Element, type Home, type Kind, type Wardrobe, callIt, callThem, called, elementOf, everyone, gather, nursery, whole, wornBy } from '../creatures/home';
+import { type Beach, type Home, type Kind, type Wardrobe, callIt, callThem, called, elementOf, everyone, gather, nursery, whole, wornBy } from '../creatures/home';
 import type { Menagerie as Stage, Shown, Touched } from '../creatures/menagerie';
 import type { Born } from '../creatures/nursery';
 import { useCreature } from '../menu/creature';
@@ -29,7 +29,7 @@ const HERD = 6;
 const NOBODY: Shown[] = [];
 const SOON = 150; // milliseconds: what takes no longer needs no word
 const PASSING = 4; // those that go about among the plants
-const PLACES = ['land', 'meadow', 'sea', 'seabed'] as const; // the last two are one place, with what swims there and with what stands there
+const PLACES = ['land', 'meadow', 'air', 'sea', 'seabed'] as const; // the last two are one place, with what swims there and with what stands there
 export type Part = (typeof PLACES)[number];
 const HERDS = ['Pip', 'Glint']; // those that go about together
 
@@ -59,7 +59,7 @@ function Beach({ creature, young, wear, ...its }: At) {
     return patchOf(its.rooted) ?? (k ? elementOf(k) : words ? 'land' : null);
   }, [home, t, someone, words, its.rooted]);
   const where = lives ?? (wear && chosen === 'meadow' ? 'land' : chosen); // whoever is to wear something is chosen on the beach
-  const element: Element = where === 'land' || where === 'meadow' ? 'land' : 'sea';
+  const element: Element = where === 'meadow' ? 'land' : where === 'seabed' ? 'sea' : where;
   useEffect(() => void (lives && choose(lives)), [lives]); // eslint-disable-line
   const all = useMemo(() => (home ? everyone(home, t).filter((k) => elementOf(k) === element) : []), [home, t, element]);
   const mixed = !!litter && new Set(litter.of.flatMap((key) => all.find((k) => k.key === key)?.genes.plan ?? [])).size > 1;
@@ -307,8 +307,8 @@ function useStage(beach: Beach | undefined, where: Exclude<Part, 'seabed'>, show
     let gone = false;
     let opened: Stage | undefined;
     void (async () => {
-      const scene = { land: () => import('../creatures/shore').then((s) => s.shore(beach)), meadow: () => import('../flora/meadow').then((m) => m.meadow), sea: () => import('../creatures/waters').then((w) => w.waters) };
-      const soil = { land: () => null, meadow: () => import('../flora/lawn').then((l) => l.lawn), sea: () => import('../rooted/reef').then((r) => r.reef) };
+      const scene = { land: () => import('../creatures/shore').then((s) => s.shore(beach)), meadow: () => import('../flora/meadow').then((m) => m.meadow), air: () => import('../creatures/shore').then((s) => s.sky(beach)), sea: () => import('../creatures/waters').then((w) => w.waters) };
+      const soil = { land: () => null, air: () => null, meadow: () => import('../flora/lawn').then((l) => l.lawn), sea: () => import('../rooted/reef').then((r) => r.reef) };
       const [{ Menagerie: Stage }, { Garden }, place, grown] = await Promise.all([import('../creatures/menagerie'), import('../rooted/garden'), scene[where](), soil[where]()]);
       if (gone) return;
       const made: Stage = await Stage.open(stage.current!, place, [], (a, standing) => picked.current(made.keyOf(a), standing), () => setTimes((n) => n + 1));

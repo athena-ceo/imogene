@@ -3,12 +3,12 @@ import { describe, expect, test } from 'vitest';
 import { LOOKS, type Look, call, callings, looks } from '../src/creatures/calling';
 import { chance } from '../src/creatures/exact';
 import founders from '../src/creatures/founders.json';
-import { type Creature, atSea, type Genes, genesOf, mate, mutate } from '../src/creatures/genes';
+import { type Creature, livesIn, type Genes, genesOf, mate, mutate } from '../src/creatures/genes';
 import { TONES } from '../src/naming';
 import { LANGUAGES } from '../src/words';
 
 const EN = LANGUAGES.en;
-const first = founders.filter((f) => !atSea(f.creature as Pick<Creature, 'afloat' | 'bed'>)).map((f) => ({ name: f.name, creature: f.creature as unknown as Creature }));
+const first = founders.filter((f) => livesIn(f.creature as unknown as Creature) === 'land').map((f) => ({ name: f.name, creature: f.creature as unknown as Creature }));
 const genes = (name: string): Genes => genesOf(first.find((f) => f.name === name)!.creature);
 
 /** Six young of two of the first creatures, a few generations later. */

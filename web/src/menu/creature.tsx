@@ -142,8 +142,8 @@ export function useCreature(kind: Kind | null, home: Home | null, setHome: Dispa
   const young = everyone(home, t).filter((k) => beast && k.beast?.parents.includes(beast.id));
   const { hold, look, tree, mind, born, around = [], waits, onShut, onCover, folded, about, children } = here;
   const faces = (all: Kind[], label: string, onPick: (k: Kind) => void): ReactNode => <Faces {...{ all, home, waits, label, busy, onPick }} />;
-  const swims = elementOf(kind) === 'sea';
-  const others = [...around, ...everyone(home, t).filter((k) => !around.some((a) => a.key === k.key))].filter((k) => k.key !== kind.key && k.key !== its && elementOf(k) === elementOf(kind));
+  const element = elementOf(kind);
+  const others = [...around, ...everyone(home, t).filter((k) => !around.some((a) => a.key === k.key))].filter((k) => k.key !== kind.key && k.key !== its && elementOf(k) === element);
   const together: Way = knows((key) => go(portrait(key)));
   const does: Doings<'creature'> = {
     look: { follow: look ?? knows((key) => go(menagerie(key))) },
@@ -152,10 +152,10 @@ export function useCreature(kind: Kind | null, home: Home | null, setHome: Dispa
       cross: { shows: () => <><p>{say.crossCreature}</p>{faces(others, say.ways.creature.breed.cross, cross)}</> },
     },
     change: {
-      say: me?.words ? swims ? { says: say.landWords } : { shows: () => <Speak title={t.menagerie.whatChanges(kind.name)} example={t.menagerie.forChange} about={t.menagerie.sixRelatives} busy={busy} onSay={describe} onShut={() => setOpen(null)} /> } : null,
+      say: me?.words ? element !== 'land' ? { says: say.landWords } : { shows: () => <Speak title={t.menagerie.whatChanges(kind.name)} example={t.menagerie.forChange} about={t.menagerie.sixRelatives} busy={busy} onSay={describe} onShut={() => setOpen(null)} /> } : null,
       skin: { shows: wardrobe },
     },
-    place: { ashore: swims ? { says: say.atSea } : needs((key) => go(life(key))), pond: { shows: () => <Parts of={kind} home={home} /> } },
+    place: { ashore: element !== 'land' ? { says: say.elsewhere[element] } : needs((key) => go(life(key))), pond: { shows: () => <Parts of={kind} home={home} /> } },
     family: {
       tree: tree ?? (pending || family.length > 1 ? knows((key) => go(descent(key))) : { says: say.unrelated }),
       born: young.length || born ? { shows: () => <>{young.length > 0 && faces(young, say.ways.creature.family.born, (k) => go(menagerie(k.key)))}{born}</> } : { says: say.noYoung },

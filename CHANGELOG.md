@@ -6,6 +6,17 @@
 
 ### 2027-01-01
 
+- **Creatures of the air** (Harley: « yes, just the bumblebee needed fixing for now », to the samples). Eight first creatures fly: after a gull, a
+  *Pteranodon*, a bat, *Microraptor*, *Meganeura*, a butterfly, a bumblebee, and a jellyfish that no sea ever had (`web/src/creatures/flyers.ts`).
+  - Only the air on their wings lifts them: each ring of a wing is pushed by the air it meets (`Life.air`). Evolution found how each one beats, with two
+    new genes, how often and how far up the nose is, and one that turns a wing about its length as it beats.
+  - What is built in: denser air and light bodies, balance, and a pilot that decides when to beat, lean, climb and land (`web/src/creatures/flight.ts`).
+  - One body, held in two ways: wings folded and legs down on the ground, or wings open and legs drawn up. It walks, leaps, flies and comes down.
+  - The menagerie has a fifth button, « In the air »: the beach seen with an eye on the sky. They make way for one another. Their small portraits are taken
+    in flight. A young one is judged in the air as well as on its feet; 140 of 192 bred by chance could fly.
+  - They don't go to the island, have no young with those of the land or the sea, and Claude doesn't write them from words yet. Animals of the land and the
+    sea are born and move exactly as before.
+  - The guide has a section on them, with its sources. A new skin, « Bumblebee ».
 - **A garden in the meadow** (Harley: « Are the land plants evolved as the sea "plants" are? », and « fantastic, build it » to the samples). Sixteen kinds:
   six trees, four flowers, a fern, two grasses, two cacti and a rosette (`web/src/flora`).
   - All of them have the same 62 genes in five parts, so any two can be crossed: each part comes whole from one parent, or lies between the two.

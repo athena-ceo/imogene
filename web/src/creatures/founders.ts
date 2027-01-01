@@ -1,20 +1,16 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // The bodies the menagerie begins with. They were drawn by hand, as one curates the ancestors of a garden; how each
 // one moves was not: it was found by evolution, in tools/creatures.
-import { type Creature, make } from './genes';
+import { FLYERS } from './flyers';
+import type { Creature, Limb, Part } from './genes';
+import { head, limb, neck, part, settle } from './shapes';
 
-const { part, limb, settle } = make;
 const whole = (some: Partial<Creature> & Pick<Creature, 'trunk' | 'mouth'>): Creature => settle({ poise: 0, pace: 0.7, snap: 0.3, balance: 0, afloat: true, skin: 0, grain: 1, pupil: 0, ...some });
 const eye = (radius: number, long = 0.15, out = 0.7, lean = -0.5, from = 0.05) => limb({ from, to: from, out, lean }, part({ length: long, radius, taper: 0.95, bulge: 0, eye: true }));
 
-type Limb = ReturnType<typeof limb>;
-const head = (length: number, radius: number, taper: number, limbs: Limb[]) => part({ length, radius, taper, bulge: 0.15, limbs });
-/** From the front of a trunk, leaning ahead, and the head at its end, level again. */
-const neck = (length: number, radius: number, taper: number, lean: number, carried: ReturnType<typeof part>, curl = 0) =>
-  limb({ from: 0.04, to: 0.04, around: 1, out: 1.571, lean }, part({ length, radius, taper, bulge: 0, curl: -curl, limbs: [limb({ from: 1, to: 1, around: 1, out: -1.571, lean: curl - lean - 0.2 }, carried)] }));
 const tail = (length: number, radius: number, taper: number, lean: number, curl = 0) => limb({ from: 1, to: 1, around: 1, out: 1.571, lean }, part({ length, radius, taper, bulge: 0, curl, sway: 0.4, waves: 0.3 }));
 const leg = (length: number, radius: number, bend: number, joints = 2) => part({ length, radius, taper: 0.5, bulge: 0, joints, bend, sway: 0.7, lift: 0.5 });
-const legs = (fore: ReturnType<typeof part>, hind: ReturnType<typeof part>): Limb[] => [limb({ from: 0.12, to: 0.12, out: -1.2, against: 3.14 }, fore), limb({ from: 0.88, to: 0.88, out: -1.2, follow: 0, against: 3.14 }, { ...hind, turn: 3.14 })];
+const legs = (fore: Part, hind: Part): Limb[] => [limb({ from: 0.12, to: 0.12, out: -1.2, against: 3.14 }, fore), limb({ from: 0.88, to: 0.88, out: -1.2, follow: 0, against: 3.14 }, { ...hind, turn: 3.14 })];
 
 /** A blade along the middle, above or below. */
 const fin1 = (from: number, out: number, lean: number, length: number, radius: number): Limb => limb({ from, to: from, around: 1, out, lean, kind: 'fin' }, part({ length, radius: radius * 0.42, taper: 0.35, bulge: 0.3, flat: 4 }));
@@ -31,6 +27,9 @@ export const AFTER: Record<string, { name: string; link: string }> = {
   Longneck: { name: 'Diplodocus', link: 'https://en.wikipedia.org/wiki/Diplodocus' },
   Stalker: { name: 'Tyrannosaurus', link: 'https://en.wikipedia.org/wiki/Tyrannosaurus' },
   Tusker: { name: 'Mammuthus', link: 'https://en.wikipedia.org/wiki/Mammoth' },
+  Biplane: { name: 'Microraptor', link: 'https://en.wikipedia.org/wiki/Microraptor' },
+  Needle: { name: 'Meganeura', link: 'https://en.wikipedia.org/wiki/Meganeura' },
+  Pennant: { name: 'Pteranodon', link: 'https://en.wikipedia.org/wiki/Pteranodon' },
   Slither: { name: 'Titanoboa', link: 'https://en.wikipedia.org/wiki/Titanoboa' },
 };
 
@@ -330,4 +329,6 @@ export const FIRST: Record<string, Creature> = {
     mouth: { wide: 0.5, round: 0, bite: 0.8 }, skin: 15, grain: 2.4, pace: 0.8, balance: 0.6, plan: 'worm',
     trunk: part({ length: 3.6, radius: 0.19, taper: 0.45, bulge: 0.25, flat: 0.45, lift: 1.6, waves: 1, ribs: 14, ribbing: 0.1, limbs: [eye(0.06, 0.1, 0.9, -0.2, 0.1)] }),
   }),
+  // ---- in the air
+  ...FLYERS,
 };

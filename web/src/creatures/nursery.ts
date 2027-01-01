@@ -8,7 +8,7 @@ import { grow } from './growth';
 import { type Guest, hosting } from './guests';
 import { learn } from './learn';
 import type { Level } from './life';
-import { trial } from './trial';
+import { ability } from './trial';
 
 /** `guest` is what the child takes in from the warm pond. */
 type Childlike = { parents: Creature[]; much: number; skins: number; guest?: Guest };
@@ -31,20 +31,20 @@ export function conceive({ parents, much, skins, guest }: Childlike, c: Chance):
   return parents.some((p) => unlike(p, { ...own, skin: p.skin }) < 0.3 + much * 0.6) ? null : own;
 }
 
-function embody(creature: Creature, tried: number, { able, way } = trial(creature, SECONDS)): Born {
+function embody(creature: Creature, tried: number, { able, way } = ability(creature, SECONDS)): Born {
   return { creature, flesh: flesh(grow(creature)), way, able, tried };
 }
 
 /** The first of some children that can move, though less well perhaps than its parents. */
 export function raise(parents: readonly Creature[], children: Iterable<Creature | null>): Omit<Born, 'flesh'> {
-  const known = parents.map((p) => trial(p, SECONDS));
+  const known = parents.map((p) => ability(p, SECONDS));
   const floor = Math.min(...known.map((k) => k.able)) * ENOUGH;
   let best = { creature: parents[0]!, able: 0, way: known[0]!.way }; // a twin, if no child of theirs can move
   let tried = 0;
   for (const child of children) {
     tried++;
     if (!child) continue;
-    const { able, way } = trial(child, SECONDS);
+    const { able, way } = ability(child, SECONDS);
     if (able > best.able) best = { creature: child, able, way };
     if (able >= floor && able > 0) break;
   }
@@ -55,10 +55,10 @@ export function raise(parents: readonly Creature[], children: Iterable<Creature 
 export function serve(wish: Wish): Born {
   if (wish.kind === 'flesh') return embody(wish.creature, 0);
   if (wish.kind === 'lesson') {
-    const known = wish.learnt && trial(wish.learnt);
+    const known = wish.learnt && ability(wish.learnt);
     if (known?.able) return embody(wish.learnt!, 0, known);
     const [creature, tried] = learn(wish.creature, chance(wish.seed));
-    return embody(creature, tried, trial(creature)); // for as long as it was judged while it learned
+    return embody(creature, tried, ability(creature)); // for as long as it was judged while it learned
   }
   const c = chance(wish.seed);
   const born = raise(wish.parents, (function* () {

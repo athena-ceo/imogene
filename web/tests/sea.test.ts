@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'vitest';
 import born from '../src/creatures/founders.json';
 import { flesh } from '../src/creatures/flesh';
-import { type Creature, atSea, mutate } from '../src/creatures/genes';
+import { type Creature, livesIn, mutate } from '../src/creatures/genes';
 import { type Body, grow } from '../src/creatures/growth';
 import { elementOf } from '../src/creatures/home';
 import { type Ground, Life, STEP } from '../src/creatures/life';
@@ -13,7 +13,7 @@ import type { Place } from '../src/creatures/setting';
 import { trial } from '../src/creatures/trial';
 
 const all = born as unknown as { name: string; creature: Creature }[];
-const sea = all.filter(({ creature }) => atSea(creature));
+const sea = all.filter(({ creature }) => livesIn(creature) === 'sea');
 const called = (name: string): Creature => structuredClone(all.find((f) => f.name === name)!.creature);
 const JETS = ['Jet', 'Octave', 'Nautilus'];
 const degrees = (cos: number): number => (Math.acos(Math.min(1, Math.max(-1, cos))) * 180) / Math.PI;
@@ -160,5 +160,5 @@ test('a body whose joints fold over is refused', () => {
 
 test('young live where their parents do', () => {
   const c = chance(5);
-  for (const { creature } of sea) for (let i = 0; i < 10; i++) expect(atSea(mutate(creature, c, 26))).toBe(true);
+  for (const { creature } of sea) for (let i = 0; i < 10; i++) expect(livesIn(mutate(creature, c, 26))).toBe('sea');
 });

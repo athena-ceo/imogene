@@ -1,10 +1,10 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // How the first creatures walk, lent to a new body as a place to begin. Theirs was found by evolution, so none of it is drawn by hand.
 import founders from './founders.json';
-import { type Creature, type Limb, atSea, legs, type Part } from './genes';
+import { type Creature, type Limb, livesIn, legs, type Part } from './genes';
 
 const MUSCLE = ['sway', 'lift', 'squeeze', 'reach', 'waves', 'turn', 'apart'] as const;
-const FIRST = (founders as unknown as { creature: Creature }[]).map((f) => f.creature).filter((k) => !atSea(k));
+const FIRST = (founders as unknown as { creature: Creature }[]).map((f) => f.creature).filter((k) => livesIn(k) === 'land');
 const move = (to: Part, from: Part): void => void Object.assign(to, Object.fromEntries(MUSCLE.map((m) => [m, from[m]])));
 /** The neck, the head and the tail: whatever carries on from the trunk. */
 const single = (k: Creature, front: boolean): Part | undefined => k.trunk.limbs.find((l) => l.around === 1 && !l.part.hard && (front ? l.from < 0.3 : l.from > 0.7))?.part;

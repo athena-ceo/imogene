@@ -6,7 +6,7 @@ import { ashore, survey } from '../../src/ecosystem/country';
 import { Ecosystem } from '../../src/ecosystem/ecosystem';
 import type { Laws } from '../../src/ecosystem/laws';
 import founders from '../../src/creatures/founders.json';
-import { type Creature, atSea } from '../../src/creatures/genes';
+import { type Creature, livesIn } from '../../src/creatures/genes';
 import { grow } from '../../src/creatures/growth';
 import { traits } from '../../src/ecosystem/near/bodies';
 import { chance } from '../../src/world/land';
@@ -19,7 +19,7 @@ const { land } = isle({ seed: seed * 7919 });
 const country = survey({ height: (x, z) => land.height(x, z), slope: (x, z) => land.slope(x, z), blocked: () => false });
 const c = chance(seed);
 /** Creatures of the menagerie, each in some skin. */
-const bodies = founders.filter((f) => !atSea(f.creature as Pick<Creature, 'afloat' | 'bed'>)).map((f) => grow(f.creature as unknown as Creature));
+const bodies = founders.filter((f) => livesIn(f.creature as unknown as Creature) === 'land').map((f) => grow(f.creature as unknown as Creature));
 const some = (hunts: boolean): number[] => traits(bodies.splice(Math.floor(c() * bodies.length), 1)[0]!, { coat: 0.12 + 0.76 * c(), coarse: c(), strong: c() }, hunts);
 const { x, z } = land.plan.sites.landing;
 const landings = Array.from({ length: lines }, (_, line) => {

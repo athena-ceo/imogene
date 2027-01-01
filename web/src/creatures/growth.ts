@@ -16,7 +16,7 @@ export type Body = {
   points: Float64Array;
   rings: { w: number; h: number; before: number; on: number; limb: number; knob: number }[];
   /** Two points, the length between them at rest, how soft it is, and what the rhythm does to it. */
-  springs: { a: Int32Array; b: Int32Array; rest: Float64Array; soft: Float64Array; beat: Float64Array };
+  springs: { a: Int32Array; b: Int32Array; rest: Float64Array; soft: Float64Array; beat: Float64Array; shut: Float64Array; wing: Uint8Array };
   eyes: Eye[];
   /** The last ring of each leg. */
   feet: number[];
@@ -29,8 +29,15 @@ export type Body = {
   balance: number;
   afloat: boolean;
   bed?: boolean;
+  /** Where its points are as it stands on the ground, if it flies: wings folded, and legs down. */
+  perched?: Float64Array;
+  /** What it flies with, if it does: each ring that has a surface for the air, and how much of it. */
+  wings: { ring: number; area: number }[];
+  flap: number; // how often its wings beat in a second
+  trim: number;
   /** Whether it swims upwards, as a bell does, and sinks between its beats. */
   rises: boolean;
+  sacs: boolean; // whether what is thick in it is full of air
   /** Whether it swims by the water that it squeezes out of its body. */
   jets: boolean;
   /** Its arms, if they are many around a mouth: for each spring of theirs, which one it is in, how far along, how it bends
@@ -46,6 +53,18 @@ const unit = (a: V): V => mix(a, 1 / Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] 
 const pitch = ({ r, u, f }: Frame, a: number): Frame => ({ r, u: mix(u, cos(a), f, -sin(a)), f: mix(f, cos(a), u, sin(a)) });
 const yaw = ({ r, u, f }: Frame, a: number): Frame => ({ u, r: mix(r, cos(a), f, -sin(a)), f: mix(f, cos(a), r, sin(a)) });
 
+/** Turned about its own length, its right side up. */
+const roll = ({ r, u, f }: Frame, a: number): Frame => ({ f, r: mix(r, cos(a), u, sin(a)), u: mix(u, cos(a), r, -sin(a)) });
+const SAILS = 0.45; // what is no thicker than this, against its width, holds the air
+const FINE = 7; // the fewest rings in a long wing, or its end is a corner
+const MIDDLE = 0.01; // a limb that grows no further than this from the middle has no other side
+const SHOULDER = 0.7; // how much of its beat a wing has from there, the rest from bending
+const DRAWN = 0.6; // radians at each of two joints, by which legs are drawn up in flight
+/** The end of a wing is round: from here on it narrows as an ellipse does. */
+const ROUNDS = 0.6;
+const rounded = (s: number): number => (s <= ROUNDS ? 1 : Math.sqrt(Math.max(0.05, 1 - ((s - ROUNDS) / (1 - ROUNDS)) ** 2 * 0.95)));
+const broad = (p: Part): boolean => p.radius > 0.28 * p.length;
+
 const downy = (p: Part, scale: number): boolean => !p.eye && !p.limbs.length && p.radius * scale < HAIR.thick && p.length * scale < HAIR.long;
 
 /** Between two points of a list of them. */
@@ -59,7 +78,7 @@ const BONES = 0.9; // how much less of it, in one with a spine
 const SLENDER = 18; // how many times as long as it is thick a body is that needs more rings to wind along
 const slender = (p: Part): boolean => p.length > SLENDER * p.radius;
 const TIP = 0.03;
-const STOUT = { water: 0.3, land: 0.45 }; // legs have to carry what fins do not
+const STOUT = { water: 0.3, land: 0.45, air: 0.6 }; // legs have to carry what fins do not
 /** Where the joints of a part are along it: a foot is shorter than a shin. */
 const JOINTS = [[], [0.5], [0.42, 0.76], [0.32, 0.62, 0.84]] as const;
 const REACHES = 0.35; // a leg comes down at least this near to the ground, of the way from its root
@@ -83,21 +102,36 @@ const thick = (p: Part, s: number, trunk: boolean, outline: Thought | undefined)
  * does not goes where the ring it grows from goes. A thread is given the weight of a limb, or it would quiver, so a coat
  * would be too heavy to walk in. */
 export function grow(k: Creature): Body {
+  if (!k.air) return land(k);
+  // one that flies has two ways to hold itself: wings open and legs drawn up, or the other way round
+  const shut = build(k, undefined, true);
+  const legs = standing(shut);
+  const open = build(k, legs);
+  const down = build(k, legs, true);
+  return { ...open, perched: down.points, springs: { ...open.springs, shut: down.springs.rest } };
+}
+
+function land(k: Creature): Body {
   const soft = build(k);
-  if (k.afloat) return soft;
-  const { rings, points } = soft;
+  return k.afloat ? soft : build(k, standing(soft));
+}
+
+/** Which limbs come down to the ground. */
+function standing(soft: Body): Set<number> {
+  const { rings, points, wings } = soft;
+  const sails = new Set(wings.map(({ ring }) => rings[ring]!.limb));
   const low = (ring: number): number => Math.min(...[1, 4, 7, 10].map((i) => points[ring * 12 + i]!));
-  const floor = rings.reduce((least, _, i) => Math.min(least, low(i)), Infinity);
+  const floor = rings.reduce((least, { limb }, i) => (sails.has(limb) ? least : Math.min(least, low(i))), Infinity);
   const legs = new Set<number>();
   rings.forEach(({ limb }, tip) => {
-    if (!limb || rings[tip + 1]?.limb === limb) return;
+    if (!limb || sails.has(limb) || rings[tip + 1]?.limb === limb) return;
     const root = rings.findIndex((o) => o.limb === limb);
     if (low(tip) - floor < REACHES * (low(root) - floor)) legs.add(limb);
   });
-  return build(k, legs);
+  return legs;
 }
 
-function build(k: Creature, known?: ReadonlySet<number>): Body {
+function build(k: Creature, known?: ReadonlySet<number>, perched = false): Body {
   const legs = known ?? new Set<number>();
   const SKIN = FLESH * (1 - BONES * k.balance);
   const at: V[] = [];
@@ -112,10 +146,14 @@ function build(k: Creature, known?: ReadonlySet<number>): Body {
   let carried = false;
   const jets = k.plan === 'tentacled' && k.afloat;
   const arms: Body['arms'] = [];
+  const wings: Body['wings'] = [];
+  const wing: number[] = [];
+  let flaps = 0; // whether what is made now is moved by the beat of the wings
   const join = (i: number, j: number, give: number, wave: { much: number; when: number }[] = []): void => {
     if (carried) return;
     a.push(i);
     b.push(j);
+    wing.push(flaps);
     soft.push(give);
     let [c1, s1, c2, s2] = [0, 0, 0, 0];
     const whole = wave.reduce((n, w) => n + Math.abs(w.much), 0);
@@ -129,13 +167,24 @@ function build(k: Creature, known?: ReadonlySet<number>): Body {
     beat.push(c1, s1, c2, s2);
   };
 
+  const rises = k.plan === 'bell';
+  /** How a wing or a leg is turned at each of its first two joints, when it is drawn in. */
+  const held = (f: Frame, side: number, folds: boolean, leg: boolean, p: Part): Frame => {
+    if (leg && !perched) return yaw(f, -DRAWN * side);
+    if (!folds || p.length < 0.5) return f;
+    if (k.plan === 'jointed') return broad(p) ? pitch(f, 0.55) : yaw(f, -0.5 * side);
+    return yaw(roll(f, -0.2 * side), -0.72 * side);
+  };
   const raise = (p: Part, start: V, frame: Frame, scale: number, late: number, hold: number[], side: number, limb: number, splay = -1): void => {
     const trunk = limb === 0;
     const long = p.length * scale;
     const leg = legs.has(limb) && !p.hard;
-    const give = leg ? BONE : SKIN;
+    const sail = !!k.air && !trunk && !leg && !p.hard && p.flat < SAILS;
+    const folds = sail && perched && !rises && Math.abs(start[0]) > MIDDLE; // a tail stays as it is
+    flaps = !k.air || leg ? 0 : sail ? 1 : 2;
+    const give = leg || sail ? BONE : SKIN;
     const wound = Math.min(1, Math.abs(p.curl) / 9); // what winds needs more rings to stay round
-    const n = Math.max(p.joints ? 5 + p.joints : 3, Math.min((trunk ? (slender(p) ? 20 : 12) : p.hard ? 4 : 7) + Math.round(wound * (p.hard ? 12 : 9)), Math.round(long / Math.max(0.12, p.radius * scale * 1.3 * (1 - 0.6 * wound))) + 1));
+    const n = Math.max(p.joints ? 5 + p.joints : sail && !broad(p) ? FINE : 3, Math.min((trunk ? (slender(p) ? 20 : 12) : p.hard ? 4 : 7) + Math.round(wound * (p.hard ? 12 : 9)), Math.round(long / Math.max(0.12, p.radius * scale * 1.3 * (1 - 0.6 * wound))) + 1));
     const first = rings.length;
     let [place, f] = [start, frame];
     const thin = Array.from({ length: n - 1 }, (_, i) => 1 / Math.max(TIP, 1 + (p.taper - 1) * ((i + 1) / (n - 1))));
@@ -150,24 +199,37 @@ function build(k: Creature, known?: ReadonlySet<number>): Body {
       const fold = Math.min(Math.abs(p.lift), Math.abs(knee) + PAST) * Math.sign(knee);
       return [{ much: ((-fold * side * across * wide) / step) * straight, when: swing + p.apart }];
     };
+    /** What moves a wing: the shoulder, which beats; its length, which bends a little after it; and what turns it about that length. */
+    const flap = (i: number, x: number, y: number, across: number, up: number, straight: number, wide: number, tall: number, step: number, n: number): { much: number; when: number }[] => {
+      const s = (i - 1) / (n - 1);
+      const when = p.turn + late - s * p.waves * 6.2832;
+      const turns = (CORNERS[x]![0] * CORNERS[y]![1] - CORNERS[x]![1] * CORNERS[y]![0]) * ((wide * tall * (p.twist ?? 0)) / (n - 1) / (step * step + wide * wide + tall * tall));
+      return [
+        { much: ((-p.lift * up * tall) / step) * straight * (i === 1 ? SHOULDER : (1 - SHOULDER) / (n - 2)), when },
+        { much: ((p.sway * side * across * wide) / step) * straight * (i === 1 ? 0.3 : 0), when: when + p.apart },
+        { much: -turns * side, when: when + p.apart },
+      ];
+    };
     for (let i = 0; i < n; i++) {
       const s = i / (n - 1);
       if (i) {
-        const step = long / (n - 1);
+        const step = (long / (n - 1)) * (folds ? 0.62 : 1);
+        if (k.air && i < 3) f = held(f, side, folds, leg, p);
         f = yaw(f, (knees.get(i - 1) ?? 0) * side);
         f = yaw(pitch(f, (p.curl * thin[i - 1]!) / bends), (p.veer * side) / (n - 1));
         place = add(place, f.f, step);
       }
-      const w = thick(p, s, trunk, k.outline) * scale;
+      const w = thick(p, s, trunk, k.outline) * scale * (sail ? rounded(s) : 1) * (folds && !broad(p) && i ? 0.6 : 1);
       const h = Math.max(TIP, w * p.flat);
       const ring = rings.length;
       rings.push({ w, h, before: i ? ring - 1 : -1, on: i ? -1 : (hold[0] ?? -1), limb, knob: !leg || !knees.size || !i ? 1 : knees.has(i) || i === n - 1 ? KNOB : SHIN });
       // the frame inside a thread is wider than the thread: one too slender for its length quivers by itself
-      const stout = ((k.afloat ? STOUT.water : STOUT.land) * long) / (n - 1);
+      const stout = ((k.afloat ? STOUT.water : sail ? STOUT.air : STOUT.land) * long) / (n - 1);
       const [wide, tall] = [Math.max(w, stout), Math.max(h, stout)];
       for (const [x, y] of CORNERS) at.push(add(add(place, f.r, x * wide), f.u, y * tall));
       const when = p.turn + late - s * p.waves * 6.2832;
-      const narrow = p.hard || leg ? [] : [{ much: p.squeeze - p.reach * 0.5, when }];
+      if (sail && i) wings.push({ ring, area: (2 * w * long) / (n - 1) });
+      const narrow = p.hard || leg || sail ? [] : [{ much: p.squeeze - p.reach * 0.5, when }];
       const c = ring * 4;
       for (let x = 0; x < 4; x++) for (let y = x + 1; y < 4; y++) join(c + x, c + y, give, narrow);
       if (i)
@@ -184,7 +246,7 @@ function build(k: Creature, known?: ReadonlySet<number>): Body {
               // its muscles are for feeling about: what drives it is its jet
               arms.push({ spring: a.length, arm: limb, along: i / (n - 1), out: out * p.lift, side: across1 * p.sway, trail: Math.max(-HARDEST, Math.min(HARDEST, -out * inwards)) });
             }
-            join(c - 4 + x, c + y, p.hard ? SKIN * 2 : give, p.hard || splay >= 0 ? [] : leg ? hinge(i, across, up, straight, wide, tall, long / (n - 1)) : [
+            join(c - 4 + x, c + y, p.hard ? SKIN * 2 : give, p.hard || splay >= 0 ? [] : sail ? flap(i, x, y, across, up, straight, wide, tall, long / (n - 1), n) : leg ? hinge(i, across, up, straight, wide, tall, long / (n - 1)) : [
               { much: ((p.sway * side * across * wide) / long) * straight, when },
               { much: ((-p.lift * up * tall) / long) * straight, when: when + p.apart },
               { much: p.reach * straight, when },
@@ -194,7 +256,7 @@ function build(k: Creature, known?: ReadonlySet<number>): Body {
     // the root of a limb is held by the flesh around it
     hold.forEach((h, k) => {
       for (let x = 0; x < 4; x++) for (let y = 0; y < 4; y++) if (k === 0 || x === y) join(h * 4 + y, first * 4 + x, SKIN);
-      if (k === 0 && !(leg && knees.size)) for (let x = 0; x < 4; x++) join(h * 4 + x, (first + 1) * 4 + x, SKIN * 3);
+      if (k === 0 && !(leg && knees.size) && !sail) for (let x = 0; x < 4; x++) join(h * 4 + x, (first + 1) * 4 + x, SKIN * 3);
     });
     if (p.eye) eyes.push({ ring: rings.length - 1, on: hold[0] ?? 0, size: rings.at(-1)!.w });
 
@@ -241,8 +303,8 @@ function build(k: Creature, known?: ReadonlySet<number>): Body {
   let size = 0;
   for (let i = 0; i < points.length; i += 3) size = Math.max(size, 2 * Math.sqrt((points[i]! - middle[0]!) ** 2 + (points[i + 1]! - middle[1]!) ** 2 + (points[i + 2]! - middle[2]!) ** 2));
   return {
-    points, rings, eyes, size, scales: !k.afloat && !legs.size && slender(k.trunk), feet: rings.flatMap(({ limb }, i) => (legs.has(limb) && rings[i + 1]?.limb !== limb ? [i] : [])), pace: k.pace, balance: k.balance, afloat: k.afloat, bed: k.bed, rises: k.afloat && k.poise > 1.2, jets, arms, under: k.plan === 'bell' || (k.plan === 'star' && !k.afloat),
+    points, rings, eyes, size, scales: !k.afloat && !legs.size && slender(k.trunk), feet: rings.flatMap(({ limb }, i) => (legs.has(limb) && rings[i + 1]?.limb !== limb ? [i] : [])), pace: k.pace, balance: k.balance, afloat: k.afloat, bed: k.bed, wings, flap: k.air?.beat ?? 0, trim: k.air?.trim ?? 0, sacs: !!k.air && k.plan === 'jointed', rises: k.air ? k.plan === 'bell' : k.afloat && k.poise > 1.2, jets, arms, under: k.plan === 'bell' || (k.plan === 'star' && !k.afloat),
     trunk: rings.filter((r) => r.limb === 0).length, living,
-    springs: { a: Int32Array.from(a), b: Int32Array.from(b), rest, soft: Float64Array.from(soft), beat: Float64Array.from(beat) },
+    springs: { a: Int32Array.from(a), b: Int32Array.from(b), rest, soft: Float64Array.from(soft), beat: Float64Array.from(beat), shut: rest, wing: Uint8Array.from(wing) },
   };
 }

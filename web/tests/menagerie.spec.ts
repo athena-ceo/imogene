@@ -415,6 +415,29 @@ test('creatures of the sea have their own place, where they are bred, and stay o
   await expect(creatures(page)).toHaveCount(6, { timeout: 60_000 });
 });
 
+test('creatures of the air have their own place, where they are bred, and stay out of the island', async ({ page }) => {
+  await keeper(page);
+  await open(page);
+  await page.getByRole('group', { name: 'Where they live' }).getByRole('button', { name: 'In the air' }).click();
+  await expect(creatures(page)).toHaveCount(8);
+  await expect(page.locator('.sea canvas')).toBeVisible();
+  await noSideways(page);
+  await choose(page, 'Bumble');
+  await act(page, 'Place', 'On the island');
+  await expect(menu(page).getByText('It lives in the air.')).toBeVisible();
+  await act(page, 'Breed', 'Cross with another…');
+  await expect(menu(page).getByRole('button', { name: 'Needle' })).toBeVisible();
+  await expect(menu(page).getByRole('button', { name: 'Hundred' })).toHaveCount(0);
+  await expect(menu(page).getByRole('button', { name: 'Octave' })).toHaveCount(0);
+  // its address leads to where it lives
+  await page.reload();
+  await called(page, 'Bumble');
+  await expect(creatures(page).filter({ hasText: 'Needle' })).toHaveCount(1);
+  await act(page, 'Breed', 'See its young');
+  await expect(page.getByRole('heading', { name: 'Young of Bumble' })).toBeVisible();
+  await expect(creatures(page)).toHaveCount(6, { timeout: 60_000 });
+});
+
 test('what stays on the seabed is bred one choice at a time, and can go back', async ({ page }) => {
   await keeper(page);
   await open(page);

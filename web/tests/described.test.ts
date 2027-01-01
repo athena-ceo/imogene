@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import founders from '../src/creatures/founders.json';
-import { type Creature, atSea, count, genesOf } from '../src/creatures/genes';
+import { type Creature, livesIn, count, genesOf } from '../src/creatures/genes';
 import { serve } from '../src/creatures/nursery';
 import { read, short } from '../src/creatures/spoken';
 import { LANGUAGE } from '../tools/creatures/language';
@@ -18,7 +18,7 @@ test('the server tells Claude what the genes are now: run node tools/creatures/t
 
 test('a creature as Claude is shown it is read back as it was', () => {
   for (const { creature } of founders as unknown as { creature: Creature }[]) {
-    if (atSea(creature)) continue;
+    if (livesIn(creature) !== 'land') continue;
     expect(read(short(genesOf(creature)), creature.skin)).toEqual(creature);
   }
 });

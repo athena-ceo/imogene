@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
-// Portraits of creatures, taken on the beach where they live, one after the other.
+// Portraits of creatures, taken where they live, one after the other.
 import * as THREE from 'three';
-import { Animal } from './animal';
+import { alive } from './flyer';
 import type { Living } from './menagerie';
 import { thin } from '../world/looks';
 import { Setting, type Somewhere } from './setting';
@@ -12,9 +12,9 @@ const DOTS = 400;
 /** The island itself, seen from the air: its key, how far from, and its dots. */
 export const LAND = 'land';
 const [HIGH, WIDE] = [250, 1200];
-const SETTLING = 2; // seconds on its feet before it is taken
 const TIGHT = 0.86; // of the distance from which all of it would fit in a circle
 const BESIDE = 0.75; // radians between where it goes and where it is seen from
+const ABOVE = { ground: 0.42, air: 0.85 }; // how far it is looked down at: a wing is best seen from above
 const ANGLE = 36;
 
 /** Taken in a place that is already there, which is `DOTS` across for as long as it takes. */
@@ -22,13 +22,12 @@ export function portrait(setting: Setting, { born, skin }: Sitter): Promise<stri
   const { place, skins, renderer } = setting;
   setting.resize(DOTS, DOTS, 1);
   const camera = setting.eye(ANGLE);
-  const a = new Animal(born.creature, born.flesh, born.way, skins, skin.id, place, [], [], place.home.toArray(), 0, 1);
+  const a = alive(born.creature, born.flesh, born.way, skins, skin.id, place, [], [], place.home.toArray(), 0, 1);
   place.scene.add(a.group);
-  a.life.drive = 0; // one with many arms opens them for it
-  for (let t = 0; t < SETTLING; t += 0.05) a.moment(0.05);
+  a.settle();
   const from = a.going.clone().setY(0).normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), BESIDE);
   const { center, radius } = new THREE.Box3().setFromArray([...a.life.at]).getBoundingSphere(new THREE.Sphere());
-  camera.position.copy(center).addScaledVector(from.setY(0.42).normalize(), (radius * TIGHT) / Math.sin((ANGLE * Math.PI) / 360));
+  camera.position.copy(center).addScaledVector(from.setY(a.body.wings.length ? ABOVE.air : ABOVE.ground).normalize(), (radius * TIGHT) / Math.sin((ANGLE * Math.PI) / 360));
   camera.lookAt(center);
   place.moment(0, a.at);
   setting.draw(camera);

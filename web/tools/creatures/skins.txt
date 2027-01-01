@@ -24,3 +24,4 @@ Lamplight | (image (form (tone (reef (cells 2.44 252) 5 5.343 776))) (light (cel
 Red maze | (image (form (tone (diffusion (noise 2.166 289) 0.22 7.466 938))) (light (relief form 0.16 4.851)) (colour (palette form brown rosybrown cyan)))
 Meadow stripes | (image (form (tone (stripes (mul (cells 6.728 933) (noise 0.81 117)) 2.026 5.401 219))) (light 0.8) (colour (dissolve (palette form rebeccapurple mediumpurple cornflowerblue) lightgreen inner)))
 Violet marble | (image (form (at (power (add (mul (noise 4.45 257) (ridged 0.99 83)) 0.478224) 2.156) (warp here (noise 0.637 483) (at (noise 0.882 255) (at here here))))) (light (relief form 0.165 0.021)) (colour (palette form midnightblue rebeccapurple lightsteelblue)))
+Bumblebee | (image (form radius) (light 0.8) (colour (if (> radius 0.8) aliceblue (if (> (bands radius 2.7) 0.5) gold (palette radius black black saddlebrown)))))

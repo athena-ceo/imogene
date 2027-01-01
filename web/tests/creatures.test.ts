@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest';
 import { chance, sin } from '../src/creatures/exact';
 import { flesh, Pose } from '../src/creatures/flesh';
 import born from '../src/creatures/founders.json';
-import { atSea, count, type Creature, mate, mutate, random, unlike, written, type Genes, genesOf, same } from '../src/creatures/genes';
+import { livesIn, count, type Creature, mate, mutate, random, unlike, written, type Genes, genesOf, same } from '../src/creatures/genes';
 import { type Body, grow } from '../src/creatures/growth';
 import { Life, outside } from '../src/creatures/life';
 import { conceive, serve } from '../src/creatures/nursery';
@@ -12,7 +12,7 @@ import { read } from '../src/creatures/spoken';
 import type { Obstacle } from '../src/world/land';
 import { type Mover, steer, tempo } from '../src/creatures/steer';
 import { ALL_FIRST, FIRST_ONES } from '../src/creatures/tally';
-import { ahead, gaze, trial } from '../src/creatures/trial';
+import { ability, ahead, gaze, trial } from '../src/creatures/trial';
 
 const founders = born as unknown as { name: string; creature: Creature }[];
 const called = (name: string): Creature => founders.find((f) => f.name === name)!.creature;
@@ -20,7 +20,7 @@ const many = (n: number, seed = 3): Creature[] => {
   const c = chance(seed);
   return Array.from({ length: n }, () => random(c, 20));
 };
-const land = founders.filter(({ creature }) => !atSea(creature));
+const land = founders.filter(({ creature }) => livesIn(creature) === 'land');
 const asleep = (b: Body): Body => ({ ...b, springs: { ...b.springs, beat: new Float64Array(b.springs.beat.length) } });
 
 test('the home page and the guide say how many there are at first', () => {
@@ -93,16 +93,17 @@ describe('life', () => {
   test.each(founders)('$name stays where it is when its muscles sleep', ({ creature }) => {
     const body = { ...asleep(grow(creature)), rises: false, arms: [] }; // a jellyfish would sink, and arms are drawn together
     const life = new Life(body, [0, body.afloat ? 40 : 0, 0]);
-    for (let i = 0; i < 120; i++) life.step();
+    life.tread = 0; // one that flies stands on its legs
+    for (let i = 0; i < (livesIn(creature) === 'air' ? 600 : 120); i++) life.step();
     const from = [...life.centre()];
     for (let i = 0; i < 400; i++) life.step();
     expect(Math.hypot(...[...life.centre()].map((v, i) => v - from[i]!))).toBeLessThan(0.02 * body.size);
   });
 
   test.each(founders)('$name can move', ({ creature }) => {
-    const { able, fault } = trial(creature);
+    const { able, fault } = ability(creature);
     expect(fault).toBeUndefined();
-    expect(able).toBeGreaterThan(atSea(creature) ? 0.12 : 0.25); // a feather star is in no hurry
+    expect(able).toBeGreaterThan(livesIn(creature) === 'land' ? 0.25 : 0.12); // a feather star is in no hurry
   });
 
   test('what does not move, or falls apart, is not able', () => {

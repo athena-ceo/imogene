@@ -25,6 +25,7 @@ const RESTS = 0.4; // of its rhythm, when it lets itself sink
 const SLOWLY = 0.02; // of the way it wants to lean, in a step
 const PATIENCE = 2; // seconds in which one who walks should have got somewhere
 const MENDING = 0.6; // seconds
+const SETTLING = 2; // seconds before its picture is taken
 const BREATH = 0.07; // of the movement it walks with, when it sits for its portrait
 const LIFT = 7; // metres a second, a second
 const ROLLS = 0.75; // radians an eye may turn away from where it is set
@@ -95,18 +96,18 @@ export class Animal {
   private lids: THREE.Mesh[] = [];
   aim = new THREE.Vector3();
   readonly going = new THREE.Vector3();
-  private last = new THREE.Vector3();
+  protected last = new THREE.Vector3();
   private rethink = 0;
   private pause = 0;
   private floating: number[] | null = null; // where one who swims sits
   private called = false;
   private since = { at: new THREE.Vector3(), left: PATIENCE * 2, mending: 0 };
-  private random: () => number;
+  protected random: () => number;
   /** How far from its home it may wander, and how high if it swims. */
   range: { far: number; low: number; high: number };
   home = new THREE.Vector3();
 
-  constructor(readonly creature: Creature, private made: Flesh, private way: Level, private skins: Skins<string>, public wearing: string, private place: Place, private everyone: readonly Animal[], private herd: readonly Animal[], spot: Point, facing: number, seed: number) {
+  constructor(readonly creature: Creature, private made: Flesh, private way: Level, private skins: Skins<string>, public wearing: string, protected place: Place, protected everyone: readonly Animal[], private herd: readonly Animal[], spot: Point, facing: number, seed: number) {
     this.random = chance(seed);
     this.body = grow(creature);
     const level = depth(this.body);
@@ -230,12 +231,22 @@ normal=normalize(abs(d)*normal-sign(d)*bumps*(dFdx(h)*r1+dFdy(h)*r2));}`,
   moment(dt: number): void {
     this.spare = Math.min(this.spare + dt, 0.1);
     while (this.spare >= STEP) {
-      this.life.step();
+      this.live();
       this.spare -= STEP;
       this.wander();
     }
     this.call();
     this.show();
+  }
+
+  protected live(): void {
+    this.life.step();
+  }
+
+  /** For a picture: on its feet, or with its many arms open. */
+  settle(): void {
+    this.life.drive = 0;
+    for (let t = 0; t < SETTLING; t += 0.05) this.moment(0.05);
   }
 
   /** Stand still for so many seconds, breathing, its head high. One who swims stays where it floats, its arms open. */
@@ -246,6 +257,7 @@ normal=normalize(abs(d)*normal-sign(d)*bumps*(dFdx(h)*r1+dFdy(h)*r2));}`,
       const { rings, neck } = head(this.body);
       this.floating = this.body.afloat ? [...this.life.centre()] : null;
       if (this.body.jets) this.life.drive = 0;
+      if (this.body.perched) this.life.tread = 0.4; // its legs hold it, and it still breathes
       this.lifted = this.floating ? [] : [...rings, ...neck.slice(0, Math.ceil(neck.length / 2))];
     }
     this.life.tempo = 0.5;
@@ -285,7 +297,7 @@ normal=normalize(abs(d)*normal-sign(d)*bumps*(dFdx(h)*r1+dFdy(h)*r2));}`,
 
   /** It moves by its own muscles. Only which way it faces is helped along, so that it goes somewhere
    * and stays on its feet. */
-  private wander(): void {
+  protected wander(): void {
     const now = new THREE.Vector3().fromArray(this.life.centre());
     this.head(now.clone().sub(this.last).divideScalar(STEP));
     this.last.copy(now);

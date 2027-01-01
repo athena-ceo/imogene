@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { Garden } from '../rooted/garden';
 import type { Spot } from '../world/land';
-import { Animal } from './animal';
+import type { Animal } from './animal';
+import { alive } from './flyer';
 import type { Born } from './nursery';
 import { type Place, Setting, type Somewhere } from './setting';
 import type { Named } from './wardrobe';
@@ -16,6 +17,7 @@ export type Shown = { key: string; born: Living; skin: Named; many: number; /** 
 export type Still = { at: THREE.Vector3; near: number };
 /** One of what stays in one place: its kind, or which of the young it is. */
 export type Touched = ReturnType<Garden['under']>;
+const LEVEL = 1.8; // metres
 const WHOLE = 14; // from how far they are all seen
 const HANDHELD = 600; // the narrow side of a screen held in the hand
 const TAP = 6; // dots a finger may move and still be a tap
@@ -34,7 +36,7 @@ export class Menagerie {
   private shift = 0;
   time = 0;
   private ratio = Math.min(devicePixelRatio, 2);
-  private aim = new THREE.Vector3(0, 1.8, 0);
+  private aim = new THREE.Vector3();
   private near = 15;
   private reaching = false;
   private slow = 0;
@@ -54,7 +56,7 @@ export class Menagerie {
     const { place } = setting;
     this.place = place;
     this.camera = setting.eye(48);
-    this.aim.add(place.home);
+    this.aim.copy(this.middle);
     const canvas = setting.renderer.domElement;
     stage.append(canvas);
     this.controls = new OrbitControls(this.camera, canvas);
@@ -95,7 +97,7 @@ export class Menagerie {
     const { place } = this;
     this.setting.know(skin);
     const [x, z] = [place.home.x + spot.x, place.home.z + spot.z];
-    const a = new Animal(creature, flesh, way, this.setting.skins, skin.id, place, this.animals, herd, [x, place.ground(x, z), z], seed * 2.4, seed);
+    const a = alive(creature, flesh, way, this.setting.skins, skin.id, place, this.animals, herd, [x, place.ground(x, z), z], seed * 2.4, seed);
     Object.assign(a.range, range);
     a.home.set(home.x, 0, home.z).add(place.home);
     herd.push(a);
@@ -147,6 +149,11 @@ export class Menagerie {
       }
       this.kinds.set(shown.key, { shown, animals });
     });
+  }
+
+  /** What one looks at when nobody is followed. */
+  private get middle(): THREE.Vector3 {
+    return this.place.home.clone().setY(this.place.home.y + (this.place.level ?? LEVEL));
   }
 
   private get whole(): number {
@@ -214,7 +221,7 @@ export class Menagerie {
     const { camera, controls } = this;
     const at = (this.followed ?? this.still)?.at;
     if (at) this.aim.copy(at);
-    else this.aim.set(0, 1.8, 0).add(this.place.home);
+    else this.aim.copy(this.middle);
     const step = this.aim.clone().sub(controls.target).multiplyScalar(1 - Math.exp(-dt * 3));
     controls.target.add(step);
     camera.position.add(step);

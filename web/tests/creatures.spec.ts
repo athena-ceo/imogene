@@ -190,3 +190,30 @@ test('the garden of the meadow grows, is touched, and a cross stands between its
   expect(seen.feet).toEqual([...seen.feet].sort((a, b) => a - b));
   for (const x of seen.feet) expect(Math.abs(x)).toBeLessThan(1);
 });
+
+test('one that flies is followed into the air, over the beach', async ({ page }) => {
+  test.setTimeout(180_000);
+  const seen = await page.evaluate(async () => {
+    const from = (name: string) => import(/* @vite-ignore */ `/src/${name}`);
+    const [{ Menagerie }, { sky }, { serve }, { SKINS }, { wild }, founders] = await Promise.all(['creatures/menagerie.ts', 'creatures/shore.ts', 'creatures/nursery.ts', 'creatures/wardrobe.ts', 'world/isle.ts', 'creatures/founders.json'].map(from));
+    window.world.close();
+    const land = { seed: 3 };
+    const worn = Object.fromEntries(Object.entries(wild(land)).map(([place, image]) => [place, { worn: image }]));
+    const world = (window.world = (await Menagerie.open(document.body, sky({ land, worn }), [], () => undefined)) as typeof window.world);
+    const { creature } = founders.default.find((f: { name: string }) => f.name === 'Needle');
+    await world.show([{ key: 'Needle', born: serve({ kind: 'flesh', creature }), skin: SKINS[creature.skin], many: 1 }], false);
+    world.look('Needle');
+    const [a] = world.animals as [(typeof world.animals)[number]];
+    const over = (): number => a.at.y - world.place.ground(a.at.x, a.at.z);
+    let high = 0;
+    for (let t = 0; t < 15; t += 0.05) {
+      world.moment(0.05, false);
+      high = Math.max(high, over());
+    }
+    for (let i = 0; i < 40; i++) world.moment(0.05);
+    return { high, where: world.whereabouts(), size: [innerWidth, innerHeight] };
+  });
+  expect(seen.high).toBeGreaterThan(2);
+  expect(seen.where!.x / seen.size[0]!).toBeGreaterThan(0.2);
+  expect(seen.where!.x / seen.size[0]!).toBeLessThan(0.8);
+});

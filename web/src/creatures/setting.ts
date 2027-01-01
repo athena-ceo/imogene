@@ -18,6 +18,8 @@ export type Place = {
   far: number;
   /** How much more room its creatures take than on the beach. */
   room: number;
+  /** How high above its middle one looks, when not at those who walk. */
+  level?: number;
   obstacles: Obstacle[];
   ground: Ground;
   dry: (x: number, z: number) => boolean;

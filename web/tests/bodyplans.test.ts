@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'vitest';
 import { chance } from '../src/creatures/exact';
 import born from '../src/creatures/founders.json';
-import { atSea, count, type Creature, type Genes, genesOf, make, mate, mutate, planned, written } from '../src/creatures/genes';
+import { livesIn, count, type Creature, type Genes, genesOf, make, mate, mutate, planned, written } from '../src/creatures/genes';
 import { grow } from '../src/creatures/growth';
 import { LIMBS, parted, PLANS, type Plan, reused, segmented } from '../src/creatures/plan';
 import type { Limb, Part } from '../src/creatures/genes';
@@ -17,8 +17,8 @@ const pairs = (k: Creature): number => k.trunk.limbs.reduce((n, l) => n + (l.aro
 
 describe('the first creatures', () => {
   const THEIRS: Record<Plan, string[]> = {
-    backbone: ['Sail', 'Wader', 'Antler', 'Longneck', 'Stalker', 'Dome', 'Hopper', 'Basker', 'Tusker', 'Strutter', 'Prowler', 'Slither', 'Glint', 'Lance', 'Veil', 'Paddler'],
-    jointed: ['Reverie', 'Quintet', 'Halberd', 'Hundred', 'Strider', 'Pip', 'Sidestep'], tentacled: ['Carrier', 'Jet', 'Octave', 'Nautilus'], bell: ['Bell', 'Lantern'], star: ['Plume', 'Asterisk'], worm: ['Ribbon'],
+    backbone: ['Sail', 'Wader', 'Antler', 'Longneck', 'Stalker', 'Dome', 'Hopper', 'Basker', 'Tusker', 'Strutter', 'Prowler', 'Slither', 'Glint', 'Lance', 'Veil', 'Paddler', 'Breeze', 'Pennant', 'Dusk', 'Biplane'],
+    jointed: ['Reverie', 'Quintet', 'Halberd', 'Hundred', 'Strider', 'Pip', 'Sidestep', 'Needle', 'Flutter', 'Bumble'], tentacled: ['Carrier', 'Jet', 'Octave', 'Nautilus'], bell: ['Bell', 'Lantern', 'Parasol'], star: ['Plume', 'Asterisk'], worm: ['Ribbon'],
   };
   test('each has its plan', () => {
     for (const plan of PLANS) expect(founders.filter((f) => f.creature.plan === plan).map((f) => f.name)).toEqual(THEIRS[plan]);
@@ -29,7 +29,7 @@ describe('the first creatures', () => {
     expect(kinds(called('Strutter').trunk)).toEqual(['neck', 'head', 'eye', 'leg', 'wing', 'tail']);
     expect(kinds(called('Stalker').trunk)).toContain('arm');
   });
-  test.each(founders.filter((f) => !atSea(f.creature)))('$name grows as it did before it had a plan, which is found from its shape alone', ({ creature }) => {
+  test.each(founders.filter((f) => livesIn(f.creature) === 'land'))('$name grows as it did before it had a plan, which is found from its shape alone', ({ creature }) => {
     const old = bare(genesOf(creature));
     expect(planned(old)).toEqual(genesOf(creature));
     expect([...grow({ ...old, skin: 0 }).points]).toEqual([...grow(creature).points]);

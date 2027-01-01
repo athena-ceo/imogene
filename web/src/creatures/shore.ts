@@ -34,7 +34,7 @@ export function haunt(land: Land): Spot {
 export class Shore implements Place {
   readonly island: Island;
   readonly far = 900;
-  readonly room = 1;
+  readonly room: number = 1;
   readonly facing: number;
   readonly home: THREE.Vector3;
 
@@ -63,5 +63,13 @@ export class Shore implements Place {
   }
 }
 
+/** Over the beach, for those who fly: they take more room, and one looks up at them. */
+class Sky extends Shore {
+  override readonly room = 1.2;
+  readonly level = 3.4;
+}
+
+const over = (Here: typeof Shore) => ({ land, worn }: Beach): Somewhere => ({ worn: Object.fromEntries(Object.entries(worn).map(([place, w]) => [place, w.worn])), made: (skins) => new Here(skins, isle(land)) });
 /** The beach of this island. */
-export const shore = ({ land, worn }: Beach): Somewhere => ({ worn: Object.fromEntries(Object.entries(worn).map(([place, w]) => [place, w.worn])), made: (skins) => new Shore(skins, isle(land)) });
+export const shore = over(Shore);
+export const sky = over(Sky);

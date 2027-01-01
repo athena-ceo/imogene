@@ -34,6 +34,7 @@ import reef from './story/reef.webp';
 import reshape from './story/reshape.webp';
 import round from './story/round.webp';
 import rules from './story/rules.webp';
+import air from './story/air.webp';
 import sea from './story/sea.webp';
 import meadow from './story/meadow.webp';
 import seabed from './story/seabed.webp';
@@ -318,6 +319,9 @@ const SITES: Record<string, string> = {
   'Lewis Wolpert': 'https://embryo.asu.edu/pages/french-flag-model',
   'John Gosline': 'https://www.scientificamerican.com/article/jet-propelled-swimming-in-squids/',
   'Germán Sumbre': 'https://cris.huji.ac.il/en/publications/control-of-octopus-arm-extension-by-a-peripheral-motor-program/',
+  'Michael Dickinson': 'https://authors.library.caltech.edu/records/k0ywt-79d59',
+  'Kathleen Earls': 'https://doi.org/10.1242/jeb.203.4.725',
+  'Leif Ristroph': 'https://www.ncbi.nlm.nih.gov/pmc/articles/PMC3899867/',
   'Karl Sims': 'https://www.karlsims.com/',
   'Genetic Images': 'https://www.karlsims.com/genetic-images.html',
   'Evolved Virtual Creatures': 'https://www.karlsims.com/evolved-virtual-creatures.html',
@@ -373,6 +377,11 @@ const SEA: Book[] = [
   ['John Gosline, Edwin DeMont', 'Jet-Propelled Swimming in Squids', 1985, 'https://www.scientificamerican.com/article/jet-propelled-swimming-in-squids/'],
   ['Germán Sumbre, Yoram Gutfreund, Graziano Fiorito, Tamar Flash, Binyamin Hochner', 'Control of Octopus Arm Extension by a Peripheral Motor Program', 2001, 'https://cris.huji.ac.il/en/publications/control-of-octopus-arm-extension-by-a-peripheral-motor-program/'],
   ['Joel Lehman and colleagues', 'The Surprising Creativity of Digital Evolution', 2018, 'https://arxiv.org/abs/1803.03453'],
+];
+const AIR: Book[] = [
+  ['Michael Dickinson, Fritz-Olaf Lehmann, Sanjay Sane', 'Wing Rotation and the Aerodynamic Basis of Insect Flight', 1999, 'https://authors.library.caltech.edu/records/k0ywt-79d59'],
+  ['Kathleen Earls', 'Kinematics and Mechanics of Ground Take-Off in the Starling and the Quail', 2000, 'https://doi.org/10.1242/jeb.203.4.725'],
+  ['Leif Ristroph, Stephen Childress', 'Stable Hovering of a Jellyfish-Like Flying Machine', 2014, 'https://www.ncbi.nlm.nih.gov/pmc/articles/PMC3899867/'],
 ];
 const SEABED: Book[] = [
   ['Adam Runions, Brendan Lane, Przemyslaw Prusinkiewicz', 'Modeling Trees with a Space Colonization Algorithm', 2007, 'http://algorithmicbotany.org/papers/colonization.egwnp2007.html'],
@@ -570,6 +579,16 @@ export function Ideas() {
           <img src={sea} alt={ideas.swimming} loading="lazy" style={{ borderRadius: outline(membrane('sea')) }} />
         </figure>
         <Reading books={SEA} />
+      </section>
+      <section className="nature">
+        <div>
+          <Title of="air" />
+          <Said text={ideas.air.slice(1)} />
+        </div>
+        <figure>
+          <img src={air} alt={ideas.flying} loading="lazy" style={{ borderRadius: outline(membrane('air')) }} />
+        </figure>
+        <Reading books={AIR} />
       </section>
       <section className="nature">
         <div>
