@@ -62,7 +62,7 @@ export function useSeabed(there: boolean, at: { rooted?: string; litter?: number
     });
   const touch = (what: Kind | number): void => {
     if (typeof what === 'string') return go(rooted(what), true);
-    if (!what || busy || litter === null) return; // the parent is the parent already
+    if (!what || busy || growing || litter === null) return; // the parent is the parent already, and while others grow, those that are seen are the last ones
     void work(async () => {
       const line = [...(lines![open!] ?? []), (litter + what - 1) % SEEDS];
       await api.growOn(open!, line);

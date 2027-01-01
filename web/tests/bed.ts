@@ -6,6 +6,8 @@ export class Garden {
   still: Real['still'] = null;
   under = (): null => null;
   async show({ garden, litter }: Bed): Promise<void> {
+    // bodies take time to grow
+    await new Promise((r) => setTimeout(r, 200));
     document.documentElement.dataset.bed = (litter ?? Object.values(garden)).map((k) => k.name).join();
   }
   moment(): void {}

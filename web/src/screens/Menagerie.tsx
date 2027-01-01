@@ -109,6 +109,7 @@ function Beach({ creature, young, wear, ...its }: At) {
     onCover: cover,
   });
   const [growing, setGrowing] = useState(false);
+  const slow = useLasting(growing);
   const seabed = useSeabed(element === 'sea', its, growing, cover);
   const pick = (key: string | null, standing: Touched = null): void => {
     if (standing !== null && !crossing && !young) return seabed.touch(standing);
@@ -164,7 +165,7 @@ function Beach({ creature, young, wear, ...its }: At) {
         {speaking && !open ? (
           <Speak title={say.describe} example={say.forInstance} about={say.sixWritten} sayings={say.sayings} busy={busy} onSay={describe} onShut={() => setSpeaking(false)} />
         ) : (
-          world && !open && !unheard && !seabed.menu && <p role="status">{where === 'seabed' ? (growing ? t.seabed.growing : seabed.breeding ? t.seabed.chooseYoung : t.seabed.choose) : words && !wearing ? <Lessons answer={answer} six={six} never={never} /> : breeding ? say.breeding : wearing ? say.wearing(called(wearing, t)) : young ? `${mixed ? `${say.twoPlans} ` : ''}${say.chooseYoung}` : list.length ? say.choose : say.nobody}</p>
+          world && !open && !unheard && !seabed.menu && <p role="status">{where === 'seabed' ? (slow ? t.seabed.growing : seabed.breeding ? t.seabed.chooseYoung : t.seabed.choose) : words && !wearing ? <Lessons answer={answer} six={six} never={never} /> : breeding ? say.breeding : wearing ? say.wearing(called(wearing, t)) : young ? `${mixed ? `${say.twoPlans} ` : ''}${say.chooseYoung}` : list.length ? say.choose : say.nobody}</p>
         )}
         {menu || seabed.menu}
         {!young && !open && !seabed.open && !speaking && home && (
@@ -279,6 +280,17 @@ function useBodies(there: Kind[], brood: (Kind & { born: Born })[] | null, wardr
   return bodies;
 }
 
+/** Whether something goes on for long enough to be worth a word. */
+function useLasting(on: boolean): boolean {
+  const [lasts, setLasts] = useState(false);
+  useEffect(() => {
+    if (!on) return;
+    const wait = setTimeout(() => setLasts(true), SOON);
+    return () => (clearTimeout(wait), setLasts(false));
+  }, [on]);
+  return lasts;
+}
+
 /** The beach or the seabed on the screen, for as long as the screen is there. The code that draws it is only fetched here. */
 function useStage(beach: Beach | undefined, where: Element, shown: Shown[], young: boolean, followed: string | null, bed: Bed | null, onGrowing: (growing: boolean) => void, onPick: (key: string | null, standing: Touched) => void): [Stage | null, React.RefObject<HTMLDivElement | null>, Refusal | null] {
   const stage = useRef<HTMLDivElement>(null);
@@ -316,14 +328,13 @@ function useStage(beach: Beach | undefined, where: Element, shown: Shown[], youn
     let gone = false;
     const { garden } = world;
     const planted = (garden && bed && garden.show(bed)) || Promise.resolve();
-    const slow = setTimeout(() => onGrowing(true), SOON);
+    onGrowing(true); // at once: what is still there is no longer what one would choose
     void Promise.all([world.show(shown, young), planted]).then(() => {
-      clearTimeout(slow);
       if (gone) return;
       onGrowing(false);
       world.look(followed, garden?.still ?? null);
     });
-    return () => (clearTimeout(slow), void (gone = true));
+    return () => void (gone = true);
   }, [world, shown, young, followed, bed]); // eslint-disable-line
   return [world, stage, unseen];
 }

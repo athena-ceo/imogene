@@ -24,6 +24,7 @@
     shows it beside three young: the one that is touched takes its parent's place. *Family* goes back by one birth, or to the first.
   - What one breeds is kept as the seeds of its births (`/api/seabed`, migration 0030), from which the browser grows it again.
   - The guide has a section on them, with its sources.
+  - No young one can be chosen while the next are growing. For a moment one could, and the touch was lost (found by the tests before the push).
   - The seabed no longer ends in a faint line above the horizon.
 - **Creatures of the sea** (Harley: « good enough, add it », to the third version of the samples). Thirteen first creatures live under the sea, on all six
   body plans: fish in a shoal, a shark, a ray, a long-necked reptile, a crab, a squid, an octopus, a nautilus, two jellyfish, a feather star, a starfish

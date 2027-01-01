@@ -460,3 +460,24 @@ test('what stays on the seabed is bred one choice at a time, and can go back', a
   await expect(menu(page)).toHaveCount(0);
   await expect(seabed.getByRole('button')).toHaveCount(14);
 });
+
+test('no young one can be chosen until those that replace the last ones have grown', async ({ page }) => {
+  await keeper(page);
+  await open(page, '/garden/menagerie?rooted=kelp&litter=5');
+  const second = words(page.getByRole('group', { name: 'What grows on the seabed' }), 'Young 2');
+  await expect(second).toBeEnabled();
+  await page.evaluate(() => {
+    const told: boolean[] = ((window as unknown as { told: boolean[] }).told = []);
+    const look = (): void => {
+      const able = ![...document.querySelectorAll<HTMLButtonElement>('.names button')].find((b) => b.textContent === 'Young 2')!.disabled;
+      if (told.at(-1) !== able) told.push(able);
+    };
+    new MutationObserver(look).observe(document.querySelector('.names')!, { subtree: true, childList: true, attributes: true });
+    look();
+  });
+  await second.click();
+  await expect.poll(async () => (await (await page.request.get('/api/seabed')).json()).kelp).toHaveLength(1);
+  await expect(second).toBeEnabled();
+  // able, then not, then able again: in between, a touch would be lost, or choose one that nobody sees yet
+  await expect.poll(() => page.evaluate(() => (window as unknown as { told: boolean[] }).told)).toEqual([true, false, true]);
+});
