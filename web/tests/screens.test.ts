@@ -151,7 +151,7 @@ test.each(['en', 'fr'] as const)('the guide in %s names buttons as they are writ
   const { guide, ...rest } = LANGUAGES[language];
   const written = JSON.stringify(rest);
   const named = Object.values(guide.steps).flatMap((part) => Object.values(part) as string[][]).flatMap(([, ...texts]) => texts.flatMap((text) => text.split('*').filter((_, i) => i % 2)));
-  expect(named).toHaveLength(62);
+  expect(named).toHaveLength(64);
   for (const name of named) expect(written).toContain(`"${name}"`);
 });
 

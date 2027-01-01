@@ -2,7 +2,7 @@
 // Life on the island, in a real browser with a graphics card.
 import { expect, type Page, test } from '@playwright/test';
 import type { InstancedMesh, PerspectiveCamera, Vector3 } from 'three';
-import { type Creature, atSea } from '../src/creatures/genes';
+import type { Creature } from '../src/creatures/genes';
 import type { Living } from '../src/ecosystem/near/living';
 import type { View } from '../src/ecosystem/near/view';
 import type { Visit } from '../src/ecosystem/near/visit';
@@ -183,6 +183,7 @@ test('no dot of the map gets into a portrait taken while animals live there', as
     const { nursery } = await from<typeof import('../src/creatures/home')>('/src/creatures/home.ts');
     const { SKINS } = await from<typeof import('../src/creatures/wardrobe')>('/src/creatures/wardrobe.ts');
     const { default: founders } = await from<{ default: { creature: Creature }[] }>('/src/creatures/founders.json');
+    const { atSea } = await from<typeof import('../src/creatures/genes')>('/src/creatures/genes.ts'); // what runs in the page is loaded there
     const { creature } = founders.find((f) => !atSea(f.creature as unknown as Creature))!;
     const born = await nursery().ask({ kind: 'flesh', creature });
     const marks = (living.view as unknown as { marks: InstancedMesh }).marks;
