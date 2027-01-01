@@ -72,6 +72,11 @@ export function useHeldPage(): void {
   }, [id, pathname]);
 }
 
+/** Whether one has been on this page before and comes back to it, so that it is found as it was left. */
+export function useReturning(): boolean {
+  return useMemo(() => left.has(`${step().id} page`), []);
+}
+
 /** What a page is known by from the next one: its picture, its number, and where it leads when nothing is before it. */
 type Sign = { tree?: Tree; photos?: string[]; generation?: number; above?: Place };
 const signOf = (id: string): string => `${id} sign`;

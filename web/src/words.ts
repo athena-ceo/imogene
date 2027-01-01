@@ -762,6 +762,7 @@ const en = {
         round: ['Bring a pattern home', 'Touch a family, at the top of the island, to see what its skin has become since it came ashore, and what kept it that way. *Bring this pattern home* makes it an image of yours, which nobody drew or chose. Grow its young, alone or with an image you kept, and send the one you like ashore on the same creature.'],
       },
     },
+    contents: 'Contents',
     ideas: {
       genotype: 'Genotype',
       phenotype: 'Phenotype',
@@ -1747,6 +1748,7 @@ const fr: typeof en = {
         round: ['Rapportez un motif', 'Touchez une famille, en haut de l’île, pour voir ce que sa peau est devenue depuis son débarquement, et pourquoi. *Rapporter ce motif* en fait une de vos images, que personne n’a dessinée ni choisie. Faites naître ses petits, seule ou avec une image que vous avez gardée, et envoyez sur l’île celui qui vous plaît, sur la même créature.'],
       },
     },
+    contents: 'Sommaire',
     ideas: {
       genotype: 'Génotype',
       phenotype: 'Phénotype',

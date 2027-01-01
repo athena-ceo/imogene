@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 // What Imogene is, for everyone, and how to use it. Every image is really evolved: `child` was bred from `flower` and `maze`.
 // The pictures of `story` were taken in Imogene, where a creature wears that child and an island has its form.
-import { type CSSProperties, Fragment, type ReactNode, useEffect, useState } from 'react';
+import { type CSSProperties, Fragment, type ReactNode, useRef, useState } from 'react';
 import { flower } from '../arrange';
 import type { Tree } from '../drawing/plan';
 import { type Branch, branches } from '../formula';
@@ -11,6 +11,7 @@ import { ACTS } from '../menu/acts';
 import { Formula } from '../Explained';
 import { Link, Picture, SAMPLE, useMe, useSize } from '../pieces';
 import { type Words, useWords } from '../words';
+import { Contents } from './Contents';
 import { Example } from './Mind';
 import { Letter } from './Pond';
 import family from './family.json';
@@ -59,10 +60,16 @@ function Organism({ name, width, label, className = '', style }: { name: Name | 
 
 const PAGES = ['about', 'guide', 'ideas'] as const;
 
-function Page({ at, opening, children }: { at: (typeof PAGES)[number]; opening?: ReactNode; children: ReactNode }) {
+/** One of them. A `long` one begins with its contents. */
+function Page({ at, opening, long, children }: { at: (typeof PAGES)[number]; opening?: ReactNode; long?: boolean; children: ReactNode }) {
+  const page = useRef<HTMLElement>(null);
   const t = useWords();
   const { me } = useMe();
-  useEffect(() => void scrollTo(0, 0), []);
+  const main = (
+    <main className="about" ref={page}>
+      {children}
+    </main>
+  );
   return (
     <>
       <nav className="tabs">
@@ -74,7 +81,14 @@ function Page({ at, opening, children }: { at: (typeof PAGES)[number]; opening?:
         ))}
       </nav>
       {opening}
-      <main className="about">{children}</main>
+      {long ? (
+        <div className="long">
+          <Contents page={page} />
+          {main}
+        </div>
+      ) : (
+        main
+      )}
     </>
   );
 }
@@ -410,12 +424,22 @@ function Reading({ books }: { books: Book[] }) {
   );
 }
 
+/** What a part of the page is called, which is also where its contents lead. */
+function Title({ of }: { of: Parted }) {
+  return (
+    <h2 id={of} tabIndex={-1}>
+      {useWords().guide.ideas[of][0]}
+    </h2>
+  );
+}
+type Parted = { [K in keyof Words['guide']['ideas']]: Words['guide']['ideas'][K] extends string[] ? K : never }[keyof Words['guide']['ideas']];
+
 export function Ideas() {
   const { ideas } = useWords().guide;
   return (
-    <Page at="ideas">
+    <Page at="ideas" long>
       <section className="principles">
-        <h2>{ideas.evolution[0]}</h2>
+        <Title of="evolution" />
         <Said text={ideas.evolution.slice(1)} />
         <dl>
           {ideas.contrast.map(([principle, ...sides]) => (
@@ -433,7 +457,7 @@ export function Ideas() {
       </section>
       <div className="idea">
         <div>
-          <h2>{ideas.environment[0]}</h2>
+          <Title of="environment" />
           <Said text={ideas.environment.slice(1)} />
         </div>
         <div className="grows">
@@ -451,16 +475,16 @@ export function Ideas() {
         </div>
       </div>
       <div className="ideas">
-        {[ideas.programs, ideas.models].map(([title, ...text]) => (
-          <section key={title}>
-            <h2>{title}</h2>
-            <Said text={text} />
+        {(['programs', 'models'] as const).map((part) => (
+          <section key={part}>
+            <Title of={part} />
+            <Said text={ideas[part].slice(1)} />
           </section>
         ))}
       </div>
       <div className="idea">
         <div>
-          <h2>{ideas.lisp[0]}</h2>
+          <Title of="lisp" />
           <Said text={ideas.lisp.slice(1)} />
         </div>
         <div>
@@ -470,7 +494,7 @@ export function Ideas() {
       </div>
       <section className="nature">
         <div>
-          <h2>{ideas.choices[0]}</h2>
+          <Title of="choices" />
           <Said text={ideas.choices.slice(1)} />
         </div>
         <figure>
@@ -482,7 +506,7 @@ export function Ideas() {
       </section>
       <section className="nature">
         <div>
-          <h2>{ideas.pond[0]}</h2>
+          <Title of="pond" />
           <Said text={ideas.pond.slice(1)} />
           <div className="letter">
             <Letter />
@@ -497,7 +521,7 @@ export function Ideas() {
       </section>
       <section className="nature">
         <div>
-          <h2>{ideas.nature[0]}</h2>
+          <Title of="nature" />
           <Said text={ideas.nature.slice(1)} />
         </div>
         <figure>
@@ -509,7 +533,7 @@ export function Ideas() {
       </section>
       <section className="nature">
         <div>
-          <h2>{ideas.life[0]}</h2>
+          <Title of="life" />
           <Said text={ideas.life.slice(1)} />
         </div>
         <figure>
@@ -519,7 +543,7 @@ export function Ideas() {
       </section>
       <section className="nature">
         <div>
-          <h2>{ideas.bodies[0]}</h2>
+          <Title of="bodies" />
           <Said text={ideas.bodies.slice(1)} />
         </div>
         <figure>
@@ -529,14 +553,14 @@ export function Ideas() {
       </section>
       <section className="nature">
         <div>
-          <h2>{ideas.plans[0]}</h2>
+          <Title of="plans" />
           <Said text={ideas.plans.slice(1)} />
         </div>
         <Reading books={PLANS} />
       </section>
       <section className="nature">
         <div>
-          <h2>{ideas.sea[0]}</h2>
+          <Title of="sea" />
           <Said text={ideas.sea.slice(1)} />
         </div>
         <figure>
@@ -546,7 +570,7 @@ export function Ideas() {
       </section>
       <section className="nature">
         <div>
-          <h2>{ideas.seabed[0]}</h2>
+          <Title of="seabed" />
           <Said text={ideas.seabed.slice(1)} />
         </div>
         <figure>
@@ -556,7 +580,7 @@ export function Ideas() {
       </section>
       <section className="nature">
         <div>
-          <h2>{ideas.reefs[0]}</h2>
+          <Title of="reefs" />
           <Said text={ideas.reefs.slice(1)} />
         </div>
         <figure>
@@ -566,14 +590,14 @@ export function Ideas() {
       </section>
       <section className="nature">
         <div>
-          <h2>{ideas.minds[0]}</h2>
+          <Title of="minds" />
           <Said text={ideas.minds.slice(1)} />
         </div>
         <Example label={ideas.minded} />
         <Reading books={MINDS} />
       </section>
       <section className="past">
-        <h2>{ideas.history[0]}</h2>
+        <Title of="history" />
         <Said text={ideas.history.slice(1)} />
         <p className="signed">Harley Davis</p>
       </section>

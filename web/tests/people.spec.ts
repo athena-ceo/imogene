@@ -67,6 +67,63 @@ test('a stranger finds the door closed, whatever the address', async ({ page, re
   await expect(page.getByRole('alert')).toHaveText('This invitation no longer works. Ask for a new one.');
 });
 
+test('the contents of a long page lead to its parts, and say which one is being read', async ({ page }) => {
+  const contents = page.getByRole('navigation', { name: 'Contents' });
+  const parts = contents.getByRole('link');
+  const bar = contents.getByRole('button');
+  const top = (name: string) => page.getByRole('heading', { name, exact: true }).evaluate((h) => h.getBoundingClientRect().top);
+  const begins = (name: string) => expect.poll(async () => Math.round((await top(name)) / 100), { message: name }).toBeLessThanOrEqual(1);
+  const reading = contents.locator('[aria-current]');
+  for (const [width, height, beside] of [[1440, 900, true], [1000, 700, false], [390, 844, false]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/about');
+    await expect(contents).toHaveCount(0);
+    await page.getByRole('link', { name: 'Ideas behind it' }).click();
+    // every part of the page is there, in its order
+    await expect(page.locator('main h2')).not.toHaveCount(0);
+    const titles = await page.locator('main h2').allTextContents();
+    await expect(contents.locator('li')).toHaveText(titles);
+    await expect(bar).toBeVisible({ visible: !beside });
+    await expect(parts).toHaveCount(beside ? titles.length : 0);
+    if (!beside) await bar.click();
+    await expect(parts).toHaveCount(titles.length);
+    await parts.filter({ hasText: 'Body plans' }).click();
+    await begins('Body plans');
+    expect(await top('Body plans'), 'nothing covers the heading').toBeGreaterThanOrEqual(beside ? 0 : await bar.evaluate((b) => b.getBoundingClientRect().bottom));
+    await expect(contents).toBeInViewport();
+    await expect(reading).toHaveText('Body plans');
+    if (!beside) {
+      await expect(parts).toHaveCount(0);
+      await expect(bar).toContainText('Body plans');
+      await bar.click();
+      await page.keyboard.press('Escape');
+      await expect(parts).toHaveCount(0);
+      await bar.click();
+      await page.mouse.click(width / 2, height - 20); // the page still shows under the list
+      await expect(parts).toHaveCount(0);
+    }
+    await noSideways(page);
+    // the last part is never higher than the foot of the page, and is the one being read there
+    await page.keyboard.press('End');
+    await expect(reading).toHaveText(titles.at(-1)!);
+    // going from part to part is no page of its own
+    await page.goBack();
+    await expect(page).toHaveURL(/about$/);
+  }
+  // the address of a part opens there
+  await page.goto('/ideas#reefs');
+  await begins('Living reefs');
+  await expect(reading).toHaveText('Living reefs');
+  // and whoever has read on from there finds the page as it was left
+  await page.mouse.move(200, 400);
+  await page.evaluate(() => scrollTo(0, 3000));
+  await expect(reading).not.toHaveText('Living reefs');
+  await page.evaluate(() => document.querySelector<HTMLElement>('.tabs a')!.click()); // the tabs are above, out of sight
+  await expect(page).toHaveURL(/about$/);
+  await page.goBack();
+  await expect.poll(() => page.evaluate(() => Math.round(scrollY / 20))).toBe(150);
+});
+
 test('a frame never grows with the image drawn to fit it', async ({ page }) => {
   // Safari lets a frame of fixed proportions grow with what is in it, and Chrome does so when nothing is cut off
   const grown = () =>

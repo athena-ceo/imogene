@@ -6,6 +6,9 @@
 
 ### 2027-01-01
 
+- **« Ideas behind it » has a table of contents** (Harley: « very good but long »), which says which part one is reading: beside
+  the text where there is room, and elsewhere in a bar that stays at the top and opens. Each part has an address of its own that
+  can be shared, and a page of the guide that one comes back to is found as it was left (`web/src/screens/Contents.tsx`).
 - **A garden on the seabed** (Harley: « The ocean needs some plant life too and maybe some static animal life (coral, anemones, etc) », and « Excellent »
   to the samples). Fourteen kinds stay in one place among the swimmers: kelp, sea grass, sea grapes, a red weed, staghorn, table, brain and star corals, a
   sea fan, two anemones, a fan worm, and sponges of tubes and of glass (`web/src/rooted`).
