@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
-// The creatures someone keeps, on the beach of the island: they are followed, dressed from the garden, and bred.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+// The creatures someone keeps, and what grows in their gardens: seen all together by their portraits, as images are, dressed, and bred. They
+// are followed alive, on the beach of the island, in the air, under the sea or in the meadow, one touch away.
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { type Beast, Refusal, api } from '../api';
 import { type Element, genesOf, same } from '../creatures/genes';
 import type { Cloth } from '../creatures/garden';
@@ -10,37 +11,40 @@ import type { Menagerie as Stage, Shown, Touched } from '../creatures/menagerie'
 import type { Born } from '../creatures/nursery';
 import { useCreature } from '../menu/creature';
 import { Stem } from '../menu/Menu';
-import { Trouble, Waiting, useMe, useGathered, useWork } from '../pieces';
-import { type Brood, type Place, go, menagerie } from '../place';
+import { Link, Picture, Trouble, Waiting, useMe, useGathered, useWork } from '../pieces';
+import { type Brood, MOST_PARENTS, type Place, go, menagerie, walking } from '../place';
 import { type Known, type Share, called as symbiontNames, guestOf, handedOut, known, shareOf, takers } from '../symbionts';
 import { useLeft } from '../trail';
 import { type Words, languageOf, useWords } from '../words';
-import { Learning, Lessons, Speak, useDescribed } from './Described';
+import { type Coming, Learning, Lessons, Speak, useDescribed } from './Described';
 import { Outside } from './Garden';
-import { useRooted } from './Rooted';
+import { type Patched, useRooted } from './Rooted';
 import type { Bed } from '../rooted/garden';
-import { patchOf } from '../rooted/patches';
+import { kindsOf, patchOf } from '../rooted/patches';
+import { useChoosing } from './Choosing';
+import { type Collected, Collection, type One } from './Collection';
+import { BROOD, pairs } from '../creatures/pairs';
+import { pictureOf, useFaces } from '../creatures/faces';
 
 type At = Omit<Place & { screen: 'menagerie' }, 'screen'>;
-const BROOD = 6;
 const MOST = 13; // kinds there at once: more would slow the island down
 const SHARES: Share[] = ['none', 'few', 'many'];
 const HERD = 6;
-const NOBODY: Shown[] = [];
 const SOON = 150; // milliseconds: what takes no longer needs no word
 const PASSING = 4; // those that go about among the plants
-const PLACES = ['land', 'meadow', 'air', 'sea', 'seabed'] as const; // the last two are one place, with what swims there and with what stands there
+const PLACES = ['land', 'air', 'sea', 'meadow', 'seabed'] as const; // the sea and its bed are one place, with what swims there and with what stands there
 export type Part = (typeof PLACES)[number];
 const HERDS = ['Pip', 'Glint']; // those that go about together
+const SKIN = 120; // dots: a skin in place of a portrait that is still to come
 
 /** It needs an account, as the garden does. */
 export function Menagerie(at: At) {
   const { me } = useMe();
   if (!me) return <main />;
-  return me.email ? <Beach {...at} /> : <Outside why="creatures" />;
+  return me.email ? <Keepers {...at} /> : <Outside why="creatures" />;
 }
 
-function Beach({ creature, young, wear, ...its }: At) {
+function Keepers({ creature, young, wear, ...its }: At) {
   const t = useWords();
   const say = t.menagerie;
   const { me } = useMe();
@@ -48,19 +52,20 @@ function Beach({ creature, young, wear, ...its }: At) {
   const [home, setHome] = useGathered(gather, work);
   const [speaking, setSpeaking] = useState(false); // to describe one
   const [dressed, setDressed] = useState<Record<string, { skin?: Cloth; name?: string; /** Its name was given by hand. */ given?: true }>>({}); // young that nobody else knows of yet
+  const walk = !!its.walk && its.litter === undefined; // what grows in a garden has to be kept first
 
   const litter = young && 'of' in young ? young : null;
   const words = young && 'words' in young ? young.words : null;
   // whoever the address names is shown where it lives, and the others that live there with it
-  const [chosen, choose] = useLeft<Part>('where creatures live', 'land');
+  const [asked, ask] = useLeft<Part>('where creatures live', 'land');
   const someone = litter?.of[0] ?? (words ? null : creature);
   const lives = useMemo(() => {
     const k = home && someone ? everyone(home, t, true).find((x) => x.key === someone) : null;
     return patchOf(its.rooted) ?? (k ? elementOf(k) : words ? 'land' : null);
   }, [home, t, someone, words, its.rooted]);
-  const where = lives ?? (wear && chosen === 'meadow' ? 'land' : chosen); // whoever is to wear something is chosen on the beach
+  const where = lives ?? (wear && (asked === 'meadow' || asked === 'seabed') ? 'land' : asked); // whoever is to wear something is chosen among the creatures
   const element: Element = where === 'meadow' ? 'land' : where === 'seabed' ? 'sea' : where;
-  useEffect(() => void (lives && choose(lives)), [lives]); // eslint-disable-line
+  useEffect(() => void (lives && ask(lives)), [lives]); // eslint-disable-line
   const all = useMemo(() => (home ? everyone(home, t).filter((k) => elementOf(k) === element) : []), [home, t, element]);
   const mixed = !!litter && new Set(litter.of.flatMap((key) => all.find((k) => k.key === key)?.genes.plan ?? [])).size > 1;
   const [, setShare] = useLeft<Share>('young from the pond', 'few');
@@ -79,20 +84,18 @@ function Beach({ creature, young, wear, ...its }: At) {
     [young, brood, all, home, dressed],
   );
   // one that was let go is still there for whoever comes to it by its address
-  const open = useMemo(() => list.find((k) => k.key === creature) ?? (home && !young ? everyone(home, t, true).find((k) => k.key === creature) : null) ?? null, [list, creature, home, young, t]);
-  // the latest are there, and whichever one is open
-  const there = useMemo(() => {
-    const last = list.slice(where === 'meadow' ? -PASSING : -MOST);
-    return open && !last.includes(open) ? [open, ...last.slice(1)] : last;
-  }, [list, open, where]);
+  const open = useMemo(() => list.find((k) => k.key === creature) ?? (home && !young && !its.rooted ? everyone(home, t, true).find((k) => k.key === creature) : null) ?? null, [list, creature, home, young, its.rooted, t]);
+  const seen = useMemo(() => (open && !list.includes(open) ? [open, ...list] : list), [open, list]);
+  const choosing = useChoosing(litter ? `${litter.of.join()} ${litter.seed}` : (words ?? element), useMemo(() => list.map((k) => k.key), [list]), MOST_PARENTS);
   const wearing = home?.wardrobe.all.find((c) => c.id === wear); // the image that the next one chosen will wear
-  const bodies = useBodies(there, brood, home?.wardrobe);
-  const shown = useMemo(
-    () => there.flatMap((k): Shown[] => (bodies[k.key] ? [{ key: k.key, born: bodies[k.key]!, skin: k.skin, many: HERDS.includes(k.founder ?? '') ? HERD : 1, corner: (k as Partial<(typeof six)[number]>).corner }] : [])),
-    [there, bodies],
-  );
+  const patched = where === 'seabed' || where === 'meadow';
+  const patch = useRooted(where === 'meadow' ? 'meadow' : element === 'sea' ? 'seabed' : null, { ...its, creature, walk: walk || undefined });
+  useFaces(useMemo(() => (patched ? [] : seen), [patched, seen]), home, { waits: walk });
 
-  const look = useCallback((key: string | null) => go(menagerie(key, young), true), [young]);
+  const look = (key: string | null, aside = false): void => {
+    const to = { ...menagerie(key, young), ...(wear && !key && { wear }) };
+    go(walk ? walking(to) : to, aside || walk);
+  };
   /** What nobody else knows of is held here. Another skin gives it another name, unless Claude or the person named it. */
   const hold = (k: Kind, { name, skin }: { name?: string; skin?: Cloth }): void =>
     void work(async () => {
@@ -100,30 +103,24 @@ function Beach({ creature, young, wear, ...its }: At) {
       const [suits] = skin && !words && !dressed[k.key]?.given ? await callIt({ genes: k.genes, skin, seed: 0 }, home!.beasts, t, others) : [];
       setDressed((d) => ({ ...d, [k.key]: { ...d[k.key], ...(suits && { name: suits }), ...(skin && { skin }), ...(name && { name, given: true }) } }));
     });
-  const stood = useRef<Stage | null>(null);
-  const cover = (bottom: number): void => void (stood.current && (stood.current.covered = bottom));
-  const { menu, crossing, wear: dress } = useCreature(open, home, setHome, {
-    ...((!young || open?.beast?.kept) && { look: { on: true } }),
+  const { menu, crossing, breed, busy: asking, trouble: refused, wear: dress } = useCreature(open, home, setHome, {
+    look: walk ? { on: true } : { does: () => go(walking(menagerie(open!.key, young))) },
     ...(young && { around: list }),
     hold,
-    waits: true,
+    waits: walk,
     onShut: () => pick(null),
-    onCover: cover,
   });
-  const [growing, setGrowing] = useState(false);
-  const slow = useLasting(growing);
-  const patch = useRooted(where === 'meadow' ? 'meadow' : element === 'sea' ? 'seabed' : null, its, growing, cover);
   const pick = (key: string | null, standing: Touched = null): void => {
     if (standing !== null && !crossing && !young) return patch.touch(standing);
-    if (key === null && patch.breeding) return; // a touch beside them leaves them there
-    const k = list.find((x) => x.key === key);
+    const k = seen.find((x) => x.key === key);
     if (crossing && k && k.key !== open?.key) return crossing(k);
     setSpeaking(false);
-    if (wearing && k) dress(k, wearing);
-    look(key);
+    if (wearing && k) {
+      dress(k, wearing);
+      return go(menagerie(k.key), true);
+    }
+    look(k && k.key !== open?.key ? key : null, !!open);
   };
-  const [world, stage, unseen] = useStage(home?.beach, where === 'seabed' ? 'sea' : where, patch.breeding ? NOBODY : shown, !!young, crossing ? null : (open?.key ?? null), patch.bed, setGrowing, pick);
-  stood.current = world;
 
   const firstBack = (some: Beast[]): void =>
     void work(async () => {
@@ -142,80 +139,184 @@ function Beach({ creature, young, wear, ...its }: At) {
     });
 
   const back = useRef(() => undefined as void);
-  back.current = () => (speaking ? setSpeaking(false) : patch.back() ? undefined : creature || wear ? look(null) : undefined);
+  // in the collection, the flower goes one step back by itself
+  back.current = () => (speaking ? setSpeaking(false) : !walk ? (wear ? go(menagerie(), true) : undefined) : patch.back() ? undefined : creature ? look(null) : undefined);
   useEffect(() => {
     const key = (e: KeyboardEvent): void => void (e.key === 'Escape' && back.current());
     addEventListener('keydown', key);
     return () => removeEventListener('keydown', key);
   }, []);
 
-  const patched = where === 'seabed' || where === 'meadow';
-  const away = young ? [] : (home?.beasts.filter((b) => b.founder && !b.kept && elementOf(b) === element) ?? []);
+  // on a phone they are wider than the screen
+  const tabs = useRef<HTMLDivElement>(null);
+  useEffect(() => void tabs.current?.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' }), [where, !home, walk]); // eslint-disable-line
+  const away = young || patched ? [] : (home?.beasts.filter((b) => b.founder && !b.kept && elementOf(b) === element) ?? []);
   const named = (keys: string[]): string[] => keys.map((key) => (home ? everyone(home, t, true).find((k) => k.key === key || k.beast?.id === key)?.name ?? '' : ''));
   const learning = six.filter((k) => !k.born);
   const waited = !!words && !unheard && (!answer || answer.writing || learning.length > 0);
+  const title = patch.title ?? (!young ? null : 'of' in young ? say.youngOf(named(young.of)) : (answer && say.said(answer.said, answer.creature && named([answer.creature])[0])));
+  const wrong = trouble ?? unheard ?? patch.trouble ?? (open ? null : refused);
+  const places = (
+    <div ref={tabs} className="characters places" role="group" aria-label={say.where}>
+      {PLACES.map((p) => (
+        <button key={p} aria-pressed={p === where} onClick={() => (ask(p), (open || patch.open) && go(walk ? walking(menagerie()) : menagerie(), true))}>
+          {say.places[p]}
+          {home && !walk && <small>{p === 'meadow' || p === 'seabed' ? kindsOf(p).length : everyone(home, t).filter((k) => elementOf(k) === p).length}</small>}
+        </button>
+      ))}
+    </div>
+  );
+  const coming = [...learning.map((k) => <Learning key={k.key} name={k.name} />), ...never.map((name, i) => <Learning key={i} name={name} never />)];
+
+  if (walk && home)
+    return (
+      <Alive
+        {...{ home, list, open: crossing ? null : open, seen, brood, six, patch, title, places: young ? null : places, menu: patched && !young ? patch.collected?.menu : menu, creatures: say.creatures, trouble: wrong, working: asking || breeding }}
+        where={where}
+        patched={patched && !young}
+        hint={crossing ? null : patched ? t[where].choose : list.length ? say.choose : say.nobody}
+        young={!!young}
+        onPick={pick}
+        onAll={() => go({ ...its, screen: 'menagerie', creature, young, walk: undefined }, true)}
+      />
+    );
+
+  const faces = seen.map((k): One => ({ id: k.key, parents: [], name: k.name, face: pictureOf(k) ? <img src={pictureOf(k)} alt="" /> : <Picture later tree={k.skin.tree} width={SKIN} height={SKIN} photos={k.skin.urls} /> }));
+  const mine: Collected = {
+    title: say.creatures,
+    ones: faces,
+    heart: open?.key ?? null,
+    choosing: crossing || wearing ? null : choosing,
+    onLook: pick,
+    onLess: () => look(null, true),
+    onBreed: (keys) => breed(keys.map((key) => list.find((k) => k.key === key)!)),
+    menu,
+    busy: busy || asking,
+  };
+  const shown = patched && !young ? patch.collected : mine;
+  const status = words && !wearing ? (unheard ? null : <Lessons answer={answer} six={six} never={never} />) : breeding ? say.breeding : wearing ? say.wearing(called(wearing, t)) : mixed ? say.twoPlans : !home || list.length || patched ? null : say.nobody;
+  return (
+    <>
+      <Collection
+        {...(shown ?? { ...mine, ones: [], heart: null })}
+        where={where}
+        top={
+          <div className="above">
+            {title ? <Generations title={title} /> : places}
+            {!speaking && !open && !patch.open && (
+              <div className="besides">
+                {coming.length > 0 && <div className="names">{coming}</div>}
+                {litter && !!symbionts?.length && (
+                  <div className="characters shares" role="group" aria-label={say.pondShare}>
+                    <span>{t.pond.share}</span>
+                    {SHARES.map((s) => (
+                      <button key={s} aria-pressed={s === shareOf(litter.takes)} disabled={breeding} onClick={() => shareOut(s)}>
+                        {t.pond.shares[s]}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {!young && !its.litter && !wearing && (
+                  <Link className="quiet" to={walking(menagerie())}>
+                    {say.seeAlive[where]}
+                  </Link>
+                )}
+                {away.length > 0 && (
+                  <button type="button" className="quiet" disabled={busy} onClick={() => firstBack(away)}>
+                    {say.firstBack}
+                  </button>
+                )}
+                {me?.words && where === 'land' && !wearing && !waited && !breeding && (
+                  <button type="button" className="quiet" onClick={() => setSpeaking(true)}>
+                    {young ? say.describeAnother : say.describe}
+                  </button>
+                )}
+              </div>
+            )}
+            <Trouble with={wrong} />
+            {status && <p role="status">{status}</p>}
+          </div>
+        }
+        instead={speaking && !open ? <Speak title={say.describe} example={say.forInstance} about={say.sixWritten} sayings={say.sayings} busy={busy} onSay={describe} onShut={() => setSpeaking(false)} /> : undefined}
+      />
+      <Waiting when={(!home && !trouble) || breeding || asking || (patched && !young && !shown?.ones.length && !patch.trouble)} />
+    </>
+  );
+}
+
+/** Whose young these are, and the way back to all the others. */
+function Generations({ title }: { title: string }) {
+  const { all } = useWords().breeding;
+  return (
+    <nav className="generations" aria-label={title}>
+      <Link className="quiet" to={menagerie()}>
+        {all}
+      </Link>
+      <i aria-hidden="true" />
+      <h2>{title}</h2>
+    </nav>
+  );
+}
+
+type Living = {
+  home: Home; where: Part; /** What grows there is what one looks at, and not who walks by. */ patched: boolean; young: boolean;
+  list: Kind[]; seen: Kind[]; open: Kind | null; brood: (Kind & { born: Born })[] | null; six: Coming[]; patch: Patched;
+  title: string | null; places: ReactNode; menu: ReactNode; hint: string | null; creatures: string; trouble: Refusal | null; working: boolean;
+  onPick: (key: string | null, standing?: Touched) => void; /** Back to their portraits. */ onAll: () => void;
+};
+/** The same ones alive, where they live: they are followed as they walk, fly, swim or sway. */
+function Alive({ home, where, patched, young, list, seen, open, brood, six, patch, title, places, menu, hint, creatures, trouble, working, onPick, onAll }: Living) {
+  const t = useWords();
+  // the latest are there, whichever one is open
+  const there = useMemo(() => {
+    const most = where === 'meadow' ? PASSING : MOST;
+    const stay = new Set([...(open ? [open] : []), ...seen.toReversed().filter((k) => k !== open)].slice(0, most));
+    return seen.filter((k) => stay.has(k));
+  }, [seen, open, where]);
+  const bodies = useBodies(there, brood, home.wardrobe);
+  const shown = useMemo(
+    () => there.flatMap((k): Shown[] => (bodies[k.key] ? [{ key: k.key, born: bodies[k.key]!, skin: k.skin, many: HERDS.includes(k.founder ?? '') ? HERD : 1, corner: six.find((s) => s.key === k.key)?.corner }] : [])),
+    [there, bodies, six],
+  );
+  const [growing, setGrowing] = useState(false);
+  const slow = useLasting(growing);
+  const [world, stage, unseen] = useStage(home.beach, where === 'seabed' ? 'sea' : where, shown, young, open?.key ?? null, patch.bed, setGrowing, onPick);
+  // what is at the foot of the screen grows and shrinks, and who lives there is seen above it
+  const foot = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!world) return;
+    const tell = (): void => void (foot.current && (world.covered = innerHeight - foot.current.getBoundingClientRect().top));
+    const sizes = new ResizeObserver(tell);
+    sizes.observe(foot.current!);
+    addEventListener('resize', tell);
+    return () => (sizes.disconnect(), removeEventListener('resize', tell));
+  }, [world]);
   return (
     <main className="isle beach">
       <div className="sea" ref={stage} />
-      {young && (
-        <>
-          <h2>{'of' in young ? say.youngOf(named(young.of)) : answer && say.said(answer.said, answer.creature && named([answer.creature])[0])}</h2>
-        </>
-      )}
-      {patch.title && <h2>{patch.title}</h2>}
-      <Trouble with={trouble ?? unseen ?? unheard ?? patch.trouble} />
-      <div className="shore">
-        {speaking && !open ? (
-          <Speak title={say.describe} example={say.forInstance} about={say.sixWritten} sayings={say.sayings} busy={busy} onSay={describe} onShut={() => setSpeaking(false)} />
+      {title && <h2>{title}</h2>}
+      <button type="button" className="to-all" onClick={onAll}>
+        {t.breeding.seeAll}
+      </button>
+      <Trouble with={trouble ?? unseen} />
+      <div className="shore" ref={foot}>
+        {world && !menu && <p role="status">{patched && slow ? t.rooted.growing : hint}</p>}
+        {menu}
+        {!menu && places}
+        {patched ? (
+          patch.names
         ) : (
-          world && !open && !unheard && !patch.menu && <p role="status">{patched ? (slow ? t.rooted.growing : patch.hint) : words && !wearing ? <Lessons answer={answer} six={six} never={never} /> : breeding ? say.breeding : wearing ? say.wearing(called(wearing, t)) : young ? `${mixed ? `${say.twoPlans} ` : ''}${say.chooseYoung}` : list.length ? say.choose : say.nobody}</p>
-        )}
-        {menu || patch.menu}
-        {!young && !open && !patch.open && !speaking && home && (
-          <div className="characters places" role="group" aria-label={say.where}>
-            {PLACES.map((p) => (
-              <button key={p} aria-pressed={p === where} onClick={() => choose(p)}>
-                {say.places[p]}
+          <div className="names" role="group" aria-label={creatures}>
+            {list.map((k) => (
+              <button key={k.key} aria-pressed={k === open} onClick={() => onPick(k.key)}>
+                {k.name}
               </button>
             ))}
           </div>
-        )}
-        {patched ? patch.names : <div className="names" role="group" aria-label={say.creatures}>
-          {learning.map((k) => (
-            <Learning key={k.key} name={k.name} />
-          ))}
-          {list.map((k) => (
-            <button key={k.key} aria-pressed={k === open} onClick={() => pick(k === open ? null : k.key)}>
-              {k.name}
-            </button>
-          ))}
-          {never.map((name, i) => (
-            <Learning key={i} name={name} never />
-          ))}
-          {away.length > 0 && !open && (
-            <button className="firsts" onClick={() => firstBack(away)}>
-              {say.firstBack}
-            </button>
-          )}
-        </div>}
-        {litter && !!symbionts?.length && !open && !speaking && (
-          <div className="characters shares" role="group" aria-label={say.pondShare}>
-            <span>{t.pond.share}</span>
-            {SHARES.map((s) => (
-              <button key={s} aria-pressed={s === shareOf(litter.takes)} disabled={breeding} onClick={() => shareOut(s)}>
-                {t.pond.shares[s]}
-              </button>
-            ))}
-          </div>
-        )}
-        {me?.words && where === 'land' && !speaking && !open && !wearing && !waited && !breeding && (
-          <button className={young ? 'quiet' : 'go'} onClick={() => setSpeaking(true)}>
-            {young ? say.describeAnother : say.describe}
-          </button>
         )}
       </div>
-      {world && (open || patch.menu) && <Stem at={() => world.whereabouts()} />}
-      <Waiting when={(!world && !trouble && !unseen) || breeding} />
+      {world && menu && <Stem at={() => world.whereabouts()} />}
+      <Waiting when={(!world && !unseen) || working} />
     </main>
   );
 }
@@ -233,13 +334,14 @@ function useBrood(home: Home | null, young: Brood | null, there: Known[] | null,
     if (!parents.every((p) => p?.beast)) return go(menagerie(), true); // an address that leads nowhere, or no longer
     const { all, offered } = home.wardrobe;
     const creatures = parents.map((p) => whole(p!, home.wardrobe));
+    const pair = pairs(parents.length, BROOD);
     const names = there && symbiontNames(there, t);
-    const guests = takers(young.takes ?? [], BROOD, young.seed).map((id) => {
+    const guests = takers(young.takes ?? [], BROOD, young.seed).map((id, i) => {
       const one = there?.find((s) => s.id === id); // it may have left the pond since
       const guest = one && guestOf(one);
-      return guest && creatures.every((c) => hosting(c, guest)) ? { guest, name: names![one.id]! } : null;
+      return guest && pair[i]!.every((p) => hosting(creatures[p]!, guest)) ? { guest, name: names![one.id]! } : null;
     });
-    void Promise.all(Array.from({ length: BROOD }, (_, i) => nursery().ask({ kind: 'child', parents: creatures, seed: young.seed + i, much: 0.25 + (0.7 * i) / (BROOD - 1), skins: offered, ...(guests[i] && { guest: guests[i].guest }) }))).then(async (born) => {
+    void Promise.all(Array.from({ length: BROOD }, (_, i) => nursery().ask({ kind: 'child', parents: pair[i]!.map((p) => creatures[p]!), seed: young.seed + i, much: 0.25 + (0.7 * i) / (BROOD - 1), skins: offered, ...(guests[i] && { guest: guests[i].guest }) }))).then(async (born) => {
       const dressed = born.map((b, i) => ({ genes: genesOf(b.creature), skin: all[b.creature.skin]!, seed: young.seed + i }));
       const called = await callThem(dressed, home.beasts, t);
       if (gone) return;
@@ -247,7 +349,7 @@ function useBrood(home: Home | null, young: Brood | null, there: Known[] | null,
         of,
         young: born.map((b, i) => {
           const { genes, skin } = dressed[i]!;
-          return { key: `${young.seed}.${i + 1}`, name: called[i]!, genes, skin, first: skin, ...(guests[i] && lives(genes, guests[i].guest) && { took: guests[i].name }), parents: parents.map((p) => p!.beast!.id), born: b };
+          return { key: `${young.seed}.${i + 1}`, name: called[i]!, genes, skin, first: skin, ...(guests[i] && lives(genes, guests[i].guest) && { took: guests[i].name }), parents: pair[i]!.map((p) => parents[p]!.beast!.id), born: b };
         }),
       });
     });

@@ -9,12 +9,14 @@ type Moment = Spot & { seen: number };
 const PARTS = ['x', 'y', 'w', 'h', 'k', 'seen'] as const;
 const PACE = 115; // milliseconds in which an image goes two thirds of its way
 const NEAR = 0.15; // dots: closer than that, it has arrived
-const SMALL = 84; // dots across: less, and there is no room for a bud on an image
+const SMALL = 84; // dots across: less, and there is no room for a whole bud on an image
+const ABOVE = 201; // as the heart is at 200, on top of every other image
 
 export class Drift {
   private goal: Spots = new Map();
   private now = new Map<string, Moment>();
   private held = new Map<string, HTMLElement>();
+  private buds = new Map<string, HTMLElement>();
   private frame = 0;
   private last = 0;
   private heart: string | null = null;
@@ -30,9 +32,11 @@ export class Drift {
     this.frame = 0;
   }
 
-  hold(id: string, element: HTMLElement | null): void {
-    if (element) this.held.set(id, element);
-    else this.held.delete(id);
+  /** The `bud` of an image goes where it goes, above every image. */
+  hold(id: string, element: HTMLElement | null, bud = false): void {
+    const held = bud ? this.buds : this.held;
+    if (element) held.set(id, element);
+    else held.delete(id);
   }
 
   /** Those that are seen now, also the ones that are leaving. */
@@ -86,15 +90,13 @@ export class Drift {
     for (const [id, s] of this.now) {
       const element = this.held.get(id);
       if (!element) continue;
-      Object.assign(element.style, {
-        width: `${s.w}px`,
-        height: `${s.h}px`,
-        transform: `translate(${s.x - s.w / 2}px,${s.y - s.h / 2}px)`,
-        opacity: `${s.seen}`,
-        zIndex: `${s.z}`,
-      });
+      const bud = this.buds.get(id);
+      for (const [e, z] of [[element, s.z], [bud, s.z + ABOVE]] as const) {
+        if (!e) continue;
+        Object.assign(e.style, { width: `${s.w}px`, height: `${s.h}px`, transform: `translate(${s.x - s.w / 2}px,${s.y - s.h / 2}px)`, opacity: `${s.seen}`, zIndex: `${z}` });
+        e.toggleAttribute('data-small', s.w < SMALL);
+      }
       (element.firstElementChild as HTMLElement).style.borderRadius = outline(membrane(id), s.k);
-      element.toggleAttribute('data-small', s.w < SMALL);
       // a button that came under a finger still on its way up would be pressed by it
       const size = this.goal.get(id)?.w ?? 0;
       element.toggleAttribute('data-grown', id === this.heart && s.w > size * 0.8 && s.w > SMALL);

@@ -6,7 +6,7 @@ import { type Look, measure } from '../src/drawing/checks';
 import { type Criterion, MEASURES, colours } from '../src/drawing/wishes';
 import { branches, changed, pretty, words } from '../src/formula';
 import { membrane, outline } from '../src/membrane';
-import { type Place, above, album, descent as origin, island, menagerie, portrait, read as readPlace, rooted, write } from '../src/place';
+import { type Place, above, album, descent as origin, island, menagerie, portrait, read as readPlace, rooted, walking, write } from '../src/place';
 import { POOL, choose, fill } from '../src/studio';
 import { LANGUAGES } from '../src/words';
 import examples from '../src/screens/family.json';
@@ -48,6 +48,14 @@ describe.each(FIELDS)('the arrangements in %o', (f) => {
     expect([...spots.keys()]).toEqual(brood(n));
     for (const s of spots.values()) expect(inside(s, f)).toBe(true);
     apart(spots, f.shape, 6);
+  });
+
+  test.each([6, 19, 40])('a whole collection of %s is seen at once, nobody much smaller than another or on top of it', (n) => {
+    const spots = head(brood(n), { ...f, even: true });
+    for (const s of spots.values()) expect(inside(s, f)).toBe(true);
+    apart(spots, f.shape, 6);
+    const sizes = [...spots.values()].map((s) => s.w);
+    expect(Math.min(...sizes)).toBeGreaterThan(Math.max(...sizes) * 0.45);
   });
 
   test.each([1, 2, 7, 12, 20])('a flower of %s has the image in the middle, larger than its petals, which are all seen', (n) => {
@@ -151,7 +159,7 @@ test.each(['en', 'fr'] as const)('the guide in %s names buttons as they are writ
   const { guide, ...rest } = LANGUAGES[language];
   const written = JSON.stringify(rest);
   const named = Object.values(guide.steps).flatMap((part) => Object.values(part) as string[][]).flatMap(([, ...texts]) => texts.flatMap((text) => text.split('*').filter((_, i) => i % 2)));
-  expect(named).toHaveLength(67);
+  expect(named).toHaveLength(69);
   for (const name of named) expect(written).toContain(`"${name}"`);
 });
 
@@ -263,7 +271,7 @@ describe('the address of the island', () => {
 });
 
 describe('the address of the menagerie, of a portrait and of the album', () => {
-  test.each<Place>([menagerie(), menagerie('Pip'), rooted('kelp'), rooted('kelp', 0), rooted('palm', 3, 'candle'), { ...menagerie(), wear: 'a-b' }, { screen: 'start' }, { screen: 'start', from: 'photo' }, { screen: 'start', from: 'words' }, { screen: 'people' }, { screen: 'people', activity: true }, { screen: 'people', of: 'a-b' }, menagerie(null, { of: ['Pip'], seed: 0 }), menagerie(null, { words: 'a-b' }), menagerie('a-b.3', { words: 'a-b' }), menagerie('7.3', { of: ['Pip', 'a-b'], seed: 7 }), origin('Pip'), origin('a-b'), portrait('Pip'), portrait('a-b', 'Pip'), album(), album('a-b')])('leads back to %o', (p) => {
+  test.each<Place>([menagerie(), menagerie('Pip'), rooted('kelp'), rooted('kelp', 0), rooted('palm', 3, ['candle', 'fern']), walking(menagerie('Pip')), walking(rooted('palm')), { ...rooted('palm', 3, ['candle', '12']), creature: '4' }, { ...menagerie(), wear: 'a-b' }, { screen: 'start' }, { screen: 'start', from: 'photo' }, { screen: 'start', from: 'words' }, { screen: 'people' }, { screen: 'people', activity: true }, { screen: 'people', of: 'a-b' }, menagerie(null, { of: ['Pip'], seed: 0 }), menagerie(null, { words: 'a-b' }), menagerie('a-b.3', { words: 'a-b' }), menagerie('7.3', { of: ['Pip', 'a-b'], seed: 7 }), origin('Pip'), origin('a-b'), portrait('Pip'), portrait('a-b', 'Pip'), album(), album('a-b')])('leads back to %o', (p) => {
     const [path, search] = write(p).split('?');
     expect(readPlace(path!, search)).toEqual(p);
   });
@@ -283,7 +291,9 @@ describe('where a page leads that is opened by its address alone', () => {
     [origin('Pip'), menagerie('Pip')],
     [menagerie(null, { of: ['Pip'], seed: 0 }), menagerie()],
     [rooted('kelp', 0), rooted('kelp')],
-    [rooted('palm', 3, 'candle'), rooted('palm')],
+    [walking(menagerie('Pip')), menagerie('Pip')],
+    [walking(rooted('palm')), rooted('palm')],
+    [rooted('palm', 3, ['candle', 'fern']), rooted('palm')],
     [menagerie(), null],
     [island(), null],
   ])('%o', (p, up) => {

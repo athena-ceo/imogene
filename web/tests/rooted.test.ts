@@ -1,11 +1,12 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
 import { describe, expect, it, test } from 'vitest';
+import { nameOf } from '../src/rooted/called';
 import { ROOTED } from '../src/rooted/first';
 import { HABITS, type Rooted, child } from '../src/rooted/genome';
 import { bodyOf } from '../src/rooted/grow';
 import type { Plant } from '../src/flora/genome';
-import { abreast } from '../src/rooted/abreast';
 import { type Birth, PATCHES, type PatchName, bredIn, descended, kindsOf, lineage, mates, patchOf } from '../src/rooted/patches';
+import { LANGUAGES } from '../src/words';
 
 const check = (k: Rooted, name: string): void => {
   const { parts, index } = bodyOf(k);
@@ -45,22 +46,6 @@ test('a line can go on for long, and is grown again from its seeds', () => {
   expect(descended(PATCHES.seabed, 'kelp', [])).toBe(ROOTED.kelp);
 }, 60_000);
 
-test('a young cactus next to its tall parents is seen whole, in one row or in two', () => {
-  const box = (wide: number, tall: number, off = 0) => ({ min: { x: off - wide / 2, y: 0, z: -wide / 2 }, max: { x: off + wide / 2, y: tall, z: wide / 2 } });
-  const family = [box(4, 6), box(0.6, 0.7, 0.2), box(3, 5, -0.5), box(0.1, 1), box(2, 2)];
-  for (const narrow of [false, true]) for (const some of [family, family.slice(0, 4)]) {
-    const { spots, across, deep, tall } = abreast(some, 1.2, narrow);
-    expect(tall).toBeCloseTo(7.2);
-    const sides = some.map((b, i) => ({ row: spots[i]![1], left: spots[i]![0] + b.min.x * 1.2, right: spots[i]![0] + b.max.x * 1.2 }));
-    for (const a of sides) {
-      expect(Math.max(-a.left, a.right)).toBeLessThanOrEqual(across / 2 + 1e-9);
-      for (const b of sides) expect(a === b || a.row !== b.row || a.right < b.left || b.right < a.left).toBe(true);
-    }
-    expect(new Set(sides.map((s) => s.row)).size).toBe(narrow ? 2 : 1);
-    if (narrow) expect(deep).toBeGreaterThan(0);
-  }
-});
-
 test('every kind is in one place only, and a line with crosses in it is grown again from its births', () => {
   const all = (Object.keys(PATCHES) as PatchName[]).flatMap(kindsOf);
   expect(new Set(all).size).toBe(all.length);
@@ -77,4 +62,14 @@ test('every kind is in one place only, and a line with crosses in it is grown ag
   expect(mates(births)).toEqual(['candle']);
   // only what was bred goes to the island
   expect(bredIn('meadow', { palm: births, lily: [], kelp: [3] })).toEqual([{ name: lineage('palm', births), genes: last }]);
+});
+
+test('a plant is called after its kind and the last other kind it was crossed with', () => {
+  const genes = PATCHES.meadow.first as unknown as Record<string, Plant>;
+  const with_ = (kind: string): Birth => ({ seed: 1, mate: { kind, ...genes[kind], seed: 1 } }) as unknown as Birth;
+  const called = (births: Birth[]): string => nameOf('palm', births, 'meadow', LANGUAGES.en);
+  expect(called([])).toBe('Palm');
+  expect(called([3, with_('candle'), 4])).toBe('Palm × candle cactus');
+  expect(called([with_('candle'), with_('palm')])).toBe('Palm × candle cactus');
+  expect(called([with_('palm')])).toBe('Palm');
 });

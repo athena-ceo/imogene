@@ -4,6 +4,21 @@
 
 ## [Unreleased]
 
+### 2027-01-02
+
+- **Creatures and plants are chosen and bred as images are.** Someone trying Imogene could find how to breed images, and not creatures. The menagerie
+  now opens on everybody's portrait at once, by place: on land, in the air, in the sea, in the meadow, on the seabed (mock-up agreed first).
+  - Images, creatures and plants share one flower (`web/src/screens/Flower.tsx`) and one way to choose (`web/src/screens/Choosing.tsx`):
+    a + on each, the faces of those that are chosen at the foot of the screen, and a Breed button that is always there, greyed until one is chosen,
+    with a sentence that says how to begin.
+  - The young are the next generation: they take the same place, are chosen with the same +, and « All of them » leads back.
+  - The beach, the sky, the sea and the gardens in three dimensions are one touch away: « See them walk », or « See it walk » in the menu of one.
+  - Three creatures or more can be bred together: each young one has two of them for parents, and nobody is left out (`web/src/creatures/pairs.ts`).
+  - Plants too, up to four; on the seabed one at a time, since those can't be crossed. They have six young, not three, and two of the same litter
+    can be crossed (`web/src/rooted/siblings.ts`). The young one that is bred from is kept in its parent's place, and any other can be kept by its menu.
+  - Land and air have their own places, since what walks and what flies can't be crossed.
+  - Portraits of plants are taken like those of creatures, one after the other, and kept for the visit.
+
 ### 2027-01-01
 
 - « What it is » opens with what Imogene is, and no longer with what happens in it (Harley): a playground, what one does there, then artificial evolution,

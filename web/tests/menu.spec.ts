@@ -35,7 +35,8 @@ async function offers(page: Page): Promise<Offer[]> {
     const opens = open !== null;
     if (open === 'false') await all.nth(k).click();
     const ways = opens ? await menu(page).locator('.ways-of > *').allTextContents() : [];
-    found.push([name === 'Let go' ? 'Keep' : name, ...ways.filter((w) => w !== HERE)]);
+    // what lives is not looked at where it is, but where it moves: the same act, called after what one will see
+    found.push([name === 'Let go' ? 'Keep' : name.replace(/^See it \w+$/, 'Look'), ...ways.filter((w) => w !== HERE)]);
   }
   await noSideways(page);
   return found;
@@ -90,7 +91,7 @@ test('a creature offers the same everywhere, on the island too', async ({ page }
     'one of the first': () => page.goto('/garden/menagerie?creature=Pip'),
     'a young one, not kept yet': async () => {
       await act(page, 'Breed', 'See its young');
-      const litter = page.getByRole('group', { name: 'Creatures' }).getByRole('button');
+      const litter = page.getByRole('region', { name: 'Creatures', exact: true }).locator('.cell .look');
       await expect(litter).toHaveCount(6); // until they are born, those of the beach are still listed
       await litter.nth(1).click();
       await expect(acts(page, 'Keep')).toBeVisible();

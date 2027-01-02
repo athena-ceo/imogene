@@ -123,7 +123,7 @@ test('the garden of the seabed grows, is touched, and its crowns draw in', async
   test.setTimeout(180_000);
   const seen = await page.evaluate(async () => {
     const from = (name: string) => import(/* @vite-ignore */ `/src/${name}`);
-    const [{ Menagerie }, { waters }, { Garden }, { reef }, { ROOTED }, { child }] = await Promise.all(['creatures/menagerie.ts', 'creatures/waters.ts', 'rooted/garden.ts', 'rooted/reef.ts', 'rooted/first.ts', 'rooted/genome.ts'].map(from));
+    const [{ Menagerie }, { waters }, { Garden }, { reef }, { ROOTED }] = await Promise.all(['creatures/menagerie.ts', 'creatures/waters.ts', 'rooted/garden.ts', 'rooted/reef.ts', 'rooted/first.ts'].map(from));
     window.world.close();
     const world = (window.world = (await Menagerie.open(document.body, waters, [], () => undefined)) as typeof window.world);
     const g = (world.garden = new Garden(world, reef) as NonNullable<typeof world.garden>);
@@ -132,12 +132,12 @@ test('the garden of the seabed grows, is touched, and its crowns draw in', async
       for (let i = 0; i < 4; i++) world.moment(3); // the eye gets there
       return g.under(innerWidth / 2, innerHeight / 2);
     };
-    await g.show({ garden, litter: null, open: 'brain' });
+    await g.show({ garden, open: 'brain' });
     world.look(null, g.still);
     const touched = middle();
     const swum = world.place.obstacles.length;
     // something comes close to one with arms
-    await g.show({ garden, litter: null, open: 'plume' });
+    await g.show({ garden, open: 'plume' });
     const crown = [...(g as unknown as { beds: Map<number, { kind: string; top: { clone(): never }; stand: { uniforms: { shut: { value: number } } } }> }).beds.values()].find((s) => s.kind === 'plume')!;
     const shut = (): number => crown.stand.uniforms.shut.value;
     const wide = shut();
@@ -147,20 +147,15 @@ test('the garden of the seabed grows, is touched, and its crowns draw in', async
     world.clear();
     for (let i = 0; i < 200; i++) g.moment(0.05);
     const again = shut();
-    const parent = (ROOTED as Record<string, object>).pipes;
-    await g.show({ garden, litter: [0, 1, 2, 3].map((i) => ({ name: `pipes ${i}`, genes: i ? child(parent, i) : parent })) as never, open: 'pipes' });
-    world.look(null, g.still);
-    middle();
-    const across = [0.2, 0.28, 0.36, 0.44, 0.5, 0.56, 0.64, 0.72, 0.8].flatMap((x) => [0.4, 0.45, 0.5, 0.55].map((y) => g.under(innerWidth * x, innerHeight * y)));
-    return { touched, swum, wide, drawnIn, again, young: [...new Set(across.filter((k) => k !== null))].sort() };
+    return { touched, swum, wide, drawnIn, again };
   });
-  expect(seen).toMatchObject({ touched: 'brain', wide: 0, young: [0, 1, 2, 3] });
+  expect(seen).toMatchObject({ touched: 'brain', wide: 0 });
   expect(seen.swum).toBeGreaterThan(0);
   expect(seen.drawnIn).toBeGreaterThan(0.95);
   expect(seen.again).toBeLessThan(0.05);
 });
 
-test('the garden of the meadow grows, is touched, and a cross stands between its parents', async ({ page }) => {
+test('the garden of the meadow grows, is touched, and a cross has its portrait taken there', async ({ page }) => {
   test.setTimeout(180_000);
   const seen = await page.evaluate(async () => {
     const from = (name: string) => import(/* @vite-ignore */ `/src/${name}`);
@@ -173,22 +168,30 @@ test('the garden of the meadow grows, is touched, and a cross stands between its
       world.look(null, g.still);
       for (let i = 0; i < 4; i++) world.moment(3);
     };
-    await g.show({ garden, litter: null, open: 'bottle' });
+    await g.show({ garden, open: 'bottle' });
     look();
     const touched = g.under(innerWidth / 2, innerHeight / 2);
     const round = world.place.obstacles.length;
+    const { likenesses } = (await from('creatures/portraits.ts')) as typeof import('../src/creatures/portraits');
     const { palm, candle } = FLORA as Record<string, object>;
-    await g.show({ garden, litter: [palm, ...[1, 2, 3].map((i) => cross(palm, candle, i)), candle].map((genes, i) => ({ name: `cross ${i}`, genes })) as never, open: 'palm' });
-    look();
-    // from left to right, as their feet are seen
-    const feet = (g as unknown as { young: { stand: { mesh: { position: { clone(): { project(c: unknown): { x: number } } } } } }[] }).young.map((s) => s.stand.mesh.position.clone().project(world.camera).x);
-    return { touched, round, feet };
+    const taken: string[] = [];
+    await likenesses(meadow, lawn, [palm, cross(palm, candle, 1)].map((genes, i) => ({ name: `cross ${i}`, genes })) as never, (_, url) => taken.push(url), new AbortController().signal);
+    // it fills its portrait, and nothing else is there but the sand and the sky
+    const colours = await Promise.all(
+      taken.map(async (url) => {
+        const image = await createImageBitmap(await (await fetch(url)).blob());
+        const g = new OffscreenCanvas(40, 40).getContext('2d')!;
+        g.drawImage(image, 0, 0, 40, 40);
+        const { data } = g.getImageData(0, 0, 40, 40);
+        return new Set(Array.from({ length: 1600 }, (_, i) => [0, 1, 2].map((k) => data[i * 4 + k]! >> 4).join())).size;
+      }),
+    );
+    return { touched, round, colours };
   });
   expect(seen.touched).toBe('bottle');
   expect(seen.round).toBeGreaterThan(0);
-  expect(seen.feet).toHaveLength(5);
-  expect(seen.feet).toEqual([...seen.feet].sort((a, b) => a - b));
-  for (const x of seen.feet) expect(Math.abs(x)).toBeLessThan(1);
+  expect(seen.colours).toHaveLength(2);
+  for (const many of seen.colours) expect(many).toBeGreaterThan(30);
 });
 
 test('one that flies is followed into the air, over the beach', async ({ page }) => {

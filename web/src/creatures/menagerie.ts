@@ -15,7 +15,7 @@ export type Living = Omit<Born, 'tried'>;
 export type Shown = { key: string; born: Living; skin: Named; many: number; /** Its own corner, of six, when they come one by one. */ corner?: number };
 /** Somewhere to look at that does not move, and from how far. */
 export type Still = { at: THREE.Vector3; near: number };
-/** One of what stays in one place: its kind, or which of the young it is. */
+/** One of what stays in one place, by its kind. */
 export type Touched = ReturnType<Garden['under']>;
 const LEVEL = 1.8; // metres
 const WHOLE = 14; // from how far they are all seen

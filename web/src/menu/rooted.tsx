@@ -1,5 +1,6 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
-// The menu of what stays in one place, under the sea or on land. What is bred of it is kept at once, so it has nothing to keep or to let go.
+// The menu of what stays in one place, under the sea or on land. There is always one of each kind, so none is let go; a young one that is kept
+// takes its parent's place.
 import { type ReactNode, useState } from 'react';
 import { rooted } from '../place';
 import { ROOTED } from '../rooted/first';
@@ -7,7 +8,6 @@ import type { Habit } from '../rooted/genome';
 import { type Birth, type Kind, PATCHES, type PatchName, mates } from '../rooted/patches';
 import { nameOf, wordsOf } from '../rooted/called';
 import { useWords } from '../words';
-import { anySeed } from '../world/land';
 import { type Doings, Menu, type MenuProps, Said, type useOpen, type Way } from './Menu';
 
 /** Each way to grow, as a sign of it. */
@@ -29,12 +29,23 @@ const LEAFY = {
 };
 const LEAVES: Partial<Record<Kind, keyof typeof LEAFY>> = { sunwheel: 'flower', lily: 'flower', bells: 'flower', lace: 'flower', fern: 'leaf', reed: 'leaf', tussock: 'leaf', blade: 'leaf', candle: 'dry', barrel: 'dry' };
 
+/** The sign of one, where there is no picture of it. */
+export const Mark = ({ of }: { of: Kind }) => (
+  <svg className="mesh" viewBox="0 0 52 52" aria-hidden="true">
+    <path d={of in ROOTED ? SIGNS[ROOTED[of as keyof typeof ROOTED].habit] : LEAFY[LEAVES[of] ?? 'tree']} />
+  </svg>
+);
+
 type Its = {
   kind: Kind; where: PatchName; /** Each birth since the first. */ line: readonly Birth[]; onLine: (line: Birth[]) => void; busy: boolean; act: ReturnType<typeof useOpen>;
+  /** It was just born, and nobody has kept it yet. */
+  young: { name: string; onKeep: () => void } | null;
   /** Those it can be crossed with, where it can be. */
-  others: readonly { key: string; name: string }[]; onMate: (kind: string) => void;
-} & Partial<Pick<MenuProps<'rooted'>, 'onShut' | 'onCover' | 'trouble'>>;
-export function RootedMenu({ kind, where, line, onLine, busy, act: [open, onOpen], others, onMate, ...rest }: Its): ReactNode {
+  others: readonly { key: string; name: string }[]; onBreed: (mate?: string) => void;
+  /** To its garden. Null where one is there. */
+  onSee: (() => void) | null;
+} & Partial<Pick<MenuProps<'rooted'>, 'onShut' | 'onCover' | 'trouble' | 'picture'>>;
+export function RootedMenu({ kind, where, line, onLine, busy, act: [open, onOpen], young, others, onBreed, onSee, picture = <Mark of={kind} />, ...rest }: Its): ReactNode {
   const t = useWords();
   const say = t.rooted;
   const [was, setWas] = useState<{ kind: Kind; line: readonly Birth[] } | null>(null); // before it went back
@@ -48,11 +59,12 @@ export function RootedMenu({ kind, where, line, onLine, busy, act: [open, onOpen
     },
   });
   const first = { says: say.isFirst };
-  const mixed = [...new Set(mates(line))].map((k) => wordsOf(k, where, t).name);
+  const parent = { to: rooted(kind) };
+  const mixed = [...new Set(mates(line))].filter((k) => k !== kind).map((k) => wordsOf(k, where, t).name);
   const does: Doings<'rooted'> = {
-    look: { closer: { on: true } },
-    breed: { young: { to: rooted(kind, anySeed()) } },
-    family: { before: line.length ? back(line.slice(0, -1)) : first, first: line.length ? back([]) : first },
+    look: { closer: onSee ? { does: onSee } : { on: true } },
+    breed: { young: { does: () => onBreed() } },
+    family: young ? { before: parent, first: line.length > 1 ? { says: say.keepFirst } : parent } : { before: line.length ? back(line.slice(0, -1)) : first, first: line.length ? back([]) : first },
     inside: {
       grows: {
         shows: () => (
@@ -70,7 +82,7 @@ export function RootedMenu({ kind, where, line, onLine, busy, act: [open, onOpen
         <p>{t.meadow.chooseMate}</p>
         <div className="ways-of" role="group" aria-label={t.menu.ways.plant.breed.cross}>
           {others.map(({ key, name }) => (
-            <button key={key} type="button" disabled={busy} onClick={() => onMate(key)}>
+            <button key={key} type="button" disabled={busy} onClick={() => onBreed(key)}>
               {name}
             </button>
           ))}
@@ -78,13 +90,9 @@ export function RootedMenu({ kind, where, line, onLine, busy, act: [open, onOpen
       </>
     ),
   };
-  const picture = (
-    <svg className="mesh" viewBox="0 0 52 52" aria-hidden="true">
-      <path d={habit ? SIGNS[habit] : LEAFY[LEAVES[kind] ?? 'tree']} />
-    </svg>
-  );
   const its = {
-    id: `rooted ${kind}`, kept: false, name: nameOf(kind, line, where, t), about: say.from(is, line.length), picture, open, onOpen, busy, ...rest,
+    id: `rooted ${kind}`, kept: false, name: young?.name ?? nameOf(kind, line, where, t), about: say.from(is, line.length), picture, calls: { look: t.menu.see.rooted }, open, onOpen, busy, ...rest,
+    ...(young && { also: { act: 'keep' as const, label: t.menu.acts.keep, way: { does: young.onKeep } } }),
     children: was?.kind === kind && was.line.length > line.length && (
       <Said
         onUndo={() => {

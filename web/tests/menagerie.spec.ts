@@ -6,17 +6,23 @@ import { act, acts, back, called, expect, keeper, menu, noSideways, part, test, 
 
 const FIRST = 19; // creatures that everyone begins with
 
-const creatures = (page: Page) => page.getByRole('group', { name: 'Creatures' }).getByRole('button');
+/** All that live in a place, by their portraits. */
+const pool = (page: Page, title = 'Creatures') => page.getByRole('region', { name: title, exact: true });
+const creatures = (page: Page) => pool(page).locator('.cell .look');
+/** One of them, or its bud. Those that are leaving the screen can't be touched. */
+const one = (page: Page, name: string) => page.locator('.pool > :not([inert])').getByRole('button', { name, exact: true });
+const names = (page: Page): Promise<string[]> => creatures(page).evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')!));
 const open = async (page: Page, path = '/garden/menagerie'): Promise<void> => {
   await page.goto(path);
-  await expect(page.locator('.sea canvas')).toBeVisible();
+  await expect(page.locator('.pool .cell').first()).toBeVisible();
 };
-/** Another creature: on a phone, the menu that is open stands in front of their names. */
 const choose = async (page: Page, name: string): Promise<void> => {
-  if (await menu(page).isVisible()) await words(menu(page), 'Close').click();
-  await creatures(page).getByText(name, { exact: true }).click();
+  await one(page, name).click();
   await called(page, name);
 };
+const place = (page: Page, name: string) => page.getByRole('group', { name: 'Where they live' }).getByRole('button', { name });
+/** What is bred of what stays in one place. */
+const line = async (page: Page, kind: string): Promise<unknown[]> => ((await (await page.request.get('/api/rooted')).json()) as Record<string, unknown[]>)[kind] ?? [];
 /** All the genes of the one that is open, as they are written. */
 const genesOf = async (page: Page): Promise<string> => {
   await act(page, 'Inside', 'Its genes');
@@ -112,7 +118,7 @@ test('a photo is worn as it is, by a creature then on the island, and stays out 
   await expect(menu(page).getByText('Wears “Your photo”')).toBeVisible();
   await page.reload();
   await wears(page, 'Wears “Your photo”');
-  await open(page, '/garden/island?place=moss');
+  await page.goto('/garden/island?place=moss');
   await called(page, 'Grown with the island'); // not without being asked
   await act(page, 'Change', 'Wear another image here');
   await words(photos, 'Your photo 1').click();
@@ -134,17 +140,18 @@ test('young are bred, are the same when the page is loaded again, and one is kep
   await expect(page.getByRole('heading', { name: 'Young of Pip' })).toBeVisible();
   await expect(creatures(page)).toHaveCount(6);
   await noSideways(page);
-  const names = await creatures(page).allTextContents();
-  expect(new Set(names).size).toBe(6);
-  for (const name of names) expect(name).toMatch(/^\p{Lu}\p{Ll}+ [\p{Ll}-]+$/u); // two words, and no number
-  const third = names[2]!;
+  const born = await names(page);
+  expect(new Set(born).size).toBe(6);
+  for (const name of born) expect(name).toMatch(/^\p{Lu}\p{Ll}+ [\p{Ll}-]+$/u); // two words, and no number
+  const third = born[2]!;
   await choose(page, third);
   const genes = await genesOf(page);
   await page.reload();
   expect(await genesOf(page)).toBe(genes);
-  expect(await page.locator('.names button').allTextContents()).toEqual(names); // on a phone, the menu hides them
+  expect((await names(page)).filter((_, i) => i !== 2)).toEqual(born.filter((_, i) => i !== 2)); // the one in the middle says what a touch on it does
   await act(page, 'Keep');
   await expect(acts(page, 'Let go')).toBeVisible();
+  await back(page, 'Back to the new creatures').click();
   await back(page, 'Back to the menagerie').click();
   await words(menu(page), 'Close').click(); // the menu that it was opened from is found again
   await expect(creatures(page)).toHaveCount(FIRST + 1);
@@ -167,7 +174,7 @@ test('some young take in what waits in the pond: none, a few or many', async ({ 
   await noSideways(page);
   const taken = async (): Promise<number> => {
     let n = 0;
-    for (const name of await creatures(page).allTextContents()) {
+    for (const name of await names(page)) {
       await choose(page, name);
       n += await menu(page).getByText(/^.*It took in “.+”, from the pond/).count();
       await words(menu(page), 'Close').click();
@@ -275,12 +282,12 @@ test('one is let go and brought back, and so are the first ones', async ({ page 
   await choose(page, 'Sail');
   await act(page, 'Let go');
   await expect(page.getByText('Sail is no longer in your menagerie.')).toBeVisible();
-  await expect(creatures(page)).toHaveCount(FIRST - 1);
   await page.getByRole('button', { name: 'Bring it back' }).click();
   await called(page, 'Sail');
   await act(page, 'Let go');
   await expect(acts(page, 'Keep')).toBeVisible();
   await words(menu(page), 'Close').click();
+  await expect(creatures(page)).toHaveCount(FIRST - 1);
   await page.reload();
   await page.getByRole('button', { name: 'Bring the first ones back' }).click();
   await expect(creatures(page)).toHaveCount(FIRST);
@@ -345,7 +352,7 @@ test('one hears how far they have come, and who never learns to walk', async ({ 
   await page.keyboard.press('Enter');
   const said = page.locator('p[role=status]'); // and not the sign that the page is at work
   await expect(said).toContainText(/Each one is learning to walk, and comes ashore when it can\.|are walking/); // a quick computer may be further already
-  const all = '2 of 3 are walking. Statue never found its feet. Choose one to keep it, or to breed from it.';
+  const all = '2 of 3 are walking. Statue never found its feet. Touch one to look at it, and to keep it.';
   await expect(said).toHaveText(all, { timeout: 90_000 });
   const statue = page.getByRole('img', { name: 'Statue never found its feet.' });
   await expect(statue).toBeVisible();
@@ -391,63 +398,39 @@ test('a creature says how its body grows, word by word', async ({ page }) => {
   await noSideways(page);
 });
 
-test('creatures of the sea have their own place, where they are bred, and stay out of the island', async ({ page }) => {
-  await keeper(page);
-  await open(page);
-  const where = page.getByRole('group', { name: 'Where they live' });
-  await expect(where.getByRole('button', { name: 'On the beach' })).toHaveAttribute('aria-pressed', 'true');
-  await where.getByRole('button', { name: 'Under the sea' }).click();
-  await expect(creatures(page)).toHaveCount(13);
-  await expect(page.locator('.sea canvas')).toBeVisible();
-  await noSideways(page);
-  await choose(page, 'Octave');
-  await act(page, 'Place', 'On the island');
-  await expect(menu(page).getByText('It lives in the sea.')).toBeVisible();
-  await act(page, 'Breed', 'Cross with another…');
-  await expect(menu(page).getByRole('button', { name: 'Nautilus' })).toBeVisible();
-  await expect(menu(page).getByRole('button', { name: 'Hundred' })).toHaveCount(0);
-  // its address leads to where it lives
-  await page.reload();
-  await called(page, 'Octave');
-  await expect(creatures(page).filter({ hasText: 'Nautilus' })).toHaveCount(1);
-  await act(page, 'Breed', 'See its young');
-  await expect(page.getByRole('heading', { name: 'Young of Octave' })).toBeVisible();
-  await expect(creatures(page)).toHaveCount(6, { timeout: 60_000 });
-});
+for (const [where, many, first, other, moves] of [['In the sea', 13, 'Octave', 'Nautilus', 'See it swim'], ['In the air', 8, 'Bumble', 'Needle', 'See it fly']] as const)
+  test(`those that live ${where.toLowerCase()} have their own place, where they are bred, and stay out of the island`, async ({ page }) => {
+    await keeper(page);
+    await open(page);
+    await expect(place(page, 'On land')).toHaveAttribute('aria-pressed', 'true');
+    await expect(place(page, where)).toHaveText(`${where}${many}`);
+    await place(page, where).click();
+    await expect(creatures(page)).toHaveCount(many);
+    await noSideways(page);
+    await choose(page, first);
+    await expect(acts(page, moves)).toBeVisible();
+    await act(page, 'Place', 'On the island');
+    await expect(menu(page).getByText(`It lives in the ${where.slice(7)}.`)).toBeVisible();
+    await act(page, 'Breed', 'Cross with another…');
+    await expect(menu(page).getByRole('button', { name: other })).toBeVisible();
+    await expect(menu(page).getByRole('button', { name: 'Hundred' })).toHaveCount(0);
+    // its address leads to where it lives
+    await page.reload();
+    await called(page, first);
+    await expect(one(page, other)).toBeVisible();
+    await act(page, 'Breed', 'See its young');
+    await expect(page.getByRole('heading', { name: `Young of ${first}` })).toBeVisible();
+    await expect(creatures(page)).toHaveCount(6, { timeout: 60_000 });
+  });
 
-test('creatures of the air have their own place, where they are bred, and stay out of the island', async ({ page }) => {
+test('what stays on the seabed is bred one at a time, and can go back', async ({ page }) => {
   await keeper(page);
   await open(page);
-  await page.getByRole('group', { name: 'Where they live' }).getByRole('button', { name: 'In the air' }).click();
-  await expect(creatures(page)).toHaveCount(8);
-  await expect(page.locator('.sea canvas')).toBeVisible();
-  await noSideways(page);
-  await choose(page, 'Bumble');
-  await act(page, 'Place', 'On the island');
-  await expect(menu(page).getByText('It lives in the air.')).toBeVisible();
-  await act(page, 'Breed', 'Cross with another…');
-  await expect(menu(page).getByRole('button', { name: 'Needle' })).toBeVisible();
-  await expect(menu(page).getByRole('button', { name: 'Hundred' })).toHaveCount(0);
-  await expect(menu(page).getByRole('button', { name: 'Octave' })).toHaveCount(0);
-  // its address leads to where it lives
-  await page.reload();
-  await called(page, 'Bumble');
-  await expect(creatures(page).filter({ hasText: 'Needle' })).toHaveCount(1);
-  await act(page, 'Breed', 'See its young');
-  await expect(page.getByRole('heading', { name: 'Young of Bumble' })).toBeVisible();
-  await expect(creatures(page)).toHaveCount(6, { timeout: 60_000 });
-});
-
-test('what stays on the seabed is bred one choice at a time, and can go back', async ({ page }) => {
-  await keeper(page);
-  await open(page);
-  await page.getByRole('group', { name: 'Where they live' }).getByRole('button', { name: 'On the seabed' }).click();
-  const seabed = page.getByRole('group', { name: 'What grows on the seabed' });
-  await expect(seabed.getByRole('button')).toHaveCount(14);
-  const bed = (): Promise<string> => page.evaluate(() => document.documentElement.dataset.bed ?? ''); // without a graphics card, the page says what it would draw
-  const line = async (kind: string): Promise<number[]> => ((await (await page.request.get('/api/rooted')).json()) as Record<string, number[]>)[kind] ?? [];
-  await words(seabed, 'Kelp').click();
-  await called(page, 'Kelp');
+  await place(page, 'On the seabed').click();
+  const seabed = pool(page, 'What grows on the seabed').locator('.cell');
+  await expect(seabed).toHaveCount(14);
+  await expect(page.getByText('on the one you want to breed.')).toBeVisible();
+  await choose(page, 'Kelp');
   await expect(menu(page)).toContainText('Seaweed, the first of its line');
   await act(page, 'Family', 'The one before it');
   await expect(menu(page).getByRole('status')).toHaveText('It is the first of its line.');
@@ -455,104 +438,186 @@ test('what stays on the seabed is bred one choice at a time, and can go back', a
   await expect(menu(page)).toContainText('Every leaf hangs from a float');
   await noSideways(page);
   await act(page, 'Breed');
+  // the one that is bred from is kept in its parent's place, and so is the one that is kept
   await expect(page.getByRole('heading', { name: 'Young of Kelp' })).toBeVisible();
-  for (const births of [1, 2]) {
-    await words(seabed, 'Young 2').click();
-    await expect.poll(async () => (await line('kelp')).length).toBe(births);
-  }
+  await expect(seabed).toHaveCount(6);
+  await bud(page, 'Young 2').click();
+  await bud(page, 'Young 3').click();
+  await expect(bud(page, 'Young 2')).toHaveAttribute('aria-pressed', 'false');
+  await words(page, 'Breed this one').click();
+  await expect.poll(async () => (await line(page, 'kelp')).length).toBe(1);
+  await expect(page.locator('.cell.chosen')).toHaveCount(0);
+  await choose(page, 'Young 5');
   await noSideways(page);
-  const before = page.url();
-  await words(seabed, 'Three others').click();
-  await expect(page).not.toHaveURL(before);
-  await words(seabed, 'Back to the seabed').click();
   await expect(menu(page)).toContainText('Seaweed, 2 births from the first');
-  const two = await line('kelp');
-  if (process.env.IMAGES === 'off') expect(await bed()).toContain(`kelp ${two.join(' ')},`);
+  await act(page, 'Family', 'Back to the first');
+  await expect(menu(page).getByRole('status')).toHaveText('Nobody has kept it yet. Keep it, and its line can go back.');
+  await act(page, 'Keep');
+  await called(page, 'Kelp');
+  await expect(seabed).toHaveCount(14);
+  await expect(menu(page)).toContainText('Seaweed, 2 births from the first');
+  const two = await line(page, 'kelp');
+  expect(two).toHaveLength(2);
   // it is still there another day, goes back to the first, and comes forward again
   await page.reload();
   await expect(menu(page)).toContainText('2 births from the first');
   await act(page, 'Family', 'Back to the first');
   await expect(menu(page)).toContainText('Seaweed, the first of its line');
-  expect(await line('kelp')).toEqual([]);
+  expect(await line(page, 'kelp')).toEqual([]);
   await words(menu(page), 'Bring it back').click();
   await expect(menu(page)).toContainText('2 births from the first');
   await act(page, 'Family', 'The one before it');
   await expect(menu(page)).toContainText('1 birth from the first');
-  expect(await line('kelp')).toEqual(two.slice(0, 1));
+  expect(await line(page, 'kelp')).toEqual(two.slice(0, 1));
   await page.keyboard.press('Escape');
   await expect(menu(page)).toHaveCount(0);
-  await expect(seabed.getByRole('button')).toHaveCount(14);
+  await expect(seabed).toHaveCount(14);
 });
 
 test('any two plants of the meadow can be crossed, and the young one keeps both in its name', async ({ page }) => {
   await keeper(page);
   await open(page);
-  await page.getByRole('group', { name: 'Where they live' }).getByRole('button', { name: 'In the meadow' }).click();
-  const meadow = page.getByRole('group', { name: 'What grows in the meadow' });
-  await expect(meadow.getByRole('button')).toHaveCount(16);
+  await place(page, 'In the meadow').click();
+  const meadow = pool(page, 'What grows in the meadow').locator('.cell');
+  await expect(meadow).toHaveCount(16);
   await noSideways(page);
-  const line = async (kind: string): Promise<unknown[]> => ((await (await page.request.get('/api/rooted')).json()) as Record<string, unknown[]>)[kind] ?? [];
-  await words(meadow, 'Palm').click();
-  await called(page, 'Palm');
+  await choose(page, 'Palm');
   await expect(menu(page)).toContainText('Tree, the first of its line');
   await act(page, 'Breed', 'Cross with another…');
-  const others = menu(page).getByRole('group', { name: 'Cross with another…' }).getByRole('button');
-  await expect(others).toHaveCount(15);
-  await expect(meadow).toHaveCount(0); // they are named once
+  await expect(menu(page).getByRole('group', { name: 'Cross with another…' }).getByRole('button')).toHaveCount(15);
   await noSideways(page);
-  await others.filter({ hasText: 'Candle cactus' }).click();
+  // the other one is touched where it stands, or by its name
+  await one(page, 'Candle cactus').click();
   await expect(page.getByRole('heading', { name: 'Young of Palm and Candle cactus' })).toBeVisible();
-  await expect(words(meadow, 'Candle cactus')).toBeDisabled();
-  const address = page.url();
-  await words(meadow, 'Three others').click();
-  await expect(page).not.toHaveURL(address);
   await expect(page).toHaveURL(/mate=candle/);
-  await words(meadow, 'Young 2').click();
-  // it takes the place of the palm, and its own young come next
-  await expect(page.getByRole('heading', { name: 'Young of Palm × candle cactus' })).toBeVisible();
-  const [birth] = await line('palm');
-  expect(birth).toMatchObject({ mate: { kind: 'candle' } });
-  expect(await line('candle')).toEqual([]);
-  if (process.env.IMAGES === 'off') await expect.poll(() => page.evaluate(() => document.documentElement.dataset.bed)).toContain('palm candle.');
-  await words(meadow, 'Young 1').click();
-  await expect.poll(async () => (await line('palm')).length).toBe(2);
-  await words(meadow, 'Back to the meadow').click();
-  await page.reload();
+  await choose(page, 'Young 2');
+  await act(page, 'See it sway');
+  // it is kept, and seen in its garden
+  await expect(page).toHaveURL(/rooted=palm&walk=/);
   await called(page, 'Palm × candle cactus');
-  await expect(menu(page)).toContainText('2 births from the first');
+  const [birth] = await line(page, 'palm');
+  expect(birth).toMatchObject({ mate: { kind: 'candle' } });
+  expect(await line(page, 'candle')).toEqual([]);
+  if (process.env.IMAGES === 'off') await expect.poll(() => page.evaluate(() => document.documentElement.dataset.bed)).toContain('palm candle.');
+  await words(page, 'See them all').click();
+  // two of the same litter are crossed: the first is kept, and the other is its mate
+  await act(page, 'Breed', 'See its young');
+  await expect(meadow).toHaveCount(6);
+  const second = await page.evaluate(() => new URL(location.href).searchParams.get('litter')!);
+  await bud(page, 'Young 1').click();
+  await bud(page, 'Young 4').click();
+  await words(page, 'Breed these 2').click();
+  await expect.poll(async () => (await line(page, 'palm')).length).toBe(2);
+  await expect(page).toHaveURL(new RegExp(`mate=${Number(second) + 3}`));
+  await choose(page, 'Young 1');
+  await page.reload();
+  await called(page, 'Young 1');
+  await act(page, 'Keep');
+  await called(page, 'Palm × candle cactus');
+  expect((await line(page, 'palm'))[2]).toMatchObject({ mate: { kind: 'palm' } });
+  await expect(menu(page)).toContainText('3 births from the first');
   await act(page, 'Inside');
   await expect(menu(page)).toContainText('crossed with: Candle cactus');
   await act(page, 'Family', 'Back to the first');
   await called(page, 'Palm');
   await words(menu(page), 'Bring it back').click();
-  await called(page, 'Palm × candle cactus');
-  expect((await line('palm'))[0]).toEqual(birth);
-  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await line(page, 'palm'))[0]).toEqual(birth);
   // it grows on the island too, and nothing that was not bred does
   await page.goto('/garden/island');
-  if (process.env.IMAGES === 'off') await expect(page.locator('.sea canvas')).toHaveAttribute('data-planted', /^palm candle\.\S+ \d+$/);
-  // a creature that is called for is met on its beach
+  if (process.env.IMAGES === 'off') await expect(page.locator('.sea canvas')).toHaveAttribute('data-planted', /^palm candle\.\S+ \S+ palm\.\S+$/);
+  // a creature that is called for is met among the creatures
   await open(page, '/garden/menagerie?creature=Pip');
   await called(page, 'Pip');
 });
 
-test('no young one can be chosen until those that replace the last ones have grown', async ({ page }) => {
+/** The bud of one: one chooses by it, whatever it is. */
+const bud = (page: Page, name: string) => one(page, `Choose ${name} to breed`);
+
+test('several are chosen by their buds and bred together, without opening any of them', async ({ page }) => {
   await keeper(page);
-  await open(page, '/garden/menagerie?rooted=kelp&litter=5');
-  const second = words(page.getByRole('group', { name: 'What grows on the seabed' }), 'Young 2');
-  await expect(second).toBeEnabled();
-  await page.evaluate(() => {
-    const told: boolean[] = ((window as unknown as { told: boolean[] }).told = []);
-    const look = (): void => {
-      const able = ![...document.querySelectorAll<HTMLButtonElement>('.names button')].find((b) => b.textContent === 'Young 2')!.disabled;
-      if (told.at(-1) !== able) told.push(able);
-    };
-    new MutationObserver(look).observe(document.querySelector('.names')!, { subtree: true, childList: true, attributes: true });
-    look();
-  });
-  await second.click();
-  await expect.poll(async () => (await (await page.request.get('/api/rooted')).json()).kelp).toHaveLength(1);
-  await expect(second).toBeEnabled();
-  // able, then not, then able again: in between, a touch would be lost, or choose one that nobody sees yet
-  await expect.poll(() => page.evaluate(() => (window as unknown as { told: boolean[] }).told)).toEqual([true, false, true]);
+  await open(page);
+  // how to begin is said before anything is touched, and the button is there
+  await expect(page.locator('.how-to')).toContainText('on each one you want to breed.');
+  await expect(words(page, 'Breed')).toBeDisabled();
+  await expect(words(page, 'Breed')).toBeInViewport({ ratio: 1 });
+  const parents = page.getByRole('group', { name: 'Chosen to breed' }).getByRole('button');
+  for (const [i, name] of ['Pip', 'Reverie', 'Strider'].entries()) {
+    await bud(page, name).click();
+    await expect(parents).toHaveCount(i + 1);
+    await expect(words(page, i ? `Breed these ${i + 1}` : 'Breed this one')).toBeEnabled();
+  }
+  await expect(menu(page)).toHaveCount(0);
+  await noSideways(page);
+  // one is left out by its face. They stay chosen while one is looked at, which is chosen by a touch in the middle
+  await words(page, 'Leave out Reverie').click();
+  await choose(page, 'Reverie');
+  await expect(bud(page, 'Pip')).toHaveAttribute('aria-pressed', 'true');
+  await expect(words(page, 'Breed these 2')).toBeVisible();
+  await page.locator('.cell.heart .look').click();
+  await words(page, 'Breed these 3').click();
+  await expect(page.getByRole('heading', { name: 'Young of Pip, Strider and Reverie' })).toBeVisible();
+  await expect(creatures(page)).toHaveCount(6, { timeout: 60_000 });
+  await expect(page.locator('.cell.chosen')).toHaveCount(0);
+  await page.getByRole('link', { name: 'All of them' }).click();
+  await expect(bud(page, 'Strider')).toHaveAttribute('aria-pressed', 'true');
+  await words(page, 'Breed these 3').click();
+  // young ones that nobody kept are bred the same way, and each has two parents
+  await expect(creatures(page)).toHaveCount(6, { timeout: 60_000 });
+  const born = await names(page);
+  await bud(page, born[0]!).click();
+  await bud(page, born[4]!).click();
+  await words(page, 'Breed these 2').click();
+  const kept = async (): Promise<number[]> => {
+    const { creatures: all } = (await (await page.request.get('/api/creatures')).json()) as { creatures: { founder: string | null; parents: string[] }[] };
+    return all.filter((c) => !c.founder).map((c) => c.parents.length);
+  };
+  await expect.poll(kept).toEqual([2, 2]);
+});
+
+test('they are seen alive one touch away, and followed there', async ({ page }) => {
+  await keeper(page);
+  await open(page);
+  await expect(page.locator('.sea')).toHaveCount(0); // nothing is drawn there before
+  await page.getByRole('link', { name: 'See them walk' }).click();
+  await expect(page.locator('.sea canvas')).toBeVisible();
+  const there = page.getByRole('group', { name: 'Creatures' }).getByRole('button');
+  await expect(there).toHaveCount(FIRST);
+  await noSideways(page);
+  await there.getByText('Strider', { exact: true }).click();
+  await called(page, 'Strider');
+  if (process.env.IMAGES === 'off') await expect(page.locator('.sea canvas')).toHaveAttribute('data-followed', 'Strider');
+  await expect(acts(page, 'See it walk').locator('xpath=ancestor-or-self::button')).toHaveAttribute('aria-pressed', 'true');
+  await noSideways(page);
+  // back among the others, it is the one that is looked at
+  await words(page, 'See them all').click();
+  await expect(page.locator('.sea')).toHaveCount(0);
+  await called(page, 'Strider');
+  await expect(creatures(page)).toHaveCount(FIRST);
+  await words(menu(page), 'Close').click();
+  await place(page, 'On the seabed').click();
+  await page.getByRole('link', { name: 'See them sway' }).click();
+  await expect(page.getByRole('group', { name: 'What grows on the seabed' }).getByRole('button')).toHaveCount(14);
+  await words(page, 'Kelp').click();
+  await called(page, 'Kelp');
+  await page.keyboard.press('Escape');
+  await expect(menu(page)).toHaveCount(0);
+  await expect(page.locator('.sea canvas')).toBeVisible();
+});
+
+test('plants are chosen by their buds too, up to four', async ({ page }) => {
+  await keeper(page);
+  await open(page);
+  await place(page, 'In the meadow').click();
+  for (const name of ['Palm', 'Candle cactus', 'Great fern', 'Spire']) await bud(page, name).click();
+  await expect(bud(page, 'Shade tree')).toBeDisabled();
+  await expect(bud(page, 'Spire')).toBeEnabled();
+  await bud(page, 'Spire').click();
+  await noSideways(page);
+  await words(page, 'Breed these 3').click();
+  await expect(page.getByRole('heading', { name: 'Young of Palm, Candle cactus and Great fern' })).toBeVisible();
+  await expect(page).toHaveURL(/mate=candle%2Cfern/);
+  await choose(page, 'Young 2');
+  await act(page, 'Keep');
+  await expect.poll(async () => (await line(page, 'palm'))[0]).toMatchObject({ mate: { kind: 'fern' } });
+  await called(page, 'Palm × great fern');
 });

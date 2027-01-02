@@ -89,7 +89,7 @@ test('the opened image moves until it is held still', async ({ page }) => {
   await act(page, 'Inside');
   await expect(page.locator('.formula')).toContainText(/\(motion\s+\((wander|breathe|beat) /);
   await page.keyboard.press('Escape');
-  await expect(page.locator('.heart')).toHaveCount(0);
+  await expect(page.locator('.cell.heart')).toHaveCount(0);
 });
 
 test('a still evolution is as it always was, until it is made to move, and back', async ({ page }) => {
@@ -97,7 +97,7 @@ test('a still evolution is as it always was, until it is made to move, and back'
   const shapes = (): Promise<string[]> => page.locator('.look').evaluateAll((all) => all.map((b) => (b as HTMLElement).style.borderRadius));
   const before = await shapes();
   await look(page, 5).click();
-  await expect(page.locator('.heart')).toBeVisible();
+  await expect(page.locator('.cell.heart')).toBeVisible();
   await expect(words(page, 'Hold still')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(page.locator('.mover')).toHaveCount(0);

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { type Evolution, type Family, type Generation, type Individual, type Pair, type Part, Refusal, api, photoUrl } from '../api';
 import { useImage } from '../menu/image';
 import { ancestry, kinOf } from '../arrange';
-import { calm, rest } from '../mover';
+import { calm, move, rest, stirring } from '../mover';
 import { Formula } from '../Explained';
 import { Link, Picture, SAMPLE, Switch, Trouble, Waiting, useMe, useSize, useWork } from '../pieces';
 import { above, go } from '../place';
@@ -12,6 +12,7 @@ import { useLeft, useLeftHere, useSign } from '../trail';
 import { useWords } from '../words';
 import type { Marks } from '../drawing/wishes';
 import { Aside, needsEye, setAside } from './Aside';
+import { Breeding } from './Choosing';
 import { Flower, type Way } from './Flower';
 
 const ROUNDS = 3; // how many times more candidates are asked for before the pool is filled with the nearest
@@ -218,16 +219,18 @@ export function Pool({ evolution, generation, image, aside, large, tree }: Props
       {looked && reading && !alone && <Formula text={looked.formula} photos={photosOf(e!.photos, [looked])} />}
       <Flower
         name={e ? t.generation(e.generation.place + 1) : t.pool}
-        images={shown}
-        photos={photos}
+        cells={shown.map((i) => ({ ...i, own: photos }))}
+        draw={(i, width, height, alone) => <Picture tree={i.tree} width={width} height={height} photos={alone ? as.photos : i.own} />}
+        says={({ shown: n }) => (n === null ? { look: t.lookCloser, choose: t.chooseThis } : { look: t.look(n + 1), choose: t.choose(n + 1) })}
+        stirs={(i) => stirring(!!e?.moving, i, i.own)}
         shape={shape}
         heart={looked?.id ?? null}
         way={way}
-        family={family && { images: family.images, photos: theirs }}
-        as={alone ? as : null}
+        family={family?.images.map((i) => ({ ...i, own: theirs }))}
+        as={alone ? as.shape : undefined}
         chosen={chosen}
-        moving={!!e?.moving}
-        lively={lively}
+        live={e?.moving && lively ? (at, i) => move(at, i, alone ? as.photos : i.own) : undefined}
+        lively={alone ? as.photos.join() : ''}
         onLook={(id) => {
           if (crossing && id !== looked?.id) return crossing(id);
           const relative = !shown.some((i) => i.id === id) && family?.images.find((i) => i.id === id);
@@ -241,12 +244,12 @@ export function Pool({ evolution, generation, image, aside, large, tree }: Props
       />
       {looked ? (
         <div className="foot looked">
-          {chosen.length > 0 && way === 'flower' && (
-            <button type="button" className="go" disabled={busy} onClick={breed}>
-              {t.breed(chosen.length)}
-            </button>
-          )}
           {menu}
+          {way === 'flower' && (
+            <div className="breeds">
+              <Breeding many={chosen.length} busy={busy} onBreed={breed} />
+            </div>
+          )}
           <Trouble with={trouble ?? short.unseen ?? null} />
         </div>
       ) : (
@@ -287,9 +290,9 @@ export function Pool({ evolution, generation, image, aside, large, tree }: Props
             </button>
           )}
           <Trouble with={trouble ?? short.unseen ?? null} />
-          <button className="go" disabled={!chosen.length || busy}>
-            {chosen.length ? t.breed(chosen.length) : t.pick}
-          </button>
+          <div className="breeds">
+            <Breeding many={chosen.length} busy={busy || !e} />
+          </div>
         </form>
       )}
       <Waiting when={busy} />

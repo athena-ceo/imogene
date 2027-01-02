@@ -67,7 +67,7 @@ test('each word of a formula shows what it does there', async ({ page }) => {
   // it is closed without leaving the image
   await page.keyboard.press('Escape');
   await expect(card(page)).toHaveCount(0);
-  await expect(page.locator('.heart')).toHaveCount(1);
+  await expect(page.locator('.cell.heart')).toHaveCount(1);
 });
 
 test('a card waits for the mouse to rest, lets it come in, and goes when it leaves', async ({ page }) => {
@@ -144,9 +144,9 @@ test('one goes back page by page, and finds each as one left it', async ({ page 
   await expect(page).toHaveURL(/tree=/);
   const before = asked;
   await back(page, 'Back to the image').click();
-  await expect(page.locator('.heart')).toHaveCount(1);
+  await expect(page.locator('.cell.heart')).toHaveCount(1);
   await back(page, 'Back to generation 2').click();
-  await expect(page.locator('.heart')).toHaveCount(0);
+  await expect(page.locator('.cell.heart')).toHaveCount(0);
   await back(page, 'Back to generation 1').click(); // once is enough
   await expect(page.getByRole('region', { name: 'Generation 1' })).toBeVisible();
   await expect(page.locator('.cell.chosen')).toHaveCount(2);

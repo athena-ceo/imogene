@@ -1,31 +1,42 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
-// The images of a generation: all together, then as a flower around the one that was touched. The same view shows that
+// The images of a generation, or the portraits of all that lives somewhere: all together, then as a flower around the one that was touched. The same view shows that
 // one alone, as large as it can be, and the family tree it comes from. Images are never taken away and put back: they move.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { Individual } from '../api';
+import { Fragment, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { type Spots, alone, descent, flower, head, kinOf, neighbour, petalsOf } from '../arrange';
 import { Drift } from '../drift';
-import { move, rest, stirring } from '../mover';
-import { Picture, useSize } from '../pieces';
+import { rest } from '../mover';
+import { useSize } from '../pieces';
 import { useWords } from '../words';
+import { Sign } from './Choosing';
 
 export type Way = 'flower' | 'alone' | 'tree';
+/** What one cell of it is, whatever is drawn there. */
+export type Cell = { id: string; parents: string[] };
 
-type Props = {
+type Props<C extends Cell> = {
   name: string;
-  images: Individual[];
-  photos: string[];
+  cells: C[];
+  /** What is drawn in one of them, so large. */
+  draw: (cell: C, width: number, height: number, alone: boolean) => ReactNode;
+  /** What to call looking at one, and choosing it. */
+  says: (cell: C) => { look: string; choose: string };
+  /** What it does under the mouse. */
+  stirs?: (cell: C) => object;
   shape: number;
+  even?: boolean;
   heart: string | null; // the image that was touched, while there is one
   way: Way;
-  family: { images: Individual[]; photos: string[] } | null; // of the heart, itself first
-  as: { shape: number; photos: string[] } | null; // how the image that is alone is shown
-  chosen: string[];
-  moving: boolean; // whether the images of this evolution move
-  lively: boolean; // whether the heart does
+  family?: C[] | null; // of the heart, itself first
+  as?: number; // the shape of the one that is alone
+  chosen: readonly string[] | null; // null where there is nothing to choose
+  /** No other can be chosen. */
+  full?: boolean;
+  /** Lets the heart move where it lies, until it is told to stop, if it can. `lively` is what that depends on. */
+  live?: (at: HTMLElement, heart: C) => () => void;
+  lively?: string;
   onLook: (id: string) => void;
   onChoose: (id: string) => void;
-  onLarger: () => void;
+  onLarger?: () => void;
   onLess: () => void; // one step back
 };
 
@@ -37,7 +48,7 @@ const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRigh
 /** Whether what is typed goes to a field, which has its own use for the arrows. */
 const writing = (e: Event): boolean => !!(e.target as Element | null)?.closest?.('input,textarea,select,.formula');
 
-export function Flower({ name, images, photos, shape, heart, way, family, as, chosen, moving, lively, onLook, onChoose, onLarger, onLess }: Props) {
+export function Flower<C extends Cell>({ name, cells, draw, says, stirs, shape, even, heart, way, family, as, chosen, full, live, lively, onLook, onChoose, onLarger, onLess }: Props<C>) {
   const t = useWords();
   const [ref, size] = useSize<HTMLElement>();
   const links = useRef<SVGSVGElement>(null);
@@ -46,7 +57,7 @@ export function Flower({ name, images, photos, shape, heart, way, family, as, ch
   const petals = useRef<{ heart: string; around: string[]; turn: number } | null>(null);
   const goal = useRef<Spots>(NOWHERE);
   const joined = useRef<[string, string][]>([]);
-  const field = { ...size, shape };
+  const field = { ...size, shape, even };
 
   const [drift] = useState(
     () =>
@@ -78,20 +89,19 @@ export function Flower({ name, images, photos, shape, heart, way, family, as, ch
   );
   useEffect(() => () => drift.end(), [drift]);
 
-  const ids = images.map((i) => i.id);
-  const everyone = useRef(new Map<string, [Individual, string[]]>()); // also those that are leaving
-  for (const i of family?.images ?? []) everyone.current.set(i.id, [i, family!.photos]);
-  for (const i of images) everyone.current.set(i.id, [i, photos]);
-  const kin = kinOf(family?.images ?? []);
+  const ids = cells.map((c) => c.id);
+  const everyone = useRef(new Map<string, C>()); // also those that are leaving
+  for (const c of [...(family ?? []), ...cells]) everyone.current.set(c.id, c);
+  const kin = kinOf(family ?? []);
 
   const layOut = (): Spots => {
     if (!heart) return head(ids, field);
     if (way === 'tree') return descent(heart, kin, field);
     const { around, turn } = petals.current!;
-    return way === 'alone' ? alone(heart, around, turn, field, as?.shape) : flower(heart, around, turn, field);
+    return way === 'alone' ? alone(heart, around, turn, field, as) : flower(heart, around, turn, field);
   };
   const aim = useMemo((): Spots => {
-    if (!size.width || !size.height || !images.length) return NOWHERE;
+    if (!size.width || !size.height || !cells.length) return NOWHERE;
     const was = petals.current;
     if (!heart) petals.current = null;
     else if (!was || was.around.length !== ids.length - 1 || !ids.every((id) => id === was.heart || was.around.includes(id)))
@@ -100,7 +110,7 @@ export function Flower({ name, images, photos, shape, heart, way, family, as, ch
     else if (was.heart !== heart) petals.current = { ...was, heart, around: was.around.map((id) => (id === heart ? was.heart : id)) };
     return layOut();
     // eslint-disable-next-line
-  }, [size.width, size.height, shape, ids.join(), heart, way, as?.shape, way === 'tree' && family]);
+  }, [size.width, size.height, shape, ids.join(), heart, way, as, way === 'tree' && family]);
 
   const before = ref.current?.getBoundingClientRect(); // an open flower may have more of the screen, and starts from where it was
   useLayoutEffect(() => {
@@ -124,11 +134,10 @@ export function Flower({ name, images, photos, shape, heart, way, family, as, ch
   }, [aim]); // eslint-disable-line
 
   useEffect(() => {
-    if (!heart || way === 'tree' || !moving || !lively || drift.moving()) return;
-    const [image, own] = everyone.current.get(heart)!;
+    if (!heart || way === 'tree' || !live || drift.moving()) return;
     const at = ref.current!.querySelector<HTMLElement>('.heart .look');
-    if (at) return move(at, image, as?.photos ?? own);
-  }, [calmed, heart, way, moving, lively, as?.photos.join()]); // eslint-disable-line
+    if (at) return live(at, everyone.current.get(heart)!);
+  }, [calmed, heart, way, !live, lively]); // eslint-disable-line
 
   // ---- by finger, mouse and key
 
@@ -196,42 +205,51 @@ export function Flower({ name, images, photos, shape, heart, way, family, as, ch
     >
       <svg ref={links} aria-hidden="true" />
       {there.map((id) => {
-        const [image, own] = everyone.current.get(id)!;
+        const cell = everyone.current.get(id)!;
         const [here, large] = [id === heart, way === 'alone'];
-        const n = (image.shown ?? 0) + 1;
-        const mine = ids.includes(id);
+        const mine = !!chosen && ids.includes(id);
         const picked = mine && chosen.includes(id);
-        const chooses = here && way === 'flower';
+        const chooses = mine && here && way === 'flower';
         const [w, h] = fine.get(id) ?? [aim.get(id)?.w ?? 0, aim.get(id)?.h ?? 0];
-        const look = image.shown === null ? t.lookCloser : t.look(n);
-        const choose = image.shown === null ? t.chooseThis : t.choose(n);
+        const { look, choose } = says(cell);
+        const classes = (kind: string): string => [kind, 'living', here && 'heart', picked && 'chosen'].filter(Boolean).join(' ');
+        const gone = !aim.has(id) || (large && !here);
         return (
-          <div key={id} ref={(e) => drift.hold(id, e)} className={['cell living', here && 'heart', picked && 'chosen'].filter(Boolean).join(' ')} inert={!aim.has(id) || (large && !here)}>
-            <button
-              className="look"
-              aria-label={chooses ? choose : look}
-              aria-pressed={chooses ? picked : undefined}
-              aria-disabled={here && large ? true : undefined}
-              {...stirring(moving && !heart, image, own)}
-              onClick={press(() => {
-                if (here && large) return; // it is there to be looked at
-                if (chooses) return onChoose(id);
-                rest();
-                onLook(id);
-              })}
-            >
-              <Picture tree={image.tree} width={w} height={h} photos={(here && large && as?.photos) || own} />
-            </button>
-            {/* on the heart, which chooses too, it only shows whether it is chosen */}
-            {mine && <button className="bud" aria-label={choose} aria-pressed={picked} aria-hidden={here || undefined} tabIndex={here ? -1 : undefined} onClick={(e) => (e.stopPropagation(), onChoose(id))} />}
-            {here && way !== 'tree' && (
-              <button className="larger" aria-label={large ? t.toFlower : t.larger} title={large ? t.toFlower : t.larger} onClick={press(large ? onLess : onLarger)}>
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d={large ? 'M19 10h-5V5M14 10l7-7M5 14h5v5M10 14l-7 7' : 'M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7'} />
-                </svg>
+          <Fragment key={id}>
+            <div ref={(e) => drift.hold(id, e)} className={classes('cell')} inert={gone}>
+              <button
+                className="look"
+                aria-label={chooses ? choose : look}
+                title={stirs ? undefined : look}
+                aria-pressed={chooses ? picked : undefined}
+                aria-disabled={(here && large) || (chooses && full && !picked) ? true : undefined}
+                {...(!heart && stirs?.(cell))}
+                onClick={press(() => {
+                  if (here && large) return; // it is there to be looked at
+                  if (chooses) return onChoose(id);
+                  rest();
+                  onLook(id);
+                })}
+              >
+                {draw(cell, w, h, here && large)}
               </button>
+              {here && onLarger && way !== 'tree' && (
+                <button className="larger" aria-label={large ? t.toFlower : t.larger} title={large ? t.toFlower : t.larger} onClick={press(large ? onLess : onLarger)}>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d={large ? 'M19 10h-5V5M14 10l7-7M5 14h5v5M10 14l-7 7' : 'M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7'} />
+                  </svg>
+                </button>
+              )}
+            </div>
+            {/* on the heart, which chooses too, it only shows whether it is chosen */}
+            {mine && (
+              <div ref={(e) => drift.hold(id, e, true)} className={classes('budding')} inert={gone}>
+                <button className="bud" aria-label={choose} aria-pressed={picked} aria-hidden={here || undefined} tabIndex={here ? -1 : undefined} disabled={full && !picked} onClick={(e) => (e.stopPropagation(), onChoose(id))}>
+                  <Sign on={picked} />
+                </button>
+              </div>
             )}
-          </div>
+          </Fragment>
         );
       })}
     </section>

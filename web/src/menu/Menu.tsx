@@ -98,6 +98,8 @@ export type MenuProps<S extends Sort> = {
   onEnter?: (name: string) => void;
   /** Names that suit it, offered while its name is changed. */
   propose?: () => Promise<string[]>;
+  /** What an act is called for this sort of thing, where that says more: to see it swim. */
+  calls?: Partial<Record<Act, string>>;
   /** One more way, which belongs to the place where the object is. */
   also?: { act: Act; label: string; way: Way };
   /** What was just done, or what else there is to know while nothing is open. */
@@ -111,7 +113,7 @@ export type MenuProps<S extends Sort> = {
   onCover?: (bottom: number) => void;
 };
 
-export function Menu<S extends Sort>({ sort, id, name, picture, about, kept, does, open, onOpen, onName, onEnter, propose, also, children, busy, trouble, onShut, folded = false, onCover }: MenuProps<S>) {
+export function Menu<S extends Sort>({ sort, id, name, picture, about, kept, does, open, onOpen, onName, onEnter, propose, calls, also, children, busy, trouble, onShut, folded = false, onCover }: MenuProps<S>) {
   const t = useWords();
   const say = t.menu;
   const [small, setSmall] = useLeft(`menu folded ${folded}`, folded);
@@ -164,7 +166,7 @@ export function Menu<S extends Sort>({ sort, id, name, picture, about, kept, doe
   // what opens on a small screen is seen from its top
   useEffect(() => void more.current?.scrollTo({ top: 0 }), [open?.act, open?.way]);
 
-  const nameOf = (act: Act): string => (act === 'keep' && kept ? say.letGo : say.acts[act]);
+  const nameOf = (act: Act): string => (act === 'keep' && kept ? say.letGo : (calls?.[act] ?? say.acts[act]));
   const button = (label: ReactNode, name: string, act: Act, way: Way, icon?: ReactNode): ReactNode =>
     'to' in way ? (
       <Link key={name} to={way.to}>

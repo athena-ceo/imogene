@@ -1,43 +1,45 @@
 // Copyright (c) 2026 Athena Decision Systems SAS. All rights reserved.
-// What stays in one place, on the seabed or in the meadow, as the menagerie shows it: chosen by its name or by a touch, bred from, and
-// crossed where it can be.
+// What stays in one place, on the seabed or in the meadow: by its portraits, as the menagerie shows its creatures, and alive in its garden.
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { type Refusal, api } from '../api';
+import { useLikenesses } from '../creatures/faces';
+import { BROOD } from '../creatures/pairs';
+import type { Plant } from '../flora/genome';
 import { useOpen } from '../menu/Menu';
-import { RootedMenu } from '../menu/rooted';
+import { Mark, RootedMenu } from '../menu/rooted';
 import { useWork } from '../pieces';
-import { type Place, go, menagerie, rooted } from '../place';
+import { type Place, go, menagerie, rooted, walking } from '../place';
 import { nameOf } from '../rooted/called';
 import type { Bed, Planted } from '../rooted/garden';
 import { type Birth, type Kind, type Mate, PATCHES, type PatchName, descended, kindsOf, lineage } from '../rooted/patches';
+import { remember, siblingOf } from '../rooted/siblings';
 import { useWords } from '../words';
+import { useChoosing } from './Choosing';
+import type { Collected } from './Collection';
 import { SEEDS, anySeed } from '../world/land';
 
-const YOUNG = 3;
 type Lines = Record<string, Birth[]>;
 
 export type Patched = {
-  /** What stands there, once it is known. */
+  /** What stands in the garden, once it is known. */
   bed: Bed | null;
-  /** The one whose menu is open, or whose young are there. */
+  collected: Collected | null;
+  /** The one that is open in its garden. */
   open: string | null;
-  breeding: boolean;
-  /** Something of it was touched: one of a kind, or one of the young. */
-  touch: (what: string | number) => void;
+  /** A kind was touched in the garden. */
+  touch: (kind: string) => void;
   /** One step back. False when there is nothing to come back from. */
   back: () => boolean;
   trouble: Refusal | null;
-  menu: ReactNode;
-  names: ReactNode;
+  /** The young are seen: what they are the young of. */
   title: string | null;
-  /** What to do there. */
-  hint: string;
+  names: ReactNode;
 };
+const NOTHING: Omit<Patched, 'trouble'> = { bed: null, collected: null, open: null, touch: () => undefined, back: () => false, title: null, names: null };
 
 /** `where` is the place that is shown, if anything grows there. */
-export function useRooted(where: PatchName | null, at: Pick<Place & { screen: 'menagerie' }, 'rooted' | 'litter' | 'mate'>, growing: boolean, onCover: (bottom: number) => void): Patched {
+export function useRooted(where: PatchName | null, at: Pick<Place & { screen: 'menagerie' }, 'rooted' | 'litter' | 'mates' | 'creature' | 'walk'>): Patched {
   const t = useWords();
-  const say = t.rooted;
   const { busy, trouble, work } = useWork();
   const [lines, setLines] = useState<Lines | null>(null);
   useEffect(() => {
@@ -47,27 +49,42 @@ export function useRooted(where: PatchName | null, at: Pick<Place & { screen: 'm
   const known = (kind: string | undefined): kind is Kind => !!patch && !!kind && Object.hasOwn(patch.first, kind);
   const open = known(at.rooted) ? at.rooted : null;
   const litter = open && at.litter !== undefined ? at.litter : null;
-  const mate = litter !== null && patch?.sort === 'plant' && known(at.mate) && at.mate !== open ? at.mate : null;
-  const act = useOpen(open);
-  const crossing = litter === null && act[0]?.act === 'breed' && act[0].way === 'cross';
+  const births = (open && lines?.[open]) || [];
 
   const garden = useMemo((): Record<string, Planted> | null => {
     if (!lines || !where) return null;
     return Object.fromEntries(kindsOf(where).map((k) => [k, { name: lineage(k, lines[k] ?? []), genes: descended(PATCHES[where], k, lines[k] ?? []) }]));
   }, [lines, where]);
-  /** The births of the young to choose from. */
-  const next = useMemo((): Birth[] => {
-    if (litter === null || !garden) return [];
-    const other = mate && ({ kind: mate, ...garden[mate]!.genes } as Mate);
-    return Array.from({ length: YOUNG }, (_, i) => (other ? { seed: (litter + i) % SEEDS, mate: other } : (litter + i) % SEEDS));
-  }, [garden, litter, mate]);
-  const bed = useMemo((): Bed | null => {
-    if (!garden || !where) return null;
-    if (litter === null) return { garden, litter: null, open: crossing ? null : open };
-    const parent = garden[open!]!;
-    const births = lines![open!] ?? [];
-    return { garden, litter: [parent, ...next.map((b) => ({ name: lineage(open!, [...births, b]), genes: PATCHES[where].born(parent.genes, b) })), ...(mate ? [garden[mate]!] : [])], open };
-  }, [garden, where, open, litter, mate, next, crossing]); // eslint-disable-line
+  const asked = at.mates?.join();
+  /** Those that the one that is open is crossed with, as they are today. */
+  const mates = useMemo((): Omit<Mate, 'seed'>[] => {
+    if (litter === null || !garden || patch?.sort !== 'plant') return [];
+    return [...new Set(asked?.split(','))].slice(0, patch.most - 1).flatMap((k) => {
+      const genes = (known(k) ? (k === open ? undefined : garden[k]!.genes) : siblingOf(`${open} ${k}`)) as Plant | undefined;
+      return genes ? [{ kind: known(k) ? k : open!, ...genes }] : [];
+    });
+  }, [garden, litter, asked, open]); // eslint-disable-line
+  /** The young to choose from. */
+  const young = useMemo((): (Planted & { id: string; birth: Birth })[] => {
+    if (litter === null || !garden || !patch) return [];
+    return Array.from({ length: BROOD }, (_, i) => {
+      const seed = (litter + i) % SEEDS;
+      const mate = mates[i % mates.length];
+      const birth: Birth = mate ? { seed, mate: { ...mate, seed } as Mate } : seed;
+      return { id: String(seed), birth, name: lineage(open!, [...births, birth]), genes: patch.born(garden[open!]!.genes, birth) };
+    });
+  }, [garden, litter, mates]); // eslint-disable-line
+
+  const chosenYoung = young.find((k) => k.id === at.creature) ?? null;
+  const heart = litter === null ? open : (chosenYoung?.id ?? null);
+  const act = useOpen(heart);
+  const crossing = act[0]?.act === 'breed' && act[0].way === 'cross';
+  const all = useMemo(() => (litter === null ? Object.values(garden ?? {}) : young), [garden, litter, young]);
+  const likeness = useLikenesses(at.walk ? null : where, all);
+  const ids = useMemo(() => (litter !== null ? young.map((k) => k.id) : where ? kindsOf(where) : []), [litter, young, where]);
+  const choosing = useChoosing(litter === null ? (where ?? '') : `${young[0]?.name}`, ids, patch?.most ?? 1);
+  const bed = useMemo((): Bed | null => (at.walk && garden ? { garden, open } : null), [at.walk, garden, open]);
+  if (!where || !patch) return { ...NOTHING, trouble };
 
   const grow = (kind: string, line: Birth[], then?: () => void): void =>
     void work(async () => {
@@ -75,54 +92,67 @@ export function useRooted(where: PatchName | null, at: Pick<Place & { screen: 'm
       setLines((l) => ({ ...l, [kind]: line }));
       then?.();
     });
-  const touch = (what: string | number): void => {
-    if (typeof what === 'string') return what !== open && crossing ? go(rooted(open!, anySeed(), what), true) : go(rooted(what), true);
-    const birth = next[what - 1];
-    if (birth === undefined || busy || growing) return; // the parents are parents already, and while others grow, those that are seen are the last ones
-    grow(open!, [...(lines![open!] ?? []), birth], () => go(rooted(open!, anySeed()), true));
+  const breed = ([first, ...others]: string[]): void => {
+    if (litter === null) return go(rooted(first!, anySeed(), others));
+    for (const id of others) remember(`${open} ${id}`, young.find((k) => k.id === id)!.genes as Plant);
+    // the first takes its parent's place: one does not come back to the young of who was there before
+    grow(open!, [...births, young.find((k) => k.id === first)!.birth], () => go(rooted(open!, anySeed(), others), true));
   };
-  const back = (): boolean => {
-    if (!open) return false;
-    go(litter === null ? menagerie() : rooted(open), true);
-    return true;
+  const here = (id: string | null): Place => (litter === null ? (id ? rooted(id) : menagerie()) : { ...rooted(open!, litter, at.mates), creature: id });
+  const look = (id: string | null): void => {
+    if (id && crossing && id !== heart) return breed([heart!, id]);
+    go(here(id === heart ? null : id), !!heart);
   };
-  if (!where) return { bed: null, open: null, breeding: false, touch, back: () => false, trouble, menu: null, names: null, title: null, hint: '' };
   const called = (kind: string): string => nameOf(kind, lines?.[kind] ?? [], where, t);
-  const kinds = kindsOf(where);
+  const numbered = (id: string): string => t.rooted.young(young.findIndex((k) => k.id === id) + 1);
+  const face = (kind: Kind, name: string): ReactNode => (likeness(name) ? <img src={likeness(name)} alt="" /> : <Mark of={kind} />);
+  const keep = (then: Place) => () => grow(open!, [...births, chosenYoung!.birth], () => go(then, true));
+  const others = (litter === null ? kindsOf(where).map((k) => ({ key: k as string, name: called(k) })) : young.map(({ id }) => ({ key: id, name: numbered(id) }))).filter(({ key }) => key !== heart);
+  const shut = (): void => go(at.walk ? walking(menagerie()) : here(null), true);
+  const menu = heart && lines && (
+    <RootedMenu
+      key={heart}
+      kind={open!}
+      where={where}
+      line={chosenYoung ? [...births, chosenYoung.birth] : births}
+      young={chosenYoung && { name: numbered(heart), onKeep: keep(rooted(open!)) }}
+      act={act}
+      picture={garden && face(open!, chosenYoung?.name ?? garden[open!]!.name)}
+      others={others}
+      onBreed={(mate) => breed([heart, ...(mate ? [mate] : [])])}
+      onSee={at.walk ? null : chosenYoung ? keep(walking(rooted(open!))) : () => go(walking(rooted(open!)))}
+      onLine={(line) => grow(open!, line)}
+      onShut={shut}
+      busy={busy}
+    />
+  );
   return {
-    bed, open, touch, back, trouble,
-    breeding: litter !== null,
-    title: litter !== null ? t.menagerie.youngOf([called(open!), ...(mate ? [called(mate)] : [])]) : null,
-    hint: litter === null ? t[where].choose : mate ? say.chooseCrossed : say.chooseYoung,
-    menu: open && lines && litter === null && (
-      <RootedMenu key={open} kind={open} where={where} line={lines[open] ?? []} act={act} others={kinds.filter((k) => k !== open).map((k) => ({ key: k, name: called(k) }))} onMate={touch} onLine={(line) => grow(open, line)} onShut={back} {...{ busy, onCover }} />
-    ),
-    names: !crossing && (
+    bed,
+    open,
+    trouble,
+    title: litter !== null ? t.menagerie.youngOf([...new Set<string>([open!, ...mates.map((m) => m.kind)])].map(called)) : null,
+    touch: (kind) => go(walking(rooted(kind)), true),
+    back: () => !!open && (shut(), true),
+    collected: {
+      title: t[where].title,
+      ones: litter === null ? (garden ? kindsOf(where).map((k) => ({ id: k, parents: [], name: called(k), face: face(k, garden[k]!.name) })) : []) : young.map(({ id, name }) => ({ id, parents: [], name: numbered(id), face: face(open!, name) })),
+      heart: lines && heart,
+      choosing: crossing ? null : choosing,
+      alone: patch.most === 1,
+      whole: true,
+      onLook: look,
+      onLess: shut,
+      onBreed: breed,
+      menu,
+      busy,
+    },
+    names: (
       <div className="names" role="group" aria-label={t[where].title}>
-        {litter === null ? (
-          kinds.map((k) => (
-            <button key={k} aria-pressed={k === open} onClick={() => (k === open ? back() : touch(k))}>
-              {called(k)}
-            </button>
-          ))
-        ) : (
-          <>
-            {bed?.litter?.map((k, i) => {
-              const young = i > 0 && i <= YOUNG;
-              return (
-                <button key={`${i} ${k.name}`} aria-pressed={i === 0} disabled={busy || growing || i > YOUNG} onClick={() => touch(i)}>
-                  {young ? say.young(i) : mate ? called(i ? mate : open!) : say.parent}
-                </button>
-              );
-            })}
-            <button className="quiet" disabled={busy || growing} onClick={() => go(rooted(open!, anySeed(), mate), true)}>
-              {say.others}
-            </button>
-            <button className="quiet" onClick={back}>
-              {t[where].done}
-            </button>
-          </>
-        )}
+        {kindsOf(where).map((k) => (
+          <button key={k} type="button" aria-pressed={k === open} onClick={() => (k === open ? shut() : go(walking(rooted(k)), true))}>
+            {called(k)}
+          </button>
+        ))}
       </div>
     ),
   };

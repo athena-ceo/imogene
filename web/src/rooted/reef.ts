@@ -18,7 +18,7 @@ const PLAN: [Kind, x: number, z: number, turn: number, size: number][] = [
 let hands: Hands<Rooted, Flesh> | undefined;
 
 export const reef: Soil<Rooted> = {
-  plan: PLAN, size: 1.8, tallest: 3.4, // water would hide taller ones
+  plan: PLAN, size: 1.8, // water would hide taller ones
   swell: [0.3, 1],
   grown: (k, first) => (hands ??= new Hands(() => new BodyWorker(), bodyOf, 2)).ask(k, first),
   stand: (k, body, late) => new Stand(k, body, wet(k), late, k.habit === 'crown'),

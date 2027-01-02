@@ -14,7 +14,7 @@ const PLAN: [Kind, x: number, z: number, turn: number, size: number][] = [
 ];
 
 export const lawn: Soil<Plant> = {
-  plan: PLAN, size: 1.2, tallest: 6,
+  plan: PLAN, size: 1.2,
   swell: [0.06, 0.3], // here it is the wind
   grown: grownPlant,
   stand: (k, body, late) => new Stand(k, body, dry(k), late),

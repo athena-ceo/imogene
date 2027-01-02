@@ -2,6 +2,8 @@
 // The address says where the person is, and nothing else remembers it.
 import { useSyncExternalStore } from 'react';
 
+/** As many as can be chosen to breed at once: two for each of the six young. */
+export const MOST_PARENTS = 12;
 /** Young are born again the same from their parents, their seed and what they take from the pond, so an address is enough to find
  * them. `takes` are symbionts, each for one of them. */
 export type Brood = { of: string[]; seed: number; takes?: string[] };
@@ -19,7 +21,7 @@ export type Place =
   | { screen: 'pool'; evolution: string; generation: string | null; image: string | null; aside?: boolean; large?: boolean; tree?: boolean } // the image that is looked at, and whether it is alone or in its family tree
   | { screen: 'garden'; kept: boolean }
   | { screen: 'island'; ashore: boolean; image: string | null; place: string | null; reshape: Shaping | null } // the image or the place that is open, or the land that is tried
-  | { screen: 'menagerie'; creature: string | null; young: Brood | Described | null; wear?: string; rooted?: string; litter?: number; mate?: string } // the creature that is open, among all or among new ones, or the image that one of them is to wear, or what stays in one place, or its young by their seed, and by the kind it is crossed with
+  | { screen: 'menagerie'; creature: string | null; young: Brood | Described | null; wear?: string; rooted?: string; litter?: number; mates?: string[]; walk?: true } // the creature that is open, among all or among new ones, or the image that one of them is to wear, or what stays in one place, or its young by their seed, and by what it is crossed with: kinds, or its own brothers and sisters by theirs. `walk`: seen where it lives, and not by its portrait
   // what lives on the island, and the creature that is about to, or that lands at once if it is said how it lives, or the family that is open
   | { screen: 'life'; creature: string | null; lands?: Settling; family?: number }
   | { screen: 'return'; image: string; young?: Young } // a pattern that came home from the island, and its young
@@ -72,9 +74,10 @@ export function read(path: string, search = ''): Place {
   if (kind === 'garden' && id === 'menagerie') {
     const [of, seed, takes] = [query.get('young'), Number(query.get('seed')), query.get('takes')?.split(',').slice(0, 6)];
     const [wear, words, rooted, litter] = [query.get('wear'), query.get('words'), query.get('rooted'), Number(query.get('litter') ?? NaN)];
-    const mate = query.get('mate');
-    if (rooted) return { screen: 'menagerie', creature: null, young: null, rooted, ...(Number.isSafeInteger(litter) && litter >= 0 && { litter, ...(mate && { mate }) }) };
-    return { screen: 'menagerie', ...(wear && { wear }), creature: query.get('creature'), young: words ? { words } : of && Number.isSafeInteger(seed) ? { of: of.split(',').slice(0, 2), seed, ...(takes && { takes }) } : null };
+    const mates = query.get('mate')?.split(',');
+    const walk = query.has('walk') && { walk: true as const };
+    if (rooted) return { screen: 'menagerie', creature: query.get('creature'), young: null, rooted, ...walk, ...(Number.isSafeInteger(litter) && litter >= 0 && { litter, ...(mates && { mates }) }) };
+    return { screen: 'menagerie', ...walk, ...(wear && { wear }), creature: query.get('creature'), young: words ? { words } : of && Number.isSafeInteger(seed) ? { of: of.split(',').slice(0, MOST_PARENTS), seed, ...(takes && { takes }) } : null };
   }
   if (kind === 'garden') return { screen: 'garden', kept: id === 'kept' };
   if (kind === 'genes') return { screen: 'genes', gene: id ? decodeURIComponent(id) : null };
@@ -124,7 +127,8 @@ export function write(p: Place): string {
     if (p.wear) query.set('wear', p.wear);
     if (p.rooted) query.set('rooted', p.rooted);
     if (p.litter !== undefined) query.set('litter', String(p.litter));
-    if (p.mate) query.set('mate', p.mate);
+    if (p.mates) query.set('mate', p.mates.join());
+    if (p.walk) query.set('walk', '');
     return `${BASE}garden/menagerie${query.size ? `?${query}` : ''}`;
   }
   if (p.generation) query.set('generation', p.generation);
@@ -143,8 +147,11 @@ export const island = (open: { image?: string; place?: string; reshape?: Shaping
 /** The menagerie, or some young or described creatures, with one open if it is said. */
 export const menagerie = (creature: string | null = null, young: Brood | Described | null = null): Place & { screen: 'menagerie' } => ({ screen: 'menagerie', creature, young });
 
-/** A kind of what stays in one place, or some of its young, with a mate or by itself. */
-export const rooted = (kind: string, litter?: number, mate?: string | null): Place => ({ ...menagerie(), rooted: kind, ...(litter !== undefined && { litter }), ...(mate && { mate }) });
+/** A kind of what stays in one place, or some of its young, with one mate or several, or by itself. */
+export const rooted = (kind: string, litter?: number, mates: string[] = []): Place & { screen: 'menagerie' } => ({ ...menagerie(), rooted: kind, ...(litter !== undefined && { litter }), ...(mates.length && { mates }) });
+
+/** The same, seen alive where they live. */
+export const walking = (p: Place & { screen: 'menagerie' }): Place => ({ ...p, walk: true });
 
 /** The warm pond, with one of those in it open if it is said. */
 export const pond = (symbiont: string | null = null): Place & { screen: 'pond' } => ({ screen: 'pond', symbiont });
@@ -174,6 +181,7 @@ export function above(p: Place): Place | null {
   if (p.screen === 'people') return p.of ? { screen: 'people' } : null;
   if (p.screen === 'pond') return p.symbiont ? pond() : null;
   if (p.screen === 'keep' || p.screen === 'return') return { screen: 'garden', kept: true };
+  if (p.screen === 'menagerie' && p.walk) return (({ walk: _, ...all }) => all)(p);
   if (p.screen === 'menagerie') return p.young ? menagerie() : p.litter !== undefined ? rooted(p.rooted!) : null;
   if (p.screen === 'descent') return menagerie(p.creature);
   if (p.screen === 'portrait') return menagerie(p.creature);

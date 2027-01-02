@@ -14,13 +14,15 @@ export type Birth = number | { seed: number; mate: Mate };
 export type Patch<K extends Grown = Grown> = {
   /** What the menu of its kinds offers. */
   sort: 'rooted' | 'plant';
+  /** How many can be chosen to breed from at once. */
+  most: number;
   first: Readonly<Record<string, K>>;
   born(k: K, birth: Birth): K;
 };
 export type PatchName = 'seabed' | 'meadow';
 
-const seabed: Patch<Rooted> = { sort: 'rooted', first: ROOTED, born: (k, birth) => (typeof birth === 'number' ? child(k, birth) : k) }; // they grow in ways too different to be crossed
-const meadow: Patch<Plant> = { sort: 'plant', first: FLORA, born: (k, birth) => (typeof birth === 'number' ? seedling(k, birth) : cross(k, birth.mate, birth.seed)) };
+const seabed: Patch<Rooted> = { sort: 'rooted', most: 1, first: ROOTED, born: (k, birth) => (typeof birth === 'number' ? child(k, birth) : k) }; // they grow in ways too different to be crossed
+const meadow: Patch<Plant> = { sort: 'plant', most: 4, first: FLORA, born: (k, birth) => (typeof birth === 'number' ? seedling(k, birth) : cross(k, birth.mate, birth.seed)) };
 export const PATCHES: Record<PatchName, Patch> = { seabed, meadow };
 export const kindsOf = (where: PatchName): Kind[] => Object.keys(PATCHES[where].first) as Kind[];
 export const patchOf = (kind: string | null | undefined): PatchName | null => (kind ? ((Object.keys(PATCHES) as PatchName[]).find((p) => Object.hasOwn(PATCHES[p].first, kind)) ?? null) : null);

@@ -52,8 +52,9 @@ test('the same question mark stands on every page, and tells of that page', asyn
 test('the guide is read over the page, then closed, or followed to the right part', async ({ page }) => {
   await keeper(page);
   await page.goto('/garden/menagerie');
-  await words(page, 'Strider').click();
-  await expect(page).toHaveURL(/creature=/);
+  await words(page, 'Describe a creature').click(); // which Escape would close too
+  const form = page.locator('form.speak');
+  await expect(form).toBeVisible();
   await ask(page).click();
   await step(page, 'Breed them').click();
   await expect(step(page, 'Meet them')).toHaveAttribute('aria-expanded', 'false');
@@ -62,7 +63,7 @@ test('the guide is read over the page, then closed, or followed to the right par
   // Escape closes what is read, and nothing of the page under it
   await page.keyboard.press('Escape');
   await expect(help(page)).toBeHidden();
-  await expect(page).toHaveURL(/creature=/);
+  await expect(form).toBeVisible();
   // what one read last is still open
   await ask(page).click();
   await expect(told(page)).toHaveText(said!);

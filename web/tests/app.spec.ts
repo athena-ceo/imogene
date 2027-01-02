@@ -113,7 +113,7 @@ for (const kept of [false, true])
   });
 
 /** The image in the middle of the flower. Pressing it chooses it. */
-const heart = (page: Page, n: number) => page.locator('.heart').getByRole('button', { name: `Choose image ${n}`, exact: true });
+const heart = (page: Page, n: number) => page.locator('.cell.heart').getByRole('button', { name: `Choose image ${n}`, exact: true });
 /** Every image is where it goes. */
 async function calm(page: Page): Promise<void> {
   const at = (): Promise<string> => page.locator('.pool .cell').evaluateAll((all) => all.map((c) => c.getAttribute('style')).join());
@@ -148,7 +148,7 @@ test('an image is looked at closely, with its family and its formula', async ({ 
   await page.keyboard.press('ArrowRight');
   await expect(page).not.toHaveURL(first);
   await page.goBack(); // to all of them: going from one to the next adds no page
-  await expect(page.locator('.heart')).toHaveCount(0);
+  await expect(page.locator('.cell.heart')).toHaveCount(0);
   await words(page, 'Look closer at image 5').click();
   // the family tree lists what the image came from
   await act(page, 'Family');
@@ -164,9 +164,9 @@ test('an image is looked at closely, with its family and its formula', async ({ 
   await calm(page);
   await page.locator('.cell:not(.heart) .look').first().click();
   await expect(page.getByRole('region', { name: 'Generation 1' })).toBeVisible();
-  await expect(page.locator('.heart')).toHaveCount(1);
+  await expect(page.locator('.cell.heart')).toHaveCount(1);
   await page.keyboard.press('Escape');
-  await expect(page.locator('.heart')).toHaveCount(0);
+  await expect(page.locator('.cell.heart')).toHaveCount(0);
   await expect(page.locator('.pool .cell')).toHaveCount(12);
 });
 
@@ -208,7 +208,7 @@ test('one steps back from a parent at once, and nothing opens it again', async (
   await page.keyboard.press('Escape');
   await expect.poll(() => answered).toBeGreaterThan(0);
   await page.waitForTimeout(500);
-  await expect(page.locator('.heart')).toHaveCount(0);
+  await expect(page.locator('.cell.heart')).toHaveCount(0);
   expect(page.url()).not.toContain('image=');
 });
 
@@ -334,7 +334,7 @@ test('the flower turns under a drag, which chooses nothing and closes nothing', 
   expect(Math.hypot(to.x - from.x, to.y - from.y)).toBeGreaterThan(60);
   // beside the images, a touch steps back
   await page.mouse.click(box.x + 3, middle.y + (test.info().project.name === 'phone' ? -box.height * 0.22 : 0));
-  await expect(page.locator('.heart')).toHaveCount(0);
+  await expect(page.locator('.cell.heart')).toHaveCount(0);
 });
 
 test('the keyboard stays on a petal when the flower takes another size', async ({ page }) => {
@@ -345,7 +345,7 @@ test('the keyboard stays on a petal when the flower takes another size', async (
   const petal = words(page, 'Look closer at image 6');
   await petal.focus();
   const { width, height } = page.viewportSize()!;
-  const where = (): Promise<string | null> => page.locator('.heart').getAttribute('style');
+  const where = (): Promise<string | null> => page.locator('.cell.heart').getAttribute('style');
   const before = await where();
   await page.setViewportSize({ width, height: height - 60 });
   await expect.poll(where).not.toBe(before);
@@ -364,7 +364,7 @@ test('touching the heart chooses it, and touching it again takes that back', asy
   const touch = (): Promise<void> => (test.info().project.name === 'phone' ? middle.tap() : middle.click());
   await touch();
   await expect(middle).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.heart')).toHaveClass(/chosen/);
+  await expect(page.locator('.cell.heart')).toHaveClass(/chosen/);
   await expect(words(page, 'Breed this one')).toBeVisible();
   await noSideways(page);
   await page.waitForTimeout(600); // two quick ones would be a double click
@@ -377,25 +377,25 @@ test('touching the heart chooses it, and touching it again takes that back', asy
   await page.keyboard.press('Enter');
   await expect(heart(page, 6)).toHaveAttribute('aria-pressed', 'true');
   await back(page, 'Back to generation 1').click();
-  await expect(page.locator('.heart')).toHaveCount(0);
+  await expect(page.locator('.cell.heart')).toHaveCount(0);
   await expect(page.locator('.cell.chosen')).toHaveCount(1);
   // and one breeds from within the flower
   await words(page, 'Look closer at image 2').click();
   await heart(page, 2).click();
   await words(page, 'Breed these 2').click();
   await expect(page.getByRole('region', { name: 'Generation 2' }).locator('.cell')).toHaveCount(12);
-  await expect(page.locator('.heart')).toHaveCount(0);
+  await expect(page.locator('.cell.heart')).toHaveCount(0);
 });
 
 test('an image is alone, as large as the screen, and one goes from it to the next and back', async ({ page }) => {
   await begin(page);
   await words(page, 'Look closer at image 12').click();
   await calm(page);
-  const before = (await page.locator('.heart').boundingBox())!;
+  const before = (await page.locator('.cell.heart').boundingBox())!;
   await words(page, 'Larger, to keep or share it').click();
   await expect(page).toHaveURL(/large=/);
   await calm(page);
-  const after = (await page.locator('.heart').boundingBox())!;
+  const after = (await page.locator('.cell.heart').boundingBox())!;
   expect(after.width).toBeGreaterThan(before.width * 1.15);
   expect(after.x).toBeGreaterThanOrEqual(0);
   await noSideways(page);
@@ -409,20 +409,20 @@ test('an image is alone, as large as the screen, and one goes from it to the nex
   await page.mouse.down();
   await page.mouse.move(x - 90, y, { steps: 4 });
   await page.mouse.up();
-  await expect(words(page.locator('.heart'), 'Look closer at image 1')).toBeVisible(); // after the last one comes the first
+  await expect(words(page.locator('.cell.heart'), 'Look closer at image 1')).toBeVisible(); // after the last one comes the first
   await page.keyboard.press('ArrowLeft');
-  await expect(words(page.locator('.heart'), 'Look closer at image 12')).toBeVisible();
+  await expect(words(page.locator('.cell.heart'), 'Look closer at image 12')).toBeVisible();
   // a name being written keeps its arrows
   const name = page.getByRole('textbox', { name: 'Name' });
   await name.fill('Moss');
   await name.press('ArrowLeft');
   await expect(name).toHaveValue('Moss');
-  await expect(words(page.locator('.heart'), 'Look closer at image 12')).toBeVisible();
+  await expect(words(page.locator('.cell.heart'), 'Look closer at image 12')).toBeVisible();
   // one step back at a time
   await page.keyboard.press('Escape');
   await expect(heart(page, 12)).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page.locator('.heart')).toHaveCount(0);
+  await expect(page.locator('.cell.heart')).toHaveCount(0);
 });
 
 test('two photos grow into one image', async ({ page }) => {
@@ -726,16 +726,16 @@ test('a flower that changes size keeps its heart, and stays closed once closed',
   await expect(heart(page, 2)).toBeVisible();
   await calm(page);
   const { width, height } = page.viewportSize()!;
-  const before = (await page.locator('.heart').boundingBox())!;
+  const before = (await page.locator('.cell.heart').boundingBox())!;
   await page.setViewportSize({ width: width - 40, height: height - 90 });
-  await expect.poll(async () => (await page.locator('.heart').boundingBox())!.height).toBeLessThan(before.height);
+  await expect.poll(async () => (await page.locator('.cell.heart').boundingBox())!.height).toBeLessThan(before.height);
   await calm(page);
   await expect(heart(page, 2)).toBeVisible();
   await noSideways(page);
   await page.keyboard.press('Escape');
   await page.setViewportSize({ width, height });
   await calm(page);
-  await expect(page.locator('.heart')).toHaveCount(0);
+  await expect(page.locator('.cell.heart')).toHaveCount(0);
 });
 
 test('what is selected in a formula stays selected when it is laid out again', async ({ page }) => {
@@ -887,7 +887,7 @@ test('an image is handed to the device to be shared, in the format one chooses',
   await page.getByRole('textbox', { name: 'Name' }).fill('Tide pool');
   const shape = async (): Promise<number> => {
     await calm(page);
-    const { width, height } = (await page.locator('.heart').boundingBox())!;
+    const { width, height } = (await page.locator('.cell.heart').boundingBox())!;
     return width / height;
   };
   expect(await shape()).toBeCloseTo(1.3, 1);

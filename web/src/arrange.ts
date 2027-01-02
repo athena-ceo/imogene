@@ -12,12 +12,14 @@ export function kinOf(images: { id: string; parents: string[] }[]): Kin {
 /** A centre, a size, how much of the membrane is seen (0 is a full rectangle) and which lies on top. */
 export type Spot = { x: number; y: number; w: number; h: number; k: number; z: number };
 export type Spots = Map<string, Spot>;
-export type Field = { width: number; height: number; shape: number };
+/** `even`: all about as large as one another, where none is to be seen before another and there may be many. */
+export type Field = { width: number; height: number; shape: number; even?: boolean };
 
 const NARROW = 560;
 const LOW = 340;
 const GAP = 9;
 const GOLD = Math.PI * (3 - Math.sqrt(5));
+const FILLED = 0.66; // of the room, by all of them together
 const HEART = 200; // on top of every other
 
 /** Layouts are made where images are round: there, what is across is divided by the shape of an image. */
@@ -44,11 +46,12 @@ function fit(discs: Disc[], V: number, H: number): Disc[] {
 }
 
 /** All of them together, as the seeds of a sunflower: a golden angle apart. */
-export function head(ids: string[], { width, height: H, shape }: Field): Spots {
+export function head(ids: string[], { width, height: H, shape, even }: Field): Spots {
   const V = width / shape;
+  const share = even ? Math.sqrt((V * H * FILLED) / (ids.length * Math.PI)) : Infinity;
   const seeds = ids.map((_, i) => {
     const far = 0.86 * Math.sqrt((i + 0.45) / (ids.length + 0.2));
-    return { x: (V / 2) * (1 + far * Math.cos(i * GOLD)), y: (H / 2) * (1 + far * Math.sin(i * GOLD)), r: Math.min(H * 0.21, V * 0.21) };
+    return { x: (V / 2) * (1 + far * Math.cos(i * GOLD)), y: (H / 2) * (1 + far * Math.sin(i * GOLD)), r: Math.min(H * 0.21, V * 0.21, share) };
   });
   return new Map(fit(seeds, V, H).map((s, i) => [ids[i]!, spot(s, shape, 1)]));
 }

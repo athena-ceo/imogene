@@ -2,7 +2,7 @@
 // The menu of a creature, wherever it is touched: in the menagerie, among its young, in its family tree or alive on the island. What
 // needs the menagerie to have the creature keeps it there first.
 import { type Dispatch, Fragment, type ReactNode, type SetStateAction, useMemo, useState } from 'react';
-import { type Beast, api } from '../api';
+import { type Beast, type Refusal, api } from '../api';
 import { pictureOf, useFaces } from '../creatures/faces';
 import { sitters } from '../creatures/family';
 import { AFTER } from '../creatures/founders';
@@ -14,7 +14,7 @@ import { short } from '../creatures/spoken';
 import { SKINS } from '../creatures/wardrobe';
 import { type Ruling, grows, rulings } from '../growing';
 import { Picture, Waiting, useMe, useWork } from '../pieces';
-import { descent, go, life, menagerie, portrait } from '../place';
+import { descent, go, life, menagerie, portrait, walking } from '../place';
 import { PutInPond } from '../PutInPond';
 import { Told, Worded } from '../Reading';
 import { Speak } from '../screens/Described';
@@ -46,7 +46,7 @@ export type CreatureHere = Partial<Pick<MenuProps<'creature'>, 'onShut' | 'onCov
   children?: ReactNode;
 };
 
-export type CreatureMenu = { menu: ReactNode; /** Another one is awaited, to cross this one with. */ crossing: ((mate: Kind) => void) | null; /** Has one wear something, whether its menu is open or not. */ wear: (kind: Kind, skin: Cloth) => void };
+export type CreatureMenu = { menu: ReactNode; /** Another one is awaited, to cross this one with. */ crossing: ((mate: Kind) => void) | null; /** Breeds from several, whether the menu of one is open or not. */ breed: (kinds: readonly Kind[]) => void; busy: boolean; /** What went wrong, which its menu says where there is one. */ trouble: Refusal | null; /** Has one wear something, whether its menu is open or not. */ wear: (kind: Kind, skin: Cloth) => void };
 
 const SIDE = 52; // pixels
 
@@ -71,7 +71,14 @@ export function useCreature(kind: Kind | null, home: Home | null, setHome: Dispa
     else await knowOf(k, { skin: dressOf(skin) });
   };
   const wear = (k: Kind, skin: Cloth): void => void work(() => dress(k, skin));
-  if (!kind || !home) return { menu: null, crossing: null, wear };
+  const breed = (kinds: readonly Kind[]): void =>
+    void work(async () => {
+      const of: string[] = [];
+      for (const k of kinds) of.push(keyOf(k.beast ?? (k === kind ? await knowOf(k, {}) : put(await remember(k, {}, !isPending(k)))))); // so that what descends from them is never lost
+      const seed = anySeed();
+      go(menagerie(null, { of, seed, takes: handedOut(await api.pond(), share, seed) }));
+    });
+  if (!kind || !home) return { menu: null, crossing: null, breed, busy, trouble, wear };
   const { beast } = kind;
   const pending = isPending(kind); // nobody but this page knows of it
   const kept = beast ? beast.kept : !pending;
@@ -82,14 +89,7 @@ export function useCreature(kind: Kind | null, home: Home | null, setHome: Dispa
   const knows = (then: (key: string) => unknown): Way => ({ does: () => void work(async () => then(pending ? keyOf(await know({ kept: true })) : its)) });
   /** What only one that is kept can do. */
   const needs = (then: (key: string) => unknown): Way => ({ does: () => void work(async () => then(keyOf(beast?.kept ? beast : await know({ kept: true })))) });
-  const breed = (mate: Kind | null): void =>
-    void work(async () => {
-      const of = [keyOf(beast ?? (await know({})))]; // so that what descends from them is never lost
-      if (mate) of.push(keyOf(mate.beast ?? put(await remember(mate, {}, !isPending(mate)))));
-      const seed = anySeed();
-      go(menagerie(null, { of, seed, takes: handedOut(await api.pond(), share, seed) }));
-    });
-  const cross = (mate: Kind): void => (setOpen(null), breed(mate));
+  const cross = (mate: Kind): void => (setOpen(null), breed([kind, mate]));
   const describe = (said: string): void =>
     void work(async () => {
       const { id: from } = beast ?? (await know({}));
@@ -146,9 +146,9 @@ export function useCreature(kind: Kind | null, home: Home | null, setHome: Dispa
   const others = [...around, ...everyone(home, t).filter((k) => !around.some((a) => a.key === k.key))].filter((k) => k.key !== kind.key && k.key !== its && elementOf(k) === element);
   const together: Way = knows((key) => go(portrait(key)));
   const does: Doings<'creature'> = {
-    look: { follow: look ?? knows((key) => go(menagerie(key))) },
+    look: { follow: look ?? knows((key) => go(walking(menagerie(key)))) },
     breed: {
-      young: { does: () => breed(null) },
+      young: { does: () => breed([kind]) },
       cross: { shows: () => <><p>{say.crossCreature}</p>{faces(others, say.ways.creature.breed.cross, cross)}</> },
     },
     change: {
@@ -169,6 +169,7 @@ export function useCreature(kind: Kind | null, home: Home | null, setHome: Dispa
     <>
       <Menu
         sort="creature"
+        calls={{ look: say.see[element] }}
         id={kind.key}
         name={kind.name}
         picture={<Face of={kind} side={SIDE} />}
@@ -193,7 +194,7 @@ export function useCreature(kind: Kind | null, home: Home | null, setHome: Dispa
       <Waiting when={busy} />
     </>
   );
-  return { menu, crossing: open?.act === 'breed' && open.way === 'cross' ? cross : null, wear };
+  return { menu, crossing: open?.act === 'breed' && open.way === 'cross' ? cross : null, breed, busy, trouble, wear };
 }
 
 /** Its portrait if one was taken, or else its skin. */
